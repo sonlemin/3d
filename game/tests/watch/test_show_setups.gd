@@ -22,9 +22,9 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
-			"fall_under", "gaps", "last_plank", "readout", "readout_walk"]),
+			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery"]),
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -37,6 +37,10 @@ func _test_names() -> void:
 	_check("show: no setup is named list", not ShowSetups.names().has("list"), str(ShowSetups.names()))
 	for show_name: String in ShowSetups.names():
 		var def: NightDef = ShowSetups.def_of(StringName(show_name))
+		if show_name == "cry_gallery":
+			# Story 2.1 D1: the one setup that is not a night.
+			_check("show: cry_gallery has no night", def == null)
+			continue
 		_check("show: %s's night carries the setup's name, not a real night's" % show_name,
 				def != null and def.name == StringName(show_name), str(def.name) if def != null else "null")
 	var sim: NightSim = _sim_with(ShowSetups.def_of(&"span_counts"), 9)
@@ -284,6 +288,8 @@ func _test_a_setup_names_its_screen() -> void:
 	var tools: DebugTools = DebugTools.new()
 	for show_name: String in ShowSetups.names():
 		var want: StringName = &"planning" if show_name == "readout" else &"night"
+		if show_name == "cry_gallery":
+			want = &"gallery"
 		_check("show: %s opens %s" % [show_name, want], ShowSetups.screen_of(StringName(show_name)) == want
 				and tools.show_screen(StringName(show_name)) == want, str(ShowSetups.screen_of(StringName(show_name))))
 	_check("show: an unknown name has no screen", ShowSetups.screen_of(&"no_such_show") == &""
@@ -292,3 +298,30 @@ func _test_a_setup_names_its_screen() -> void:
 			ShowSetups.list_line(&"readout"))
 	_check("show: readout_walk's list line", ShowSetups.list_line(&"readout_walk").begins_with("show: readout_walk  the read-out's span on foot"),
 			ShowSetups.list_line(&"readout_walk"))
+
+
+func _test_cry_gallery_setup() -> void:
+	# Story 2.1 D1: a third kind of screen, with no NightDef; AD-56's "a setup is a small NightDef"
+	# does not hold for this one.
+	_check("show: cry_gallery is a show-me setup", ShowSetups.names().has("cry_gallery"), str(ShowSetups.names()))
+	_check("show: it has no def", ShowSetups.def_of(&"cry_gallery") == null)
+	_check("show: its screen is the gallery", ShowSetups.screen_of(&"cry_gallery") == &"gallery")
+	_check("show: its list line says what it shows", ShowSetups.list_line(&"cry_gallery")
+			== "show: cry_gallery  every cry clip in turn, straight ahead at its measured gain (M1, M2 of story 2.1)",
+			ShowSetups.list_line(&"cry_gallery"))
+	# tools/ci.sh reads each line as `show: <name>  ...` and smoke-runs it.
+	var line_rule: RegEx = RegEx.create_from_string("^show: ([a-z0-9_]+)( .*)?$")
+	for show_name: String in ShowSetups.names():
+		var found: RegExMatch = line_rule.search(ShowSetups.list_line(StringName(show_name)))
+		_check("show: %s's list line is one CI can read" % show_name, found != null and found.get_string(1) == show_name)
+	var tools: DebugTools = DebugTools.new()
+	_check("show: the debug tools give no def and the gallery screen for it", tools.show_def(&"cry_gallery") == null
+			and tools.show_screen(&"cry_gallery") == &"gallery")
+	# Main asks for the node by call (boundary 4): a new gallery each time, holding the session.
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray())
+	var first: Node = tools.make_gallery(session)
+	var second: Node = tools.make_gallery(session)
+	_check("show: make_gallery() gives a new CryGallery each time", first is CryGallery and second is CryGallery
+			and first != second)
+	first.free()
+	second.free()

@@ -1,0 +1,370 @@
+extends SceneTree
+## The game's loudness tool (AD-39; story 2.1 AC 4). It measures how loud every cry clip of the
+## game comes out through the game's own buses, and writes the gain that evens them out:
+##
+##     godot --headless --path game -s res://tools/measure_watch_loudness.gd              (measure only)
+##     godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write   (save the table)
+##     godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify  (check it)
+##
+## Each clip is played from straight ahead at 0 m (story 2.1 D3), before the rear shadow: through
+## CrySlot1 with its shelf and low-pass at rest, into its own level's bus, on a player set up as
+## every cry player is (SoundSetup.configure_cry_player(), route_slot()). The Master output is
+## recorded for the clip's length and MEASURE_TAIL_S more and measured as ITU-R BS.1770 integrated
+## loudness (K-weighted, gated, both ears summed, LUFS).
+##
+## --write saves SoundConstants.LOUDNESS_TABLE_PATH: one gain per clip (story 2.1 D4), the gain
+## that brings it to the mean of all measurements. --verify plays every clip at its gain and
+## fails (exit 1) if the loudest and the quietest are more than VERIFY_SPREAD_LU apart (D5; GDD
+## Technical Metrics, the 1 LU rule). tools/ci.sh runs --verify. Run --write, then --verify, after
+## changing a clip, a slot or level effect, or a sound setting.
+##
+## For a trial: `-- --slot=4` measures through CrySlot4 instead, and `-- --only=<text>` measures
+## only the clips whose path holds <text>. Neither goes with --write or --verify.
+##
+## Real time: about 8 s per clip. The waits are counted in frames of the mix, not on the clock, so
+## a slow or busy machine measures the same window.
+##
+## The game's own tool: it preloads nothing of the ear test's. The LUFS code is a copy of
+## tools/measure_loudness.gd's, and a test checks the two give the same number.
+
+## The quiet before each clip, in seconds of the mix: long enough for the last level's tail
+## (below is a cave) to die away.
+const SETTLE_S: float = 2.5
+## How much is recorded after the clip's own length, so the room's tail is measured with it.
+const MEASURE_TAIL_S: float = 1.0
+## D5: the loudest and the quietest clip, each at its gain, may be this far apart at most.
+const VERIFY_SPREAD_LU: float = 1.0
+## The capture's length in seconds: more than the longest wait (a 4.3 s clip and its tail).
+const CAPTURE_S: float = 8.0
+## After a clip is stopped, this much of the mix goes by before anything else: the audio server
+## lets go of a stopped stream on a later mix, and a run that ended sooner would log a leak.
+const RELEASE_S: float = 0.1
+## How many times a wait's own length the clock may run before the wait is given up.
+const PATIENCE: float = 4.0
+const ABOUT: String = "One gain per cry clip of the game, written by tools/measure_watch_loudness.gd -- --write. gains_db: the gain in dB that brings each clip to target_lufs, played straight ahead through a cry slot and its own level's bus. measured_lufs: its loudness there at 0 dB gain."
+## The library's problems that a fresh --write puts right: they do not stop it.
+const TABLE_CODES: PackedStringArray = ["sound.no_loudness_table", "sound.no_loudness", "sound.stale_loudness"]
+
+var _library: WatchCryLibrary
+var _player: AudioStreamPlayer3D
+var _capture: AudioEffectCapture
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var options: Dictionary = options_from(OS.get_cmdline_user_args())
+	if not (options["problem"] as String).is_empty():
+		_fail([options["problem"]])
+		return
+	var verify: bool = options["verify"]
+	var bus_problems: PackedStringArray = EngineGlobals.apply()
+	if not bus_problems.is_empty():
+		_fail(bus_problems)
+		return
+	_library = WatchCryLibrary.new()
+	_library.discover()
+	var stopping: PackedStringArray = blocking(_library.problems, not verify)
+	if not stopping.is_empty():
+		_fail(stopping)
+		return
+	var clips: PackedStringArray = []
+	for clip_path: String in _library.all_clips():
+		if (options["only"] as String).is_empty() or clip_path.contains(options["only"]):
+			clips.append(clip_path)
+	if clips.is_empty():
+		_fail(["no cry clip to measure under %s" % SoundConstants.CRY_ROOT])
+		return
+	_build()
+	print("%s %d clips through %s (about %d s)..." % ["Verifying" if verify else "Measuring", clips.size(),
+			options["slot"], roundi(clips.size() * (SETTLE_S + SoundConstants.CRY_CLIP_S + MEASURE_TAIL_S))])
+	var measured: Dictionary = {}
+	for clip_path: String in clips:
+		var gain: float = _library.gain_db(clip_path) if verify else 0.0
+		var lufs: float = await _measure(clip_path, options["slot"], gain)
+		if is_nan(lufs):
+			_fail(["%s was not measured" % clip_path])
+			return
+		measured[clip_path] = lufs
+		print("  %-44s %-7s %7.2f LUFS%s" % [clip_path.trim_prefix(SoundConstants.CRY_ROOT + "/"),
+				NightTypes.level_id(_library.level_of(clip_path)), lufs, ("  (gain %+.1f dB)" % gain) if verify else ""])
+	var values: PackedFloat64Array = PackedFloat64Array(measured.values())
+	print("spread: %.2f LU" % spread_lu(values))
+	if verify:
+		var ok: bool = verify_ok(values)
+		print("The loudest and the quietest clip are %.2f LU apart at their gains (limit %.1f): %s"
+				% [spread_lu(values), VERIFY_SPREAD_LU, "OK" if ok else "FAIL"])
+		quit(0 if ok else 1)
+		return
+	var table: Dictionary = table_for(measured)
+	var gains: Array = (table["gains_db"] as Dictionary).values()
+	print("Target (the mean of all) %.1f LUFS; gains from %+.1f to %+.1f dB." % [table["target_lufs"], gains.min(), gains.max()])
+	if not gains_playable(table["gains_db"]):
+		_fail(["a gain is above the cry player's ceiling of %.0f dB; it would be capped in silence"
+				% SoundConstants.CRY_PLAYER_MAX_DB])
+		return
+	if options["write"]:
+		var file: FileAccess = FileAccess.open(SoundConstants.LOUDNESS_TABLE_PATH, FileAccess.WRITE)
+		if file == null:
+			_fail(["could not write %s" % SoundConstants.LOUDNESS_TABLE_PATH])
+			return
+		file.store_string(JSON.stringify(table, "\t", true) + "\n")
+		file.close()
+		print("Wrote %s" % SoundConstants.LOUDNESS_TABLE_PATH)
+	quit(0)
+
+
+## The listener, one cry player straight ahead of it, and a capture on Master (added after the
+## layout is installed: the layout itself holds no effect on Master).
+func _build() -> void:
+	var listener: Camera3D = Camera3D.new()
+	listener.position = Vector3(0.0, WardenConstants.EYE_HEIGHT, 0.0)
+	root.add_child(listener)
+	listener.current = true
+	_player = AudioStreamPlayer3D.new()
+	SoundSetup.configure_cry_player(_player)
+	_player.position = listener.position + Vector3(0.0, 0.0, -SoundConstants.AUDITION_AHEAD)
+	root.add_child(_player)
+	_capture = AudioEffectCapture.new()
+	_capture.buffer_length = CAPTURE_S
+	AudioServer.add_bus_effect(0, _capture)
+
+
+## Plays `clip_path` through `slot` and its level's bus at `gain_db` and returns its loudness in
+## LUFS, or NAN when it could not be measured whole.
+func _measure(clip_path: String, slot: StringName, gain_db: float) -> float:
+	var stream: AudioStream = _library.stream_for(clip_path)
+	var rate: float = AudioServer.get_mix_rate()
+	_player.stop()
+	_player.bus = slot
+	var problem: String = SoundSetup.route_slot(slot, _library.level_of(clip_path))
+	if not problem.is_empty():
+		printerr("measure_watch_loudness: " + problem)
+		return NAN
+	_player.stream = stream
+	_player.volume_db = gain_db
+	_capture.clear_buffer()
+	if not await _frames_arrive(ceili(SETTLE_S * rate), rate):
+		printerr("measure_watch_loudness: the mix stood still while waiting for quiet")
+		return NAN
+	_capture.clear_buffer()
+	_player.play()
+	var window: int = window_frames(stream.get_length(), rate)
+	await _frames_arrive(window, rate)
+	var frames: PackedVector2Array = _capture.get_buffer(mini(window, _capture.get_frames_available()))
+	_player.stop()
+	_capture.clear_buffer()
+	await _frames_arrive(ceili(RELEASE_S * rate), rate)
+	if not window_complete(frames.size(), stream.get_length(), rate):
+		printerr("measure_watch_loudness: only %d of %d frames were recorded for %s" % [frames.size(), window, clip_path])
+		return NAN
+	return k_weighted_lufs(frames, rate)
+
+
+## Waits until the capture holds `count` frames. False when the clock ran PATIENCE times the
+## wait's own length first.
+func _frames_arrive(count: int, rate: float) -> bool:
+	var give_up_ms: int = Time.get_ticks_msec() + roundi(1000.0 * PATIENCE * count / rate) + 2000
+	while _capture.get_frames_available() < count:
+		if Time.get_ticks_msec() > give_up_ms:
+			return false
+		await process_frame
+		OS.delay_msec(5)
+	return true
+
+
+func _fail(lines: PackedStringArray) -> void:
+	for line: String in lines:
+		printerr("measure_watch_loudness: " + line)
+	quit(1)
+
+
+# --- The pure parts (tests/watch/test_measure_watch_loudness.gd) -------------------------------------
+
+## The switches after `--`: {write, verify, slot, only, problem}. `problem` is empty when they
+## make sense together.
+static func options_from(args: PackedStringArray) -> Dictionary:
+	var options: Dictionary = {"write": false, "verify": false, "slot": SoundConstants.CRY_SLOTS[0], "only": "", "problem": ""}
+	for arg: String in args:
+		if arg == "--write":
+			options["write"] = true
+		elif arg == "--verify":
+			options["verify"] = true
+		elif arg.begins_with("--slot="):
+			var number: String = arg.trim_prefix("--slot=")
+			if number.is_valid_int() and int(number) >= 1 and int(number) <= SoundConstants.CRY_SLOTS.size():
+				options["slot"] = SoundConstants.CRY_SLOTS[int(number) - 1]
+			else:
+				options["problem"] = "'%s': the cry slots are 1 to %d" % [arg, SoundConstants.CRY_SLOTS.size()]
+		elif arg.begins_with("--only=") and arg != "--only=":
+			options["only"] = arg.trim_prefix("--only=")
+		else:
+			options["problem"] = "'%s' is not a switch (--write, --verify, --slot=<1 to 4>, --only=<text>)" % arg
+	if options["write"] and options["verify"]:
+		options["problem"] = "--write and --verify are two runs: --write first, then --verify"
+	elif (options["write"] or options["verify"]) and (options["slot"] != SoundConstants.CRY_SLOTS[0]
+			or not (options["only"] as String).is_empty()):
+		options["problem"] = "--write and --verify measure every clip through %s; --slot and --only are for trials" \
+				% SoundConstants.CRY_SLOTS[0]
+	return options
+
+
+## The library's problems that stop a run. --verify stops on any. A run that measures afresh
+## (--write, or no switch) is not stopped by what is wrong with the table it replaces.
+static func blocking(problems: PackedStringArray, measuring_afresh: bool) -> PackedStringArray:
+	var stopping: PackedStringArray = []
+	for problem: String in problems:
+		if not (measuring_afresh and TABLE_CODES.has(problem.get_slice(":", 0))):
+			stopping.append(problem)
+	return stopping
+
+
+## D4: the target is the mean of all measurements (0 when there is none).
+static func target_for(measured: Dictionary) -> float:
+	var total: float = 0.0
+	for key: Variant in measured:
+		total += measured[key] as float
+	return total / measured.size() if not measured.is_empty() else 0.0
+
+
+## D4: each clip's gain is target - measured, rounded to 0.1 dB (the ear test's method).
+static func gains_for(measured: Dictionary) -> Dictionary:
+	var target: float = target_for(measured)
+	var gains: Dictionary = {}
+	for key: Variant in measured:
+		gains[key] = snappedf(target - (measured[key] as float), 0.1)
+	return gains
+
+
+## D4: what --write saves.
+static func table_for(measured: Dictionary) -> Dictionary:
+	var rounded: Dictionary = {}
+	for key: Variant in measured:
+		rounded[key] = snappedf(measured[key] as float, 0.1)
+	return {
+		"about": ABOUT,
+		"target_lufs": snappedf(target_for(measured), 0.1),
+		"gains_db": gains_for(measured),
+		"measured_lufs": rounded,
+	}
+
+
+## The loudest value less the quietest, in LU; 0 for fewer than two.
+static func spread_lu(values: PackedFloat64Array) -> float:
+	if values.is_empty():
+		return 0.0
+	var low: float = values[0]
+	var high: float = values[0]
+	for value: float in values:
+		low = minf(low, value)
+		high = maxf(high, value)
+	return high - low
+
+
+## D5: --verify's judgement. A spread of exactly VERIFY_SPREAD_LU passes; nothing measured fails.
+static func verify_ok(values: PackedFloat64Array) -> bool:
+	return not values.is_empty() and spread_lu(values) <= VERIFY_SPREAD_LU
+
+
+## True when every gain can be played: the player's volume_db is capped at CRY_PLAYER_MAX_DB.
+static func gains_playable(gains: Dictionary) -> bool:
+	for key: Variant in gains:
+		if (gains[key] as float) > SoundConstants.CRY_PLAYER_MAX_DB:
+			return false
+	return true
+
+
+## How many frames one measurement holds: the clip and MEASURE_TAIL_S after it.
+static func window_frames(clip_s: float, rate: float) -> int:
+	return ceili((clip_s + MEASURE_TAIL_S) * rate)
+
+
+## True when `frames_read` frames are a whole measurement of a clip `clip_s` long. A short read
+## (the mix fell behind and the wait was given up) would measure a different stretch than the
+## other clips', so it is no measurement.
+static func window_complete(frames_read: int, clip_s: float, rate: float) -> bool:
+	return frames_read >= window_frames(clip_s, rate)
+
+
+## ITU-R BS.1770 integrated loudness of a stereo buffer: K-weighted, both channels summed,
+## over 400 ms blocks (75% overlap) gated at -70 LUFS and then 10 LU below the ungated level,
+## so the gaps in a cry don't pull its loudness down. Buffers under 400 ms count as one block.
+static func k_weighted_lufs(frames: PackedVector2Array, rate: float) -> float:
+	if frames.is_empty():
+		return -INF
+	var shelf: PackedFloat64Array = _shelf_coeffs(rate)
+	var high_pass: PackedFloat64Array = _high_pass_coeffs(rate)
+	var power: PackedFloat64Array = PackedFloat64Array()  # K-weighted power per frame, channels summed
+	power.resize(frames.size())
+	for channel: int in 2:
+		var stage1: Array[float] = [0.0, 0.0, 0.0, 0.0]  # Array, not Packed: updated in place
+		var stage2: Array[float] = [0.0, 0.0, 0.0, 0.0]
+		for i: int in frames.size():
+			var x: float = frames[i].x if channel == 0 else frames[i].y
+			var z: float = _biquad(high_pass, stage2, _biquad(shelf, stage1, x))
+			power[i] += z * z
+	var block: int = mini(int(0.4 * rate), frames.size())
+	var step: int = maxi(1, block / 4)
+	var prefix: PackedFloat64Array = PackedFloat64Array()
+	prefix.resize(frames.size() + 1)
+	for i: int in frames.size():
+		prefix[i + 1] = prefix[i] + power[i]
+	var blocks: PackedFloat64Array = PackedFloat64Array()
+	for start: int in range(0, frames.size() - block + 1, step):
+		blocks.append((prefix[start + block] - prefix[start]) / block)
+	var gated: float = _mean_above(blocks, _lufs_to_power(-70.0))
+	if gated <= 0.0:
+		return -INF
+	return _power_to_lufs(_mean_above(blocks, gated * _lufs_to_power(-10.0 + 0.691) / _lufs_to_power(0.691)))
+
+
+static func _mean_above(blocks: PackedFloat64Array, threshold: float) -> float:
+	var total: float = 0.0
+	var count: int = 0
+	for b: float in blocks:
+		if b > threshold:
+			total += b
+			count += 1
+	return total / count if count > 0 else 0.0
+
+
+static func _lufs_to_power(lufs: float) -> float:
+	return pow(10.0, (lufs + 0.691) / 10.0)
+
+
+static func _power_to_lufs(power: float) -> float:
+	return -0.691 + 10.0 * log(power + 1e-20) / log(10.0)
+
+
+## Stage 1: the head's high shelf, +4 dB above ~1.7 kHz. Returns [b0, b1, b2, a1, a2].
+static func _shelf_coeffs(rate: float) -> PackedFloat64Array:
+	var f0: float = 1681.974450955533
+	var gain_db: float = 3.999843853973347
+	var q: float = 0.7071752369554196
+	var k: float = tan(PI * f0 / rate)
+	var vh: float = pow(10.0, gain_db / 20.0)
+	var vb: float = pow(vh, 0.4996667741545416)
+	var a0: float = 1.0 + k / q + k * k
+	return PackedFloat64Array([(vh + vb * k / q + k * k) / a0, 2.0 * (k * k - vh) / a0,
+			(vh - vb * k / q + k * k) / a0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0])
+
+
+## Stage 2: the RLB high-pass at ~38 Hz. Returns [b0, b1, b2, a1, a2].
+static func _high_pass_coeffs(rate: float) -> PackedFloat64Array:
+	var f0: float = 38.13547087602444
+	var q: float = 0.5003270373238773
+	var k: float = tan(PI * f0 / rate)
+	var a0: float = 1.0 + k / q + k * k
+	return PackedFloat64Array([1.0, -2.0, 1.0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0])
+
+
+## One sample through a biquad; `state` is [x1, x2, y1, y2] and is updated in place.
+static func _biquad(c: PackedFloat64Array, state: Array[float], x: float) -> float:
+	var y: float = c[0] * x + c[1] * state[0] + c[2] * state[1] - c[3] * state[2] - c[4] * state[3]
+	state[1] = state[0]
+	state[0] = x
+	state[3] = state[2]
+	state[2] = y
+	return y

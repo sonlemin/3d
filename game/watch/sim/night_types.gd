@@ -1,7 +1,12 @@
-## The night's shared enums (AD-47). `Level`, `DeadKind` and `Cue` arrive with the stories that
-## use them; no value is added here before a rule needs it.
+## The night's shared enums (AD-47). `DeadKind` and `Cue` arrive with the stories that use them;
+## no value is added here before a rule needs it.
 class_name NightTypes
 extends RefCounted
+
+## Where a cry comes from (GDD Game Mechanics 1; IN-6): below the deck (whispers), above it
+## (shrieks) or inside the walls (sobs). Story 2.1 brings it for the cry folders and the level
+## buses; the rules that place a cry are story 2.2's. Nothing depends on the order.
+enum Level { BELOW, ABOVE, INSIDE }
 
 ## The warden's left and right when facing the far pier; LEFT is -X (architecture, "The span's
 ## numbers"), in planning too.
@@ -34,3 +39,15 @@ enum Option { HOLDS }
 ## UX-39: how a hold is held. HOLD: keep the button down. PRESS_ONCE: a press starts it and it
 ## runs its full time; a second press of the same button stops it; Tab toggles.
 enum Holds { HOLD, PRESS_ONCE }
+
+
+## A level's lower-case id: the name of its cry folder (`audio/watch/cries/<id>/`), and what a
+## log or a debug line calls it.
+static func level_id(level: Level) -> StringName:
+	match level:
+		Level.BELOW:
+			return &"below"
+		Level.ABOVE:
+			return &"above"
+		_:
+			return &"inside"

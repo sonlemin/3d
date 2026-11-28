@@ -9,7 +9,8 @@
 # Keys are short forms of the story lines in epics.md: story N-M is line M of epic N's
 # Stories list. Epics 1 and 2 are written in full there ("Epic 1: story detail",
 # "Epic 2: story detail"); epics 3 to 8 have one line each until written (DW-18).
-# If story 2.2 or 2.9 is split, its first part is 2-2a / 2-9a, just before it.
+# If story 2.2, 2.9 or 2.11 is split (epics.md, "Epic 2: story detail"), its first
+# part is 2-2a / 2-9a / 2-11a, just before it.
 
 # STATUS DEFINITIONS:
 # ==================
@@ -57,8 +58,8 @@ development_status:
   1-6-open-sections-and-gaps: done
   1-7-the-overhead-read-out: done
   epic-1-retrospective: done
-  epic-2: backlog
-  2-1-cries-recut-and-remeasured: backlog
+  epic-2: in-progress
+  2-1-cries-recut-and-remeasured: in-progress
   2-2-cry-rules-for-a-walking-listener: backlog
   2-3-cries-from-places-and-distance: backlog
   2-4-the-four-warnings: backlog

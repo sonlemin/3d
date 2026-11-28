@@ -623,3 +623,14 @@ owner: the next gds-gdd update run (with DW-47, DW-59, DW-61); the architecture 
 severity: low
 reason: Epic 2's stories settled rules the documents do not yet say. GDD: GD-71 to GD-77 (the lesson's playing and places, the round's draw and start, the place mark, facing judged flat and at 4 s, a warning waiting into a lull, the lesson lines, the 80% mark over both sets of trials), and the round's length (about 4 minutes, not "about 5"). Architecture: `CueRules.is_shown` takes a fourth input, the lesson's cue state (story 2.7); AD-18's fallback mirrors every placed sound across the listener's own forward line in one shared function, not across the span's centre line in `CryMix` only (story 2.2); `CueRules.is_shown`'s new input is named `lesson_cue`; the town gate's light is built in epic 2 (story 2.7), not epic 4; the early listen runs from the editor with `--log`, so "the early listen needs a build" no longer holds, though the playtest presets are still built in epic 2; a `NightDef` holds its wave length and lull (story 2.5).
 status: open
+
+## Deferred from: gds-dev-story for story 2.1 (2026-11-28)
+
+### DW-63: Quitting while a sound plays logs a leak; a cry in a smoke run would fail CI
+
+origin: story 2.1, found when the cry gallery's first smoke run failed (2026-11-28)
+location: tools/ci.sh (`smoke()`, `--quit-after 120`, `BAD_LINES`); game/watch/main.gd; game/watch/debug/show/cry_gallery.gd; from story 2.2, game/watch/sound/cry_audio.gd
+owner: story 2.2 (the first story that plays a cry in a night), before its show-me setups are written
+severity: medium
+reason: Godot 4.7.2 prints `WARNING: 2 ObjectDB instances were leaked at exit` and `ERROR: 1 resources still in use at exit` when the game quits while an `AudioStreamPlayer3D` is sounding. The audio server drops a stopped stream only on a later frame, and `--quit-after` (and a closed window) gives it none. Measured on the gallery, headless: 8 to 10 runs of 10 printed the lines when a clip was sounding at the quit, and stopping the player in `_exit_tree()` with a wait of up to 250 ms changed nothing. CI fails a smoke run on any such line (AD-28). Story 2.1 avoids it for the gallery only: the page opens on 1.5 s of quiet, and CI's 120 headless frames (6.9 ms each, about 0.85 s) end inside it. A night that plays a cry in its first 120 frames would fail CI at random, and so would a show-me setup made to put Sonlm straight into a cry. Ways out, to choose in story 2.2: (a) `Main` owns quitting: it frees the screen, lets three frames pass and then quits, and CI ends its smoke runs through that path with a debug launch switch instead of `--quit-after`; (b) show-me setups keep their first cry later than CI's frames, as the gallery does (fragile); (c) CI ignores exactly these two lines (it would then also miss a real leaked node, which AD-51's check relies on). For a player the lines are only noise in the editor's output after closing the window mid-cry.
+status: open

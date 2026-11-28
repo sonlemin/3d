@@ -3,9 +3,15 @@
 ## here and only here. Main calls enter_screen() at every screen change; the pause overlay calls
 ## set_paused(); the night's warden calls capture_mouse() (story 1.3, until epic 5). Pause is
 ## not a screen change (AD-67): set_paused() resets nothing else.
-## The bus values and the window join this script in epics 2 and 5.
+## Since story 2.1 it also owns the audio buses: apply() puts the game's own layout in place and
+## writes every bus value that comes from a constant, through SoundSetup. The settings layer
+## (apply_settings(), story 2.9) and the window (epic 5) join later.
 class_name EngineGlobals
 extends RefCounted
+
+## The game's own bus layout (AD-5), loaded once. The project's default layout stays the ear
+## test's, untouched; apply() replaces it whenever the game runs.
+const BUS_LAYOUT: AudioBusLayout = preload("res://watch/sound/watch_bus_layout.tres")
 
 ## What a screen needs from the mouse.
 enum ScreenKind {
@@ -18,6 +24,15 @@ enum ScreenKind {
 ## Input.mouse_mode cannot stand in for it: with no display it never reads as captured, so
 ## nothing that depends on it could be tested.
 static var _mouse_captured: bool = false
+
+
+## Puts the game's bus layout in place and every constant on it (AD-51; story 2.1 D8): at start,
+## at each night build and on each return to a menu, never during a night. Whatever a night left
+## on a bus (a slot's send, its shadow, its low-pass) is gone after it. Returns the setup problems
+## and pushes nothing: Main reports those of its first call at start and ignores the later ones,
+## which are the same. `layout` is the game's own unless a test hands in another.
+static func apply(layout: AudioBusLayout = BUS_LAYOUT) -> PackedStringArray:
+	return SoundSetup.install(layout)
 
 
 ## Clears the tree pause and sets the mouse for the kind of screen being entered.

@@ -17,8 +17,8 @@ func show_def(show_name: StringName) -> NightDef:
 	return ShowSetups.def_of(show_name)
 
 
-## The screen the show-me setup opens (story 1.7): `night` or `planning`; empty when there is no
-## setup of that name. Main compares it with its own screen names.
+## The screen the show-me setup opens (story 1.7): `night`, `planning` or, since story 2.1,
+## `gallery`; empty when there is no setup of that name. Main compares it with its own screen names.
 func show_screen(show_name: StringName) -> StringName:
 	return ShowSetups.screen_of(show_name)
 
@@ -39,3 +39,11 @@ func make_trace() -> Callable:
 ## `on_tick` is a consumer of it. A new one per night.
 func make_aim_aid() -> Node:
 	return AimAid.new()
+
+
+## The cry gallery (`--show=cry_gallery`, story 2.1 D1): a node for Main to add as its screen. It
+## plays every clip of `session`'s library in turn. A new one each time.
+func make_gallery(session: WatchSession) -> Node:
+	var gallery: CryGallery = CryGallery.new()
+	gallery.session = session
+	return gallery

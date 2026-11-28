@@ -2,7 +2,9 @@
 ## launch switches, registers the input actions, collects the setup problems found at start,
 ## makes the one WatchSession (there are no autoloads, AD-10) and opens the first screen: the
 ## title, the night (`--start=night`), planning (`--start=planning`) or a show-me setup
-## (`--show=<name>`), which opens the night or planning as the setup says.
+## (`--show=<name>`), which opens the night, planning or the debug tools' cry gallery as the
+## setup says. At start it also puts the game's audio buses in place and discovers the cry
+## library (story 2.1), before any screen.
 ## It holds no rule of play and draws nothing; screens report back to it with signals.
 ##
 ## The debug tools are loaded by path, never named (boundary 4), and only when run from source
@@ -23,6 +25,8 @@ const SHOW_LIST: StringName = &"list"
 const OPEN_TITLE: StringName = &"title"
 const OPEN_NIGHT: StringName = &"night"
 const OPEN_PLANNING: StringName = &"planning"
+## The debug tools' cry gallery (story 2.1 D1): a show-me screen that is not a night.
+const OPEN_GALLERY: StringName = &"gallery"
 const OPEN_LIST: StringName = &"list"
 
 
@@ -44,6 +48,8 @@ func _ready() -> void:
 	var options: LaunchOptions = LaunchOptions.from_command_line()
 	var problems: PackedStringArray = options.problems.duplicate()
 	problems.append_array(InputActions.register())
+	var cries: WatchCryLibrary = WatchCryLibrary.new()
+	problems.append_array(start_sound(cries))
 	var debug_allowed: bool = OS.has_feature("playtest") or OS.has_feature("editor")
 	if debug_allowed:
 		# A build that left watch/debug/ out has no file to load: a setup problem, not a crash.
@@ -57,7 +63,7 @@ func _ready() -> void:
 	if choice.open == OPEN_LIST:
 		_debug.call(&"print_show_list")
 
-	_session = WatchSession.new(options, problems)
+	_session = WatchSession.new(options, problems, cries)
 	# Each setup problem is reported once, here; smoke runs fail on any warning (AD-28).
 	for problem: String in problems:
 		push_warning(problem)
@@ -66,21 +72,39 @@ func _ready() -> void:
 		get_tree().quit(0 if problems.is_empty() else 1)
 		return
 	# Screen changes happen at the end of the frame (AD-51).
+	_open.call_deferred(choice, options)
+
+
+## Opens the screen choose() decided on.
+func _open(choice: Choice, options: LaunchOptions) -> void:
 	if choice.open == OPEN_NIGHT:
-		_show_night.call_deferred(choice.def, options.seed if options.seed_given else _fresh_seed())
+		_show_night(choice.def, options.seed if options.seed_given else _fresh_seed())
 	elif choice.open == OPEN_PLANNING:
 		# --seed is accepted and unused: nothing in planning is random.
-		_show_planning.call_deferred(choice.def)
+		_show_planning(choice.def)
+	elif choice.open == OPEN_GALLERY:
+		_show_gallery()
 	else:
-		_show_title.call_deferred()
+		_show_title()
+
+
+## The sound's setup at start (story 2.1 D8, D10): the game's buses are put in place with every
+## constant on them, then `cries` finds and loads its clips, before any screen (AD-25). Returns
+## what either found wrong, the buses' problems first; Main adds them to the start page's list and
+## the game still starts. `layout` is the game's own unless a test hands in another.
+static func start_sound(cries: WatchCryLibrary, layout: AudioBusLayout = EngineGlobals.BUS_LAYOUT) -> PackedStringArray:
+	var problems: PackedStringArray = EngineGlobals.apply(layout)
+	cries.discover()
+	problems.append_array(cries.problems)
+	return problems
 
 
 ## Which screen the launch opens (DW-30: a test can call this). `debug` is the loaded debug
 ## tools or null; `debug_allowed` is whether this run may have them (from source or a playtest
 ## build). --show wins over --start; without the debug tools --show is only a problem and
 ## --start still stands; an unknown show opens the title. A show-me setup names its screen
-## (story 1.7): the debug tools say whether it opens the night or planning. Logs nothing; Main
-## reports the problems.
+## (story 1.7): the debug tools say whether it opens the night, planning or the cry gallery
+## (story 2.1 D1), which has no night and so no def. Logs nothing; Main reports the problems.
 static func choose(options: LaunchOptions, debug: Object, debug_allowed: bool) -> Choice:
 	var choice: Choice = Choice.new()
 	if not debug_allowed and (not options.show.is_empty() or options.trace):
@@ -92,10 +116,13 @@ static func choose(options: LaunchOptions, debug: Object, debug_allowed: bool) -
 	if show_name == SHOW_LIST:
 		choice.open = OPEN_LIST
 	elif not show_name.is_empty():
+		var screen: Variant = debug.call(&"show_screen", show_name)
 		var found: Variant = debug.call(&"show_def", show_name)
-		if found is NightDef:
+		if screen == OPEN_GALLERY:
+			choice.open = OPEN_GALLERY
+		elif found is NightDef:
 			choice.def = found
-			choice.open = OPEN_PLANNING if debug.call(&"show_screen", show_name) == OPEN_PLANNING else OPEN_NIGHT
+			choice.open = OPEN_PLANNING if screen == OPEN_PLANNING else OPEN_NIGHT
 		else:
 			choice.problems.append("launch.show: '%s' is not a show-me setup (known: %s)"
 					% [show_name, ", ".join(debug.call(&"show_names") as PackedStringArray)])
@@ -116,6 +143,9 @@ static func _fresh_seed() -> int:
 
 
 func _show_title() -> void:
+	# AD-51: the bus constants go back on at each return to a menu and each night build. What
+	# apply() finds wrong was reported at start; here its answer is the same and is left.
+	EngineGlobals.apply()
 	EngineGlobals.enter_screen(get_tree(), EngineGlobals.ScreenKind.MENU)
 	var title: TitleScreen = TitleScene.instantiate() as TitleScreen
 	title.session = _session
@@ -124,6 +154,7 @@ func _show_title() -> void:
 
 ## The night screen: first person, the mouse captured for mouse look (story 1.3).
 func _show_night(def: NightDef, night_seed: int) -> void:
+	EngineGlobals.apply()
 	EngineGlobals.enter_screen(get_tree(), EngineGlobals.ScreenKind.FIRST_PERSON)
 	var night: NightScreen = NightScene.instantiate() as NightScreen
 	night.setup(_session, def, night_seed)
@@ -134,10 +165,21 @@ func _show_night(def: NightDef, night_seed: int) -> void:
 ## The planning screen (story 1.7: the overhead read-out of `def`'s span). A menu screen: the
 ## mouse is visible. It has no debug parts: no trace (nothing ticks) and no aim aid.
 func _show_planning(def: NightDef) -> void:
+	EngineGlobals.apply()
 	EngineGlobals.enter_screen(get_tree(), EngineGlobals.ScreenKind.MENU)
 	var planning: PlanningScreen = PlanningScene.instantiate() as PlanningScreen
 	planning.setup(_session, def)
 	add_child(planning)
+
+
+## The debug tools' cry gallery (story 2.1 D1; `--show=cry_gallery`): a menu screen, the mouse
+## visible. The node is asked for by call and never named (boundary 4).
+func _show_gallery() -> void:
+	EngineGlobals.apply()
+	EngineGlobals.enter_screen(get_tree(), EngineGlobals.ScreenKind.MENU)
+	var gallery: Variant = _debug.call(&"make_gallery", _session) if _debug != null else null
+	if gallery is Node:
+		add_child(gallery as Node)
 
 
 ## The debug tools' parts of a night, asked for by call and never by name (boundary 4): the

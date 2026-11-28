@@ -1,0 +1,179 @@
+## Every number and name of the game's sound setup (AD-9: one constants script per system): the
+## bus order, each bus's send and volume, every value of every effect, and where the cry clips
+## and their loudness table live. SoundSetup writes these onto the buses each time
+## EngineGlobals.apply() runs, so the layout file's own values never matter (AD-51) and an edit
+## in the editor's Audio panel is overwritten: change the constant.
+##
+## The room values are the ear test's (its trial_plan.gd BUS_FX and rear shadow, copied; IN-19
+## and GDD Game Mechanics 1), so the levels sound as they did when gate 1 closed. Where the ear
+## test left an engine default, the default is written out here, so nothing depends on the
+## engine keeping it. After changing a slot or level value, measure the cries again:
+## `tools/measure_watch_loudness.gd -- --write`, then `-- --verify`.
+class_name SoundConstants
+extends RefCounted
+
+# --- Buses (AD-5) ---------------------------------------------------------------------------------
+
+const MASTER: StringName = &"Master"
+## Every cry ends here: the level buses send to it, and it sends to Master. Stream-safe sound
+## will lift it (story 2.9).
+const CRIES: StringName = &"Cries"
+const AMBIENCE: StringName = &"Ambience"
+const ALLY: StringName = &"Ally"
+const BRIDGE: StringName = &"Bridge"
+const TOWN: StringName = &"Town"
+const HANDS: StringName = &"Hands"
+const SCREENS: StringName = &"Screens"
+## The hum of the name (epic 5). Its own bus, with a slot's two effects.
+const HUM: StringName = &"Hum"
+
+## Each level's room bus (AD-5). Keyed by the level, never by position: the enum's order, the
+## buses' order and the order the ear hears them in are three different orders.
+const LEVEL_BUSES: Dictionary[NightTypes.Level, StringName] = {
+	NightTypes.Level.BELOW: &"Below",
+	NightTypes.Level.ABOVE: &"Above",
+	NightTypes.Level.INSIDE: &"Inside",
+}
+## The levels from the top down, as the ear and the cry folders list them: the order the library,
+## the loudness tool and the cry gallery go through them. Nothing in play depends on it.
+const LEVEL_ORDER: Array[NightTypes.Level] = [NightTypes.Level.ABOVE, NightTypes.Level.INSIDE, NightTypes.Level.BELOW]
+
+## AD-5, GD-57: four cries at most sound at once, each through a bus of its own, so each has its
+## own rear shadow and wound filter.
+const CRY_SLOTS: Array[StringName] = [&"CrySlot1", &"CrySlot2", &"CrySlot3", &"CrySlot4"]
+## AD-5, GD-57: at most three falling cries at once, outside the four.
+const FALL_SLOTS: Array[StringName] = [&"FallSlot1", &"FallSlot2", &"FallSlot3"]
+
+## The whole layout, left to right (story 2.1 D7). A bus can only send to a bus on its left, or
+## Godot quietly sends it to Master: so Cries is left of the level buses, and every slot is right
+## of them.
+const BUS_ORDER: Array[StringName] = [MASTER, CRIES, AMBIENCE, ALLY, BRIDGE, TOWN, HANDS, SCREENS, &"Above", &"Inside",
+		&"Below", &"CrySlot1", &"CrySlot2", &"CrySlot3", &"CrySlot4", &"FallSlot1", &"FallSlot2", &"FallSlot3", HUM]
+
+## Every bus rests at this volume (story 2.1 D7). Loudness is never balanced with a bus volume:
+## each clip has its measured gain (GDD Technical Metrics, the 1 LU rule).
+const BUS_VOLUME_DB: float = 0.0
+
+# --- Effect values (story 2.1 D6) ------------------------------------------------------------------
+
+## Above is thin, open air: mostly what is above 1000 Hz (GDD Game Mechanics 1; the ear test).
+const ABOVE_HIGH_PASS_HZ: float = 1000.0
+## Inside is muffled, boxed in: mostly what is below 650 Hz. No middle band shared with above.
+const INSIDE_LOW_PASS_HZ: float = 650.0
+## Below is a cave: mostly what is below 2500 Hz, under the long echo.
+const BELOW_LOW_PASS_HZ: float = 2500.0
+## The engine's default resonance, which the ear test left on every filter.
+const FILTER_RESONANCE: float = 0.5
+## A filter's gain is used only by a shelf; 1.0 is 0 dB. The engine's default.
+const FILTER_GAIN: float = 1.0
+## The engine's default slope, 6 dB per octave, which the ear test left on every filter.
+const FILTER_SLOPE: AudioEffectFilter.FilterDB = AudioEffectFilter.FILTER_6DB
+
+## Above's echo: almost dry (the ear test's values for room size, damping, wet, dry, predelay).
+const ABOVE_REVERB_ROOM_SIZE: float = 0.25
+const ABOVE_REVERB_DAMPING: float = 0.5
+const ABOVE_REVERB_WET: float = 0.06
+const ABOVE_REVERB_DRY: float = 1.0
+const ABOVE_REVERB_PREDELAY_MS: float = 10.0
+## Inside's echo: a tight box, tiny room, hardly any predelay, heavily damped.
+const INSIDE_REVERB_ROOM_SIZE: float = 0.08
+const INSIDE_REVERB_DAMPING: float = 0.95
+const INSIDE_REVERB_WET: float = 0.45
+const INSIDE_REVERB_DRY: float = 1.0
+const INSIDE_REVERB_PREDELAY_MS: float = 3.0
+## Below's echo: the largest room, a long predelay, a long bright tail, the dry voice pulled back.
+const BELOW_REVERB_ROOM_SIZE: float = 1.0
+const BELOW_REVERB_DAMPING: float = 0.15
+const BELOW_REVERB_WET: float = 0.7
+const BELOW_REVERB_DRY: float = 0.6
+const BELOW_REVERB_PREDELAY_MS: float = 120.0
+## The engine's defaults for the three reverb values the ear test never set.
+const REVERB_SPREAD: float = 1.0
+const REVERB_HIPASS: float = 0.0
+const REVERB_PREDELAY_FEEDBACK: float = 0.4
+
+## The rear shadow's high shelf (IN-19; the ear test's REAR_SHADOW_CUTOFF_HZ): a cry behind is
+## duller above this. Each slot has its own shelf, so two cries are shadowed apart (AD-5).
+const REAR_SHADOW_CUTOFF_HZ: float = 2000.0
+## A slot's shelf at rest: 1.0 is 0 dB, no shadow. Story 2.2's CryAudio moves it per cry; the
+## loudness table is measured with it here ("before the rear shadow", GDD validation 26).
+const SLOT_SHELF_NEUTRAL_GAIN: float = 1.0
+## A slot's low-pass at rest, above anything heard: no wound (GD-62). Story 2.2 moves it.
+const SLOT_LOW_PASS_NEUTRAL_HZ: float = 20500.0
+
+# --- The cry player and the clips -------------------------------------------------------------------
+
+## The ceiling on a cry player's volume_db, which the engine caps there. Well above any loudness
+## gain (the ear test's ran from -12.3 to +6.4 dB); the loudness tool fails on a gain above it.
+const CRY_PLAYER_MAX_DB: float = 24.0
+## Full stereo panning for a cry (the project's 3d_panning_strength is 1.0 too): direction is
+## what the ear test measured, and nothing may narrow it.
+const CRY_PLAYER_PANNING_STRENGTH: float = 1.0
+## A cry measured or auditioned "straight ahead at 0 m" (story 2.1 D3) is played this far in front
+## of the listener, in metres. With the engine's attenuation off the distance changes nothing; it
+## only has to be straight ahead, so the cry is centred.
+const AUDITION_AHEAD: float = 1.0
+
+## The game's own cry clips (AD-39): `<level id>/<freesound id>_<author>_<n>.wav` under this.
+const CRY_ROOT: String = "res://audio/watch/cries"
+## One gain per clip, written by tools/measure_watch_loudness.gd (story 2.1 D4).
+const LOUDNESS_TABLE_PATH: String = "res://audio/watch/cries/loudness.json"
+## Every cry clip's length (GD-71: a playing is one 4.3 s clip; 258 ticks). The warnings' timing
+## in story 2.4 assumes it, and a test reads each clip.
+const CRY_CLIP_S: float = 4.3
+
+# --- What each bus holds ------------------------------------------------------------------------------
+
+## One effect of a bus: its engine class, and every property it has with the value to write.
+const ABOVE_EFFECTS: Array[Dictionary] = [
+	{"class": &"AudioEffectHighPassFilter", "values": {&"cutoff_hz": ABOVE_HIGH_PASS_HZ, &"resonance": FILTER_RESONANCE,
+			&"gain": FILTER_GAIN, &"db": FILTER_SLOPE}},
+	{"class": &"AudioEffectReverb", "values": {&"room_size": ABOVE_REVERB_ROOM_SIZE, &"damping": ABOVE_REVERB_DAMPING,
+			&"spread": REVERB_SPREAD, &"hipass": REVERB_HIPASS, &"dry": ABOVE_REVERB_DRY, &"wet": ABOVE_REVERB_WET,
+			&"predelay_msec": ABOVE_REVERB_PREDELAY_MS, &"predelay_feedback": REVERB_PREDELAY_FEEDBACK}},
+]
+const INSIDE_EFFECTS: Array[Dictionary] = [
+	{"class": &"AudioEffectLowPassFilter", "values": {&"cutoff_hz": INSIDE_LOW_PASS_HZ, &"resonance": FILTER_RESONANCE,
+			&"gain": FILTER_GAIN, &"db": FILTER_SLOPE}},
+	{"class": &"AudioEffectReverb", "values": {&"room_size": INSIDE_REVERB_ROOM_SIZE, &"damping": INSIDE_REVERB_DAMPING,
+			&"spread": REVERB_SPREAD, &"hipass": REVERB_HIPASS, &"dry": INSIDE_REVERB_DRY, &"wet": INSIDE_REVERB_WET,
+			&"predelay_msec": INSIDE_REVERB_PREDELAY_MS, &"predelay_feedback": REVERB_PREDELAY_FEEDBACK}},
+]
+const BELOW_EFFECTS: Array[Dictionary] = [
+	{"class": &"AudioEffectLowPassFilter", "values": {&"cutoff_hz": BELOW_LOW_PASS_HZ, &"resonance": FILTER_RESONANCE,
+			&"gain": FILTER_GAIN, &"db": FILTER_SLOPE}},
+	{"class": &"AudioEffectReverb", "values": {&"room_size": BELOW_REVERB_ROOM_SIZE, &"damping": BELOW_REVERB_DAMPING,
+			&"spread": REVERB_SPREAD, &"hipass": REVERB_HIPASS, &"dry": BELOW_REVERB_DRY, &"wet": BELOW_REVERB_WET,
+			&"predelay_msec": BELOW_REVERB_PREDELAY_MS, &"predelay_feedback": REVERB_PREDELAY_FEEDBACK}},
+]
+## A cry slot, a falling-cry slot and Hum: the rear shadow's shelf, then the wound's low-pass, both
+## at rest. The same list for every one, so a measurement through one slot holds for all.
+const SLOT_EFFECTS: Array[Dictionary] = [
+	{"class": &"AudioEffectHighShelfFilter", "values": {&"cutoff_hz": REAR_SHADOW_CUTOFF_HZ, &"resonance": FILTER_RESONANCE,
+			&"gain": SLOT_SHELF_NEUTRAL_GAIN, &"db": FILTER_SLOPE}},
+	{"class": &"AudioEffectLowPassFilter", "values": {&"cutoff_hz": SLOT_LOW_PASS_NEUTRAL_HZ, &"resonance": FILTER_RESONANCE,
+			&"gain": FILTER_GAIN, &"db": FILTER_SLOPE}},
+]
+## Master, Cries and the six plain buses hold no effect yet (Master's stereo effect is story 2.2's).
+const NO_EFFECTS: Array[Dictionary] = []
+
+
+## The effects `bus` must hold, in order.
+static func effects_of(bus: StringName) -> Array[Dictionary]:
+	if bus == LEVEL_BUSES[NightTypes.Level.ABOVE]:
+		return ABOVE_EFFECTS
+	if bus == LEVEL_BUSES[NightTypes.Level.INSIDE]:
+		return INSIDE_EFFECTS
+	if bus == LEVEL_BUSES[NightTypes.Level.BELOW]:
+		return BELOW_EFFECTS
+	if CRY_SLOTS.has(bus) or FALL_SLOTS.has(bus) or bus == HUM:
+		return SLOT_EFFECTS
+	return NO_EFFECTS
+
+
+## Where `bus` sends at rest (story 2.1 D7). The level buses send to Cries; so does every slot and
+## Hum until a cry takes it (SoundSetup.route_slot()); everything else sends to Master.
+static func send_of(bus: StringName) -> StringName:
+	if LEVEL_BUSES.values().has(bus) or CRY_SLOTS.has(bus) or FALL_SLOTS.has(bus) or bus == HUM:
+		return CRIES
+	return MASTER

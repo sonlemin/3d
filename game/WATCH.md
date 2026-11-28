@@ -13,7 +13,7 @@ godot --path game                         # the game
 
 Or open `game/` in the editor and press **F5**. Today the game opens on a bare start page that
 lists every setup problem found at start (a bad launch switch, an input action already defined
-elsewhere), or says "No setup problems."
+elsewhere, a cry clip, bus or loudness entry that is missing), or says "No setup problems."
 
 The import is not optional on a fresh checkout: the game's typeface (`fonts/cormorant_garamond.ttf`,
 Cormorant Garamond, SIL Open Font License; see `fonts/CREDITS.md`) is usable only once imported,
@@ -195,6 +195,68 @@ Story 1.6 adds the moves; an edging names the side beam it goes along:
   8.500 CROSSING_ENDED    warden s3
 ```
 
+## Sound: the cries
+
+No cry plays in a night yet (story 2.2 places them). Story 2.1 brought what they need: the game's
+own clips, its own audio buses, the table that makes every clip equally loud, and a page to hear
+them on.
+
+**Hearing them (the cry gallery).** In the editor: *Debug > Customize Run Instances*, tick
+*Enable Multiple Instances* if the list is greyed out, and put this in *Main Run Args*, then press
+**F5**:
+
+```
+-- --show=cry_gallery
+```
+
+A dark page opens and, after 1.5 s of quiet, plays every cry clip in turn from straight ahead,
+each at its measured loudness: the 5 shrieks (above), then the 4 sobs (inside), then the 4 whispers
+(below), with 1.5 s of quiet before each, and then it starts over. One line names what is playing, for example
+`ABOVE 2 OF 5 · 384213_VIDRIK_1 · GAIN −1.4 DB`. Each clip is heard through its own level's room
+sound: above thin and open, inside muffled and boxed in, below a cave with a long echo. No key
+does anything; close the window to leave. (Closed while a clip sounds, Godot may print "ObjectDB
+instances were leaked at exit" and "resources still in use at exit": that is the engine letting go
+of the clip late, not a fault of the game. DW-63.) (Empty *Main Run Args* again afterwards, or every F5
+opens the gallery.)
+
+**Where things live.**
+
+- `game/audio/watch/cries/<level>/<freesound id>_<author>_<n>.wav`: the 13 clips, 4.3 s each.
+  `above/` holds shrieks, `inside/` sobs, `below/` whispers: one kind of cry per level, never
+  mixed. `CREDITS.md` in `game/audio/watch/cries/` names every clip; a test fails if one is missing.
+- `game/audio/watch/cries/loudness.json`: one gain per clip.
+- `game/watch/sound/watch_bus_layout.tres`: the game's audio buses. `Above`, `Inside` and `Below`
+  carry the room sound; `CrySlot1` to `CrySlot4` are the four cries that can sound at once (each
+  with its own rear-shadow shelf and wound low-pass, both at rest for now); `FallSlot1` to
+  `FallSlot3` and `Hum` are for later stories. **Values edited in the editor's Audio panel are
+  overwritten at start**: every bus value is a constant in `game/watch/sound/sound_constants.gd`.
+- `game/audio/cries/` and `default_bus_layout.tres` are the ear test's. They are frozen: a test
+  holds a checksum of every file there.
+- `source_audio/cries/<level>/`: the uncut recordings (outside the Godot project).
+
+**A setup problem** (a level with no clip, a clip that is not imported or has no loudness entry,
+an entry with no clip, a bus that is missing or out of order) is listed on the start page with a
+code starting `sound.`; the game still starts.
+
+**The tools (for an agent; Sonlm never needs them).** After a clip, a slot or level effect, or a
+sound setting changes, the table is measured again, and CI checks it:
+
+```
+uv run game/tools/cut_cries.py                 # cut source_audio/cries/ into the game's clips
+uv run game/tools/cut_cries.py --self-test     # check its WAV reader; touches no clip
+godot --headless --path game --import
+godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write
+godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify
+```
+
+The offline tools in `game/tools/` are Python and run through `uv`, which brings numpy from the
+header of each script; numpy is not a system package on the build machine, and nothing else needs
+installing. `measure_watch_loudness.gd` plays each clip straight ahead through a cry slot and its
+own level's bus, records the output and measures it (ITU-R BS.1770, LUFS). `--write` saves the gain
+that brings each clip to the mean of all; `--verify` plays each at its gain and fails when the
+loudest and the quietest are more than 1 LU apart. It takes about 8 s per clip, because each is
+really played. Loudness is never balanced with a bus volume.
+
 ## Running the ear test
 
 The ear test is no longer the main scene:
@@ -224,11 +286,13 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
 
 - `tools/ci.sh`: import, the purity check on `watch/sim/` (banned names, and any base type but
   `RefCounted` or a class of that folder; with a self-check of the greps), the check for any
-  kind of `print` on `watch/` outside `watch/debug/`, the tests, and 120-frame smoke runs of
-  the game, the ear test, the game with each `--start` value (with `--seed=1`), the game
-  with each show-me setup that `--show=list` prints, and one traced night (`--trace`), whose
-  first line must name the seed. A smoke run fails on any ERROR or WARNING
-  line; the import and the exports fail on any ERROR line.
+  kind of `print` on `watch/` outside `watch/debug/`, the tests, the loudness check of the game's
+  cries (`measure_watch_loudness.gd -- --verify`: about 100 s, it prints the spread in LU), and
+  120-frame smoke runs of the game, the ear test, the game with each `--start` value (with
+  `--seed=1`), the game with each show-me setup that `--show=list` prints (the cry gallery among
+  them), and one traced night (`--trace`), whose first line must name the seed. A smoke run and
+  the loudness check fail on any ERROR or WARNING line; the import and the exports fail on any
+  ERROR line.
 - `tools/ci.sh --export`: the same, then the ear test's Windows and Linux builds into `builds/`,
   and one headless start of the Linux build to confirm it opens the ear test and writes to
   `app_userdata/Ear Test`, not to the game's folder. That start uses a scratch data folder, so
@@ -250,7 +314,7 @@ than once, the first good value stands.
 | `--seed=N` | The seed for the night's randomness, a whole number. Without it a night gets a fresh random seed, which `NIGHT_STARTED` carries and `--trace` prints, so the night can be run again with `--seed=N` |
 | `--start=<value>` | Start on that screen instead of the title. Today the values are `night` and `planning` (the overhead read-out; `--seed` is accepted with it and not used); `lesson` and `round` (epic 2) follow |
 | `--trace` | Debug. Print every night event as one line: time, kind, who, where (`  0.000 NIGHT_STARTED     one_night seed=7`, `  4.000 RAIL_STRIPPED     warden s5 L`); a refusal ends with its reason. No value |
-| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens the night, or planning (`readout`). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
+| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night, planning (`readout`), or the cry gallery (`cry_gallery`, a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
 
 The debug switches (`--trace`, `--show`) work when run from source and in playtest builds only;
 anywhere else they are a setup problem (`launch.no_debug`).

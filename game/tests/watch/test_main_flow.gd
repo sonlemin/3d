@@ -138,3 +138,161 @@ func _test_a_show_names_its_screen() -> void:
 	_check("main: --show=readout without the tools: --start=night stands", choice.open == MainScript.OPEN_NIGHT
 			and choice.def != null and choice.def.name == &"one_night"
 			and _starting(choice.problems, "launch.no_debug") == 1, str(choice.problems))
+
+
+# --- Story 2.1: the sound's setup at start, and the cry gallery ------------------------------------
+
+func _after_all() -> void:
+	# start_sound() installs the game's buses; the test process is shared with the ear test's.
+	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
+	FakeCries.clear()
+
+
+func _test_show_cry_gallery() -> void:
+	# D1: the cry gallery is a debug screen of its own, not a night: no def.
+	var choice: MainScript.Choice = _choose(["--show=cry_gallery"], DebugTools.new())
+	_check("main: --show=cry_gallery opens the gallery with no def and no problem", choice.open == MainScript.OPEN_GALLERY
+			and choice.def == null and choice.problems.is_empty(), "%s %s" % [choice.open, choice.problems])
+	choice = _choose(["--show=cry_gallery", "--seed=1"], DebugTools.new())
+	_check("main: with --seed=1 too (CI's smoke run), and no problem", choice.open == MainScript.OPEN_GALLERY
+			and choice.problems.is_empty(), str(choice.problems))
+	choice = _choose(["--show=cry_gallery", "--start=night"], DebugTools.new())
+	_check("main: --show=cry_gallery --start=night: the show wins, one launch.conflict line",
+			choice.open == MainScript.OPEN_GALLERY and choice.def == null and choice.problems.size() == 1
+			and _starting(choice.problems, "launch.conflict: --show=cry_gallery and --start=night") == 1, str(choice.problems))
+	# Without the debug tools it is a problem and the title opens.
+	choice = _choose(["--show=cry_gallery"], null, false)
+	_check("main: --show=cry_gallery without the tools opens the title, one launch.no_debug line",
+			choice.open == MainScript.OPEN_TITLE and choice.problems.size() == 1
+			and _starting(choice.problems, "launch.no_debug") == 1, str(choice.problems))
+	choice = _choose(["--show=cry_gallery"], DebugTools.new(), false)
+	_check("main: tools present but not allowed: the title too", choice.open == MainScript.OPEN_TITLE
+			and _starting(choice.problems, "launch.no_debug") == 1, str(choice.problems))
+	# A night's show still needs its def, and an unknown show is still unknown.
+	choice = _choose(["--show=walk"], DebugTools.new())
+	_check("main: --show=walk still opens the night with its def", choice.open == MainScript.OPEN_NIGHT
+			and choice.def != null and choice.def.name == &"walk")
+	choice = _choose(["--show=gallery"], DebugTools.new())
+	_check("main: --show=gallery (the screen's kind, not a setup) is unknown and opens the title",
+			choice.open == MainScript.OPEN_TITLE and _starting(choice.problems, "launch.show: 'gallery'") == 1,
+			str(choice.problems))
+
+
+func _test_start_sound_on_the_real_files() -> void:
+	# D8, D10: at start Main installs the game's buses and discovers the cry library, before any
+	# screen. On the project's own files neither finds a problem.
+	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
+	var cries: WatchCryLibrary = WatchCryLibrary.new()
+	var problems: PackedStringArray = MainScript.start_sound(cries)
+	_check("main: the sound's setup finds no problem", problems.is_empty(), str(problems))
+	_check("main: the game's buses are installed (19, CrySlot4 among them)", AudioServer.bus_count == 19
+			and AudioServer.get_bus_index(&"CrySlot4") == 14, str(AudioServer.bus_count))
+	_check("main: the library was discovered (13 clips)", cries.all_clips().size() == 13, str(cries.all_clips().size()))
+
+
+func _test_start_sound_problems_reach_the_title() -> void:
+	# AC 2: a setup problem is listed on the start page and the game still starts. start_sound()
+	# returns the bus problems, then the library's; Main adds them to the session's list.
+	var listed: Dictionary = FakeCries.good_listing()
+	listed["below"] = []
+	var cries: WatchCryLibrary = FakeCries.library(listed, FakeCries.table_for(listed))
+	var problems: PackedStringArray = MainScript.start_sound(cries)
+	_check("main: a library problem is returned (a level with no clip)", problems.size() == 1
+			and problems[0].begins_with("sound.no_clips: "), str(problems))
+	var broken: AudioBusLayout = AudioServer.generate_bus_layout().duplicate(true) as AudioBusLayout
+	broken.set("bus/14/name", &"Spare")
+	problems = MainScript.start_sound(cries, broken)
+	_check("main: a bus problem is returned too, before the library's", problems.size() == 3
+			and problems[0].begins_with("sound.bus_missing: ") and problems[2].begins_with("sound.no_clips: "), str(problems))
+	# The session carries the library to the screens (D10); one made without it has an empty one.
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), problems, cries)
+	_check("main: the session hands the library on", session.cries == cries and session.setup_problems == problems)
+	session = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray())
+	_check("main: a session made without one has an empty library, never null", session.cries != null
+			and session.cries.all_clips().is_empty())
+
+
+## The real main scene, in the tree: its _ready() has run. It chooses the title (the test run has
+## no launch switch) and opens it deferred; _close_main() frees it before that.
+func _open_main() -> Node:
+	var main: Node = (load("res://watch/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	return main
+
+
+func _close_main(main: Node) -> void:
+	root.remove_child(main)
+	main.free()
+
+
+func _test_main_sets_the_sound_up_at_start() -> void:
+	# D8, D10: Main itself, not only start_sound(): after its _ready() the game's buses are in
+	# place and the session carries the discovered library.
+	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
+	var main: Node = _open_main()
+	var session: WatchSession = main.get("_session") as WatchSession
+	_check("main: started for real, it has a session", session != null)
+	if session != null:
+		_check("main: with no setup problem on the project's own files", session.setup_problems.is_empty(),
+				str(session.setup_problems))
+		_check("main: the session's library holds the 13 clips", session.cries.all_clips().size() == 13,
+				str(session.cries.all_clips().size()))
+	_check("main: the game's 19 buses are installed", AudioServer.bus_count == 19, str(AudioServer.bus_count))
+	_close_main(main)
+	# AC 2: a sound problem reaches the start page's list and is reported once; the game still
+	# starts. The layout Main installs is the one object EngineGlobals preloaded, so a bus
+	# renamed in it (in memory only) is a problem the real Main meets.
+	EngineGlobals.BUS_LAYOUT.set("bus/18/name", &"Drone")
+	_expect_begin()
+	main = _open_main()
+	_expect_end("main: each sound problem is pushed once as a warning",
+			[["WARNING", "sound.bus_missing", 1], ["WARNING", "sound.bus_unknown", 1]])
+	session = main.get("_session") as WatchSession
+	_check("main: and both are in the session's list for the start page", session != null
+			and _starting(session.setup_problems, "sound.bus_missing: ") == 1
+			and _starting(session.setup_problems, "sound.bus_unknown: ") == 1 and session.setup_problems.size() == 2,
+			str(session.setup_problems) if session != null else "no session")
+	_check("main: the game still started (the library is there)", session != null and session.cries.all_clips().size() == 13)
+	_close_main(main)
+	EngineGlobals.BUS_LAYOUT.set("bus/18/name", &"Hum")
+	_check("main: with the layout put right, apply() is clean again", EngineGlobals.apply().is_empty())
+
+
+func _test_main_opens_what_was_chosen() -> void:
+	# Main opens the screen choose() decided on; and at each one the bus constants go back on
+	# (AD-51, D8: at each night build and each return to a menu), so what a night left on a bus (a
+	# slot's send, a volume) never reaches the next screen.
+	var main: Node = _open_main()
+	var cries_bus: int = AudioServer.get_bus_index(&"Cries")
+	var slot: int = AudioServer.get_bus_index(&"CrySlot2")
+	var launches: Dictionary[String, Array] = {
+		"the title": [],
+		"the night": ["--start=night", "--seed=1"],
+		"planning": ["--start=planning"],
+		"the cry gallery": ["--show=cry_gallery"],
+	}
+	var opened: Array[Node] = []
+	for screen: String in launches:
+		AudioServer.set_bus_volume_db(cries_bus, -9.0)
+		AudioServer.set_bus_send(slot, &"Below")
+		var options: LaunchOptions = LaunchOptions.parse(PackedStringArray(launches[screen]))
+		var before: int = main.get_child_count()
+		main.call(&"_open", MainScript.choose(options, DebugTools.new(), true), options)
+		_check("main: opening %s adds one screen" % screen, main.get_child_count() == before + 1)
+		opened.append(main.get_child(main.get_child_count() - 1))
+		_check("main: opening %s puts Cries back at 0 dB and CrySlot2 back on Cries" % screen,
+				AudioServer.get_bus_volume_db(cries_bus) == 0.0 and AudioServer.get_bus_send(slot) == &"Cries",
+				"%s %s" % [AudioServer.get_bus_volume_db(cries_bus), AudioServer.get_bus_send(slot)])
+	_check("main: the four screens are the title, the night, planning and the cry gallery", opened.size() == 4
+			and opened[0].get_script() == load("res://watch/screens/title_screen.gd")
+			and opened[1].get_script() == load("res://watch/night/night.gd")
+			and opened[2].get_script() == load("res://watch/planning/planning.gd") and opened[3] is CryGallery)
+	if opened.size() == 4 and opened[3] is CryGallery:
+		(opened[3] as CryGallery).tick(1.5, false)
+		_check("main: the gallery was handed Main's session, and plays its first clip after the quiet",
+				(opened[3] as CryGallery).session == main.get("_session")
+				and (opened[3] as CryGallery).current_clip() == "res://audio/watch/cries/above/319258_the-sound-side_1.wav",
+				(opened[3] as CryGallery).current_clip())
+	_close_main(main)
+	# The night captured the mouse; a menu has it free.
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)

@@ -108,3 +108,156 @@ func _test_ear_test_presets() -> void:
 		_check("presets: %s still excludes tests and tools" % preset_name,
 				presets.get_value(section, "exclude_filter", "") == "tests/*, tools/*")
 	_check("presets: no third preset yet (game presets come in epic 2)", not presets.has_section("preset.2"))
+
+
+# --- Story 2.1: the game's cries arrive beside the ear test's ---------------------------------------
+
+## The ear test's cry folder as committed at b967573 (story 2.1 D12): SHA-256 of every file. Text
+## files (.md, .json, .import) are hashed with carriage returns removed, so a checkout with CRLF
+## line endings passes too. A file changed, added or removed fails the test.
+const EAR_TEST_CRIES: Dictionary[String, String] = {
+	"CREDITS.md": "9a2a75e36245afec1d5f9a747c27dde64a7286ea1243d7a59e5e0cedb2086a70",
+	"above/319258_the-sound-side_1.wav": "c38f79623b5babc49d1d1f519c9bcc1792e13939159fa4f82dce35f555a02d60",
+	"above/319258_the-sound-side_1.wav.import": "55bb083af7410879197ab5a1f8f6805da92e2a576aaa9bc80b52b92e3c459b65",
+	"above/320740_aderumoro_1.wav": "d25a376519a34c496080ddc90d195226d5cb1fdfa55f9929bb51833682377bb0",
+	"above/320740_aderumoro_1.wav.import": "56065da1e8edf28cb1358427a2475d12af5eceae539cf1a312c08ef7f91f30c8",
+	"above/384213_vidrik_1.wav": "90a3261683676d1c1568a3e5fd6584a7ce7f4a7ce209713da10c76f506e38cf1",
+	"above/384213_vidrik_1.wav.import": "9a98896756af61e3ebdfca884aa6f647a26a20c745322e9100b0eefc24c0279a",
+	"above/384213_vidrik_2.wav": "cda61b079549e5fc6631be778572e883a32ea93ac2f3cfa42e9a52e103496340",
+	"above/384213_vidrik_2.wav.import": "859cf91402d2ab533017ad73333be5b6a86469094c6ae9e483566257c50c5419",
+	"above/520285_hisoul_1.wav": "053dfaa6a4a77a6f6475ca8ae33bea846a05e25bd503df0b7609e2475f9db3ba",
+	"above/520285_hisoul_1.wav.import": "8806ed728e59b838f7511db4213690d1a351fbd71649b788416570a09e5f2367",
+	"below/193812_geoneo0_1.wav": "f917342fc942b250094149e68c9bb79bb9fcbef28eb8e702747771881eee52c0",
+	"below/193812_geoneo0_1.wav.import": "db5c6fe70fbfbe7bb49e043635fc2845268cac3dd900cdcc64dba81ed0bdaa16",
+	"below/271633_carmsie_1.wav": "6e718f9638bd6f20b24cd98feb00e70691c9d51fdc656780f3f66cda25c55ac3",
+	"below/271633_carmsie_1.wav.import": "f0c33c651af232286ead8d82b8c863f16a3f098029606ddf4142b01f721d3dee",
+	"below/790475_greasyplastic_1.wav": "8d9ccf5a31267399fa96c0e9cd0b35b01007264f1df0574a3cafaca1335f5c1a",
+	"below/790475_greasyplastic_1.wav.import": "bca39d3777d58de5558dda6acba11da0bddf8d15ac6dc8da2bfdcaf7fbfccfb8",
+	"below/832739_evamusik_1.wav": "d0d1caec9925e929f7aaa715264703d2f5a5dce4c59cf9fd1618d4efc6f550ca",
+	"below/832739_evamusik_1.wav.import": "ea093aab3f6227a01e20d72d3d8240b1e4ea4b5a31cbade5447c6eaabbdfafd6",
+	"inside/172738_alucardsbride_1.wav": "9710ab193a093764cf995158a3854020ff6e70c58361618b1b6dc2a6bedc7976",
+	"inside/172738_alucardsbride_1.wav.import": "80df9d1bbf4309805c33fed63e0c774be24498d3bb113f54b39c16734531d035",
+	"inside/172738_alucardsbride_2.wav": "afb034b5200fc4642c4091b314cc3d509ce2f070e68757135ab2b1bea539a22c",
+	"inside/172738_alucardsbride_2.wav.import": "1cf4ed6fd05978b27faf50a79728fb0e39a90c75478680d26928468beede4256",
+	"inside/218184_mvvoiceacting_1.wav": "2caaa0efda1a73d3933002d9c9930181492e96cb4d44c79928cc4e87e846a495",
+	"inside/218184_mvvoiceacting_1.wav.import": "27a7eb8db80f00dc08213372adea129ec359562bf0619cf62e07d871a7eda63f",
+	"inside/849642_iamthecomet_1.wav": "453ba5bec1abe228ab4600185c46899577d738a9777ff8c672dd1cbbd8a5615a",
+	"inside/849642_iamthecomet_1.wav.import": "0f2bbcd819011c793209053a8dfa0bf74b3c5fcecfed90cb6d41fa8cc89feee1",
+	"loudness.json": "f92fe18f9110fd3369d08117e28567583d6c9a01fab510a742e2dbd78bc45146",
+}
+const EAR_TEST_CRIES_DIR: String = "res://audio/cries"
+const GAME_CRIES_DIR: String = "res://audio/watch/cries"
+
+
+## Every file under `dir`, at any depth, as a path relative to it, sorted.
+func _files_under(dir: String, prefix: String = "") -> PackedStringArray:
+	var found: PackedStringArray = []
+	for file_name: String in DirAccess.get_files_at(dir):
+		found.append(prefix + file_name)
+	for sub: String in DirAccess.get_directories_at(dir):
+		found.append_array(_files_under(dir.path_join(sub), prefix + sub + "/"))
+	found.sort()
+	return found
+
+
+## SHA-256 of `bytes`, as hex; of a text file's bytes with every carriage return removed.
+func _sha256(bytes: PackedByteArray, is_text: bool) -> String:
+	var data: PackedByteArray = bytes
+	if is_text:
+		data = PackedByteArray()
+		for byte: int in bytes:
+			if byte != 13:
+				data.append(byte)
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	if not data.is_empty():
+		hashing.update(data)
+	return hashing.finish().hex_encode()
+
+
+func _test_ear_test_cries_unchanged() -> void:
+	# Story 2.1 AC 1: nothing under game/audio/cries/ changes, now or in a later commit (AD-39: it
+	# is never re-cut, re-measured or added to).
+	_check("ear test cries: the list holds 28 files (13 clips, their 13 .import files, the credits, the table)",
+			EAR_TEST_CRIES.size() == 28)
+	var found: PackedStringArray = _files_under(EAR_TEST_CRIES_DIR)
+	var listed: PackedStringArray = PackedStringArray(EAR_TEST_CRIES.keys())
+	listed.sort()
+	_check("ear test cries: no file was added or removed", found == listed, str(found))
+	for file_name: String in EAR_TEST_CRIES:
+		var path: String = EAR_TEST_CRIES_DIR.path_join(file_name)
+		var sum: String = _sha256(FileAccess.get_file_as_bytes(path), not file_name.ends_with(".wav")) \
+				if FileAccess.file_exists(path) else "missing"
+		_check("ear test cries: %s is as committed" % file_name, sum == EAR_TEST_CRIES[file_name], sum)
+	# The check can fail: one byte changed in a copy of a clip, and a carriage return in a text file.
+	var clip: PackedByteArray = FileAccess.get_file_as_bytes(EAR_TEST_CRIES_DIR.path_join("above/384213_vidrik_1.wav"))
+	_check("ear test cries: the clip was read", clip.size() > 1000, str(clip.size()))
+	if clip.size() > 1000:
+		clip[1000] = (clip[1000] + 1) % 256
+		_check("ear test cries: one byte changed in a clip changes its sum",
+				_sha256(clip, false) != EAR_TEST_CRIES["above/384213_vidrik_1.wav"])
+	var credits: PackedByteArray = FileAccess.get_file_as_bytes(EAR_TEST_CRIES_DIR.path_join("CREDITS.md"))
+	var crlf: PackedByteArray = PackedByteArray()
+	for byte: int in credits:
+		if byte == 10:
+			crlf.append(13)
+		crlf.append(byte)
+	_check("ear test cries: a text file with CRLF endings has the same sum", crlf.size() > credits.size()
+			and _sha256(crlf, true) == EAR_TEST_CRIES["CREDITS.md"])
+	credits.append(33)
+	_check("ear test cries: one character added to a text file changes its sum",
+			_sha256(credits, true) != EAR_TEST_CRIES["CREDITS.md"])
+
+
+## The file names `credits` (a CREDITS.md's text) does not name, of `clips` (paths relative to the
+## cry folder), and every placeholder among them.
+func _credit_problems(clips: PackedStringArray, credits: String) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for clip: String in clips:
+		if clip.get_file().to_lower().begins_with("placeholder_"):
+			problems.append("placeholder: " + clip)
+		if clip.get_extension().to_lower() == "wav" and not credits.contains("`%s`" % clip):
+			problems.append("not credited: " + clip)
+	return problems
+
+
+func _test_game_cry_credits() -> void:
+	# NFR21, story 2.1 D13: every clip the game can play is named in its folder's CREDITS.md, and
+	# no stand-in sits beside the real clips.
+	var credits_path: String = GAME_CRIES_DIR.path_join("CREDITS.md")
+	_check("game cries: CREDITS.md exists", FileAccess.file_exists(credits_path))
+	var credits: String = FileAccess.get_file_as_string(credits_path) if FileAccess.file_exists(credits_path) else ""
+	var files: PackedStringArray = _files_under(GAME_CRIES_DIR) if DirAccess.dir_exists_absolute(GAME_CRIES_DIR) \
+			else PackedStringArray()
+	var clips: PackedStringArray = []
+	for file_name: String in files:
+		if file_name.get_extension().to_lower() == "wav":
+			clips.append(file_name)
+	_check("game cries: 13 clips in the three level folders", clips.size() == 13, str(clips))
+	var problems: PackedStringArray = _credit_problems(files, credits)
+	_check("game cries: every clip is named in CREDITS.md and none is a placeholder", problems.is_empty(), str(problems))
+	_check("game cries: the credits say CC0 1.0 and no AI", credits.contains("CC0 1.0") and credits.contains("No AI"))
+	# The check can fail.
+	_check("game cries: a clip the credits do not name is found", _credit_problems(PackedStringArray(["above/1_x_1.wav"]),
+			credits) == PackedStringArray(["not credited: above/1_x_1.wav"]))
+	_check("game cries: a placeholder is found, named in the credits or not", _credit_problems(PackedStringArray([
+			"below/placeholder_whisper_1.wav"]), "`below/placeholder_whisper_1.wav`")
+			== PackedStringArray(["placeholder: below/placeholder_whisper_1.wav"]))
+	# Nothing of the ear test's is in the game's folder by another route: no .import was copied
+	# (each holds its clip's uid, and a copy would duplicate it).
+	var uids: Dictionary[String, String] = {}
+	var doubled: PackedStringArray = []
+	for dir: String in [EAR_TEST_CRIES_DIR, GAME_CRIES_DIR]:
+		if not DirAccess.dir_exists_absolute(dir):
+			continue
+		for file_name: String in _files_under(dir):
+			if not file_name.ends_with(".import"):
+				continue
+			var config: ConfigFile = ConfigFile.new()
+			config.load(dir.path_join(file_name))
+			var uid: String = config.get_value("remap", "uid", "")
+			if uids.has(uid):
+				doubled.append("%s and %s" % [uids[uid], dir.path_join(file_name)])
+			uids[uid] = dir.path_join(file_name)
+	_check("game cries: 26 .import files, no uid shared between the ear test's clips and the game's",
+			doubled.is_empty() and uids.size() == 26, "%s %d" % [doubled, uids.size()])

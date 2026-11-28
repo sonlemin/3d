@@ -7,6 +7,8 @@ extends TestCase
 func _after_all() -> void:
 	# Never leave the runner's tree paused, whatever a failed check left behind.
 	root.get_tree().paused = false
+	# The test process is shared: the ear test's layout goes back (story 2.1).
+	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
 
 
 func _test_set_paused() -> void:
@@ -50,3 +52,30 @@ func _test_capture_mouse() -> void:
 	_check("globals: entering a first-person screen captures it", EngineGlobals.mouse_captured())
 	EngineGlobals.enter_screen(tree, EngineGlobals.ScreenKind.MENU)
 	_check("globals: entering a menu frees it", not EngineGlobals.mouse_captured())
+
+
+func _test_apply_installs_the_games_buses() -> void:
+	# Story 2.1 AC 3, D8: apply() replaces the whole layout with the game's own and writes every
+	# constant. It returns its setup problems and pushes nothing (Main reports them).
+	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
+	_check("globals: before apply() the project's default layout is the ear test's (5 buses, Shadow)",
+			AudioServer.bus_count == 5 and AudioServer.get_bus_index(&"Shadow") == 1)
+	var problems: PackedStringArray = EngineGlobals.apply()
+	_check("globals: apply() on the game's own file finds no problem", problems.is_empty(), str(problems))
+	_check("globals: it installed the game's 19 buses", AudioServer.bus_count == 19, str(AudioServer.bus_count))
+	_check("globals: Cries is bus 1, CrySlot1 bus 11, Hum the last", AudioServer.get_bus_name(1) == "Cries"
+			and AudioServer.get_bus_name(11) == "CrySlot1" and AudioServer.get_bus_name(18) == "Hum")
+	_check("globals: none of the ear test's Shadow bus is left", AudioServer.get_bus_index(&"Shadow") == -1)
+	# AD-51: at each night build and each return to a menu, a value a night changed is put back.
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Cries"), -9.0)
+	AudioServer.set_bus_send(AudioServer.get_bus_index(&"CrySlot2"), &"Below")
+	problems = EngineGlobals.apply()
+	_check("globals: apply() again puts a changed volume and send back", problems.is_empty()
+			and AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Cries")) == 0.0
+			and AudioServer.get_bus_send(AudioServer.get_bus_index(&"CrySlot2")) == &"Cries", str(problems))
+	# A layout handed in (a test's broken copy) is installed instead, and its problems come back.
+	var broken: AudioBusLayout = AudioServer.generate_bus_layout().duplicate(true) as AudioBusLayout
+	broken.set("bus/18/name", &"Drone")
+	problems = EngineGlobals.apply(broken)
+	_check("globals: apply() returns the layout's problems (a missing Hum)", problems.size() == 2
+			and problems[0].begins_with("sound.bus_missing: "), str(problems))

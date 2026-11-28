@@ -160,7 +160,9 @@ answer_level, direction_correct, level_correct, both_correct, response_ms, pause
 
 - The clips are 13 real CC0 recordings from Freesound (5 shrieks, 4 sobs, 4 whispers), cut by
   `game/tools/cut_cries.py` from the recordings in `source_audio/cries/` (see the README there).
-  `game/audio/cries/CREDITS.md` lists every clip. No AI-generated audio.
+  `game/audio/cries/CREDITS.md` lists every clip. No AI-generated audio. Since story 2.1 of the
+  game (2026-11-28), `cut_cries.py` cuts the game's clips (`game/audio/watch/cries/`) and no
+  longer writes here: the ear test's clips are frozen as cut on 2026-11-19.
 - Clips go in `game/audio/cries/<above|inside|below>/` and must be `.wav` files. Other audio
   files are skipped with a warning. Every `.wav` is imported as mono.
 - Clips should be at least as long as the 4-second cry window (the cut ones are 4.3 s). A

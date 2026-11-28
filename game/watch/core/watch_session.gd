@@ -9,8 +9,12 @@ extends RefCounted
 var options: LaunchOptions
 ## Everything found wrong at start (AD-28), one line each, shown on the title.
 var setup_problems: PackedStringArray
+## The game's cry clips and their gains (story 2.1 D10), discovered by Main before any screen.
+## Never null: a session made without one (a test, a screen run alone) has an empty library.
+var cries: WatchCryLibrary
 
 
-func _init(launch_options: LaunchOptions, problems: PackedStringArray) -> void:
+func _init(launch_options: LaunchOptions, problems: PackedStringArray, cry_library: WatchCryLibrary = null) -> void:
 	options = launch_options
 	setup_problems = problems
+	cries = cry_library if cry_library != null else WatchCryLibrary.new()

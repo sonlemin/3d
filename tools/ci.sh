@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Local CI for the game and the ear test: free, no hosted service. Runs from the repo root.
-#   tools/ci.sh             import, the purity and print checks, the test suite, the smoke runs
-#                           (the game, the ear test, each --start value, each show-me setup,
-#                           one traced night)
+#   tools/ci.sh             import, the purity and print checks, the test suite, the loudness
+#                           check of the game's cries, the smoke runs (the game, the ear test,
+#                           each --start value, each show-me setup, one traced night)
 #   tools/ci.sh --export    the same, then the ear test's Windows and Linux builds into builds/,
 #                           and one start of the Linux ear test build
 # The pre-commit hook (.githooks/pre-commit) runs it before every commit that touches game/ or
@@ -161,6 +161,16 @@ step "tests"
 total="$(grep -E '^[0-9]+ passed, [0-9]+ failed\.' "$log")"
 [[ "$total" =~ ^[0-9]+\ passed,\ 0\ failed\. ]] || fail
 echo "ok ($(grep -oE '^[0-9]+ passed, 0 failed' <<<"$total"), $(grep -oE '[0-9]+ expected' <<<"$total"))"
+
+# Story 2.1 AC 4 (GDD Technical Metrics, the 1 LU rule): every cry clip of the game is played at
+# its gain through the game's own buses, and the loudest and the quietest may be 1 LU apart at
+# most. About 100 s: each clip is really played.
+step "loudness check (the game's cries)"
+"$GODOT" --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify >"$log" 2>&1 || fail
+grep -qE "$BAD_LINES" "$log" && fail
+spread="$(sed -nE 's/^spread: ([0-9]+\.[0-9]+) LU$/\1/p' "$log")"
+[[ -n "$spread" ]] || { echo "the tool printed no spread line" >>"$log"; fail; }
+echo "ok (spread $spread LU)"
 
 # A smoke run: 120 frames headless, failing on any error or warning line.
 smoke() {

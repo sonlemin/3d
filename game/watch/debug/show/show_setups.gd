@@ -1,19 +1,23 @@
 ## Show-me setups (AD-56): `--show=<name>` puts Sonlm in exactly the situation a manual check
 ## needs. One row per setup: a name, what it shows, the builder of its NightDef and, since story
-## 1.7, the screen it opens (the night or planning).
+## 1.7, the screen it opens (the night or planning). Since story 2.1 a setup can also open the cry
+## gallery, a debug page that is not a night: such a row has no builder and no NightDef (story 2.1
+## D1; AD-56's "a setup is a small NightDef" does not hold for it).
 ##     godot --path game -- --show=span_counts
 ##     godot --path game -- --show=list
 class_name ShowSetups
 extends RefCounted
 
 
-## The screens a setup can open. Main has the same two names (OPEN_NIGHT, OPEN_PLANNING).
+## The screens a setup can open. Main has the same names (OPEN_NIGHT, OPEN_PLANNING, OPEN_GALLERY).
 const NIGHT: StringName = &"night"
 const PLANNING: StringName = &"planning"
+const GALLERY: StringName = &"gallery"
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
-## taken: `--show=list` lists the setups (a test checks no row uses it).
+## taken: `--show=list` lists the setups (a test checks no row uses it). A gallery row's builder is
+## an empty Callable: it has no night.
 static func _table() -> Dictionary[StringName, Array]:
 	return {
 		&"span_counts": ["sections at 8, 5, 4, 1 and 0 planks, seen from the landing", ShowSetups.span_counts, NIGHT],
@@ -33,6 +37,8 @@ static func _table() -> Dictionary[StringName, Array]:
 		&"readout": ["the overhead read-out: sections at 8, 5, 0, fallen, 1 and 4 planks, section 2's left rail stripped (M1 of story 1.7)",
 				ShowSetups.readout, PLANNING],
 		&"readout_walk": ["the read-out's span on foot, from the landing (M2 of story 1.7)", ShowSetups.readout_walk, NIGHT],
+		&"cry_gallery": ["every cry clip in turn, straight ahead at its measured gain (M1, M2 of story 2.1)", Callable(),
+				GALLERY],
 	}
 
 
@@ -40,19 +46,22 @@ static func names() -> PackedStringArray:
 	return PackedStringArray(_table().keys())
 
 
-## The setup's night, or null when there is no setup of that name. The night carries the
-## setup's name, so NIGHT_STARTED, the trace and the playtest log never show it as a real night.
+## The setup's night, or null when there is no setup of that name or the setup is not a night
+## (the cry gallery). The night carries the setup's name, so NIGHT_STARTED, the trace and the
+## playtest log never show it as a real night.
 static func def_of(show_name: StringName) -> NightDef:
 	var table: Dictionary[StringName, Array] = _table()
 	if not table.has(show_name):
 		return null
 	var builder: Callable = table[show_name][1]
+	if not builder.is_valid():
+		return null
 	var def: NightDef = builder.call()
 	def.name = show_name
 	return def
 
 
-## The screen the setup opens: NIGHT or PLANNING; empty when there is no setup of that name.
+## The screen the setup opens: NIGHT, PLANNING or GALLERY; empty when there is no setup of that name.
 static func screen_of(show_name: StringName) -> StringName:
 	var table: Dictionary[StringName, Array] = _table()
 	return table[show_name][2] if table.has(show_name) else &""

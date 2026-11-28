@@ -1,3 +1,13 @@
 {
- "790475": {"range": [0.0, 14.0], "note": "first, unprocessed take only; the repeat has a phone EQ and room reverb"}
+ "384213": {"clips": 2},
+ "319258": {"clips": 1},
+ "520285": {"clips": 1},
+ "320740": {"clips": 1},
+ "172738": {"clips": 2},
+ "849642": {"clips": 1},
+ "218184": {"clips": 1},
+ "832739": {"clips": 1},
+ "790475": {"clips": 1, "range": [0.0, 14.0], "note": "first, unprocessed take only; the repeat has a phone EQ and room reverb"},
+ "271633": {"clips": 1},
+ "193812": {"clips": 1}
 }
