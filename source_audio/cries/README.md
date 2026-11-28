@@ -8,15 +8,15 @@ All 11 are **CC0 1.0** human recordings from Freesound (license checked on each 
 2026-11-19 and again on 2026-11-28; no AI, synthesis or text-to-speech). `sources.json` lists each
 one's title, author, page and file.
 
-**Two files per recording for now.** The ear test's clips were cut from Freesound's public
-previews (hq Ogg Vorbis, lossy), named `<id>__<user>__<title>.preview.ogg`. The original downloads
-(`<id>__<user>__<title>.wav`, uploaded 2026-11-28) now sit beside them. The game's clips are cut
-again from the originals in the last step of story 2.1 (DW-11), which removes the previews. Until
-then `cut_cries.py` refuses to run: a folder with two sources of one Freesound ID does not say
-which to cut.
+**These are the original downloads**, each under the name Freesound gave it
+(`<id>__<user>__<title>.wav`), uploaded on 2026-11-28. `sources.json` gives each one's format. The
+game's 13 clips were cut from them on 2026-11-29 (story 2.1, DW-11). Freesound's lossy previews
+(`.preview.ogg`), which the ear test's clips were cut from, were removed then: a folder with two
+sources of one Freesound ID does not say which to cut, and `cut_cries.py` refuses it.
 
 **The ear test's clips are frozen.** `game/audio/cries/` holds them as cut from the previews on
-2026-11-19. Nothing re-cuts or re-measures them, and a test holds a checksum of every file there.
+2026-11-19 (the previews are in the repository's history, before the re-cut's commit). Nothing
+re-cuts or re-measures them, and a test holds a checksum of every file there.
 
 ## Re-cutting (the game's clips)
 

@@ -7,7 +7,7 @@ baseline_commit: e4146e2e2c3785d8e935d9cb6cdc5b2009634d2c
 
 # Story 2.1: The cries are re-cut at full quality and re-measured
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -105,14 +105,14 @@ Build order (AD-46). This story has no rule of play, event or tick step, so it a
   - [x] `game/WATCH.md`: a "Sound: the cries" section. It covers where the clips live; the tools for an agent (`uv run game/tools/cut_cries.py`, the import, `-s res://tools/measure_watch_loudness.gd -- --write`, then `-- --verify`); and the show-me setup in the form Sonlm uses, *Debug > Customize Run Instances > Main Run Args*: `-- --show=cry_gallery`. Also update the CI list and the launch-switch table (`--show` now opens three kinds of screen).
   - [x] `source_audio/cries/README.md`: re-cutting now writes `game/audio/watch/cries/`; the ear test's clips are frozen; the commands go through `uv` and the game's tool. `game/EAR_TEST.md`, around line 162: one sentence saying `cut_cries.py` now cuts the game's clips, and the ear test's are frozen as cut on 2026-11-19.
   - [x] `_bmad-output/project-context.md`: Offline tools ("run through `uv`; numpy is not a system package here"); Sound (D2, D4, D8, the full-layout rule from the trial); the closed list unchanged; "Last Updated".
-- [ ] **T10. The re-cut** (AC 6; DW-11), only once the 11 originals are in `source_audio/cries/<level>/`. Commit and push the pipeline first (D14).
-  - [ ] Check each original against "The original downloads": format, rate, channels, length. Remove the 11 `.preview.ogg` files (`git rm`). Update `sources.json`: `file`, and `"source": "Freesound original download"`.
-  - [ ] `uv run game/tools/cut_cries.py`: the 13 names exactly as before, no more, no fewer. Then the import, the length test, `--write`, and `--verify` three times.
-  - [ ] `CREDITS.md`: each original named (file name, format, rate, bit depth, as downloaded); the "previews" line removed.
-  - [ ] `deferred-work.md`: DW-11 `status: done`, with the date and commit.
-  - [ ] The checksum test still passes: the ear test's clips did not move.
-- [ ] **T11. Undo each rule** (project-context.md, Testing Rules). In copies of `game/` in the scratchpad, take out or break one thing at a time and run the named test files there. The list of what to undo is under "Undo list". Fix every survivor. Write "undone N, caught N" in the Debug Log.
-- [ ] **T12. `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. M1's page can be rendered on Xvfb. Its sound cannot be heard there: list M1 and M2 as NOT verified.
+- [x] **T10. The re-cut** (AC 6; DW-11), only once the 11 originals are in `source_audio/cries/<level>/`. Commit and push the pipeline first (D14).
+  - [x] Check each original against "The original downloads": format, rate, channels, length. Remove the 11 `.preview.ogg` files (`git rm`). Update `sources.json`: `file`, and `"source": "Freesound original download"`.
+  - [x] `uv run game/tools/cut_cries.py`: the 13 names exactly as before, no more, no fewer. Then the import, the length test, `--write`, and `--verify` three times.
+  - [x] `CREDITS.md`: each original named (file name, format, rate, bit depth, as downloaded); the "previews" line removed.
+  - [x] `deferred-work.md`: DW-11 `status: done`, with the date and commit.
+  - [x] The checksum test still passes: the ear test's clips did not move.
+- [x] **T11. Undo each rule** (project-context.md, Testing Rules). In copies of `game/` in the scratchpad, take out or break one thing at a time and run the named test files there. The list of what to undo is under "Undo list". Fix every survivor. Write "undone N, caught N" in the Debug Log.
+- [x] **T12. `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. M1's page can be rendered on Xvfb. Its sound cannot be heard there: list M1 and M2 as NOT verified.
 
 ## Dev Notes
 
@@ -364,10 +364,44 @@ One undone thing is not a unit test: with one gain made 1.1 dB wrong in a copy's
 
 Not undone, because nothing headless can see it: the one line in `Main._ready()` that opens the chosen screen at the end of the frame.
 
+**The pipeline commit.** `39d5ff8`, pushed: its pre-commit CI passed in 6 min 57 s with 2322 tests passed, 0 failed, 68 expected; the loudness check at a spread of 0.15 LU; 2 `--start` values; 12 show-me setups.
+
+**T10, the re-cut** (2026-11-29, after `39d5ff8`).
+- Each of the 11 originals' headers was read again and matches the story's table: rate, bit depth, channels and length. `193812` is 32-bit float; `384213`, `319258`, `520285` and `790475` are 24-bit; `520285` is 192 kHz.
+- The 11 `.preview.ogg` files were removed with `git rm`; `sources.json` now names the `.wav` files, with `"source": "Freesound original download"` and each one's format.
+- `uv run game/tools/cut_cries.py`: 13 clips written under the same 13 names. All 13 `.wav` files changed and none of the 13 `.import` files did, so every clip kept its uid. Each is mono, 16-bit, 44100 Hz, 189,630 frames (4.300 s). Nothing under `game/audio/cries/` changed.
+- **Same stretches as before.** Cut in memory from the previews and from the originals, every one of the 13 windows starts at the same time (to the 0.01 s the tool prints), and no pinned clip count differs from what the unpinned rule gives. Lined up, each pair of clips matches at a lag of 0.02 to 0.11 ms (the preview's codec delay) with a correlation of 0.965 to 1.000. So M2 compares like with like.
+- **How different they are, measured.** Above 10 kHz the re-cut clips carry from 0.4 dB less to 1.2 dB more energy than the preview cuts, and above 16 kHz from 0.6 dB less to 5.0 dB more (`319258`: −88.9 to −83.9 dB). The previews were good ones. This says nothing about what is heard; it only warns that "cleaner" may be a small difference.
+- **The import took:** `--write` measured again (1 min 55 s) and 4 of 13 measurements moved at 0.1 LU, by up to 0.2 LU (`below/832739_evamusik_1` −8.5 to −8.7; `below/271633_carmsie_1` −11.9 to −12.1). Target −19.4 LUFS (was −19.3); gains from −10.7 to +6.8 dB; 5 gains changed, by up to 0.2 dB.
+- `--verify` three times: spread 0.11, 0.14 and 0.14 LU (limit 1.0). The first ran while undo copies were using the processor; the 0.03 LU between runs is far under the 0.3 LU stop mark.
+
+**T11 again, after the re-cut.** The 17 undo items on names, lengths, credits, checksums and the table were run again on the re-cut tree: 16 caught, 1 survived and was fixed. The new credits name each clip twice (its own row, and the row of the original it was cut from), so a clip whose own row was gone still counted as credited: the test now asks for a table row that starts with the clip's name. Totals: 230 undone, 228 caught by a failing check, 2 by a script error; 7 survivors found and fixed in all.
+
+**T12, `tools/ci.sh` on the final tree:** all checks passed in 6 min 59 s: 2324 tests passed, 0 failed, 68 expected (530 more tests than the baseline, 2 more expected); the loudness check at a spread of 0.14 LU; 2 `--start` values; 12 show-me setups, the cry gallery among them.
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (gds-create-story, 2026-11-28).
-- **The pipeline commit (D14, "before"):** T0 to T9 are done on the 13 preview copies. T10 (the re-cut), T11's re-run and T12 follow in the next commit. M1 is Sonlm's on this commit.
+- **Two commits, as D14 asks.** `39d5ff8` is the pipeline on the 13 preview copies: the "before", for M1. The commit after it is the re-cut: the "after", for M2. Both are pushed. The code is the same in both but for one test; only the 13 clips, their table and the credits differ.
+- **What was built.** The game's own cry clips (`game/audio/watch/cries/`, 13, with `CREDITS.md` and `loudness.json`); its own bus layout of 19 buses with every value written from `sound_constants.gd` by `SoundSetup.install()`, through `EngineGlobals.apply()`; `WatchCryLibrary`, discovered by `Main` at start and carried by `WatchSession.cries`; the loudness tool `tools/measure_watch_loudness.gd` and its check in `tools/ci.sh`; the cry gallery (`--show=cry_gallery`); the cutting tool retargeted to the game's folder, with its own WAV reader and a self-test. No cry plays in a night yet: that is story 2.2.
+- **AC 1 to 6, as measured.** 13 clips, each 4.300 s (258 ticks), named by the rule and credited; the ear test's 28 files match their checksums; the library finds 5, 4 and 4 clips with no problem; the layout installs clean, every send goes leftward, the level buses carry the ear test's values exactly, the four cry slots are identical and separate, and a constant wins over the file for every value of every effect; `--verify` passes at a spread of 0.11 to 0.14 LU against the limit of 1.0, and fails at 1.1 (in the unit test, and once for real at 1.23 LU); the cutting tool runs through `uv` with no system package; the 13 clips were cut again from the 11 originals under the same names and measured again.
+- **AC 7 is Sonlm's.** Nothing in this record says how a clip sounds: not that they are equally loud to the ear, not that each sounds like its kind, not that the re-cut ones are cleaner. Equal loudness is measured (LUFS through the game's buses on the dev server at a 44100 Hz mix); a laptop that mixes at 48000 Hz was not measured.
+- **M1: NOT verified, needs Sonlm (sound).** On commit `39d5ff8`, Main Run Args `-- --show=cry_gallery`: are the 13 clips equally loud, and does each sound like its kind?
+- **M2: NOT verified, needs Sonlm (sound).** On the commit after it, the same setup: still equally loud, each like its kind, and cleaner than in M1, not duller? The measured difference between the two cuts is small (Debug Log, T10), so "I hear no difference" is a possible answer and would not mean the re-cut failed.
+- **The gallery's page, verified on a virtual display** (Forward+ on llvmpipe, a CPU renderer, not a real GPU; 1280×720; the final tree): `/tmp/claude-1000/-home-sonlm-project-3d/ada19dc9-1cfc-4e3c-a30a-291701f3571d/scratchpad/M2/frame00000029.png` shows the dark page with `13 CRY CLIPS` centred during the opening quiet; `frame00000059.png` shows `ABOVE 1 OF 5 · 319258_THE-SOUND-SIDE_1 · GAIN +1.2 DB`; `frame00000249.png` shows `ABOVE 2 OF 5 · 320740_ADERUMORO_1 · GAIN −2.5 DB`. One line, centred, inside the margins, every character drawn. The page is the same code in both commits. Its sound was not heard.
+- **Variances from the architecture.** D1: `cry_gallery` is a show-me setup that is not a `NightDef` (AD-56). D11: the shared cutting tool now writes only the game's clips.
+- **Where the code differs from the story's text, and why.**
+  - The tool counts its waits in frames of the mix (2.5 s of quiet, then the clip and 1.0 s), where the story wrote wall-clock waits. A run that falls short of the whole window fails, which is stricter than "fewer frames than the clip's own". The trial's scatter went from 0.08 LU to 0.00.
+  - The tool also takes `--slot=<1 to 4>` and `--only=<text>`, for T0's trial; neither goes with `--write` or `--verify`.
+  - `route_slot()` returns a problem line (`sound.bad_slot`) or an empty string. `install()` has two codes the Dev Notes do not list: `sound.bus_unknown` (a bus the game does not use, which is what a misnamed bus is) and `sound.no_layout`.
+  - `EngineGlobals.apply()` takes the layout as an optional argument, and `Main` has two small seams, `start_sound()` and `_open()`, so that tests can reach what `_ready()` does. `SoundConstants` has `LEVEL_ORDER`, `AUDITION_AHEAD` and `CRY_PLAYER_PANNING_STRENGTH` beside the constants the story lists.
+  - The gallery opens on its 1.5 s of quiet, not on the first clip (DW-63), and shows `13 CRY CLIPS` meanwhile. Its line is in capitals, as the theme's label style is.
+  - CI prints the spread with two decimals (`ok (spread 0.14 LU)`), the tool's own number, where the story wrote one.
+  - A clip that is cut again keeps its `.import` file, so its uid does not change at each re-cut. The tool also has `--dry-run`.
+  - `sources.json` gained a `format` line per recording. `game/tests/watch/fake_cries.gd` is a test helper shared by three test files.
+- **DW-63 (new, for story 2.2):** Godot logs a leak when the game quits while a sound is playing, and CI fails a smoke run on it. The gallery steps round it; a night that plays a cry early cannot. Three ways out are written in `deferred-work.md`.
+- **DW-11 is done.**
+- Agent time: 2026-11-28 23:04 +0700 to 2026-11-29 00:25 +0700 (1 h 21 min), measured by the agent. The closing commit's own CI run (about 7 min) and the push come after this line was written.
 
 ### File List
 
@@ -399,6 +433,8 @@ New:
 - `game/tests/watch/test_sound_setup.gd` (+ `.uid`)
 - `game/tests/watch/test_watch_cry_library.gd` (+ `.uid`)
 
+The 13 `.wav` files above were written twice: as copies of the ear test's clips in `39d5ff8`, and cut again from the originals in the commit after it. Their `.import` files did not change at the re-cut.
+
 Changed:
 - `game/watch/core/engine_globals.gd`
 - `game/watch/core/watch_session.gd`
@@ -416,6 +452,7 @@ Changed:
 - `tools/ci.sh`
 - `source_audio/cries/README.md`
 - `source_audio/cries/cuts.json`
+- `source_audio/cries/sources.json`
 - `_bmad-output/project-context.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
@@ -429,7 +466,21 @@ Moved (the uploads of 2026-11-28 had two groups in each other's folders; staged 
 - `source_audio/cries/inside/218184__mvvoiceacting__girl-crying.wav` (from `below/`)
 - `source_audio/cries/inside/849642__iamthecomet__sobbing-_042742586.wav` (from `below/`)
 
+Deleted (the previews, at the re-cut):
+- `source_audio/cries/above/319258__the_sound_side__woman-screaming-of-fear.preview.ogg`
+- `source_audio/cries/above/320740__aderumoro__horror-shrieks-woman.preview.ogg`
+- `source_audio/cries/above/384213__vidrik__woman-scream.preview.ogg`
+- `source_audio/cries/above/520285__hisoul__zisa-cry-scream-sad-weep-hysteric-7.preview.ogg`
+- `source_audio/cries/inside/172738__alucardsbride__crying-woman.preview.ogg`
+- `source_audio/cries/inside/218184__mvvoiceacting__girl-crying.preview.ogg`
+- `source_audio/cries/inside/849642__iamthecomet__sobbing.preview.ogg`
+- `source_audio/cries/below/193812__geoneo0__four-voices-whispering-6.preview.ogg`
+- `source_audio/cries/below/271633__carmsie__do-you-want-to-know-a-secret.preview.ogg`
+- `source_audio/cries/below/790475__greasyplastic__female-whisper-you-better-run.preview.ogg`
+- `source_audio/cries/below/832739__evamusik__longwhisper.preview.ogg`
+
 ## Change Log
 
 - 2026-11-28: story created (gds-create-story).
 - 2026-11-28: the pipeline built on the 13 preview copies (T0 to T9): the game's clips, bus layout, `SoundSetup`, `WatchCryLibrary`, the loudness tool and table, the cry gallery, the CI loudness check, the cutting tool retargeted. DW-63 opened.
+- 2026-11-29: the re-cut (T10): the 13 clips cut again from the 11 original recordings, measured and verified again; the previews removed; DW-11 done. The undo pass and the final CI (T11, T12).

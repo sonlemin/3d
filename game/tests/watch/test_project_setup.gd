@@ -209,14 +209,16 @@ func _test_ear_test_cries_unchanged() -> void:
 			_sha256(credits, true) != EAR_TEST_CRIES["CREDITS.md"])
 
 
-## The file names `credits` (a CREDITS.md's text) does not name, of `clips` (paths relative to the
-## cry folder), and every placeholder among them.
+## The clips of `clips` (paths relative to the cry folder) that have no row of their own in
+## `credits` (a CREDITS.md's text: a table line that starts with the clip's name), and every
+## placeholder among them. A clip named only inside another row (the originals' table lists the
+## clips cut from each) is not credited by that.
 func _credit_problems(clips: PackedStringArray, credits: String) -> PackedStringArray:
 	var problems: PackedStringArray = []
 	for clip: String in clips:
 		if clip.get_file().to_lower().begins_with("placeholder_"):
 			problems.append("placeholder: " + clip)
-		if clip.get_extension().to_lower() == "wav" and not credits.contains("`%s`" % clip):
+		if clip.get_extension().to_lower() == "wav" and not ("\n" + credits).contains("\n| `%s` |" % clip):
 			problems.append("not credited: " + clip)
 	return problems
 
@@ -241,8 +243,13 @@ func _test_game_cry_credits() -> void:
 	_check("game cries: a clip the credits do not name is found", _credit_problems(PackedStringArray(["above/1_x_1.wav"]),
 			credits) == PackedStringArray(["not credited: above/1_x_1.wav"]))
 	_check("game cries: a placeholder is found, named in the credits or not", _credit_problems(PackedStringArray([
-			"below/placeholder_whisper_1.wav"]), "`below/placeholder_whisper_1.wav`")
+			"below/placeholder_whisper_1.wav"]), "| `below/placeholder_whisper_1.wav` | a stand-in |")
 			== PackedStringArray(["placeholder: below/placeholder_whisper_1.wav"]))
+	_check("game cries: a clip named only inside another row is not credited", _credit_problems(PackedStringArray([
+			"above/1_x_1.wav"]), "| `above/1__x__take.wav` | WAV | `above/1_x_1.wav` |")
+			== PackedStringArray(["not credited: above/1_x_1.wav"]))
+	_check("game cries: a clip with a row of its own is", _credit_problems(PackedStringArray(["above/1_x_1.wav"]),
+			"# Credits\n\n| Clip | Sound |\n|---|---|\n| `above/1_x_1.wav` | a shriek |\n").is_empty())
 	# Nothing of the ear test's is in the game's folder by another route: no .import was copied
 	# (each holds its clip's uid, and a copy would duplicate it).
 	var uids: Dictionary[String, String] = {}

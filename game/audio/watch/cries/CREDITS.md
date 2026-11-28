@@ -10,8 +10,26 @@ are credited anyway. The license was checked on each sound's Freesound page on 2
 
 One kind of cry per level: shrieks above, sobs inside, whispers below.
 
-**Until the re-cut (story 2.1, DW-11), these 13 clips are copies of the ear test's clips, which
-were cut from Freesound's lossy previews (hq Ogg Vorbis), not from the original recordings.**
+The 13 clips were cut on 2026-11-29 from the **original recordings as downloaded from Freesound**
+(story 2.1, DW-11), not from its lossy previews. The originals are kept uncut in
+`source_audio/cries/<level>/`, each under the name Freesound gave it:
+
+| Original (as downloaded) | Format | Clips cut from it |
+|---|---|---|
+| `above/319258__the_sound_side__woman-screaming-of-fear.wav` | WAV, 48000 Hz, 24-bit integer, mono, 16.47 s | `above/319258_the-sound-side_1.wav` |
+| `above/320740__aderumoro__horror-shrieks-woman.wav` | WAV, 48000 Hz, 16-bit integer, mono, 8.17 s | `above/320740_aderumoro_1.wav` |
+| `above/384213__vidrik__woman-scream.wav` | WAV, 44100 Hz, 24-bit integer, stereo, 28.46 s | `above/384213_vidrik_1.wav`, `above/384213_vidrik_2.wav` |
+| `above/520285__hisoul__zisa-cry-scream-sad-weep-hysteric_7.wav` | WAV, 192000 Hz, 24-bit integer, mono, 4.84 s | `above/520285_hisoul_1.wav` |
+| `inside/172738__alucardsbride__crying-woman.wav` | WAV, 44100 Hz, 16-bit integer, stereo, 26.54 s | `inside/172738_alucardsbride_1.wav`, `inside/172738_alucardsbride_2.wav` |
+| `inside/218184__mvvoiceacting__girl-crying.wav` | WAV, 44100 Hz, 16-bit integer, stereo, 34.78 s | `inside/218184_mvvoiceacting_1.wav` |
+| `inside/849642__iamthecomet__sobbing-_042742586.wav` | WAV, 44100 Hz, 16-bit integer, stereo, 44.39 s | `inside/849642_iamthecomet_1.wav` |
+| `below/193812__geoneo0__four_voices_whispering_6.wav` | WAV, 44100 Hz, 32-bit float, stereo, 10.15 s | `below/193812_geoneo0_1.wav` |
+| `below/271633__carmsie__do-you-want-to-know-a-secret.wav` | WAV, 44100 Hz, 16-bit integer, mono, 12.41 s | `below/271633_carmsie_1.wav` |
+| `below/790475__greasyplastic__female-whisper-you-better-run-run-for-your-life-do-not-stop.wav` | WAV, 48000 Hz, 24-bit integer, mono, 28.29 s | `below/790475_greasyplastic_1.wav` |
+| `below/832739__evamusik__longwhisper.wav` | WAV, 44100 Hz, 16-bit integer, stereo, 6.00 s | `below/832739_evamusik_1.wav` |
+
+Each clip is the same stretch of its recording as the ear test's clip of the same name (the cut
+starts at the same time to within 0.11 ms), so the two can be compared.
 
 | Clip | Sound | Author | Source | License |
 |---|---|---|---|---|
