@@ -39,11 +39,17 @@ static func clip(seconds: float) -> AudioStreamWAV:
 
 ## Writes `table` (any JSON value) to a new file and returns its path.
 static func write_table(table: Variant) -> String:
+	return write_text(JSON.stringify(table))
+
+
+## Writes `text` as it is to a new table file and returns its path: for a file that is not JSON,
+## or that holds a number JSON.stringify() would not write (1e999).
+static func write_text(text: String) -> String:
 	DirAccess.make_dir_recursive_absolute(SELFTEST_DIR)
 	_tables_written += 1
 	var table_path: String = SELFTEST_DIR.path_join("table_%d.json" % _tables_written)
 	var file: FileAccess = FileAccess.open(table_path, FileAccess.WRITE)
-	file.store_string(JSON.stringify(table))
+	file.store_string(text)
 	file.close()
 	return table_path
 

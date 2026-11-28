@@ -248,10 +248,17 @@ func _test_the_constant_wins() -> void:
 	layout.set("bus/%d/send" % above, &"Master")
 	layout.set("bus/%d/send" % slot, &"Below")
 	layout.set("bus/0/volume_db", -3.0)
+	# Read from the layout about to be handed over, before the install writes the constants onto
+	# its own effect objects (code review of story 2.1: read after it, from a fresh copy of the
+	# file, this could not fail).
+	var wet_handed_over: float = (layout.get("bus/%d/effect/1/effect" % below) as AudioEffectReverb).wet
+	var cutoff_handed_over: float = (layout.get("bus/%d/effect/0/effect" % slot) as AudioEffectFilter).cutoff_hz
+	var volume_handed_over: float = layout.get("bus/%d/volume_db" % below)
 	var problems: PackedStringArray = SoundSetup.install(layout)
 	_check("constant: a layout with wrong values installs with no problem", problems.is_empty(), str(problems))
-	_check("constant: the wrong values were really in the layout handed over (Below's reverb wet was 0.33 before install)",
-			not _near((_fresh().get("bus/%d/effect/1/effect" % below) as AudioEffectReverb).wet, 0.33))
+	_check("constant: the wrong values were really in the layout handed over (Below's reverb wet 0.33, CrySlot2's shelf at 777 Hz, Below at -6 dB)",
+			_near(wet_handed_over, 0.33) and _near(cutoff_handed_over, 777.0) and _near(volume_handed_over, -6.0),
+			"%f %f %f" % [wet_handed_over, cutoff_handed_over, volume_handed_over])
 	var reverbs: Dictionary[StringName, Array] = {
 		&"Above": [0.25, 0.5, 1.0, 0.0, 1.0, 0.06, 10.0, 0.4],
 		&"Inside": [0.08, 0.95, 1.0, 0.0, 1.0, 0.45, 3.0, 0.4],
@@ -324,6 +331,14 @@ func _test_broken_layouts() -> void:
 			send_lines.append(problem)
 	_check("broken: with Cries at the far right, each bus that sends to it has a sound.bus_send problem (11 of them)",
 			send_lines.size() == 11 and send_lines[0].contains("Above") and send_lines[0].contains("Cries"), str(problems))
+	# And the order itself is one problem: Ambience, the next bus of the order, is now left of Cries.
+	var order_lines: PackedStringArray = []
+	for problem: String in problems:
+		if problem.begins_with("sound.bus_order: "):
+			order_lines.append(problem)
+	_check("broken: and one sound.bus_order problem, saying 'Ambience' is left of 'Cries'; nothing else (12 lines)",
+			order_lines.size() == 1 and order_lines[0].contains("bus 'Ambience' is left of 'Cries'") and problems.size() == 12,
+			str(problems))
 
 	_install_real()
 	AudioServer.remove_bus(_bus(&"Cries"))

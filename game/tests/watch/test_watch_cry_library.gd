@@ -66,6 +66,12 @@ func _test_a_good_folder_has_no_problem() -> void:
 	_check("library: a clip's gain is the table's (-1.5 dB)", cries.gain_db(FakeCries.path("below", "33_cy_1.wav")) == -1.5,
 			str(cries.gain_db(FakeCries.path("below", "33_cy_1.wav"))))
 	_check("library: an unknown path's gain is 0", cries.gain_db(FakeCries.path("below", "nope.wav")) == 0.0)
+	_check("library: has_gain() knows a measured clip from an unknown path", cries.has_gain(FakeCries.path("below", "33_cy_1.wav"))
+			and not cries.has_gain(FakeCries.path("below", "nope.wav")))
+	# A measured gain of exactly 0 is still a gain.
+	cries = _discovered(listed, FakeCries.table_for(listed, 0.0))
+	_check("library: a gain of 0.0 in the table is a gain", cries.has_gain(FakeCries.path("below", "33_cy_1.wav"))
+			and cries.gain_db(FakeCries.path("below", "33_cy_1.wav")) == 0.0)
 
 
 func _test_wav_only_and_other_files_skipped() -> void:
@@ -109,14 +115,26 @@ func _test_not_imported() -> void:
 
 
 func _test_unloadable() -> void:
+	# The table has an entry for every listed clip, the one that does not load too, as the real
+	# table would: that entry is not stale (code review of story 2.1), the clip is only unloadable.
 	var listed: Dictionary = FakeCries.good_listing()
-	var cries: WatchCryLibrary = _discovered(listed, FakeCries.table_for({"above": listed["above"], "inside": ["22_bo_1.wav"],
-			"below": listed["below"]}), {}, PackedStringArray(["22_bo_2.wav"]))
-	_check("library: a listed clip that does not load is one sound.unloadable problem naming it",
+	var cries: WatchCryLibrary = _discovered(listed, FakeCries.table_for(listed), {}, PackedStringArray(["22_bo_2.wav"]))
+	_check("library: a listed clip that does not load is one sound.unloadable problem naming it, and nothing else",
 			_codes(cries.problems) == PackedStringArray(["sound.unloadable"]) and cries.problems[0].contains("22_bo_2.wav"),
 			str(cries.problems))
 	_check("library: and it is not offered as a clip", cries.clips_for(INSIDE)
 			== PackedStringArray([FakeCries.path("inside", "22_bo_1.wav")]), str(cries.clips_for(INSIDE)))
+	_check("library: nor does it have a gain or a stream", not cries.has_gain(FakeCries.path("inside", "22_bo_2.wav"))
+			and not cries.has(FakeCries.path("inside", "22_bo_2.wav")))
+	# A second discovery forgets the first one's unloadable clips: with the clip gone from the folder
+	# its entry is stale.
+	listed["inside"] = ["22_bo_1.wav"]
+	cries.list_folder = func(folder: String) -> PackedStringArray:
+		return PackedStringArray(listed.get(folder.trim_suffix("/").get_file(), []))
+	cries.list_raw_files = cries.list_folder
+	cries.discover()
+	_check("library: once that clip is gone from the folder, its entry is stale", _codes(cries.problems)
+			== PackedStringArray(["sound.stale_loudness"]) and cries.problems[0].contains("22_bo_2.wav"), str(cries.problems))
 
 
 func _test_no_loudness_table() -> void:
@@ -125,10 +143,30 @@ func _test_no_loudness_table() -> void:
 	_check("library: no table file is one sound.no_loudness_table problem (not one per clip)",
 			_codes(cries.problems) == PackedStringArray(["sound.no_loudness_table"]), str(cries.problems))
 	_check("library: and every gain is 0", cries.gain_db(FakeCries.path("above", "11_ann_1.wav")) == 0.0)
+	_check("library: its line says there is no file", cries.problems[0].contains("no loudness table at"), cries.problems[0])
 	for bad: Variant in [[1, 2], "text", {"target_lufs": -20.0}, {"gains_db": [1.0]}]:
 		cries = _discovered(listed, bad)
 		_check("library: a table that is %s is the same problem" % JSON.stringify(bad),
 				_codes(cries.problems) == PackedStringArray(["sound.no_loudness_table"]), str(cries.problems))
+		_check("library: and its line says the file holds no gains", cries.problems[0].contains("holds no table of gains"),
+				cries.problems[0])
+
+
+func _test_table_that_is_not_json() -> void:
+	# Code review of story 2.1: a file cut short, emptied or left with merge markers. The engine's
+	# JSON.parse_string() logs an error on such text; the library logs nothing and lists a problem.
+	var listed: Dictionary = FakeCries.good_listing()
+	for text: String in ["{", "", "{\"gains_db\": {\"a\": 1.0,}", "<<<<<<< HEAD\n{}"]:
+		var cries: WatchCryLibrary = FakeCries.library(listed, {})
+		cries.table_path = FakeCries.write_text(text)
+		_expect_begin()
+		cries.discover()
+		_expect_end("library: a table file holding %s logs nothing" % JSON.stringify(text), [])
+		_check("library: it is one sound.no_loudness_table problem saying the file is not valid JSON",
+				_codes(cries.problems) == PackedStringArray(["sound.no_loudness_table"])
+				and cries.problems[0].contains("is not valid JSON") and not cries.problems[0].contains("\n"), str(cries.problems))
+		_check("library: and every gain is 0", cries.gain_db(FakeCries.path("above", "11_ann_1.wav")) == 0.0
+				and not cries.has_gain(FakeCries.path("above", "11_ann_1.wav")))
 
 
 func _test_no_loudness_entry() -> void:
@@ -153,6 +191,26 @@ func _test_gain_that_is_not_a_number() -> void:
 		_check("library: a gain of %s is a sound.no_loudness problem for that clip, and plays at 0" % JSON.stringify(bad),
 				_codes(cries.problems) == PackedStringArray(["sound.no_loudness"]) and cries.problems[0].contains("11_ann_1.wav")
 				and cries.gain_db(FakeCries.path("above", "11_ann_1.wav")) == 0.0, str(cries.problems))
+		_check("library: has_gain() says it has none, and the others have theirs",
+				not cries.has_gain(FakeCries.path("above", "11_ann_1.wav")) and cries.has_gain(FakeCries.path("below", "33_cy_1.wav")))
+	# A number too large for a float is a number to JSON and infinite once read: no gain either
+	# (code review of story 2.1). Written as text: JSON.stringify() would not write it this way.
+	# The engine itself warns while it reads such a number ("Exponent too high"); that one line is
+	# the engine's and cannot be kept back, so it is expected here. The library adds nothing to it.
+	for huge: String in ["1e999", "-1e999"]:
+		var cries: WatchCryLibrary = FakeCries.library(listed, {})
+		cries.table_path = FakeCries.write_text("{\"gains_db\": {\"%s\": %s, \"%s\": 2.0, \"%s\": 2.0, \"%s\": 2.0}}" % [
+				FakeCries.path("above", "11_ann_1.wav"), huge, FakeCries.path("inside", "22_bo_1.wav"),
+				FakeCries.path("inside", "22_bo_2.wav"), FakeCries.path("below", "33_cy_1.wav")])
+		_expect_begin()
+		cries.discover()
+		_expect_end("library: reading a gain of %s, the engine warns once and the library logs nothing more" % huge,
+				[["WARNING", "Exponent too high", 1]])
+		_check("library: a gain of %s is a sound.no_loudness problem for that clip, and plays at 0" % huge,
+				_codes(cries.problems) == PackedStringArray(["sound.no_loudness"]) and cries.problems[0].contains("11_ann_1.wav")
+				and cries.gain_db(FakeCries.path("above", "11_ann_1.wav")) == 0.0
+				and not cries.has_gain(FakeCries.path("above", "11_ann_1.wav"))
+				and cries.gain_db(FakeCries.path("below", "33_cy_1.wav")) == 2.0, str(cries.problems))
 
 
 func _test_stale_loudness() -> void:
@@ -249,6 +307,28 @@ func _test_real_clip_lengths() -> void:
 		_check("real: %s is 257 to 259 ticks long" % clip_path.get_file(), ticks >= 257 and ticks <= 259, str(ticks))
 
 
+func _test_real_clip_format() -> void:
+	# Sonlm's choice at the code review (2026-11-29): the game's cry clips are imported
+	# uncompressed, 16-bit, so what is played is the re-cut itself (DW-11). Godot's own default for
+	# a .wav is Quite OK Audio, a lossy format: a clip added without `compress/mode=0` in its
+	# .import fails here. Mono at 44,100 Hz is the cutting tool's output; a clip that loops would
+	# never end.
+	var cries: WatchCryLibrary = _real()
+	_check("real: there are clips to look at", cries.all_clips().size() == 13)
+	for clip_path: String in cries.all_clips():
+		var wav: AudioStreamWAV = cries.stream_for(clip_path) as AudioStreamWAV
+		_check("real: %s is a WAV stream" % clip_path.get_file(), wav != null)
+		if wav == null:
+			continue
+		_check("real: %s is held uncompressed, 16-bit (not QOA, not ADPCM, not 8-bit)" % clip_path.get_file(),
+				wav.format == AudioStreamWAV.FORMAT_16_BITS, str(wav.format))
+		_check("real: %s is mono at 44100 Hz" % clip_path.get_file(), not wav.stereo and wav.mix_rate == 44100,
+				"%s %d" % [wav.stereo, wav.mix_rate])
+		_check("real: %s does not loop" % clip_path.get_file(), wav.loop_mode == AudioStreamWAV.LOOP_DISABLED, str(wav.loop_mode))
+		# 4.3 s of 16-bit mono at 44,100 Hz is 189,630 samples of 2 bytes.
+		_check("real: %s holds 379260 bytes of samples" % clip_path.get_file(), wav.data.size() == 379260, str(wav.data.size()))
+
+
 func _test_real_gains() -> void:
 	# AC 4: the tool wrote one gain per clip, and nothing else, into loudness.json.
 	var cries: WatchCryLibrary = _real()
@@ -274,8 +354,10 @@ func _test_real_gains() -> void:
 	for clip_path: String in cries.all_clips():
 		var gain: Variant = (gains as Dictionary).get(clip_path)
 		# Story 2.1 Dev Notes: a gain above the player's 24 dB ceiling would be capped in silence.
-		_check("real: %s has a number gain under 24 dB that the library gives" % clip_path.get_file(),
-				gain is float and gain < 24.0 and cries.gain_db(clip_path) == gain, str(gain))
+		# Exactly 24.0 plays, as the tool's gains_playable() has it.
+		_check("real: %s has a finite number gain of at most 24 dB that the library gives" % clip_path.get_file(),
+				gain is float and is_finite(gain) and gain <= 24.0 and cries.gain_db(clip_path) == gain
+				and cries.has_gain(clip_path), str(gain))
 		# D4: gain = target - measured, to 0.1 dB.
 		var measured: Variant = (table["measured_lufs"] as Dictionary).get(clip_path)
 		_check("real: %s's gain is target - measured, within the 0.1 dB rounding" % clip_path.get_file(),

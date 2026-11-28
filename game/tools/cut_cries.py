@@ -96,6 +96,9 @@ def read_wav(path):
     while at + 8 <= len(raw):
         chunk_id = raw[at:at + 4]
         (size,) = struct.unpack_from("<I", raw, at + 4)
+        if at + 8 + size > len(raw):
+            # A download that was cut short would otherwise be read as a shorter recording.
+            raise ValueError("%s: its %r chunk runs past the end of the file (is the file whole?)" % (path, chunk_id))
         body = raw[at + 8: at + 8 + size]
         if chunk_id == b"fmt " and fmt is None:
             fmt = body
@@ -113,11 +116,13 @@ def read_wav(path):
         (tag,) = struct.unpack_from("<H", fmt, 24)  # the sub-format GUID starts with the real tag
     if channels < 1 or rate < 1 or block_align < 1:
         raise ValueError("%s: bad fmt chunk (%d channels, %d Hz)" % (path, channels, rate))
+    if block_align % channels:
+        raise ValueError("%s: bad fmt chunk (a block of %d bytes does not fit %d channels)" % (path, block_align, channels))
     width = block_align // channels  # bytes per sample as stored (a container may be wider than `bits`)
     data = data[: len(data) // block_align * block_align]
-    if tag == WAVE_FORMAT_PCM and width == 1:
-        x = (np.frombuffer(data, np.uint8).astype(np.float64) - 128.0) / 128.0
-    elif tag == WAVE_FORMAT_PCM and width == 2:
+    if not data:
+        raise ValueError("%s: its data chunk holds no samples" % path)
+    if tag == WAVE_FORMAT_PCM and width == 2:
         x = np.frombuffer(data, "<i2").astype(np.float64) / 32768.0
     elif tag == WAVE_FORMAT_PCM and width == 3:
         b = np.frombuffer(data, np.uint8).reshape(-1, 3).astype(np.int32)
@@ -239,6 +244,38 @@ def source_id_and_user(name):
     return sid, user
 
 
+def source_problem(name):
+    """What is wrong with a source's file name, or "". A clip is named from the ID and the user,
+    and only a name of that shape is one a later run can find again and remove."""
+    sid, user = source_id_and_user(name)
+    if not re.fullmatch(r"\d+", sid) or not re.sub(r"[^a-z0-9]+", "", user.lower()) or name.count("__") < 2:
+        return "%s: not named <freesound id>__<user>__<title>, as Freesound names a download" % name
+    return ""
+
+
+def rule_problem(sid, rule):
+    """What is wrong with one recording's rule in cuts.json, or ""."""
+    if not isinstance(rule, dict):
+        return "%s: its cuts.json rule is not a table" % sid
+    clips = rule.get("clips", 1)
+    if isinstance(clips, bool) or not isinstance(clips, int) or clips < 1:
+        return "%s: cuts.json's clips must be a whole number of 1 or more, not %r" % (sid, clips)
+    if "range" in rule:
+        r = rule["range"]
+        numbers = isinstance(r, list) and len(r) == 2 and all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) for v in r)
+        if not numbers or r[0] < 0 or r[1] <= r[0]:
+            return "%s: cuts.json's range must be [start, end] in seconds, start before end, not %r" % (sid, r)
+    return ""
+
+
+def unmatched_rules(cuts, source_ids):
+    """The IDs cuts.json has a rule for that no source carries, sorted. A recording that is gone
+    (or not yet pulled) must stop the run: write_all() would remove its clips and their .import
+    files, and with them the clips' uids."""
+    return sorted(sid for sid in cuts if sid not in source_ids)
+
+
 def clip_name(source_name, n):
     """<id>_<user>_<n>.wav, the user in lower case with anything but a-z and 0-9 turned to '-'."""
     sid, user = source_id_and_user(source_name)
@@ -263,39 +300,74 @@ def count_problem(sid, rule, found):
     return ""
 
 
-def cut_all(cuts):
-    """Cuts every recording in memory. Returns ([(kind, clip name, samples, report line)], [problems])."""
-    sources = {k: sorted(f for f in os.listdir(os.path.join(SOURCE_DIR, k))
+def length_problem(what, samples):
+    """What is wrong when `what` holds `samples` samples at RATE and a clip needs CLIP_S of them; else "".
+    The game's warnings count on every clip being CLIP_S long (story 2.1 AC 1)."""
+    if samples < int(CLIP_S * RATE):
+        return "%s: %.2f s of sound, and a clip is %.1f s" % (what, samples / RATE, CLIP_S)
+    return ""
+
+
+def cut_all(cuts, source_dir=None):
+    """Cuts every recording in memory. Returns ([(kind, clip name, samples, report line)], [problems]).
+    Anything wrong with a source or a rule is a problem line, and main() then writes nothing.
+    `source_dir` is the recordings' folder unless the self-test hands in another."""
+    source_dir = SOURCE_DIR if source_dir is None else source_dir
+    sources = {k: sorted(f for f in os.listdir(os.path.join(source_dir, k))
                          if f.lower().endswith((".wav", ".ogg", ".mp3"))) for k in KINDS}
     if not any(sources.values()):
-        return [], ["no sources in %s/<kind>/" % SOURCE_DIR]
+        return [], ["no sources in %s/<kind>/" % source_dir]
     problems = []
     for kind in KINDS:
         for sid in same_id_sources(sources[kind]):
             problems.append("%s/: two sources carry the Freesound ID %s; keep one (remove the preview)" % (kind, sid))
+        for name in sources[kind]:
+            problem = source_problem(name)
+            if problem:
+                problems.append("%s/%s" % (kind, problem))
+    all_ids = set(source_id_and_user(name)[0] for kind in KINDS for name in sources[kind])
+    for sid in unmatched_rules(cuts, all_ids):
+        problems.append("%s: cuts.json has a rule for it but no source carries that ID (is a recording missing?)" % sid)
+    for sid in sorted(cuts):
+        problem = rule_problem(sid, cuts[sid])
+        if problem:
+            problems.append(problem)
     if problems:
         return [], problems
     clips = []
     with tempfile.TemporaryDirectory() as work:
-        compressed = [os.path.join(SOURCE_DIR, k, f) for k in KINDS for f in sources[k] if not f.lower().endswith(".wav")]
+        compressed = [os.path.join(source_dir, k, f) for k in KINDS for f in sources[k] if not f.lower().endswith(".wav")]
         decoded = decode_compressed(compressed, work)
         for kind in KINDS:
             for name in sources[kind]:
-                path = os.path.join(SOURCE_DIR, kind, name)
+                path = os.path.join(source_dir, kind, name)
                 sid = source_id_and_user(name)[0]
-                x, rate = read_wav(decoded.get(path, path))
+                try:
+                    x, rate = read_wav(decoded.get(path, path))
+                except ValueError as error:
+                    problems.append(str(error))
+                    continue
                 x = high_pass(resample(x, rate))
                 rule = cuts.get(sid, {})
                 if "range" in rule:
                     a, b = rule["range"]
                     x = x[int(a * RATE): int(b * RATE)]
+                problem = length_problem(sid, len(x))
+                if problem:
+                    problems.append(problem)
+                    continue
                 max_clips = rule.get("clips", 2 if len(x) >= 2.5 * CLIP_S * RATE else 1)
                 starts, scores = pick_windows(x, max_clips)
                 problem = count_problem(sid, rule, len(starts))
                 if problem:
                     problems.append(problem)
                 for i, (start, score) in enumerate(zip(starts, scores), 1):
-                    clip = finish(x[start:start + int(CLIP_S * RATE)].copy())
+                    cut = x[start:start + int(CLIP_S * RATE)].copy()
+                    problem = length_problem("%s, clip %d" % (sid, i), len(cut))
+                    if problem:
+                        problems.append(problem)
+                        continue
+                    clip = finish(cut)
                     out = clip_name(name, i)
                     line = ("%-6s %-34s from %5.2f s  %.2f s  voiced %3d%%"
                             % (kind, out, start / RATE + rule.get("range", [0])[0], len(clip) / RATE, round(score * 100)))
@@ -306,10 +378,12 @@ def cut_all(cuts):
     return clips, problems
 
 
-def write_all(clips):
-    """Writes the cut clips, and removes generated clips that are no longer produced."""
+def write_all(clips, clips_dir=None):
+    """Writes the cut clips under `clips_dir` (the game's cry folder unless the self-test hands in
+    another), and removes generated clips that are no longer produced."""
+    clips_dir = CLIPS_DIR if clips_dir is None else clips_dir
     for kind in KINDS:
-        folder = os.path.join(CLIPS_DIR, kind)
+        folder = os.path.join(clips_dir, kind)
         os.makedirs(folder, exist_ok=True)
         keep = set(out for k, out, _clip, _line in clips if k == kind)
         for f in sorted(os.listdir(folder)):
@@ -319,7 +393,7 @@ def write_all(clips):
                 if os.path.exists(os.path.join(folder, f + ".import")):
                     os.remove(os.path.join(folder, f + ".import"))
     for kind, out, clip, _line in clips:
-        write_wav(os.path.join(CLIPS_DIR, kind, out), clip)
+        write_wav(os.path.join(clips_dir, kind, out), clip)
 
 
 # ---------------------------------------------------------------------------------------- self-test
@@ -404,7 +478,17 @@ def self_test():
                    struct.pack("<HH", 1, 1), struct.pack("<HH", 2, 1), 1),
                "no data chunk": b"RIFF" + struct.pack("<I", 28) + b"WAVE" + b"fmt " + struct.pack("<I", 16)
                    + struct.pack("<HHIIHH", 1, 1, 44100, 88200, 2, 16),
-               "not a WAV at all": b"OggS" + b"\x00" * 40}
+               "not a WAV at all": b"OggS" + b"\x00" * 40,
+               # A download cut short: the data chunk says more bytes than the file holds.
+               "a file cut short inside its data chunk": _wav_bytes(left.reshape(-1, 1), 44100, WAVE_FORMAT_PCM, 16)[:-100],
+               "a data chunk with no samples": _wav_bytes(left.reshape(-1, 1)[:0], 44100, WAVE_FORMAT_PCM, 16),
+               # A block of 5 bytes cannot hold 2 channels. Read anyway, its 9600 bytes of samples
+               # would come out as 16-bit pairs from the wrong places, with no message.
+               "a block size that does not fit the channels": _wav_bytes(np.stack([left, right], axis=1), 44100,
+                                                                         WAVE_FORMAT_PCM, 16).replace(
+                   struct.pack("<IHH", 44100 * 4, 4, 16), struct.pack("<IHH", 44100 * 4, 5, 16), 1),
+               "an 8-bit file (no original is one)": _wav_bytes(left.reshape(-1, 1), 44100, WAVE_FORMAT_PCM, 16).replace(
+                   struct.pack("<IHH", 44100 * 2, 2, 16), struct.pack("<IHH", 44100, 1, 8), 1)}
         for label, content in bad.items():
             with open(path, "wb") as f:
                 f.write(content)
@@ -437,8 +521,94 @@ def self_test():
     check("a pinned count that is missed is one", count_problem("1", {"clips": 2}, 1) != "")
     check("a pinned count that is passed is one too", count_problem("1", {"clips": 1}, 2) != "")
     check("no pinned count, no problem", count_problem("1", {"range": [0, 1]}, 1) == "")
-    check("the tool writes the game's clips, not the ear test's",
-          CLIPS_DIR.replace(os.sep, "/").endswith("game/audio/watch/cries"), CLIPS_DIR)
+    check("a download's name gives an ID and a user", source_problem("384213__vidrik__woman-scream.wav") == "")
+    for bad_name in ["woman-scream.wav", "384213_vidrik_woman-scream.wav", "384213__vidrik.wav", "vidrik__384213__x.wav",
+                     "384213____x.wav"]:
+        check("a source named %s is refused" % bad_name, source_problem(bad_name) != "")
+    check("a rule whose recording is there is matched", unmatched_rules({"1": {}, "2": {}}, {"1", "2", "3"}) == [])
+    check("a rule whose recording is missing is not", unmatched_rules({"1": {}, "9": {}, "4": {}}, {"1"}) == ["4", "9"])
+    check("a plain rule is no problem", rule_problem("1", {"clips": 2, "range": [0.0, 14.0], "note": "x"}) == ""
+          and rule_problem("1", {}) == "")
+    for bad_rule in [{"clips": 0}, {"clips": "2"}, {"clips": 1.5}, {"clips": True}, {"range": [3.0]}, {"range": [5.0, 5.0]},
+                     {"range": [-1.0, 4.0]}, {"range": "0-14"}, {"range": [0, "14"]}, [1]]:
+        check("the rule %r is refused" % (bad_rule,), rule_problem("1", bad_rule) != "")
+    check("%.1f s of sound is a clip" % CLIP_S, length_problem("1", int(CLIP_S * RATE)) == "")
+    check("one sample less is not", length_problem("1", int(CLIP_S * RATE) - 1) != "" and length_problem("1", 0) != "")
+    # write_all() is the only code that removes files. In a temp folder: a clip that is cut again
+    # is rewritten and keeps its .import (its uid); a generated clip no longer produced goes with
+    # its .import; a file that is not a generated clip is left alone; other folders are not touched.
+    with tempfile.TemporaryDirectory() as work:
+        above = os.path.join(work, "above")
+        os.makedirs(above)
+        for stale_name in ["1_ann_1.wav", "1_ann_1.wav.import", "9_gone_1.wav", "9_gone_1.wav.import", "notes.wav",
+                           "notes.wav.import", "CREDITS.md"]:
+            with open(os.path.join(above, stale_name), "w") as f:
+                f.write("old")
+        tone = 0.1 * np.sin(2 * np.pi * 440.0 * np.arange(int(CLIP_S * RATE)) / RATE)
+        write_all([("above", "1_ann_1.wav", tone, ""), ("below", "3_cy_1.wav", tone, "")], work)
+        left_in_above = sorted(os.listdir(above))
+        check("write_all keeps a rewritten clip's .import, removes a clip no longer cut with its .import, leaves other files",
+              left_in_above == ["1_ann_1.wav", "1_ann_1.wav.import", "CREDITS.md", "notes.wav", "notes.wav.import"],
+              str(left_in_above))
+        kept_import = os.path.join(above, "1_ann_1.wav.import")
+        check("the kept .import is untouched", os.path.exists(kept_import) and open(kept_import).read() == "old")
+        check("the rewritten clip is a %.1f s WAV now" % CLIP_S,
+              len(read_wav(os.path.join(above, "1_ann_1.wav"))[0]) == int(CLIP_S * RATE))
+        check("a clip of another level is written into its own folder", os.listdir(os.path.join(work, "below")) == ["3_cy_1.wav"]
+              and os.listdir(os.path.join(work, "inside")) == [])
+    # cut_all() on a folder of its own: what it cuts, and what makes it say "nothing written".
+    with tempfile.TemporaryDirectory() as work:
+        for kind in KINDS:
+            os.makedirs(os.path.join(work, kind))
+
+        def source(kind, name, seconds, cut_short=0):
+            n = np.arange(int(seconds * RATE))
+            voice = 0.3 * np.sin(2 * np.pi * 440.0 * n / RATE) * (0.6 + 0.4 * np.sin(2 * np.pi * 3.0 * n / RATE))
+            content = _wav_bytes(voice.reshape(-1, 1), RATE, WAVE_FORMAT_PCM, 16)
+            with open(os.path.join(work, kind, name), "wb") as f:
+                f.write(content[:len(content) - cut_short])
+
+        source("above", "1__ann__tone.wav", 6.0)
+        clips, problems = cut_all({"1": {"clips": 1}}, work)
+        check("cut_all cuts one %.1f s clip from a 6 s recording, with no problem" % CLIP_S, problems == []
+              and [(k, out, len(clip)) for k, out, clip, _line in clips] == [("above", "1_ann_1.wav", int(CLIP_S * RATE))],
+              "%s %s" % (problems, [(k, out, len(clip)) for k, out, clip, _line in clips]))
+        _clips, problems = cut_all({"1": {"clips": 1}, "9": {"clips": 1}}, work)
+        check("a rule with no recording is one problem naming its ID", len(problems) == 1 and problems[0].startswith("9: "),
+              str(problems))
+        _clips, problems = cut_all({"1": {"clips": 2}}, work)
+        check("a recording that gives fewer clips than its rule pins is a problem", len(problems) == 1
+              and "pins 2" in problems[0], str(problems))
+        _clips, problems = cut_all({"1": {"clips": 1, "range": [0.0, 2.0]}}, work)
+        check("a stretch shorter than a clip is one problem, not a short clip", len(problems) == 1
+              and "2.00 s of sound" in problems[0] and _clips == [], "%s %d" % (problems, len(_clips)))
+        # A stretch too short to hold even one frame of the voice search: still a problem line.
+        _clips, problems = cut_all({"1": {"clips": 1, "range": [0.0, 0.005]}}, work)
+        check("a stretch of 5 ms is one problem, not a traceback", len(problems) == 1 and "0.00 s of sound" in problems[0]
+              and _clips == [], str(problems))
+        _clips, problems = cut_all({"1": {"clips": 1, "range": [2.0]}}, work)
+        check("a bad rule is one problem, not a traceback", len(problems) == 1 and "range" in problems[0], str(problems))
+        source("inside", "2__bo__short.wav", 6.0, cut_short=100)
+        _clips, problems = cut_all({"1": {"clips": 1}}, work)
+        check("a recording cut short is one problem naming the file, not a traceback", len(problems) == 1
+              and "2__bo__short.wav" in problems[0] and "past the end" in problems[0], str(problems))
+        os.remove(os.path.join(work, "inside", "2__bo__short.wav"))
+        source("below", "whisper.wav", 6.0)
+        _clips, problems = cut_all({"1": {"clips": 1}}, work)
+        check("a recording not named as a download is one problem naming it", len(problems) == 1
+              and "below/whisper.wav" in problems[0], str(problems))
+        os.remove(os.path.join(work, "below", "whisper.wav"))
+        source("below", "1__ann__again.preview.wav", 6.0)
+        _clips, problems = cut_all({"1": {"clips": 1}}, work)
+        check("two recordings with one ID in two levels would be one clip name each: no problem of names",
+              not any("twice" in p for p in problems), str(problems))
+        os.remove(os.path.join(work, "below", "1__ann__again.preview.wav"))
+        source("above", "1__ann__again.wav", 6.0)
+        _clips, problems = cut_all({"1": {"clips": 1}}, work)
+        check("two recordings with one ID in one level are refused before any cutting", len(problems) == 1
+              and "two sources carry the Freesound ID 1" in problems[0] and _clips == [], str(problems))
+    check("the tool's own folder is the game's cry folder, never the ear test's",
+          os.path.relpath(CLIPS_DIR, GAME_DIR).replace(os.sep, "/") == "audio/watch/cries", CLIPS_DIR)
     for line in failed:
         print("FAIL  " + line)
     print("self-test: %d passed, %d failed" % (passed[0], len(failed)))

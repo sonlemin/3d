@@ -211,7 +211,10 @@ this in *Main Run Args*, and press **F5**:
 A dark page opens showing `13 CRY CLIPS`. After 1.5 s of quiet it plays every cry clip in turn
 from straight ahead, each at its measured loudness: the 5 shrieks (above), then the 4 sobs
 (inside), then the 4 whispers (below), with 1.5 s of quiet before each, and then it starts over.
+After a whisper the quiet is 4 s, because the cave's echo rings on: 1.5 s after a below clip it
+is still 13 to 18 dB under the clip, and after 4 s 27 to 37 dB under it (measured, not heard).
 One line names what is playing, for example `ABOVE 2 OF 5 · 320740_ADERUMORO_1 · GAIN −2.5 DB`.
+A clip the loudness table has no number for reads `NO GAIN` there and plays unmeasured.
 Each clip is heard through its own level's room sound: above thin and open, inside muffled and
 boxed in, below a cave with a long echo. No key does anything; close the window to leave, and
 empty *Main Run Args* again afterwards, or every F5 opens the gallery.
@@ -225,14 +228,20 @@ clip late, not a fault of the game (DW-63).
 - `game/audio/watch/cries/<level>/<freesound id>_<author>_<n>.wav`: the 13 clips, 4.3 s each.
   `above/` holds shrieks, `inside/` sobs, `below/` whispers: one kind of cry per level, never
   mixed. `CREDITS.md` in `game/audio/watch/cries/` names every clip; a test fails if one is missing.
+  **They are imported uncompressed** (16-bit; `compress/mode=0` in each clip's `.wav.import`),
+  so the game plays the cut itself. Godot's own default for a `.wav` is Quite OK Audio, a lossy
+  format, and a new clip's `.import` comes out with it (`compress/mode=2`): set it to 0 and
+  import again, or a test fails. This is for the cry clips only; other sounds of the game
+  choose when they arrive (DW-64).
 - `game/audio/watch/cries/loudness.json`: one gain per clip.
 - `game/watch/sound/watch_bus_layout.tres`: the game's audio buses. `Above`, `Inside` and `Below`
   carry the room sound; `CrySlot1` to `CrySlot4` are the four cries that can sound at once (each
   with its own rear-shadow shelf and wound low-pass, both at rest for now); `FallSlot1` to
   `FallSlot3` and `Hum` are for later stories. **Values edited in the editor's Audio panel are
   overwritten at start**: every bus value is a constant in `game/watch/sound/sound_constants.gd`.
-- `game/audio/cries/` and `default_bus_layout.tres` are the ear test's. They are frozen: a test
-  holds a checksum of every file there.
+- `game/audio/cries/` and `default_bus_layout.tres` are the ear test's, and frozen. A test holds
+  a checksum of every file in `game/audio/cries/`; the layout is kept by the ear test's own test,
+  which compares it with the ear test's constants.
 - `source_audio/cries/<level>/`: the uncut recordings (outside the Godot project).
 
 **A setup problem** (a level with no clip, a clip that is not imported or has no loudness entry,
@@ -250,9 +259,11 @@ godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write
 godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify
 ```
 
-The offline tools in `game/tools/` are Python and run through `uv`, which brings numpy from the
-header of each script; numpy is not a system package on the build machine, and nothing else needs
-installing. `measure_watch_loudness.gd` plays each clip straight ahead through a cry slot and its
+The game's offline tool in `game/tools/`, `cut_cries.py`, is Python and runs through `uv`, which
+brings numpy from the script's header; numpy is not a system package on the build machine, and
+nothing else needs installing. (A later Python tool gets the same header. The ear test's
+`make_placeholder_cries.py` needs only Python itself.) The loudness tool's switches go after
+`--`; typed before it, the tool stops and says so. `measure_watch_loudness.gd` plays each clip straight ahead through a cry slot and its
 own level's bus, records the output and measures it (ITU-R BS.1770, LUFS). `--write` saves the gain
 that brings each clip to the mean of all; `--verify` plays each at its gain and fails when the
 loudest and the quietest are more than 1 LU apart. It takes about 8 s per clip, because each is

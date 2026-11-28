@@ -27,8 +27,11 @@ extends SceneTree
 ## The game's own tool: it preloads nothing of the ear test's. The LUFS code is a copy of
 ## tools/measure_loudness.gd's, and a test checks the two give the same number.
 
-## The quiet before each clip, in seconds of the mix: long enough for the last level's tail
-## (below is a cave) to die away.
+## The quiet before each clip, in seconds of the mix, for the last clip's echo to fall away.
+## Above's and inside's are gone by then. Below is a cave: measured on 2026-11-29, its echo is
+## still 17.7 to 26.9 dB under the clip after 2.5 s, falling by about 6 dB a second. That changes
+## no number: three below clips measured alone, after no other clip, read the same to 0.01 LU as
+## in the full run, where each follows another below clip.
 const SETTLE_S: float = 2.5
 ## How much is recorded after the clip's own length, so the room's tail is measured with it.
 const MEASURE_TAIL_S: float = 1.0
@@ -41,9 +44,12 @@ const CAPTURE_S: float = 8.0
 const RELEASE_S: float = 0.1
 ## How many times a wait's own length the clock may run before the wait is given up.
 const PATIENCE: float = 4.0
+const UNPLAYABLE: String = "a gain is above the cry player's ceiling of %.0f dB, or is not a number; it would be capped in silence"
 const ABOUT: String = "One gain per cry clip of the game, written by tools/measure_watch_loudness.gd -- --write. gains_db: the gain in dB that brings each clip to target_lufs, played straight ahead through a cry slot and its own level's bus. measured_lufs: its loudness there at 0 dB gain."
 ## The library's problems that a fresh --write puts right: they do not stop it.
 const TABLE_CODES: PackedStringArray = ["sound.no_loudness_table", "sound.no_loudness", "sound.stale_loudness"]
+## The tool's switches, by name. They go after `--`; before it the engine takes them and says nothing.
+const SWITCHES: PackedStringArray = ["--write", "--verify", "--slot", "--only"]
 
 var _library: WatchCryLibrary
 var _player: AudioStreamPlayer3D
@@ -55,6 +61,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var misplaced_switches: PackedStringArray = misplaced(OS.get_cmdline_args())
+	if not misplaced_switches.is_empty():
+		_fail(misplaced_switches)
+		return
 	var options: Dictionary = options_from(OS.get_cmdline_user_args())
 	if not (options["problem"] as String).is_empty():
 		_fail([options["problem"]])
@@ -77,6 +87,14 @@ func _run() -> void:
 	if clips.is_empty():
 		_fail(["no cry clip to measure under %s" % SoundConstants.CRY_ROOT])
 		return
+	if verify:
+		# A gain above the player's ceiling plays capped, and could still land inside the spread.
+		var table_gains: Dictionary = {}
+		for clip_path: String in clips:
+			table_gains[clip_path] = _library.gain_db(clip_path)
+		if not gains_playable(table_gains):
+			_fail([UNPLAYABLE % SoundConstants.CRY_PLAYER_MAX_DB])
+			return
 	_build()
 	print("%s %d clips through %s (about %d s)..." % ["Verifying" if verify else "Measuring", clips.size(),
 			options["slot"], roundi(clips.size() * (SETTLE_S + SoundConstants.CRY_CLIP_S + MEASURE_TAIL_S))])
@@ -84,8 +102,10 @@ func _run() -> void:
 	for clip_path: String in clips:
 		var gain: float = _library.gain_db(clip_path) if verify else 0.0
 		var lufs: float = await _measure(clip_path, options["slot"], gain)
-		if is_nan(lufs):
-			_fail(["%s was not measured" % clip_path])
+		# NAN: it could not be measured whole. -INF: it recorded as silence, and would make the
+		# target and every gain infinite.
+		if not is_finite(lufs):
+			_fail(["%s was not measured%s" % [clip_path, "" if is_nan(lufs) else " (it recorded as silence)"]])
 			return
 		measured[clip_path] = lufs
 		print("  %-44s %-7s %7.2f LUFS%s" % [clip_path.trim_prefix(SoundConstants.CRY_ROOT + "/"),
@@ -102,8 +122,7 @@ func _run() -> void:
 	var gains: Array = (table["gains_db"] as Dictionary).values()
 	print("Target (the mean of all) %.1f LUFS; gains from %+.1f to %+.1f dB." % [table["target_lufs"], gains.min(), gains.max()])
 	if not gains_playable(table["gains_db"]):
-		_fail(["a gain is above the cry player's ceiling of %.0f dB; it would be capped in silence"
-				% SoundConstants.CRY_PLAYER_MAX_DB])
+		_fail([UNPLAYABLE % SoundConstants.CRY_PLAYER_MAX_DB])
 		return
 	if options["write"]:
 		var file: FileAccess = FileAccess.open(SoundConstants.LOUDNESS_TABLE_PATH, FileAccess.WRITE)
@@ -157,10 +176,10 @@ func _measure(clip_path: String, slot: StringName, gain_db: float) -> float:
 	_player.stop()
 	_capture.clear_buffer()
 	await _frames_arrive(ceili(RELEASE_S * rate), rate)
-	if not window_complete(frames.size(), stream.get_length(), rate):
+	var lufs: float = measured_lufs(frames, stream.get_length(), rate)
+	if is_nan(lufs):
 		printerr("measure_watch_loudness: only %d of %d frames were recorded for %s" % [frames.size(), window, clip_path])
-		return NAN
-	return k_weighted_lufs(frames, rate)
+	return lufs
 
 
 ## Waits until the capture holds `count` frames. False when the clock ran PATIENCE times the
@@ -209,6 +228,15 @@ static func options_from(args: PackedStringArray) -> Dictionary:
 		options["problem"] = "--write and --verify measure every clip through %s; --slot and --only are for trials" \
 				% SoundConstants.CRY_SLOTS[0]
 	return options
+
+
+## One line per switch of the tool found among the engine's own arguments (those before `--`). Pure.
+static func misplaced(engine_args: PackedStringArray) -> PackedStringArray:
+	var found: PackedStringArray = []
+	for arg: String in engine_args:
+		if SWITCHES.has(arg.get_slice("=", 0)):
+			found.append("'%s' was ignored by the engine: the tool's switches go after `--`" % arg)
+	return found
 
 
 ## The library's problems that stop a run. --verify stops on any. A run that measures afresh
@@ -268,10 +296,12 @@ static func verify_ok(values: PackedFloat64Array) -> bool:
 	return not values.is_empty() and spread_lu(values) <= VERIFY_SPREAD_LU
 
 
-## True when every gain can be played: the player's volume_db is capped at CRY_PLAYER_MAX_DB.
+## True when every gain can be played: each is a finite number, and none is above
+## CRY_PLAYER_MAX_DB, where the player's volume_db is capped. A gain of exactly the ceiling plays.
 static func gains_playable(gains: Dictionary) -> bool:
 	for key: Variant in gains:
-		if (gains[key] as float) > SoundConstants.CRY_PLAYER_MAX_DB:
+		var gain: float = gains[key]
+		if not is_finite(gain) or gain > SoundConstants.CRY_PLAYER_MAX_DB:
 			return false
 	return true
 
@@ -286,6 +316,15 @@ static func window_frames(clip_s: float, rate: float) -> int:
 ## other clips', so it is no measurement.
 static func window_complete(frames_read: int, clip_s: float, rate: float) -> bool:
 	return frames_read >= window_frames(clip_s, rate)
+
+
+## The loudness of `frames`, recorded for a clip `clip_s` long, in LUFS: NAN when they are not a
+## whole measurement, -INF when they are silence. The one way a recording becomes a number, so the
+## frame-count check cannot be left out of a run.
+static func measured_lufs(frames: PackedVector2Array, clip_s: float, rate: float) -> float:
+	if not window_complete(frames.size(), clip_s, rate):
+		return NAN
+	return k_weighted_lufs(frames, rate)
 
 
 ## ITU-R BS.1770 integrated loudness of a stereo buffer: K-weighted, both channels summed,

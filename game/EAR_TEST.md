@@ -163,6 +163,11 @@ answer_level, direction_correct, level_correct, both_correct, response_ms, pause
   `game/audio/cries/CREDITS.md` lists every clip. No AI-generated audio. Since story 2.1 of the
   game (2026-11-28), `cut_cries.py` cuts the game's clips (`game/audio/watch/cries/`) and no
   longer writes here: the ear test's clips are frozen as cut on 2026-11-19.
+- **The folder is frozen** (story 2.1 of the game): a test of the game holds a checksum of
+  every file in `game/audio/cries/`, the clips, their `.import` files, `CREDITS.md` and
+  `loudness.json`, and fails when one is added, removed or changed. The notes below on adding
+  clips and measuring them again say how the ear test was built; they are no longer steps to
+  follow. A new or re-cut clip belongs to the game (`game/audio/watch/cries/`, see `WATCH.md`).
 - Clips go in `game/audio/cries/<above|inside|below>/` and must be `.wav` files. Other audio
   files are skipped with a warning. Every `.wav` is imported as mono.
 - Clips should be at least as long as the 4-second cry window (the cut ones are 4.3 s). A
@@ -194,7 +199,9 @@ real recordings it depends on the clip and the level together: a hissy whisper t
 650 Hz low-pass is about 12 dB quieter than a sob, and a narrow shriek loses most of itself
 there too. Left alone, "a quiet shriek" would mean inside. So every clip has a measured gain
 for every level, in `game/audio/cries/loudness.json`, and the emitter plays each trial (and
-each listen-screen demo) at that gain, so every cry comes out equally loud. Make the table with
+each listen-screen demo) at that gain, so every cry comes out equally loud. The table was made
+with the two commands below. `--verify` can still be run; `--write` rewrites a frozen file (see
+Clips), so a run of it that changes any byte fails the game's checksum test.
 
 ```
 godot --headless --path game -s res://tools/measure_loudness.gd -- --write

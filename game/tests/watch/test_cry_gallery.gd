@@ -1,11 +1,17 @@
 ## The cry gallery (story 2.1 AC 7, D1): the debug page `--show=cry_gallery` opens, for Sonlm's
 ## M1 and M2. It plays every clip of the session's library in turn from straight ahead, each at its
-## measured gain through CrySlot1 and its level's bus, 1.5 s of quiet before each, with no end, and
-## names what is playing in one line. What it sounds like is M1 and M2: nothing here hears it.
+## measured gain through CrySlot1 and its level's bus, 1.5 s of quiet before each (4 s after a
+## below clip, whose echo rings on; Sonlm's choice at the code review, 2026-11-29), with no end,
+## and names what is playing in one line. What it sounds like is M1 and M2: nothing here hears it.
 ##
 ## Each case opens it in a SubViewport of the canvas size, on a library of fakes. The game's buses
 ## are installed first, as Main does before any screen; _after_all() puts the ear test's back.
 extends TestCase
+
+## Story 2.1 AC 1: the 13 clips in hand, written out, for the widest line and the characters.
+const REAL_NAMES: PackedStringArray = ["319258_the-sound-side_1", "320740_aderumoro_1", "384213_vidrik_1", "384213_vidrik_2",
+		"520285_hisoul_1", "172738_alucardsbride_1", "172738_alucardsbride_2", "218184_mvvoiceacting_1", "849642_iamthecomet_1",
+		"193812_geoneo0_1", "271633_carmsie_1", "790475_greasyplastic_1", "832739_evamusik_1"]
 
 var _port: SubViewport
 
@@ -122,10 +128,25 @@ func _test_plays_every_clip_in_turn() -> void:
 	_check("gallery: then below's, routed to Below", gallery.current_clip() == FakeCries.path("below", "33_cy_1.wav")
 			and _send(&"CrySlot1") == &"Below" and _line(gallery).text == "below 1 of 1 · 33_cy_1 · gain +0.0 dB",
 			_line(gallery).text)
-	# No end: it starts over.
+	# After a below clip the quiet is 4 s, not 1.5: the cave's echo rings on under what comes next
+	# (measured 13 to 18 dB under the clip at 1.5 s; Sonlm's choice at the code review).
 	gallery.tick(1.5, false)
-	_check("gallery: after the last clip it starts over at above's first", gallery.current_clip()
+	_check("gallery: 1.5 s after a below clip, still that clip", gallery.current_clip() == FakeCries.path("below", "33_cy_1.wav"),
+			gallery.current_clip())
+	gallery.tick(2.4, false)
+	_check("gallery: 3.9 s after it, still that clip", gallery.current_clip() == FakeCries.path("below", "33_cy_1.wav"),
+			gallery.current_clip())
+	# No end: it starts over.
+	gallery.tick(0.1, false)
+	_check("gallery: 4 s after the last clip it starts over at above's first", gallery.current_clip()
 			== FakeCries.path("above", "11_ann_1.wav") and _send(&"CrySlot1") == &"Above" and player.playing)
+	# The longer quiet belongs to the below clip only: after above's, 1.5 s again.
+	gallery.tick(1.5, false)
+	_check("gallery: and 1.5 s after that above clip, inside's first again", gallery.current_clip()
+			== FakeCries.path("inside", "22_bo_1.wav"), gallery.current_clip())
+	_check("gallery: the quiet after a clip is 1.5 s above and inside, 4 s below",
+			CryGallery.gap_after(NightTypes.Level.ABOVE) == 1.5 and CryGallery.gap_after(NightTypes.Level.INSIDE) == 1.5
+			and CryGallery.gap_after(NightTypes.Level.BELOW) == 4.0)
 	_check("gallery: only CrySlot1 was routed; the other slots rest on Cries", _send(&"CrySlot2") == &"Cries"
 			and _send(&"CrySlot3") == &"Cries" and _send(&"CrySlot4") == &"Cries")
 	_close()
@@ -154,14 +175,22 @@ func _test_the_player_is_the_games() -> void:
 
 
 func _test_the_line_is_the_themes() -> void:
-	# The longest real name at the lowest gain the ear test ever gave (-12.3 dB), at 1280 x 720.
-	var listed: Dictionary = {"above": ["11_ann_1.wav"], "inside": ["172738_alucardsbride_2.wav"], "below": ["33_cy_1.wav"]}
-	var gallery: CryGallery = _open_playing(_session(listed, {FakeCries.path("inside", "172738_alucardsbride_2.wav"): -12.3}))
+	# The two longest real names, each in its own level, at the lowest gain the ear test ever gave
+	# (-12.3 dB), at 1280 x 720: `319258_the-sound-side_1` (23 characters, above) and
+	# `172738_alucardsbride_2` (22, after the longer word "inside").
+	var listed: Dictionary = {"above": ["319258_the-sound-side_1.wav"], "inside": ["172738_alucardsbride_2.wav"],
+			"below": ["33_cy_1.wav"]}
+	var gallery: CryGallery = _open_playing(_session(listed, {FakeCries.path("inside", "172738_alucardsbride_2.wav"): -12.3,
+			FakeCries.path("above", "319258_the-sound-side_1.wav"): -12.3}))
 	var first: Label = _line(gallery)
+	_check("line: the first line reads 'above 1 of 1 · 319258_the-sound-side_1 · gain −12.3 dB'", first.text
+			== "above 1 of 1 · 319258_the-sound-side_1 · gain −12.3 dB", first.text)
 	_check("line: the first line is centred and on an even pixel too", first.text.begins_with("above 1 of 1")
 			and absf(first.position.x + first.size.x / 2.0 - 640.0) <= 1.0
 			and absf(fposmod(first.position.x + 0.001, 2.0)) < 0.002 and absf(fposmod(first.position.y + 25.0 + 0.001, 2.0)) < 0.002,
 			"%s %s" % [first.position, first.size])
+	_check("line: with the longest real name it fits inside the safe margins (32 px each side)", first.position.x >= 32.0
+			and first.position.x + first.size.x <= 1280.0 - 32.0, "%s %s" % [first.position, first.size])
 	gallery.tick(1.5, false)
 	var line: Label = _line(gallery)
 	_check("line: it reads 'inside 1 of 1 · 172738_alucardsbride_2 · gain −12.3 dB'", line.text
@@ -184,13 +213,20 @@ func _test_the_line_is_the_themes() -> void:
 	var start: Vector2 = line.position + Vector2(0.0, 25.0)
 	_check("line: its text starts on an even canvas pixel", absf(fposmod(start.x + 0.001, 2.0)) < 0.002
 			and absf(fposmod(start.y + 0.001, 2.0)) < 0.002, str(start))
-	# Every character of the line is in the typeface (the middle dot, the minus sign, the underscore).
+	# Every character the page can show is in the typeface: each real clip's name (the hyphen and
+	# the underscore), the three levels, the middle dot, a gain of either sign (the minus sign),
+	# `no gain`, the two lines of the first quiet, and the line of a slot that cannot be routed.
+	# The label style shows capitals, so both cases are asked for.
 	var font: Font = line.get_theme_font(&"font")
+	var shown: String = " ".join(REAL_NAMES) + " above inside below 1 of 5 · gain −12.3 dB +0456789 no gain no cry clips 13 cry clips " \
+			+ SoundSetup.route_slot(&"FallSlot1", NightTypes.Level.ABOVE)
+	_check("line: the characters asked about include a hyphen, an underscore, a colon and a quote", shown.contains("-")
+			and shown.contains("_") and shown.contains(":") and shown.contains("'"), shown)
 	var missing: PackedStringArray = []
-	for character: String in "INSIDE 1 OF 1 · 172738_ALUCARDSBRIDE_2 · GAIN −12.3 DB +0456789".split(""):
-		if not font.has_char(character.unicode_at(0)):
+	for character: String in (shown + shown.to_upper()).split(""):
+		if not font.has_char(character.unicode_at(0)) and not missing.has(character):
 			missing.append(character)
-	_check("line: the typeface has every character it can show", missing.is_empty(), str(missing))
+	_check("line: the typeface has every character the page can show", missing.is_empty(), str(missing))
 	# A line of another length is placed again; a canvas of another size too.
 	gallery.tick(1.5, false)
 	_check("line: the next, shorter line is centred and on an even pixel too", _line(gallery).text.begins_with("below 1 of 1")
@@ -240,5 +276,34 @@ func _test_buses_not_installed() -> void:
 	var gallery: CryGallery = _open_playing(_session(FakeCries.good_listing()))
 	_check("gallery: without the game's buses nothing plays and the line gives the problem",
 			not _player(gallery).playing and _line(gallery).text.begins_with("sound.bad_slot: "), _line(gallery).text)
+	# The first clip is tried again after another quiet, not on every frame (code review of story
+	# 2.1): with the buses now in place, a frame later nothing plays yet; 1.5 s later it does.
+	EngineGlobals.apply()
+	gallery.tick(0.1, false)
+	_check("gallery: a frame after a refusal, the clip is not tried again yet", not _player(gallery).playing
+			and gallery.current_clip().is_empty() and _line(gallery).text.begins_with("sound.bad_slot: "), _line(gallery).text)
+	gallery.tick(1.3, false)
+	_check("gallery: nor 1.4 s after it", not _player(gallery).playing and gallery.current_clip().is_empty())
+	gallery.tick(0.1, false)
+	_check("gallery: 1.5 s after it, the first clip is tried again and plays", _player(gallery).playing
+			and gallery.current_clip() == FakeCries.path("above", "11_ann_1.wav"), gallery.current_clip())
 	_close()
 	EngineGlobals.apply()
+
+
+func _test_a_clip_with_no_gain_says_so() -> void:
+	# Code review of story 2.1: a clip the table has no number for plays at 0 dB, unmeasured. The
+	# line must not read `gain +0.0 dB`, which is what a measured 0.0 reads as.
+	var listed: Dictionary = FakeCries.good_listing()
+	var table: Dictionary = FakeCries.table_for(listed)
+	(table["gains_db"] as Dictionary).erase(FakeCries.path("above", "11_ann_1.wav"))
+	var cries: WatchCryLibrary = FakeCries.library(listed, table)
+	cries.discover()
+	var gallery: CryGallery = _open_playing(WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), cries))
+	_check("gallery: a clip with no entry in the table reads 'above 1 of 1 · 11_ann_1 · no gain'", _line(gallery).text
+			== "above 1 of 1 · 11_ann_1 · no gain", _line(gallery).text)
+	_check("gallery: it plays, at 0 dB", _player(gallery).playing and _player(gallery).volume_db == 0.0)
+	gallery.tick(1.5, false)
+	_check("gallery: the next clip, measured at 0.0, reads 'gain +0.0 dB'", _line(gallery).text
+			== "inside 1 of 2 · 22_bo_1 · gain +0.0 dB", _line(gallery).text)
+	_close()

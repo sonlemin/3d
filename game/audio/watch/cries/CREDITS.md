@@ -66,6 +66,9 @@ a phone EQ and room reverb. Set in `source_audio/cries/cuts.json`.
 
 Every clip is 4.3 s (258 ticks), which the warnings' timing assumes; a test reads each length.
 
+The game plays each clip as it was saved: it is imported uncompressed (16-bit), and a test fails
+on a clip that is not. (Godot's default would store it in Quite OK Audio, a lossy format.)
+
 ## Loudness
 
 `loudness.json` beside this file holds one gain per clip, measured through the game's own buses by

@@ -90,6 +90,14 @@ func _test_gains_the_player_can_reach() -> void:
 	# above it is a tool failure, not a silent cap.
 	_check("tool: gains up to 24 dB can be played", Tool.gains_playable({"a": 24.0, "b": -30.0}))
 	_check("tool: a gain of 24.1 dB cannot", not Tool.gains_playable({"a": 24.1, "b": 0.0}))
+	# Code review of story 2.1: a clip that records as silence measures -INF, and its gain is then
+	# infinite or no number at all. Neither is above 24, and neither can be played.
+	_check("tool: a gain that is no number cannot", not Tool.gains_playable({"a": 0.0, "b": NAN}))
+	_check("tool: nor an infinite one, either way", not Tool.gains_playable({"a": -INF, "b": 0.0})
+			and not Tool.gains_playable({"a": 0.0, "b": INF}))
+	_check("tool: what gains_for() makes of a silent clip cannot be played", not Tool.gains_playable(
+			Tool.gains_for({"a": -20.0, "b": -INF})), str(Tool.gains_for({"a": -20.0, "b": -INF})))
+	_check("tool: no gains at all can", Tool.gains_playable({}))
 
 
 func _test_window() -> void:
@@ -99,6 +107,27 @@ func _test_window() -> void:
 	_check("tool: that many frames read is a whole measurement", Tool.window_complete(233730, 4.3, 44100.0))
 	_check("tool: one frame fewer is not", not Tool.window_complete(233729, 4.3, 44100.0))
 	_check("tool: nothing read is not", not Tool.window_complete(0, 4.3, 44100.0))
+
+
+func _test_a_recording_becomes_a_number_only_when_whole() -> void:
+	# Code review of story 2.1: the frame-count check is inside the one function that turns a
+	# recording into LUFS, so a run cannot leave it out. A 0.5 s clip is measured over 1.5 s:
+	# 66150 frames at 44100 a second.
+	var frames: PackedVector2Array = PackedVector2Array()
+	frames.resize(66150)
+	for i: int in frames.size():
+		var sample: float = 0.1 * sin(TAU * 1000.0 * i / 44100.0)
+		frames[i] = Vector2(sample, sample)
+	var whole: float = Tool.measured_lufs(frames, 0.5, 44100.0)
+	_check("tool: a whole recording measures as its K-weighted loudness (-20.0 LUFS within 0.1)",
+			whole == Tool.k_weighted_lufs(frames, 44100.0) and absf(whole + 20.0) < 0.1, str(whole))
+	_check("tool: one frame short, it is no measurement (NAN)", is_nan(Tool.measured_lufs(frames.slice(0, 66149), 0.5, 44100.0)))
+	_check("tool: the same frames for a longer clip are no measurement", is_nan(Tool.measured_lufs(frames, 0.6, 44100.0)))
+	_check("tool: nothing recorded is no measurement", is_nan(Tool.measured_lufs(PackedVector2Array(), 0.5, 44100.0)))
+	var silence: PackedVector2Array = PackedVector2Array()
+	silence.resize(66150)
+	_check("tool: a whole recording of silence measures -INF, which a run refuses", Tool.measured_lufs(silence, 0.5, 44100.0) == -INF
+			and not is_finite(Tool.measured_lufs(silence, 0.5, 44100.0)))
 
 
 func _test_what_stops_a_run() -> void:
@@ -131,8 +160,9 @@ func _test_what_stops_a_run() -> void:
 	cries = FakeCries.library(listed, FakeCries.table_for(listed), {"below": ["33_cy_1.wav", "34_new_1.wav"]},
 			PackedStringArray(["22_bo_1.wav"]))
 	cries.discover()
-	_check("tool: a clip not imported or not loading stops both", Tool.blocking(cries.problems, true).size() >= 2
-			and Tool.blocking(cries.problems, false).size() >= 2, str(cries.problems))
+	# Exactly the two: the unloadable clip's own table entry is not a third, stale one.
+	_check("tool: a clip not imported and one not loading stop both, as two problems", Tool.blocking(cries.problems, true).size() == 2
+			and Tool.blocking(cries.problems, false).size() == 2 and cries.problems.size() == 2, str(cries.problems))
 	_check("tool: no problem stops nothing", Tool.blocking(PackedStringArray(), true).is_empty()
 			and Tool.blocking(PackedStringArray(), false).is_empty())
 
@@ -151,6 +181,21 @@ func _test_switches() -> void:
 			["--write", "--slot=2"], ["--verify", "--only=a"], ["--only="]]:
 		_check("switches: %s is refused" % " ".join(PackedStringArray(bad)),
 				not (Tool.options_from(PackedStringArray(bad))["problem"] as String).is_empty())
+
+
+func _test_switches_before_the_dashes() -> void:
+	# Code review of story 2.1: a switch typed before `--` goes to the engine, which ignores it
+	# without a word; the run would then only measure and exit 0. The engine's own arguments are
+	# looked through for the tool's switches.
+	_check("misplaced: the engine's own arguments are no problem", Tool.misplaced(PackedStringArray(["--headless", "--path",
+			"game", "-s", "res://tools/measure_watch_loudness.gd"])).is_empty())
+	for switch: String in ["--write", "--verify", "--slot=2", "--only=vidrik"]:
+		var found: PackedStringArray = Tool.misplaced(PackedStringArray(["--headless", switch, "--path", "game"]))
+		_check("misplaced: %s among the engine's arguments is one problem naming it" % switch, found.size() == 1
+				and found[0].contains(switch), str(found))
+	_check("misplaced: two are two", Tool.misplaced(PackedStringArray(["--write", "--verify"])).size() == 2)
+	_check("misplaced: a word that only starts like a switch is not one", Tool.misplaced(PackedStringArray(["--writer",
+			"--verify-only", "write"])).is_empty())
 
 
 func _test_k_weighting_is_the_ear_tests() -> void:

@@ -47,6 +47,9 @@ var _streams: Dictionary[String, AudioStream] = {}
 var _levels: Dictionary[String, NightTypes.Level] = {}
 ## clip path -> its gain in dB, for the clips the table has a number for.
 var _gains: Dictionary[String, float] = {}
+## The paths of the listed clips that did not load: each is already a sound.unloadable problem,
+## so its table entry is not also called stale.
+var _unloadable: Dictionary[String, bool] = {}
 
 
 ## The `.wav` names among `names` (any case), sorted. Every other file is left out, and so is a
@@ -67,6 +70,7 @@ func discover() -> void:
 	_streams.clear()
 	_levels.clear()
 	_gains.clear()
+	_unloadable.clear()
 	for level: NightTypes.Level in SoundConstants.LEVEL_ORDER:
 		_discover_level(level)
 	_read_table()
@@ -86,6 +90,7 @@ func _discover_level(level: NightTypes.Level) -> void:
 			_levels[clip_path] = level
 		else:
 			unloadable.append(file_name)
+			_unloadable[clip_path] = true
 	_clips[level] = paths
 	var not_imported: PackedStringArray = []
 	if check_raw_files:
@@ -110,27 +115,37 @@ func _discover_level(level: NightTypes.Level) -> void:
 
 
 ## Reads one gain per clip. A value from JSON is a Variant, so each is checked before use: a clip
-## whose entry is missing or not a number plays at 0 dB and is a problem, because it would be
-## louder or quieter than the rest (a level giveaway).
+## whose entry is missing or not a finite number plays at 0 dB and is a problem, because it would
+## be louder or quieter than the rest (a level giveaway).
 func _read_table() -> void:
-	var table: Variant = null
-	if FileAccess.file_exists(table_path):
-		table = JSON.parse_string(FileAccess.get_file_as_string(table_path))
-	if not table is Dictionary or not (table as Dictionary).get("gains_db") is Dictionary:
+	if not FileAccess.file_exists(table_path):
 		problems.append("sound.no_loudness_table: no loudness table at %s; run  %s" % [table_path, MEASURE_COMMAND])
+		return
+	# JSON.parse_string() logs an engine error on text that does not parse; nothing is pushed here
+	# (AD-28), so the file is parsed by an instance, which only answers.
+	var json: JSON = JSON.new()
+	if json.parse(FileAccess.get_file_as_string(table_path)) != OK:
+		problems.append("sound.no_loudness_table: %s is not valid JSON (line %d: %s); run  %s"
+				% [table_path, json.get_error_line() + 1, json.get_error_message(), MEASURE_COMMAND])
+		return
+	var table: Variant = json.data
+	if not table is Dictionary or not (table as Dictionary).get("gains_db") is Dictionary:
+		problems.append("sound.no_loudness_table: %s holds no table of gains (gains_db); run  %s" % [table_path, MEASURE_COMMAND])
 		return
 	var gains: Dictionary = (table as Dictionary)["gains_db"]
 	var missing: PackedStringArray = []
 	for clip_path: String in all_clips():
 		var gain: Variant = gains.get(clip_path)
-		if gain is float or gain is int:
+		# 1e999 is a number to JSON and infinite here: no gain at all.
+		if (gain is float or gain is int) and is_finite(float(gain)):
 			_gains[clip_path] = float(gain)
 		else:
 			missing.append(clip_path.get_file())
 	var stale: PackedStringArray = []
 	for key: Variant in gains:
-		# An entry for a clip that is gone, or a key from outside the game's cry folder.
-		if not key is String or not _streams.has(key):
+		# An entry for a clip that is gone, or a key from outside the game's cry folder. A clip that
+		# is there and did not load is not gone: it is a sound.unloadable problem already.
+		if not key is String or not (_streams.has(key) or _unloadable.has(key)):
 			stale.append(str(key))
 	if not missing.is_empty():
 		problems.append("sound.no_loudness: no measured gain for %s in %s; run  %s"
@@ -144,6 +159,11 @@ func _read_table() -> void:
 ## missing entry was already a setup problem).
 func gain_db(clip_path: String) -> float:
 	return _gains.get(clip_path, 0.0)
+
+
+## True when the table gave `clip_path` a gain: gain_db()'s 0 is then a measured 0, not a gap.
+func has_gain(clip_path: String) -> bool:
+	return _gains.has(clip_path)
 
 
 func folder_for(level: NightTypes.Level) -> String:

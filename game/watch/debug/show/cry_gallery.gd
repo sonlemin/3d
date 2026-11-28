@@ -4,10 +4,13 @@
 ## plays a cry until story 2.2, and nothing here ticks a sim.
 ##
 ## Each clip plays from straight ahead through CrySlot1 and its own level's bus at its measured
-## gain, on a player set up as every cry player is (SoundSetup, story 2.1 D2), so what is heard
-## here is what the loudness tool measured. Above's clips come first, then inside's, then below's,
-## each folder in file-name order, with GALLERY_GAP_S of quiet before each; then it starts over.
-## One line names what is playing. It handles no input: leaving is closing the window.
+## gain, on a player set up as every cry player is (SoundSetup, story 2.1 D2): the chain the
+## loudness tool measured through. Above's clips come first, then inside's, then below's, each
+## folder in file-name order, with GALLERY_GAP_S of quiet before each, and
+## GALLERY_GAP_AFTER_BELOW_S after a below clip, whose cave echo rings on (Sonlm's choice at the
+## code review, 2026-11-29); then it starts over. One line names what is playing, with its gain,
+## or `no gain` for a clip the table has no number for. It handles no input: leaving is closing
+## the window.
 ##
 ## The page opens on that quiet, not on a clip. Besides giving the ear a moment, it keeps the
 ## smoke run clean: Godot 4.7.2 logs "ObjectDB instances were leaked at exit" when the game quits
@@ -20,9 +23,14 @@
 class_name CryGallery
 extends Node
 
-## The quiet before each clip, the first included, in seconds: long enough to tell two clips apart
-## and for most of a room's tail to fall away. A debug value, not a rule of play.
+## The quiet before each clip, the first included, in seconds: long enough to tell two clips apart.
+## Above's and inside's echoes are gone well before it ends (measured: more than 115 dB under the
+## clip by 1.5 s). A debug value, not a rule of play.
 const GALLERY_GAP_S: float = 1.5
+## The quiet after a below clip, in seconds. Below is a cave: measured on 2026-11-29 through the
+## game's buses, its echo is still 13.1 to 18.1 dB under the clip after 1.5 s, and 26.7 to 37.5 dB
+## under it after this long. Not silence, but the next clip no longer starts over it.
+const GALLERY_GAP_AFTER_BELOW_S: float = 4.0
 ## The slot every clip plays through. The four cry slots are identical (a test compares them), so
 ## what is heard through one holds for all.
 const SLOT: StringName = &"CrySlot1"
@@ -30,6 +38,8 @@ const SLOT: StringName = &"CrySlot1"
 const NO_CLIPS: String = "no cry clips"
 ## The line during the first quiet, before any clip has played.
 const CLIP_COUNT: String = "%d cry clips"
+## What the line says in place of a gain for a clip with no entry in the loudness table.
+const NO_GAIN: String = "no gain"
 
 ## Handed over by DebugTools.make_gallery() before the node enters the tree.
 var session: WatchSession
@@ -39,6 +49,8 @@ var _clips: PackedStringArray = []
 var _index: int = -1
 ## How long nothing has sounded, since the page opened or the last clip ended.
 var _quiet_s: float = 0.0
+## How long the quiet must be before the next clip: gap_after() of the clip that last played.
+var _gap_s: float = GALLERY_GAP_S
 var _player: AudioStreamPlayer3D
 var _line: Label
 
@@ -55,16 +67,21 @@ func _process(delta: float) -> void:
 	tick(delta, _player.playing)
 
 
-## One frame: `delta` seconds went by, and a clip is sounding or not. After GALLERY_GAP_S without
-## sound the next clip starts (or, when none could be played, the first is tried again). A test
-## calls this with times of its own.
+## One frame: `delta` seconds went by, and a clip is sounding or not. After the quiet the last
+## clip asks for, the next clip starts (or, when none could be played, the first is tried again,
+## once per quiet). A test calls this with times of its own.
 func tick(delta: float, playing: bool) -> void:
 	if playing:
 		_quiet_s = 0.0
 		return
 	_quiet_s += delta
-	if _quiet_s >= GALLERY_GAP_S:
+	if _quiet_s >= _gap_s:
 		_play_next()
+
+
+## The quiet after a clip of `level`, in seconds.
+static func gap_after(level: NightTypes.Level) -> float:
+	return GALLERY_GAP_AFTER_BELOW_S if level == NightTypes.Level.BELOW else GALLERY_GAP_S
 
 
 ## The path of the clip playing (or just played), or "" before the first and when there is none.
@@ -103,6 +120,9 @@ func _build() -> void:
 
 ## Starts the clip after the current one (the first after the last), or says why none plays.
 func _play_next() -> void:
+	# The quiet starts over whatever happens next: a clip that cannot be played is tried again
+	# after another quiet, not on every frame.
+	_quiet_s = 0.0
 	if _clips.is_empty():
 		_show(NO_CLIPS)
 		return
@@ -117,13 +137,18 @@ func _play_next() -> void:
 		_show(problem)
 		return
 	_index = next
-	_quiet_s = 0.0
+	_gap_s = gap_after(level)
 	_player.stream = cries.stream_for(clip_path)
 	_player.volume_db = cries.gain_db(clip_path)
 	_player.play()
 	var in_level: PackedStringArray = cries.clips_for(level)
-	_show("%s %d of %d · %s · gain %s dB" % [NightTypes.level_id(level), in_level.find(clip_path) + 1, in_level.size(),
-			clip_path.get_file().get_basename(), ("%+.1f" % cries.gain_db(clip_path)).replace("-", "−")])
+	# A clip the table has no number for plays at 0 dB, unmeasured: the line must not read as a
+	# measured +0.0 (the page does not show the start page's list of problems).
+	var gain_text: String = NO_GAIN
+	if cries.has_gain(clip_path):
+		gain_text = "gain %s dB" % ("%+.1f" % cries.gain_db(clip_path)).replace("-", "−")
+	_show("%s %d of %d · %s · %s" % [NightTypes.level_id(level), in_level.find(clip_path) + 1, in_level.size(),
+			clip_path.get_file().get_basename(), gain_text])
 
 
 func _show(text: String) -> void:

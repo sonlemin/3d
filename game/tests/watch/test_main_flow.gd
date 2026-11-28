@@ -4,6 +4,8 @@
 extends TestCase
 
 const MainScript := preload("res://watch/main.gd")
+## Story 2.1 D7: Hum is the last of the game's 19 buses, index 18.
+const HUM_BUS: int = 18
 
 
 func _choose(args: PackedStringArray, debug: Object, debug_allowed: bool = true) -> MainScript.Choice:
@@ -143,6 +145,10 @@ func _test_a_show_names_its_screen() -> void:
 # --- Story 2.1: the sound's setup at start, and the cry gallery ------------------------------------
 
 func _after_all() -> void:
+	# One test renames a bus in the layout EngineGlobals preloaded (see it for why). The name goes
+	# back here too, whatever stopped that test: every later apply() in this process hands out the
+	# same object.
+	EngineGlobals.BUS_LAYOUT.set("bus/%d/name" % HUM_BUS, &"Hum")
 	# start_sound() installs the game's buses; the test process is shared with the ear test's.
 	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
 	FakeCries.clear()
@@ -241,8 +247,12 @@ func _test_main_sets_the_sound_up_at_start() -> void:
 	_close_main(main)
 	# AC 2: a sound problem reaches the start page's list and is reported once; the game still
 	# starts. The layout Main installs is the one object EngineGlobals preloaded, so a bus
-	# renamed in it (in memory only) is a problem the real Main meets.
-	EngineGlobals.BUS_LAYOUT.set("bus/18/name", &"Drone")
+	# renamed in it (in memory only) is a problem the real Main meets. This is the one test that
+	# changes the loaded layout itself and not a deep copy: Main has no way in for another. The
+	# name is put back below and again in _after_all().
+	_check("main: bus %d of the game's layout is Hum" % HUM_BUS, EngineGlobals.BUS_LAYOUT.get("bus/%d/name" % HUM_BUS) == &"Hum",
+			str(EngineGlobals.BUS_LAYOUT.get("bus/%d/name" % HUM_BUS)))
+	EngineGlobals.BUS_LAYOUT.set("bus/%d/name" % HUM_BUS, &"Drone")
 	_expect_begin()
 	main = _open_main()
 	_expect_end("main: each sound problem is pushed once as a warning",
@@ -254,7 +264,7 @@ func _test_main_sets_the_sound_up_at_start() -> void:
 			str(session.setup_problems) if session != null else "no session")
 	_check("main: the game still started (the library is there)", session != null and session.cries.all_clips().size() == 13)
 	_close_main(main)
-	EngineGlobals.BUS_LAYOUT.set("bus/18/name", &"Hum")
+	EngineGlobals.BUS_LAYOUT.set("bus/%d/name" % HUM_BUS, &"Hum")
 	_check("main: with the layout put right, apply() is clean again", EngineGlobals.apply().is_empty())
 
 

@@ -37,9 +37,9 @@ static func install(layout: AudioBusLayout) -> PackedStringArray:
 					% [bus_name, left_neighbour, ", ".join(PackedStringArray(order))])
 		left_neighbour = bus_name
 		AudioServer.set_bus_volume_db(bus, SoundConstants.BUS_VOLUME_DB)
-		AudioServer.set_bus_mute(bus, false)
-		AudioServer.set_bus_solo(bus, false)
-		AudioServer.set_bus_bypass_effects(bus, false)
+		AudioServer.set_bus_mute(bus, SoundConstants.BUS_MUTE)
+		AudioServer.set_bus_solo(bus, SoundConstants.BUS_SOLO)
+		AudioServer.set_bus_bypass_effects(bus, SoundConstants.BUS_BYPASS_EFFECTS)
 		if bus > 0:
 			var send: StringName = SoundConstants.send_of(bus_name)
 			AudioServer.set_bus_send(bus, send)
@@ -81,7 +81,7 @@ static func _write_effects(bus: int, bus_name: StringName) -> PackedStringArray:
 		var values: Dictionary = expected[slot]["values"]
 		for property: StringName in values:
 			effect.set(property, values[property])
-		AudioServer.set_bus_effect_enabled(bus, slot, true)
+		AudioServer.set_bus_effect_enabled(bus, slot, SoundConstants.EFFECT_ENABLED)
 	return problems
 
 
@@ -90,7 +90,7 @@ static func _write_effects(bus: int, bus_name: StringName) -> PackedStringArray:
 ## only pans. The volume ceiling is raised so a clip's loudness gain is never capped.
 static func configure_cry_player(player: AudioStreamPlayer3D) -> void:
 	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-	player.attenuation_filter_db = 0.0
+	player.attenuation_filter_db = SoundConstants.CRY_PLAYER_DISTANCE_FILTER_DB
 	player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	player.max_db = SoundConstants.CRY_PLAYER_MAX_DB
 	player.panning_strength = SoundConstants.CRY_PLAYER_PANNING_STRENGTH

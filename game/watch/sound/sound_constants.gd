@@ -53,43 +53,73 @@ const BUS_ORDER: Array[StringName] = [MASTER, CRIES, AMBIENCE, ALLY, BRIDGE, TOW
 ## Every bus rests at this volume (story 2.1 D7). Loudness is never balanced with a bus volume:
 ## each clip has its measured gain (GDD Technical Metrics, the 1 LU rule).
 const BUS_VOLUME_DB: float = 0.0
+## Every bus rests unmuted (story 2.1 D6; AD-51: whatever a night or the editor left is put back).
+const BUS_MUTE: bool = false
+## No bus rests soloed (story 2.1 D6): one soloed bus would silence all the others.
+const BUS_SOLO: bool = false
+## No bus rests with its effects bypassed (story 2.1 D6): a level bus bypassed has no room sound.
+const BUS_BYPASS_EFFECTS: bool = false
+## Every effect the game expects on a bus is switched on (story 2.1 D6).
+const EFFECT_ENABLED: bool = true
 
 # --- Effect values (story 2.1 D6) ------------------------------------------------------------------
 
-## Above is thin, open air: mostly what is above 1000 Hz (GDD Game Mechanics 1; the ear test).
+# Each level's room is the ear test's, value for value (IN-19: the audio rules the ear test
+# settled, where a level's room sound is atmosphere and not a cue; GDD Game Mechanics 1). A
+# reverb's room size, damping, wet, dry, spread, hipass and predelay feedback are the engine's own
+# 0-to-1 scales and carry no unit.
+
+## Above is thin, open air: mostly what is above 1000 Hz (GDD Game Mechanics 1; IN-19).
 const ABOVE_HIGH_PASS_HZ: float = 1000.0
-## Inside is muffled, boxed in: mostly what is below 650 Hz. No middle band shared with above.
+## Inside is muffled, boxed in: mostly what is below 650 Hz, so it shares no middle band with
+## above (GDD Game Mechanics 1; IN-19).
 const INSIDE_LOW_PASS_HZ: float = 650.0
-## Below is a cave: mostly what is below 2500 Hz, under the long echo.
+## Below is a cave: mostly what is below 2500 Hz, under the long echo (GDD Game Mechanics 1; IN-19).
 const BELOW_LOW_PASS_HZ: float = 2500.0
-## The engine's default resonance, which the ear test left on every filter.
+## The engine's default resonance, which the ear test left on every filter (IN-19; story 2.1 D6).
 const FILTER_RESONANCE: float = 0.5
-## A filter's gain is used only by a shelf; 1.0 is 0 dB. The engine's default.
+## A filter's gain is used only by a shelf; 1.0 is 0 dB. The engine's default (story 2.1 D6).
 const FILTER_GAIN: float = 1.0
-## The engine's default slope, 6 dB per octave, which the ear test left on every filter.
+## The engine's default slope, 6 dB per octave, which the ear test left on every filter (IN-19;
+## story 2.1 D6).
 const FILTER_SLOPE: AudioEffectFilter.FilterDB = AudioEffectFilter.FILTER_6DB
 
-## Above's echo: almost dry (the ear test's values for room size, damping, wet, dry, predelay).
+## Above's echo is almost dry: a small room (IN-19, the ear test's value).
 const ABOVE_REVERB_ROOM_SIZE: float = 0.25
+## Above's echo: half damped (IN-19).
 const ABOVE_REVERB_DAMPING: float = 0.5
+## Above's echo: hardly any of it is mixed in (IN-19).
 const ABOVE_REVERB_WET: float = 0.06
+## Above's own voice at full level (IN-19).
 const ABOVE_REVERB_DRY: float = 1.0
+## Above's echo begins 10 ms after the voice (IN-19).
 const ABOVE_REVERB_PREDELAY_MS: float = 10.0
-## Inside's echo: a tight box, tiny room, hardly any predelay, heavily damped.
+## Inside's echo is a tight box: a tiny room (IN-19, the ear test's value).
 const INSIDE_REVERB_ROOM_SIZE: float = 0.08
+## Inside's echo: heavily damped (IN-19).
 const INSIDE_REVERB_DAMPING: float = 0.95
+## Inside's echo: nearly half of what is heard (IN-19).
 const INSIDE_REVERB_WET: float = 0.45
+## Inside's own voice at full level (IN-19).
 const INSIDE_REVERB_DRY: float = 1.0
+## Inside's echo begins 3 ms after the voice, hardly any wait (IN-19).
 const INSIDE_REVERB_PREDELAY_MS: float = 3.0
-## Below's echo: the largest room, a long predelay, a long bright tail, the dry voice pulled back.
+## Below's echo is the largest room there is (IN-19, the ear test's value).
 const BELOW_REVERB_ROOM_SIZE: float = 1.0
+## Below's echo: lightly damped, so its tail is long and bright (IN-19). Measured on 2026-11-29,
+## it falls by about 6 dB a second after a clip ends.
 const BELOW_REVERB_DAMPING: float = 0.15
+## Below's echo: most of what is heard (IN-19).
 const BELOW_REVERB_WET: float = 0.7
+## Below's own voice pulled back under its echo (IN-19).
 const BELOW_REVERB_DRY: float = 0.6
+## Below's echo begins 120 ms after the voice, a long wait (IN-19).
 const BELOW_REVERB_PREDELAY_MS: float = 120.0
-## The engine's defaults for the three reverb values the ear test never set.
+## The engine's default spread, which the ear test never set on a reverb (IN-19; story 2.1 D6).
 const REVERB_SPREAD: float = 1.0
+## The engine's default: no high-pass on a reverb's echo, as in the ear test (IN-19; story 2.1 D6).
 const REVERB_HIPASS: float = 0.0
+## The engine's default predelay feedback, which the ear test never set (IN-19; story 2.1 D6).
 const REVERB_PREDELAY_FEEDBACK: float = 0.4
 
 ## The rear shadow's high shelf (IN-19; the ear test's REAR_SHADOW_CUTOFF_HZ): a cry behind is
@@ -103,12 +133,16 @@ const SLOT_LOW_PASS_NEUTRAL_HZ: float = 20500.0
 
 # --- The cry player and the clips -------------------------------------------------------------------
 
-## The ceiling on a cry player's volume_db, which the engine caps there. Well above any loudness
-## gain (the ear test's ran from -12.3 to +6.4 dB); the loudness tool fails on a gain above it.
+## The ceiling on a cry player's volume_db, which the engine caps there (story 2.1 D2; AD-6: a
+## cry's level is the game's to set). Well above any loudness gain (the ear test's ran from -12.3
+## to +6.4 dB); the loudness tool fails on a gain above it.
 const CRY_PLAYER_MAX_DB: float = 24.0
-## Full stereo panning for a cry (the project's 3d_panning_strength is 1.0 too): direction is
-## what the ear test measured, and nothing may narrow it.
+## Full stereo panning for a cry (story 2.1 D2; the project's 3d_panning_strength is 1.0 too):
+## direction was the easy cue in the ear test (GD-4), and nothing may narrow it.
 const CRY_PLAYER_PANNING_STRENGTH: float = 1.0
+## The engine's distance filter on a cry player, in dB: 0 is off (story 2.1 D2; AD-6: how a cry
+## changes with distance is a rule of the game, and the engine only pans).
+const CRY_PLAYER_DISTANCE_FILTER_DB: float = 0.0
 ## A cry measured or auditioned "straight ahead at 0 m" (story 2.1 D3) is played this far in front
 ## of the listener, in metres. With the engine's attenuation off the distance changes nothing; it
 ## only has to be straight ahead, so the cry is centred.

@@ -1,6 +1,6 @@
 ---
 name: epics-one-night-game
-description: "epics.md draft 0.9 (2026-11-28): epic 2's twelve stories written in full; GD-71 to GD-77; story 2.1 in review since 2026-11-29, what comes next"
+description: "epics.md draft 0.9 (2026-11-28): epic 2's twelve stories written in full; GD-71 to GD-77; story 2.1 code-reviewed 2026-11-29 and still in review for Sonlm's two listens; what comes next"
 metadata:
   type: project
 ---
@@ -12,7 +12,7 @@ Epic 2's section starts with "Epic 2: what the stories must cover": the inventor
 **Why:** the retrospective's order before epic 2 was the UX update, then these stories, then sprint planning.
 
 **How to apply:**
-- Story 2.1 was implemented on 2026-11-29 and is in `review` (two commits: `39d5ff8` on the preview clips, then `6a54bd3`, the re-cut from the originals; DW-11 done). Sonlm owes its two listens with `-- --show=cry_gallery`: M1 on `39d5ff8`, M2 on `6a54bd3`. Next: `gds-code-review` for 2.1, then `gds-create-story` for 2.2.
+- Story 2.1 was implemented on 2026-11-29 and code-reviewed the same day (commit "Story 2.1: code review fixes"); it stays in `review`. Sonlm owes its two listens with `-- --show=cry_gallery`: M1 on `39d5ff8` (the preview cuts), M2 on the review-fix commit or later (the re-cuts). At the review Sonlm chose that the game's cry clips are imported uncompressed (Godot's default for a `.wav` is the lossy QOA, which nobody had chosen; DW-64 asks the same for every other game sound when it first arrives) and that the gallery waits 4 s after a below clip. Next: `gds-create-story` for 2.2.
 - Before story 2.2's show-me setups, settle DW-63: Godot logs a leak when the game quits while a sound plays, and CI fails a smoke run on it.
 - Sonlm still owes six stand-in ally lines recorded from `RECORDING.md` (made in 2.6), and two or three newcomers by 2.12 (DW-10).
 - Epic 2's other sounds are Claude's synthesised `placeholder_*` stand-ins until 5.9; the early listen runs from the editor with `-- --log` ([[laptop-sync-via-git-clone]]).
