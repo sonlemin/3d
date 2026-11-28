@@ -109,7 +109,7 @@ owner: Sonlm, before epic 2 story 1 (auto-assigned 2026-11-20)
 severity: high
 reason: The clips in hand were cut from lossy previews; epic 2 starts by re-cutting them at full quality.
 status: done
-resolution-2026-11-29: Sonlm uploaded the 11 original WAVs on 2026-11-28 (commits acf5e13, fc640c0, e4146e2). Story 2.1 cut the game's 13 clips from them into game/audio/watch/cries/ and measured them again (the story's re-cut commit, the one after 39d5ff8); the previews were removed from source_audio/cries/. The ear test's clips in game/audio/cries/ stay as cut from the previews. Whether the re-cut clips sound cleaner is Sonlm's M2 of story 2.1.
+resolution-2026-11-29: Sonlm uploaded the 11 original WAVs on 2026-11-28 (commits acf5e13, fc640c0, e4146e2). Story 2.1 cut the game's 13 clips from them into game/audio/watch/cries/ and measured them again (commit 6a54bd3, 2026-11-29); the previews were removed from source_audio/cries/. The ear test's clips in game/audio/cries/ stay as cut from the previews. Whether the re-cut clips sound cleaner is Sonlm's M2 of story 2.1.
 
 ### DW-12: Secure a GTX 1050-class machine and an Intel Iris Xe machine
 

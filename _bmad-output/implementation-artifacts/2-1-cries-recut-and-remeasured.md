@@ -377,17 +377,19 @@ Not undone, because nothing headless can see it: the one line in `Main._ready()`
 
 **T11 again, after the re-cut.** The 17 undo items on names, lengths, credits, checksums and the table were run again on the re-cut tree: 16 caught, 1 survived and was fixed. The new credits name each clip twice (its own row, and the row of the original it was cut from), so a clip whose own row was gone still counted as credited: the test now asks for a table row that starts with the clip's name. Totals: 230 undone, 228 caught by a failing check, 2 by a script error; 7 survivors found and fixed in all.
 
+**The re-cut commit.** `6a54bd3`, pushed: its pre-commit CI passed in 6 min 54 s with the same counts as T12 below.
+
 **T12, `tools/ci.sh` on the final tree:** all checks passed in 6 min 59 s: 2324 tests passed, 0 failed, 68 expected (530 more tests than the baseline, 2 more expected); the loudness check at a spread of 0.14 LU; 2 `--start` values; 12 show-me setups, the cry gallery among them.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (gds-create-story, 2026-11-28).
-- **Two commits, as D14 asks.** `39d5ff8` is the pipeline on the 13 preview copies: the "before", for M1. The commit after it is the re-cut: the "after", for M2. Both are pushed. The code is the same in both but for one test; only the 13 clips, their table and the credits differ.
+- **Two commits, as D14 asks.** `39d5ff8` is the pipeline on the 13 preview copies: the "before", for M1. `6a54bd3` is the re-cut: the "after", for M2. Both are pushed. The code is the same in both but for one test; only the 13 clips, their table and the credits differ.
 - **What was built.** The game's own cry clips (`game/audio/watch/cries/`, 13, with `CREDITS.md` and `loudness.json`); its own bus layout of 19 buses with every value written from `sound_constants.gd` by `SoundSetup.install()`, through `EngineGlobals.apply()`; `WatchCryLibrary`, discovered by `Main` at start and carried by `WatchSession.cries`; the loudness tool `tools/measure_watch_loudness.gd` and its check in `tools/ci.sh`; the cry gallery (`--show=cry_gallery`); the cutting tool retargeted to the game's folder, with its own WAV reader and a self-test. No cry plays in a night yet: that is story 2.2.
 - **AC 1 to 6, as measured.** 13 clips, each 4.300 s (258 ticks), named by the rule and credited; the ear test's 28 files match their checksums; the library finds 5, 4 and 4 clips with no problem; the layout installs clean, every send goes leftward, the level buses carry the ear test's values exactly, the four cry slots are identical and separate, and a constant wins over the file for every value of every effect; `--verify` passes at a spread of 0.11 to 0.14 LU against the limit of 1.0, and fails at 1.1 (in the unit test, and once for real at 1.23 LU); the cutting tool runs through `uv` with no system package; the 13 clips were cut again from the 11 originals under the same names and measured again.
 - **AC 7 is Sonlm's.** Nothing in this record says how a clip sounds: not that they are equally loud to the ear, not that each sounds like its kind, not that the re-cut ones are cleaner. Equal loudness is measured (LUFS through the game's buses on the dev server at a 44100 Hz mix); a laptop that mixes at 48000 Hz was not measured.
 - **M1: NOT verified, needs Sonlm (sound).** On commit `39d5ff8`, Main Run Args `-- --show=cry_gallery`: are the 13 clips equally loud, and does each sound like its kind?
-- **M2: NOT verified, needs Sonlm (sound).** On the commit after it, the same setup: still equally loud, each like its kind, and cleaner than in M1, not duller? The measured difference between the two cuts is small (Debug Log, T10), so "I hear no difference" is a possible answer and would not mean the re-cut failed.
+- **M2: NOT verified, needs Sonlm (sound).** On commit `6a54bd3` (or any later one), the same setup: still equally loud, each like its kind, and cleaner than in M1, not duller? The measured difference between the two cuts is small (Debug Log, T10), so "I hear no difference" is a possible answer and would not mean the re-cut failed.
 - **The gallery's page, verified on a virtual display** (Forward+ on llvmpipe, a CPU renderer, not a real GPU; 1280×720; the final tree): `/tmp/claude-1000/-home-sonlm-project-3d/ada19dc9-1cfc-4e3c-a30a-291701f3571d/scratchpad/M2/frame00000029.png` shows the dark page with `13 CRY CLIPS` centred during the opening quiet; `frame00000059.png` shows `ABOVE 1 OF 5 · 319258_THE-SOUND-SIDE_1 · GAIN +1.2 DB`; `frame00000249.png` shows `ABOVE 2 OF 5 · 320740_ADERUMORO_1 · GAIN −2.5 DB`. One line, centred, inside the margins, every character drawn. The page is the same code in both commits. Its sound was not heard.
 - **Variances from the architecture.** D1: `cry_gallery` is a show-me setup that is not a `NightDef` (AD-56). D11: the shared cutting tool now writes only the game's clips.
 - **Where the code differs from the story's text, and why.**
@@ -433,7 +435,7 @@ New:
 - `game/tests/watch/test_sound_setup.gd` (+ `.uid`)
 - `game/tests/watch/test_watch_cry_library.gd` (+ `.uid`)
 
-The 13 `.wav` files above were written twice: as copies of the ear test's clips in `39d5ff8`, and cut again from the originals in the commit after it. Their `.import` files did not change at the re-cut.
+The 13 `.wav` files above were written twice: as copies of the ear test's clips in `39d5ff8`, and cut again from the originals in `6a54bd3`. Their `.import` files did not change at the re-cut.
 
 Changed:
 - `game/watch/core/engine_globals.gd`
@@ -484,3 +486,4 @@ Deleted (the previews, at the re-cut):
 - 2026-11-28: story created (gds-create-story).
 - 2026-11-28: the pipeline built on the 13 preview copies (T0 to T9): the game's clips, bus layout, `SoundSetup`, `WatchCryLibrary`, the loudness tool and table, the cry gallery, the CI loudness check, the cutting tool retargeted. DW-63 opened.
 - 2026-11-29: the re-cut (T10): the 13 clips cut again from the 11 original recordings, measured and verified again; the previews removed; DW-11 done. The undo pass and the final CI (T11, T12).
+- 2026-11-29: after `6a54bd3`: the re-cut's commit hash written into this record and DW-11; `game/WATCH.md`'s gallery paragraph corrected (its example line named the wrong clip, and an editor step that was not checked was taken out).

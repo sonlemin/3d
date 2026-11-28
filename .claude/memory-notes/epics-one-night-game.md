@@ -1,6 +1,6 @@
 ---
 name: epics-one-night-game
-description: "epics.md draft 0.9 (2026-11-28): epic 2's twelve stories written in full; GD-71 to GD-76; what comes next before story 2.1"
+description: "epics.md draft 0.9 (2026-11-28): epic 2's twelve stories written in full; GD-71 to GD-77; story 2.1 in review since 2026-11-29, what comes next"
 metadata:
   type: project
 ---
@@ -12,7 +12,9 @@ Epic 2's section starts with "Epic 2: what the stories must cover": the inventor
 **Why:** the retrospective's order before epic 2 was the UX update, then these stories, then sprint planning.
 
 **How to apply:**
-- Next: refresh sprint planning (`gds-sprint-planning`), then `gds-create-story` for 2.1. Sonlm owes the Freesound originals (DW-11; 2.1 stays open until the re-cut), six stand-in ally lines recorded from `RECORDING.md` (made in 2.6), and two or three newcomers by 2.12 (DW-10).
+- Story 2.1 was implemented on 2026-11-29 and is in `review` (two commits: `39d5ff8` on the preview clips, then `6a54bd3`, the re-cut from the originals; DW-11 done). Sonlm owes its two listens with `-- --show=cry_gallery`: M1 on `39d5ff8`, M2 on `6a54bd3`. Next: `gds-code-review` for 2.1, then `gds-create-story` for 2.2.
+- Before story 2.2's show-me setups, settle DW-63: Godot logs a leak when the game quits while a sound plays, and CI fails a smoke run on it.
+- Sonlm still owes six stand-in ally lines recorded from `RECORDING.md` (made in 2.6), and two or three newcomers by 2.12 (DW-10).
 - Epic 2's other sounds are Claude's synthesised `placeholder_*` stand-ins until 5.9; the early listen runs from the editor with `-- --log` ([[laptop-sync-via-git-clone]]).
 - GDD and architecture wording for GD-71 to GD-77 is owed: DW-62, with DW-47, DW-59 and DW-61.
 

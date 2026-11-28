@@ -1,6 +1,6 @@
 ---
 name: fast-test-runs-and-undo-pass
-description: "Full test run and tools/ci.sh take about 10 min (bot nights are 8 of them); run named test files from a scratch runner copy, and undo rules in copies of game/"
+description: "tools/ci.sh takes about 7 min (measured 2026-11-29; 10 min was measured 2026-11-22); run named test files from a scratch runner copy, and undo rules in copies of game/"
 metadata:
   node_type: memory
   type: reference
@@ -14,6 +14,10 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
 - A foreground command is cut off at 10 minutes, so run CI and commits that touch `game/` in the background, one at a time. Never start a second godot run on the real tree while one is going (a second `ci.sh` re-imports under the first).
 - To run only some test files: copy `game/tests/run_tests.gd` to the scratchpad, filter its `paths` by `OS.get_cmdline_user_args()`, and run `godot --headless --path game -s <scratch copy> -- test_warden test_hands`. Nothing in the project changes.
 - The "each rule undone on its own" pass ([[end-of-story-chores-automatic]]): `game/` is about 8 MB with its `.godot` folder, so copy it to the scratchpad once per undone rule, change the copy, and run the named test files there, several copies in parallel. The project tree is never touched, and 25 undone rules took about 3 minutes.
+- Measured again 2026-11-28/29 (story 2.1): `tools/ci.sh` took 4 min 53 s before the story and about 7 min after it (the loudness check plays 13 clips, about 100 s). Still run it and `game/` commits in the background.
+- The scratch runner should take its test names from an environment variable (`OS.get_environment("TESTS")`), not from user arguments: a test that opens the real `watch/main.tscn` reads the user arguments as launch switches.
+- Give each undo copy its own `XDG_DATA_HOME` (copies share `user://` with the real tree otherwise), and run the pass from a script that lists each change as (file, old text, new text, test files); story 2.1's did 230 changes, 5 at a time, in about 6 minutes. Run the pass again on whatever a late task changes: story 2.1's re-cut made a credits check blind, and only the re-run saw it.
+- A wait loop of `while pgrep -f name` never ends when `name` is in the loop's own command line; wait on the background task's notification instead.
 - `pgrep -f "a\|b"` matches nothing (pgrep takes `a|b`); check running engines with `pgrep -fa "ci.sh|run_tests|godot"`.
 
 Related: [[tests-must-isolate-the-real-cue]].

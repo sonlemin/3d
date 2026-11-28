@@ -201,23 +201,24 @@ No cry plays in a night yet (story 2.2 places them). Story 2.1 brought what they
 own clips, its own audio buses, the table that makes every clip equally loud, and a page to hear
 them on.
 
-**Hearing them (the cry gallery).** In the editor: *Debug > Customize Run Instances*, tick
-*Enable Multiple Instances* if the list is greyed out, and put this in *Main Run Args*, then press
-**F5**:
+**Hearing them (the cry gallery).** In the editor, open *Debug > Customize Run Instances*, put
+this in *Main Run Args*, and press **F5**:
 
 ```
 -- --show=cry_gallery
 ```
 
-A dark page opens and, after 1.5 s of quiet, plays every cry clip in turn from straight ahead,
-each at its measured loudness: the 5 shrieks (above), then the 4 sobs (inside), then the 4 whispers
-(below), with 1.5 s of quiet before each, and then it starts over. One line names what is playing, for example
-`ABOVE 2 OF 5 · 384213_VIDRIK_1 · GAIN −1.4 DB`. Each clip is heard through its own level's room
-sound: above thin and open, inside muffled and boxed in, below a cave with a long echo. No key
-does anything; close the window to leave. (Closed while a clip sounds, Godot may print "ObjectDB
-instances were leaked at exit" and "resources still in use at exit": that is the engine letting go
-of the clip late, not a fault of the game. DW-63.) (Empty *Main Run Args* again afterwards, or every F5
-opens the gallery.)
+A dark page opens showing `13 CRY CLIPS`. After 1.5 s of quiet it plays every cry clip in turn
+from straight ahead, each at its measured loudness: the 5 shrieks (above), then the 4 sobs
+(inside), then the 4 whispers (below), with 1.5 s of quiet before each, and then it starts over.
+One line names what is playing, for example `ABOVE 2 OF 5 · 320740_ADERUMORO_1 · GAIN −2.5 DB`.
+Each clip is heard through its own level's room sound: above thin and open, inside muffled and
+boxed in, below a cave with a long echo. No key does anything; close the window to leave, and
+empty *Main Run Args* again afterwards, or every F5 opens the gallery.
+
+Closed while a clip sounds, Godot may print "ObjectDB instances were leaked at exit" and
+"resources still in use at exit" in the editor's output. That is the engine letting go of the
+clip late, not a fault of the game (DW-63).
 
 **Where things live.**
 
