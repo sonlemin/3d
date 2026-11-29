@@ -178,6 +178,13 @@ func _test_show_cry_gallery() -> void:
 	choice = _choose(["--show=walk"], DebugTools.new())
 	_check("main: --show=walk still opens the night with its def", choice.open == MainScript.OPEN_NIGHT
 			and choice.def != null and choice.def.name == &"walk")
+	# The compare page (Sonlm, 2026-11-29) is a second setup on the same screen.
+	choice = _choose(["--show=cry_compare"], DebugTools.new())
+	_check("main: --show=cry_compare opens the gallery with no def and no problem", choice.open == MainScript.OPEN_GALLERY
+			and choice.def == null and choice.problems.is_empty(), "%s %s" % [choice.open, choice.problems])
+	choice = _choose(["--show=cry_compare", "--seed=1"], DebugTools.new())
+	_check("main: with --seed=1 too (CI's smoke run), and no problem", choice.open == MainScript.OPEN_GALLERY
+			and choice.problems.is_empty(), str(choice.problems))
 	choice = _choose(["--show=gallery"], DebugTools.new())
 	_check("main: --show=gallery (the screen's kind, not a setup) is unknown and opens the title",
 			choice.open == MainScript.OPEN_TITLE and _starting(choice.problems, "launch.show: 'gallery'") == 1,
@@ -280,6 +287,7 @@ func _test_main_opens_what_was_chosen() -> void:
 		"the night": ["--start=night", "--seed=1"],
 		"planning": ["--start=planning"],
 		"the cry gallery": ["--show=cry_gallery"],
+		"the cry compare page": ["--show=cry_compare"],
 	}
 	var opened: Array[Node] = []
 	for screen: String in launches:
@@ -293,11 +301,20 @@ func _test_main_opens_what_was_chosen() -> void:
 		_check("main: opening %s puts Cries back at 0 dB and CrySlot2 back on Cries" % screen,
 				AudioServer.get_bus_volume_db(cries_bus) == 0.0 and AudioServer.get_bus_send(slot) == &"Cries",
 				"%s %s" % [AudioServer.get_bus_volume_db(cries_bus), AudioServer.get_bus_send(slot)])
-	_check("main: the four screens are the title, the night, planning and the cry gallery", opened.size() == 4
+	_check("main: the five screens are the title, the night, planning and the cry gallery twice", opened.size() == 5
 			and opened[0].get_script() == load("res://watch/screens/title_screen.gd")
 			and opened[1].get_script() == load("res://watch/night/night.gd")
-			and opened[2].get_script() == load("res://watch/planning/planning.gd") and opened[3] is CryGallery)
-	if opened.size() == 4 and opened[3] is CryGallery:
+			and opened[2].get_script() == load("res://watch/planning/planning.gd") and opened[3] is CryGallery
+			and opened[4] is CryGallery)
+	if opened.size() == 5 and opened[4] is CryGallery:
+		# Main tells the debug tools which setup asked: only cry_compare gets the before clips.
+		(opened[4] as CryGallery).tick(1.5, false)
+		_check("main: the compare page was handed Main's session and the before clips, and plays a before clip first",
+				(opened[4] as CryGallery).session == main.get("_session") and (opened[4] as CryGallery).before != null
+				and (opened[4] as CryGallery).current_clip() == "res://audio/cries/above/319258_the-sound-side_1.wav",
+				(opened[4] as CryGallery).current_clip())
+		_check("main: the plain gallery was handed none", opened[3] is CryGallery and (opened[3] as CryGallery).before == null)
+	if opened.size() == 5 and opened[3] is CryGallery:
 		(opened[3] as CryGallery).tick(1.5, false)
 		_check("main: the gallery was handed Main's session, and plays its first clip after the quiet",
 				(opened[3] as CryGallery).session == main.get("_session")

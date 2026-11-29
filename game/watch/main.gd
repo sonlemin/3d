@@ -83,7 +83,7 @@ func _open(choice: Choice, options: LaunchOptions) -> void:
 		# --seed is accepted and unused: nothing in planning is random.
 		_show_planning(choice.def)
 	elif choice.open == OPEN_GALLERY:
-		_show_gallery()
+		_show_gallery(options.show)
 	else:
 		_show_title()
 
@@ -173,11 +173,12 @@ func _show_planning(def: NightDef) -> void:
 
 
 ## The debug tools' cry gallery (story 2.1 D1; `--show=cry_gallery`): a menu screen, the mouse
-## visible. The node is asked for by call and never named (boundary 4).
-func _show_gallery() -> void:
+## visible. The node is asked for by call and never named (boundary 4). The tools are told which
+## setup asked: more than one opens the gallery.
+func _show_gallery(show_name: StringName) -> void:
 	EngineGlobals.apply()
 	EngineGlobals.enter_screen(get_tree(), EngineGlobals.ScreenKind.MENU)
-	var gallery: Variant = _debug.call(&"make_gallery", _session) if _debug != null else null
+	var gallery: Variant = _debug.call(&"make_gallery", _session, show_name) if _debug != null else null
 	if gallery is Node:
 		add_child(gallery as Node)
 

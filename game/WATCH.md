@@ -219,6 +219,27 @@ Each clip is heard through its own level's room sound: above thin and open, insi
 boxed in, below a cave with a long echo. No key does anything; close the window to leave, and
 empty *Main Run Args* again afterwards, or every F5 opens the gallery.
 
+**Hearing each clip before and after the re-cut (the compare page).** The same steps with this
+in *Main Run Args*:
+
+```
+-- --show=cry_compare
+```
+
+The page shows `13 CRY CLIPS BEFORE · 13 AFTER`, then plays every clip twice: first as it was
+before story 2.1's re-cut, then as it is now, in the same order and with the same quiets as
+the gallery. The line starts with which one is playing, for example
+`BEFORE · ABOVE 2 OF 5 · 320740_ADERUMORO_1 · GAIN −2.5 DB` and then
+`AFTER · ABOVE 2 OF 5 · 320740_ADERUMORO_1 · GAIN −2.5 DB`. "Before" is what the game played at
+commit `39d5ff8`: the cut made from Freesound's preview files, held in Godot's lossy default
+format, at the gain measured for it then. "After" is the cut from the original recordings,
+held uncompressed, at its own measured gain. One round is about 3 minutes.
+
+The "before" clips are the ear test's own 13 (`game/audio/cries/`), which are the same files
+byte for byte; their gains are in `game/watch/debug/show/cries_before_loudness.json`. This page
+is the one place the game's code reads the ear test's folder. It is there for Sonlm's two
+listens of story 2.1 and is taken out once they are answered (DW-65).
+
 Closed while a clip sounds, Godot may print "ObjectDB instances were leaked at exit" and
 "resources still in use at exit" in the editor's output. That is the engine letting go of the
 clip late, not a fault of the game (DW-63).
@@ -326,7 +347,7 @@ than once, the first good value stands.
 | `--seed=N` | The seed for the night's randomness, a whole number. Without it a night gets a fresh random seed, which `NIGHT_STARTED` carries and `--trace` prints, so the night can be run again with `--seed=N` |
 | `--start=<value>` | Start on that screen instead of the title. Today the values are `night` and `planning` (the overhead read-out; `--seed` is accepted with it and not used); `lesson` and `round` (epic 2) follow |
 | `--trace` | Debug. Print every night event as one line: time, kind, who, where (`  0.000 NIGHT_STARTED     one_night seed=7`, `  4.000 RAIL_STRIPPED     warden s5 L`); a refusal ends with its reason. No value |
-| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night, planning (`readout`), or the cry gallery (`cry_gallery`, a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
+| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night, planning (`readout`), or the cry gallery (`cry_gallery`, and `cry_compare` with each clip from before the re-cut ahead of it; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
 
 The debug switches (`--trace`, `--show`) work when run from source and in playtest builds only;
 anywhere else they are a setup problem (`launch.no_debug`).

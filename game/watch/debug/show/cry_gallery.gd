@@ -12,6 +12,12 @@
 ## or `no gain` for a clip the table has no number for. It handles no input: leaving is closing
 ## the window.
 ##
+## `--show=cry_compare` is the same page with a second library, `before`: the 13 clips as they
+## were before story 2.1's re-cut (Sonlm, 2026-11-29: M1 heard beside M2, on one commit). Each of
+## the game's clips is then led by its "before" twin, the clip of the same name and level, at the
+## gain it had then, and the line starts with `before` or `after`. It is the one place the game's
+## code reads the ear test's folder, and it goes when M1 and M2 are answered (DW-65).
+##
 ## The page opens on that quiet, not on a clip. Besides giving the ear a moment, it keeps the
 ## smoke run clean: Godot 4.7.2 logs "ObjectDB instances were leaked at exit" when the game quits
 ## while a stream is sounding (the audio server lets go of a stopped stream only on a later frame,
@@ -40,9 +46,25 @@ const NO_CLIPS: String = "no cry clips"
 const CLIP_COUNT: String = "%d cry clips"
 ## What the line says in place of a gain for a clip with no entry in the loudness table.
 const NO_GAIN: String = "no gain"
+## The "before" clips of `--show=cry_compare`: the ear test's cry folder. Its 13 clips are, byte
+## for byte, the ones the game played at commit 39d5ff8 (M1's commit), imported as they were
+## then (Quite OK Audio); test_project_setup.gd holds every file of that folder to its sum.
+const BEFORE_ROOT: String = "res://audio/cries"
+## Their gains: the game's loudness table at 39d5ff8, with only the folder in each key changed.
+## Measured again on 2026-11-29 through the game's buses, each clip is within 0.05 LU of it.
+const BEFORE_TABLE_PATH: String = "res://watch/debug/show/cries_before_loudness.json"
+## What the line starts with on the compare page.
+const BEFORE: String = "before"
+const AFTER: String = "after"
+## The compare page's line during the first quiet: how many clips have a "before" twin, and how
+## many clips the game has. Two different numbers mean a clip plays with nothing before it.
+const CLIP_COUNT_COMPARE: String = "%d cry clips before · %d after"
 
 ## Handed over by DebugTools.make_gallery() before the node enters the tree.
 var session: WatchSession
+## The library of the "before" clips, discovered; null on the plain gallery. Handed over with
+## `session` on the compare page.
+var before: WatchCryLibrary
 
 var _clips: PackedStringArray = []
 ## The clip playing, as an index into _clips; -1 before the first and while none could be played.
@@ -57,10 +79,17 @@ var _line: Label
 
 func _ready() -> void:
 	_build()
+	var own: int = 0
 	if session != null:
-		_clips = session.cries.all_clips()
+		_clips = playlist(session.cries, before)
+		own = session.cries.all_clips().size()
 	get_viewport().size_changed.connect(_place_line)
-	_show(NO_CLIPS if _clips.is_empty() else CLIP_COUNT % _clips.size())
+	if _clips.is_empty():
+		_show(NO_CLIPS)
+	elif before != null:
+		_show(CLIP_COUNT_COMPARE % [_clips.size() - own, own])
+	else:
+		_show(CLIP_COUNT % own)
 
 
 func _process(delta: float) -> void:
@@ -82,6 +111,32 @@ func tick(delta: float, playing: bool) -> void:
 ## The quiet after a clip of `level`, in seconds.
 static func gap_after(level: NightTypes.Level) -> float:
 	return GALLERY_GAP_AFTER_BELOW_S if level == NightTypes.Level.BELOW else GALLERY_GAP_S
+
+
+## The library holding the "before" clips, discovered: BEFORE_ROOT's clips with BEFORE_TABLE_PATH's
+## gains. What it finds wrong is not reported: a clip of the game with no twin there plays with
+## nothing before it (the first line counts both), and a twin with no gain reads `no gain`.
+static func before_library() -> WatchCryLibrary:
+	var library: WatchCryLibrary = WatchCryLibrary.new()
+	library.root = BEFORE_ROOT
+	library.table_path = BEFORE_TABLE_PATH
+	library.discover()
+	return library
+
+
+## The clips in the order they play: `cries`' own, above's first. With a `before` library, each
+## is led by its twin there (the clip of the same file name in the same level's folder) when
+## there is one. A clip of `before` with no twin in `cries` is not played.
+static func playlist(cries: WatchCryLibrary, before_cries: WatchCryLibrary) -> PackedStringArray:
+	if before_cries == null:
+		return cries.all_clips()
+	var clips: PackedStringArray = []
+	for clip_path: String in cries.all_clips():
+		var twin: String = before_cries.folder_for(cries.level_of(clip_path)).path_join(clip_path.get_file())
+		if twin != clip_path and before_cries.has(twin):
+			clips.append(twin)
+		clips.append(clip_path)
+	return clips
 
 
 ## The path of the clip playing (or just played), or "" before the first and when there is none.
@@ -128,7 +183,9 @@ func _play_next() -> void:
 		return
 	var next: int = (_index + 1) % _clips.size()
 	var clip_path: String = _clips[next]
-	var cries: WatchCryLibrary = session.cries
+	# The two libraries' folders differ, so a path belongs to one of them only.
+	var is_before: bool = before != null and before.has(clip_path)
+	var cries: WatchCryLibrary = before if is_before else session.cries
 	var level: NightTypes.Level = cries.level_of(clip_path)
 	var problem: String = SoundSetup.route_slot(SLOT, level)
 	if not problem.is_empty():
@@ -147,8 +204,11 @@ func _play_next() -> void:
 	var gain_text: String = NO_GAIN
 	if cries.has_gain(clip_path):
 		gain_text = "gain %s dB" % ("%+.1f" % cries.gain_db(clip_path)).replace("-", "−")
-	_show("%s %d of %d · %s · %s" % [NightTypes.level_id(level), in_level.find(clip_path) + 1, in_level.size(),
-			clip_path.get_file().get_basename(), gain_text])
+	var line: String = "%s %d of %d · %s · %s" % [NightTypes.level_id(level), in_level.find(clip_path) + 1, in_level.size(),
+			clip_path.get_file().get_basename(), gain_text]
+	if before != null:
+		line = "%s · %s" % [BEFORE if is_before else AFTER, line]
+	_show(line)
 
 
 func _show(text: String) -> void:

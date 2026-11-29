@@ -13,6 +13,9 @@ extends RefCounted
 const NIGHT: StringName = &"night"
 const PLANNING: StringName = &"planning"
 const GALLERY: StringName = &"gallery"
+## The gallery setup that also plays each clip as it was before story 2.1's re-cut: the debug
+## tools hand its gallery the "before" clips (DebugTools.make_gallery()).
+const CRY_COMPARE: StringName = &"cry_compare"
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
@@ -39,6 +42,8 @@ static func _table() -> Dictionary[StringName, Array]:
 		&"readout_walk": ["the read-out's span on foot, from the landing (M2 of story 1.7)", ShowSetups.readout_walk, NIGHT],
 		&"cry_gallery": ["every cry clip in turn, straight ahead at its measured gain (M1, M2 of story 2.1)", Callable(),
 				GALLERY],
+		CRY_COMPARE: ["every cry clip twice, as it was before the re-cut and as it is now (M1 beside M2 of story 2.1)",
+				Callable(), GALLERY],
 	}
 
 

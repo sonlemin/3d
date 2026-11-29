@@ -302,6 +302,7 @@ Spec values are written out literally, with the GDD's value in a comment. They a
 - **M1, before the re-cut** (on the pipeline commit, D14): run with Main Run Args `-- --show=cry_gallery`. Every clip plays in turn from straight ahead. Do they sound equally loud? Does each sound like its kind: shrieks above, sobs inside, whispers below?
 - **M2, after the re-cut** (the re-cut commit): the same setup. Still equally loud? Each like its kind? Cleaner than in M1, not duller?
 - The agent may render the gallery's page on Xvfb and judge the text. The sound of M1 and M2 is NOT verified until Sonlm says so. Record Sonlm's words as given.
+- **Both on one commit, since 2026-11-29** (Sonlm asked for M1 to be put beside M2; their clone holds the newest commit only): Main Run Args `-- --show=cry_compare`. Every clip plays twice from straight ahead, first as it was before the re-cut (`BEFORE` on the line), then as it is now (`AFTER`). Is each AFTER cleaner than its BEFORE, and not duller? `-- --show=cry_gallery` on the same commit still answers "equally loud" and "like its kind" for the clips the game plays. M1 on `39d5ff8` stays valid and is no longer needed.
 
 ### Project Structure Notes
 
@@ -352,6 +353,7 @@ Asked at the end of `gds-create-story`, 2026-11-28. Sonlm chose the recommended 
 
 - **D15, the downloads:** Sonlm uploads the 11 original `.wav` files on GitHub's website into `source_audio/cries/<level>/` on `ear-test-prototype`. The agent pulls, removes the previews and cuts (T10). Declined: build first and wait; another way.
 - **D14, before and after:** two pushes. The pipeline on the preview copies is pushed first, for M1; then the re-cut, for M2. Declined: the gallery playing each re-cut clip beside the ear test's old cut.
+- **D14, reversed in part by Sonlm on 2026-11-29** (after the code review; "Can't you put M1 into M2 as well so i can see"): the option declined above is now built, as a second setup (`--show=cry_compare`), because M1's commit is not what a fresh clone holds. The two pushes stand. The page reads the ear test's clips, which AD-39 forbids the game: an exception for debug code, written into `project-context.md`, to be removed with the page once the listens are answered (DW-65).
 - **D1, the gallery:** its own debug page, a third kind of show-me screen. Declined: the clips played over a night on the landing.
 
 ### References
@@ -429,6 +431,15 @@ Not undone, because nothing headless can see it: the one line in `Main._ready()`
 - **`tools/ci.sh` on the tree with the fixes:** all checks passed in 7 min 29 s: 2451 tests passed, 0 failed, 70 expected (127 more tests than before the review, 2 more expected); the loudness check at a spread of 0.11 LU; 2 `--start` values; 12 show-me setups. Another project's engine was exporting on the same machine during the run; the gallery's smoke run still ended inside its first quiet.
 - **The gallery, rendered for 90 s on a virtual display with its sound track** (`--write-movie`, 30 frames a second, a 48,000 Hz mix; Forward+ on llvmpipe, not a real GPU; the final tree). From the frames: the line changes 14 times, first at 1.50 s, then 5.80 to 5.83 s apart through above's five and inside's four clips (1.50 to 1.53 s after each clip's 4.3 s), then 8.37 s apart after each of below's four (4.07 s after the clip's end), the last change being above's first clip again at 87.43 s. From the sound track: the 0.1 s before each clip is digital silence, except before the four clips that follow a below clip, where the echo is 29.1, 31.9, 39.1 and 26.0 dB under the clip that follows. Frames read by the agent: `13 CRY CLIPS` in the first quiet; `BELOW 1 OF 4 · 193812_GEONEO0_1 · GAIN +1.7 DB`; `BELOW 2 OF 4 · 271633_CARMSIE_1 · GAIN −7.4 DB` (the entry that changed); above's first line again after the round. Every character drawn, one centred line. This shows when the page plays and how loud the track is before each clip. It does not show how anything sounds: M1 and M2 stay NOT verified.
 
+**The compare page, 2026-11-29 (after `490f0d4`).**
+
+- **"Before" is in the tree already.** The 13 clips of `game/audio/cries/` (the ear test's) have the same git blob as the 13 the game held at `39d5ff8`, each one, and each `.import` file has the same parameters as the game's had then (`compress/mode=2`, mono forced, no trim, no normalize, no loop). `test_project_setup.gd` already holds every file of that folder to its SHA-256.
+- **Measured again through the game's buses** (a scratch copy of today's `game/` with those 13 clips and import settings in the game's cry folder, imported, `measure_watch_loudness.gd` with no switch): each clip within 0.05 LU of `39d5ff8`'s `measured_lufs` (the largest difference is `inside/172738_alucardsbride_1`, -26.15 against -26.1), the same target of -19.3 LUFS and the same gains from -10.9 to +6.8 dB. So `watch/debug/show/cries_before_loudness.json` is that commit's table with only the folder in each key changed. No tool writes or checks it again.
+- **Tests on the named files** (`test_cry_gallery`, `test_show_setups`, `test_main_flow`, `test_project_setup`, from the scratch runner): 404 passed, 0 failed, 2 expected.
+- **The undo pass:** 37 undone, each in its own copy of `game/` (the playlist's order and its three conditions, which library a clip is read from, the two words and the first line, the folder, the table's path, the library's three settings, the debug tools' condition and default, the setup's row and name, Main's two hand-overs, five edits of the table, one ear-test `.import`). All 37 were caught at the first run.
+- **One full round rendered on a virtual display with its sound track** (`--write-movie`, 5,340 frames at 30 a second, a 48,000 Hz mix; Forward+ on llvmpipe, not a real GPU; 5 min 16 s to render). From the frames: the line changes 27 times, first at 1.50 s, then 5.80 to 5.83 s apart through above's ten and inside's eight clips, then 8.33 to 8.37 s apart after each of below's eight (4.03 to 4.07 s after the clip's end); the round starts over at 173.30 s, so one round is 171.8 s. From the sound track: the 0.1 s before each clip is digital silence, except before the eight clips that follow a below clip, where the echo is 24.5 to 39.8 dB under the clip that follows. Each "after" clip's level over its 4.3 s is within 0.2 dB of its "before" clip's (13 pairs; the largest difference is 0.2 dB, `below/271633_carmsie_1`). Frames read by the agent (the line cut out of five frames into one picture): `13 CRY CLIPS BEFORE · 13 AFTER` in the first quiet; `BEFORE · ABOVE 1 OF 5 · 319258_THE-SOUND-SIDE_1 · GAIN +1.2 DB`; `AFTER · ABOVE 1 OF 5 · 319258_THE-SOUND-SIDE_1 · GAIN +1.2 DB`; `AFTER · BELOW 1 OF 4 · 193812_GEONEO0_1 · GAIN +1.7 DB` (its "before" has +1.8); `BEFORE · BELOW 2 OF 4 · 271633_CARMSIE_1 · GAIN −7.4 DB`. One line, centred, inside the margins. Its sound was not heard.
+- **`tools/ci.sh` on the tree with the compare page:** all checks passed: 2535 tests passed, 0 failed, 70 expected (84 more tests than after the review's fixes, no more expected); the loudness check at a spread of 0.11 LU, as before; 2 `--start` values; 13 show-me setups, `--show=cry_compare --seed=1` among the smoke runs.
+
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (gds-create-story, 2026-11-28).
@@ -438,6 +449,7 @@ Not undone, because nothing headless can see it: the one line in `Main._ready()`
 - **AC 7 is Sonlm's.** Nothing in this record says how a clip sounds: not that they are equally loud to the ear, not that each sounds like its kind, not that the re-cut ones are cleaner. Equal loudness is measured (LUFS through the game's buses on the dev server at a 44100 Hz mix); a laptop that mixes at 48000 Hz was not measured.
 - **M1: NOT verified, needs Sonlm (sound).** On commit `39d5ff8`, Main Run Args `-- --show=cry_gallery`: are the 13 clips equally loud, and does each sound like its kind?
 - **M2: NOT verified, needs Sonlm (sound).** On commit `6a54bd3` (or any later one), the same setup: still equally loud, each like its kind, and cleaner than in M1, not duller? The measured difference between the two cuts is small (Debug Log, T10), so "I hear no difference" is a possible answer and would not mean the re-cut failed.
+- **M1 and M2 on one commit (2026-11-29, Sonlm's request): still NOT verified, both need Sonlm (sound).** `-- --show=cry_compare` plays each clip as it was before the re-cut and then as it is now. What the page plays was measured (Debug Log, "The compare page"), not heard. The page breaks AD-39 in debug code on purpose and is removed when the listens are answered (DW-65).
 - **The gallery's page, verified on a virtual display** (Forward+ on llvmpipe, a CPU renderer, not a real GPU; 1280×720; the final tree): `/tmp/claude-1000/-home-sonlm-project-3d/ada19dc9-1cfc-4e3c-a30a-291701f3571d/scratchpad/M2/frame00000029.png` shows the dark page with `13 CRY CLIPS` centred during the opening quiet; `frame00000059.png` shows `ABOVE 1 OF 5 · 319258_THE-SOUND-SIDE_1 · GAIN +1.2 DB`; `frame00000249.png` shows `ABOVE 2 OF 5 · 320740_ADERUMORO_1 · GAIN −2.5 DB`. One line, centred, inside the margins, every character drawn. The page is the same code in both commits. Its sound was not heard.
 - **Variances from the architecture.** D1: `cry_gallery` is a show-me setup that is not a `NightDef` (AD-56). D11: the shared cutting tool now writes only the game's clips.
 - **Where the code differs from the story's text, and why.**
@@ -459,6 +471,7 @@ Not undone, because nothing headless can see it: the one line in `Main._ready()`
 - **DW-63 (new, for story 2.2):** Godot logs a leak when the game quits while a sound is playing, and CI fails a smoke run on it. The gallery steps round it; a night that plays a cry early cannot. Three ways out are written in `deferred-work.md`.
 - **DW-11 is done.**
 - Agent time: 2026-11-28 23:04 +0700 to 2026-11-29 00:25 +0700 (1 h 21 min), measured by the agent. The closing commit's own CI run (about 7 min) and the push come after this line was written.
+- Agent time for the compare page: 2026-11-29 13:16 +0700 to 13:39 +0700 (23 min), measured by the agent. The commit's own CI run (about 8 min) and the push come after this line was written.
 
 ### File List
 
@@ -500,6 +513,13 @@ Changed by the code review's fixes (2026-11-29):
 - `game/WATCH.md`, `game/EAR_TEST.md`, `game/audio/watch/cries/CREDITS.md`, `source_audio/cries/README.md`
 - `_bmad-output/project-context.md`, `_bmad-output/implementation-artifacts/deferred-work.md` (DW-63, DW-64)
 - `.claude/memory-notes/end-of-story-chores-automatic.md`, `.claude/memory-notes/MEMORY.md`, `.claude/memory-notes/epics-one-night-game.md` (the last two and `.claude/memory-notes/fast-test-runs-and-undo-pass.md` were also changed in `7d4a1f3` and left out of this list then)
+
+Added or changed by the compare page (2026-11-29, after `490f0d4`):
+- `game/watch/debug/show/cries_before_loudness.json` (new)
+- `game/watch/debug/show/cry_gallery.gd`, `game/watch/debug/show/show_setups.gd`, `game/watch/debug/debug_tools.gd`, `game/watch/main.gd`
+- `game/tests/watch/test_cry_gallery.gd`, `test_show_setups.gd`, `test_main_flow.gd`
+- `game/WATCH.md`, `_bmad-output/project-context.md`, `_bmad-output/implementation-artifacts/deferred-work.md` (DW-65)
+- `.claude/memory-notes/MEMORY.md`, `.claude/memory-notes/epics-one-night-game.md`
 
 Changed:
 - `game/watch/core/engine_globals.gd`
@@ -552,3 +572,4 @@ Deleted (the previews, at the re-cut):
 - 2026-11-29: the re-cut (T10): the 13 clips cut again from the 11 original recordings, measured and verified again; the previews removed; DW-11 done. The undo pass and the final CI (T11, T12).
 - 2026-11-29: code review (gds-code-review): AC 1 to 6 found met; 2 decisions (Sonlm: the cry clips imported uncompressed; 4 s of quiet after a below clip in the gallery), 19 patches, all applied; 1 deferred (into DW-63); 9 dismissed; DW-64 opened. The loudness table measured again (1 entry changed), `--verify` at 0.11 LU. Status stays review: M1 and M2 are Sonlm's, and M2 is now this commit.
 - 2026-11-29: after `6a54bd3`: the re-cut's commit hash written into this record and DW-11; `game/WATCH.md`'s gallery paragraph corrected (its example line named the wrong clip, and an editor step that was not checked was taken out).
+- 2026-11-29: after the code review, at Sonlm's request: `--show=cry_compare`, a second setup on the gallery that plays each clip as it was before the re-cut (the ear test's 13 clips, at `39d5ff8`'s gains) and then as it is now, so M1 and M2 can be heard on one commit. D14's declined option reversed; one exception to AD-39 in debug code; DW-65 opened to remove it. Status stays review.

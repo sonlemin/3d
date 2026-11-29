@@ -42,8 +42,11 @@ func make_aim_aid() -> Node:
 
 
 ## The cry gallery (`--show=cry_gallery`, story 2.1 D1): a node for Main to add as its screen. It
-## plays every clip of `session`'s library in turn. A new one each time.
-func make_gallery(session: WatchSession) -> Node:
+## plays every clip of `session`'s library in turn. A new one each time. For `show_name`
+## `cry_compare` it is handed the "before" clips too, loaded here, before the page is on screen.
+func make_gallery(session: WatchSession, show_name: StringName = &"cry_gallery") -> Node:
 	var gallery: CryGallery = CryGallery.new()
 	gallery.session = session
+	if show_name == ShowSetups.CRY_COMPARE:
+		gallery.before = CryGallery.before_library()
 	return gallery
