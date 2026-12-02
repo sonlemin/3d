@@ -135,8 +135,9 @@ func _run() -> void:
 	quit(0)
 
 
-## The listener, one cry player straight ahead of it, and a capture on Master (added after the
-## layout is installed: the layout itself holds no effect on Master).
+## The listener, one cry player straight ahead of it, and a capture on Master, added after the
+## layout is installed and so after Master's own stereo effect (AD-18), which at rest changes
+## nothing (measured: every clip within 0.05 LU with it and without).
 func _build() -> void:
 	var listener: Camera3D = Camera3D.new()
 	listener.position = Vector3(0.0, WardenConstants.EYE_HEIGHT, 0.0)

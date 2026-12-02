@@ -7,6 +7,11 @@
 ## library (story 2.1), before any screen.
 ## It holds no rule of play and draws nothing; screens report back to it with signals.
 ##
+## Main also owns leaving (story 2.2 D1, DW-63): leave() frees every screen, and every sounding
+## player with it, waits EngineGlobals.QUIET_BEFORE_QUIT_S of real time and only then quits, so a
+## run never quits while a sound is playing. `--frames=N` leaves after N drawn frames, and closing
+## the window goes the same way.
+##
 ## The debug tools are loaded by path, never named (boundary 4), and only when run from source
 ## or in a playtest build, before any screen (AD-25: no load() during play).
 extends Node
@@ -42,10 +47,24 @@ var _session: WatchSession
 ## The loaded debug tools, or null when debug is not allowed. Kept for the whole run: the
 ## trace's Callable lives in it.
 var _debug: Object = null
+## True from leave() on: the screens are freed and the quit is waited for.
+var _leaving: bool = false
+## Time.get_ticks_msec() when leave() was called.
+var _left_at_ms: int = 0
+## The exit code leave() was given.
+var _leave_code: int = 0
+## Frames drawn since the first _process(), until leaving.
+var _frames_drawn: int = 0
+## `--frames=N`: leave after this many drawn frames; 0 for never.
+var _frames_wanted: int = 0
 
 
 func _ready() -> void:
+	# A close request must not quit the tree at once (a cry may be sounding): Main gets the
+	# request and leaves in its own time. Put back in _exit_tree().
+	get_tree().auto_accept_quit = false
 	var options: LaunchOptions = LaunchOptions.from_command_line()
+	_frames_wanted = options.frames
 	var problems: PackedStringArray = options.problems.duplicate()
 	problems.append_array(InputActions.register())
 	var cries: WatchCryLibrary = WatchCryLibrary.new()
@@ -73,6 +92,63 @@ func _ready() -> void:
 		return
 	# Screen changes happen at the end of the frame (AD-51).
 	_open.call_deferred(choice, options)
+
+
+## Tests open Main on the runner's own tree: the tree's own setting goes back when Main leaves it.
+func _exit_tree() -> void:
+	get_tree().auto_accept_quit = true
+
+
+## Closing the window is leaving (story 2.2 D1): otherwise every listen closed mid-cry would end
+## with the engine's leak lines.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		leave()
+
+
+## Counts drawn frames for `--frames`, and once leaving, quits when the quiet has lasted. The one
+## line that quits is reached only by real runs; tests reach the judgement through quit_due() and
+## frames_up().
+func _process(_delta: float) -> void:
+	if _leaving:
+		if quit_due(_left_at_ms, Time.get_ticks_msec()):
+			get_tree().quit(_leave_code)
+		return
+	_frames_drawn += 1
+	if frames_up(_frames_drawn, _frames_wanted):
+		leave()
+
+
+## The one way the game quits once a screen is open (story 2.2 D1, DW-63): frees every child of
+## Main, the screen on show and every sounding player with it (at the end of the frame, AD-51),
+## then _process() quits with `code` after EngineGlobals.QUIET_BEFORE_QUIT_S of real time. A second
+## call while leaving does nothing.
+func leave(code: int = 0) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	_leave_code = code
+	_left_at_ms = Time.get_ticks_msec()
+	for child: Node in get_children():
+		child.queue_free()
+
+
+## True from leave() on.
+func is_leaving() -> bool:
+	return _leaving
+
+
+## Pure: whether the quiet before the quit has lasted, for a leave() at `left_at_ms` seen at
+## `now_ms`. Counted in real time, never in frames: the audio thread lets go of a stopped stream on
+## its own clock.
+static func quit_due(left_at_ms: int, now_ms: int) -> bool:
+	return now_ms - left_at_ms >= roundi(EngineGlobals.QUIET_BEFORE_QUIT_S * 1000.0)
+
+
+## Pure: whether `--frames=wanted` is up after `drawn` frames. Never when the switch was not given
+## (`wanted` 0).
+static func frames_up(drawn: int, wanted: int) -> bool:
+	return wanted > 0 and drawn >= wanted
 
 
 ## Opens the screen choose() decided on.
@@ -186,10 +262,12 @@ func _show_gallery(show_name: StringName) -> void:
 ## The debug tools' parts of a night, asked for by call and never by name (boundary 4): the
 ## trace with `--trace`, and the temporary aim aid (DW-41, until epic 4's hands) on every night
 ## that has the tools. `debug` is the loaded debug tools or null. After the night's own
-## consumers, so each reads the tick the views have already shown.
+## consumers, so each reads the tick the views have already shown. Since story 2.2 the tools also
+## prepare the night for the show-me setup that opened it (`--show=cry_turn` pins its whisper).
 static func add_debug_parts(night: NightScreen, debug: Object, options: LaunchOptions) -> void:
 	if debug == null:
 		return
+	debug.call(&"prepare_night", night, options.show)
 	if options.trace:
 		var trace: Variant = debug.call(&"make_trace")
 		if trace is Callable:

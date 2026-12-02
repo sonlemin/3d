@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Local CI for the game and the ear test: free, no hosted service. Runs from the repo root.
 #   tools/ci.sh             import, the purity and print checks, the test suite, the loudness
-#                           check of the game's cries, the smoke runs (the game, the ear test,
-#                           each --start value, each show-me setup, one traced night)
+#                           check of the game's cries, the stereo check (swap and mono), the
+#                           smoke runs (the game, the ear test, each --start value, each show-me
+#                           setup, one traced night) and one night that leaves while a cry sounds
+# A smoke run of the game ends by itself with the launch switch --frames=120 (Main.leave():
+# no sound is cut by the quit, DW-63), under a timeout so that a broken way out fails by
+# hanging. The ear test's run and the show list keep the engine's --quit-after.
 #   tools/ci.sh --export    the same, then the ear test's Windows and Linux builds into builds/,
 #                           and one start of the Linux ear test build
 # The pre-commit hook (.githooks/pre-commit) runs it before every commit that touches game/ or
@@ -172,7 +176,18 @@ spread="$(sed -nE 's/^spread: ([0-9]+\.[0-9]+) LU$/\1/p' "$log")"
 [[ -n "$spread" ]] || { echo "the tool printed no spread line" >>"$log"; fail; }
 echo "ok (spread $spread LU)"
 
-# A smoke run: 120 frames headless, failing on any error or warning line.
+# Story 2.2 AC 6 (AD-18): the one stereo effect on Master really swaps left and right and really
+# folds to mono, measured through the game's own buses: a hard-left and a hard-right source in
+# each of the three modes. About 33 s: each case is really played.
+step "stereo check (swap and mono)"
+"$GODOT" --headless --path game -s res://tools/measure_watch_stereo.gd >"$log" 2>&1 || fail
+grep -qE "$BAD_LINES" "$log" && fail
+grep -qE '^stereo: ok$' "$log" || { echo "the tool printed no 'stereo: ok' line" >>"$log"; fail; }
+echo "ok"
+
+# A smoke run: 120 frames headless, failing on any error or warning line. Ended by the engine's
+# own --quit-after, which gives no script a say: only for runs that play no sound of the game's
+# (the ear test, which has no Main).
 smoke() {
 	step "$1"
 	shift
@@ -180,7 +195,19 @@ smoke() {
 	grep -qE "$BAD_LINES" "$log" && fail
 	echo "ok"
 }
-smoke "smoke run: the game"
+# A smoke run of the game (story 2.2 D1, DW-63): $2 frames, then the game leaves by itself through
+# Main.leave() (the launch switch --frames), which frees the screen and waits 0.3 s before it
+# quits, so a sound still playing logs no leak. The rest are launch switches; the `--` is written
+# here. A way out that is broken never quits: the timeout then fails the step (exit 124).
+smoke_game() {
+	local frames="$2"
+	step "$1"
+	shift 2
+	timeout 120 "$GODOT" --headless --path game -- "--frames=$frames" "$@" >"$log" 2>&1 || fail
+	grep -qE "$BAD_LINES" "$log" && fail
+	echo "ok"
+}
+smoke_game "smoke run: the game" 120
 smoke "smoke run: the ear test" res://scenes/ear_test.tscn
 
 # AD-61: one smoke run per --start value that exists.
@@ -193,7 +220,7 @@ mapfile -t start_values < <(sed -nE 's/^start value: (.+)$/\1/p' "$log")
 echo "ok (${#start_values[@]})"
 # AC 2 of story 1.2: each start value runs with --seed=1 (the third smoke run is --start=night).
 for value in "${start_values[@]}"; do
-	smoke "smoke run: --start=$value --seed=1" -- "--start=$value" --seed=1
+	smoke_game "smoke run: --start=$value --seed=1" 120 "--start=$value" --seed=1
 done
 
 # AD-56: one smoke run per show-me setup, so a broken setup never reaches Sonlm's review.
@@ -207,7 +234,7 @@ count_line="$(grep -E '^shows: [0-9]+$' "$log")" || fail
 [[ "${count_line#shows: }" == "${#shows[@]}" ]] || { echo "read ${#shows[@]} show lines" >>"$log"; fail; }
 echo "ok (${#shows[@]})"
 for name in "${shows[@]}"; do
-	smoke "smoke run: --show=$name --seed=1" -- "--show=$name" --seed=1
+	smoke_game "smoke run: --show=$name --seed=1" 120 "--show=$name" --seed=1
 done
 
 # AD-28: the list still reports a setup problem, and the run fails on it.
@@ -220,9 +247,19 @@ echo "ok"
 
 # AD-29, AD-3: one traced night, so the path Main takes with --trace runs, and its first line
 # names the seed the night can be run again with.
-smoke "smoke run: --start=night --trace --seed=1" -- --start=night --trace --seed=1
+smoke_game "smoke run: --start=night --trace --seed=1" 120 --start=night --trace --seed=1
 step "trace: NIGHT_STARTED names the seed"
 grep -qE '^ +0\.000 NIGHT_STARTED +one_night seed=1$' "$log" || fail
+echo "ok"
+
+# Story 2.2 D16 (DW-63): one night that leaves while a cry sounds, on every commit. `cry_turn`'s
+# first whisper is on tick 30 (0.5 s), and a headless frame took 6.9 ms when story 2.1 measured it,
+# so 240 frames are about 1.6 s: the whisper has started, and the game leaves 4.3 s before it ends.
+# The step fails unless the output holds a CRY_STARTED line and no bad line. On a machine fast
+# enough to draw 240 frames in under 0.5 s no cry starts, and the step fails in plain sight.
+smoke_game "smoke run: a night leaves while a cry sounds" 240 --show=cry_turn --trace --seed=1
+step "trace: a cry had started when it left"
+grep -qE '^ +0\.500 CRY_STARTED +grappler#1 slot1$' "$log" || fail
 echo "ok"
 
 if [[ "${1:-}" == "--export" ]]; then

@@ -30,6 +30,12 @@ var push_to_cross: int = 0
 ## Sonlm's play of M1 of story 1.6: an edging's sidestep onto its beam line
 ## (WardenConstants.EDGE_SIDESTEP_S), in ticks.
 var edge_sidestep: int = 0
+## GDD Game Mechanics 1: a Grappler's warning (DeadConstants.GRAPPLER_WARNING_S), in ticks.
+var grappler_warning: int = 0
+## GDD Game Mechanics 1: a Diver's warning (DeadConstants.DIVER_WARNING_S), in ticks.
+var diver_warning: int = 0
+## GDD Game Mechanics 1: a nest's warning (DeadConstants.NEST_WARNING_S), in ticks.
+var nest_warning: int = 0
 
 
 func _init() -> void:
@@ -43,6 +49,9 @@ func _init() -> void:
 	cross_gap = of(WardenConstants.CROSS_GAP_S)
 	push_to_cross = of(WardenConstants.PUSH_TO_CROSS_S)
 	edge_sidestep = of(WardenConstants.EDGE_SIDESTEP_S)
+	grappler_warning = of(DeadConstants.GRAPPLER_WARNING_S)
+	diver_warning = of(DeadConstants.DIVER_WARNING_S)
+	nest_warning = of(DeadConstants.NEST_WARNING_S)
 
 
 ## Whole ticks for a time in seconds, rounded to the nearest tick.

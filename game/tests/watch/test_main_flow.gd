@@ -323,3 +323,74 @@ func _test_main_opens_what_was_chosen() -> void:
 	_close_main(main)
 	# The night captured the mouse; a menu has it free.
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+
+
+# --- Story 2.2 D1 (DW-63): Main owns leaving, and a run never quits while a sound is playing ------
+
+func _test_quit_due() -> void:
+	# D1: after leave(), 0.3 s of real time before the quit (the audio thread lets go of a stopped
+	# stream on its own clock: 100 ms held 20 times of 20 in the trial, and this is three times that).
+	_check("leave: 299 ms after leaving, the quit is not due", not MainScript.quit_due(1000, 1299))
+	_check("leave: 300 ms after, it is", MainScript.quit_due(1000, 1300))
+	_check("leave: and later still", MainScript.quit_due(1000, 1301) and MainScript.quit_due(1000, 9000))
+	_check("leave: not on the very millisecond of leaving", not MainScript.quit_due(1000, 1000))
+	_check("leave: counted from when it left, not from the run's start", not MainScript.quit_due(50000, 50299)
+			and MainScript.quit_due(50000, 50300) and MainScript.quit_due(0, 300) and not MainScript.quit_due(0, 299))
+
+
+func _test_frames_up() -> void:
+	# D1: --frames=N leaves after N drawn frames; without the switch (0) never.
+	_check("frames: 119 of 120 is not up", not MainScript.frames_up(119, 120))
+	_check("frames: 120 of 120 is", MainScript.frames_up(120, 120))
+	_check("frames: nor is it missed a frame late", MainScript.frames_up(121, 120))
+	_check("frames: 1 of 1 is up, 0 of 1 is not", MainScript.frames_up(1, 1) and not MainScript.frames_up(0, 1))
+	_check("frames: with 0 wanted it is never up", not MainScript.frames_up(0, 0) and not MainScript.frames_up(1, 0)
+			and not MainScript.frames_up(1000000, 0))
+
+
+func _test_leave_frees_every_screen() -> void:
+	# D1: leave() frees every child of Main (the screen on show, and every sounding player with it)
+	# and from then on Main is leaving. A second call does nothing.
+	var main: Node = _open_main()
+	_check("leave: a Main that just started is not leaving", main.call(&"is_leaving") == false)
+	var opened: Array[Node] = []
+	for args: Array in [[], ["--start=night", "--seed=1"], ["--show=cry_gallery"]]:
+		var options: LaunchOptions = LaunchOptions.parse(PackedStringArray(args))
+		main.call(&"_open", MainScript.choose(options, DebugTools.new(), true), options)
+		opened.append(main.get_child(main.get_child_count() - 1))
+	_check("leave: three screens are open, none on its way out", main.get_child_count() == 3
+			and not opened.any(func(screen: Node) -> bool: return screen.is_queued_for_deletion()))
+	# Without the switch, frames going by never leave.
+	for i: int in 500:
+		main.call(&"_process", 0.016)
+	_check("leave: 500 frames with no --frames do not leave", main.call(&"is_leaving") == false
+			and not opened.any(func(screen: Node) -> bool: return screen.is_queued_for_deletion()))
+	main.call(&"leave")
+	_check("leave: leave() turns is_leaving() true", main.call(&"is_leaving") == true)
+	_check("leave: and queues every screen it opened for freeing", opened.size() == 3
+			and opened.all(func(screen: Node) -> bool: return screen.is_queued_for_deletion()))
+	# A second call while leaving does nothing: a node added since is not freed by it.
+	var late: Node = Node.new()
+	main.add_child(late)
+	main.call(&"leave", 3)
+	_check("leave: a second leave() changes nothing", main.call(&"is_leaving") == true and not late.is_queued_for_deletion())
+	_close_main(main)
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+
+
+func _test_closing_the_window_leaves() -> void:
+	# D1: closing the window goes the same way. While Main is in the tree a close request does not
+	# quit the tree at once (auto_accept_quit false): Main leaves in its own time. Out of the tree,
+	# the setting is back (tests open Main on the runner's own tree).
+	var tree: SceneTree = root.get_tree()
+	_check("close: before Main, the tree accepts a quit by itself", tree.auto_accept_quit)
+	var main: Node = _open_main()
+	_check("close: while Main is in the tree, it does not", not tree.auto_accept_quit)
+	main.notification(Node.NOTIFICATION_WM_MOUSE_ENTER)
+	main.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	_check("close: another window notification does not start leaving", main.call(&"is_leaving") == false)
+	main.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	_check("close: a close request starts leaving", main.call(&"is_leaving") == true)
+	_close_main(main)
+	_check("close: once Main is out of the tree, the tree accepts a quit by itself again", tree.auto_accept_quit)
+	tree.auto_accept_quit = true

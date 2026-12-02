@@ -2,7 +2,8 @@
 ## needs. One row per setup: a name, what it shows, the builder of its NightDef and, since story
 ## 1.7, the screen it opens (the night or planning). Since story 2.1 a setup can also open the cry
 ## gallery, a debug page that is not a night: such a row has no builder and no NightDef (story 2.1
-## D1; AD-56's "a setup is a small NightDef" does not hold for it).
+## D1; AD-56's "a setup is a small NightDef" does not hold for it). Since story 2.2 a night's
+## StartState can place warnings with their start ticks (cry_turn, cry_rooms).
 ##     godot --path game -- --show=span_counts
 ##     godot --path game -- --show=list
 class_name ShowSetups
@@ -16,6 +17,23 @@ const GALLERY: StringName = &"gallery"
 ## The gallery setup that also plays each clip as it was before story 2.1's re-cut: the debug
 ## tools hand its gallery the "before" clips (DebugTools.make_gallery()).
 const CRY_COMPARE: StringName = &"cry_compare"
+## The night whose whisper the debug tools pin to one clip (DebugTools.prepare_night()).
+const CRY_TURN: StringName = &"cry_turn"
+
+## Story 2.2 D15, cry_turn: the first whisper's tick, the ticks from one to the next (6.5 s: a
+## Grappler's warning of 6 s, then half a second with the slot free), and how many there are (about
+## 4 min 20 s; then silence). Debug values, not rules of play.
+const TURN_FIRST_TICK: int = 30
+const TURN_EVERY_TICKS: int = 390
+const TURN_COUNT: int = 40
+## Story 2.2 D15, cry_rooms: the first whisper's tick; the shriek 510 ticks after the whisper (the
+## cave's echo is 26.7 to 37.5 dB under the clip 4 s after it ends, story 2.1); the sob 420 ticks
+## after the shriek; the next round's whisper 420 after the sob; and how many rounds (about 4.5 min).
+const ROOMS_FIRST_TICK: int = 30
+const ROOMS_SHRIEK_AFTER_TICKS: int = 510
+const ROOMS_SOB_AFTER_TICKS: int = 420
+const ROOMS_ROUND_TICKS: int = 1350
+const ROOMS_ROUNDS: int = 12
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
@@ -44,6 +62,10 @@ static func _table() -> Dictionary[StringName, Array]:
 				GALLERY],
 		CRY_COMPARE: ["every cry clip twice, as it was before the re-cut and as it is now (M1 beside M2 of story 2.1)",
 				Callable(), GALLERY],
+		CRY_TURN: ["one whisper repeating from under the left rail, a section ahead; turn through a full circle (M1 of story 2.2)",
+				ShowSetups.cry_turn, NIGHT],
+		&"cry_rooms": ["a whisper, a shriek and a sob in turn, all from ahead: the three rooms (M2 of story 2.2)",
+				ShowSetups.cry_rooms, NIGHT],
 	}
 
 
@@ -212,3 +234,34 @@ static func readout_start(section_count: int) -> StartState:
 	if section_count >= 4:
 		start.fallen = [4]
 	return start
+
+
+## M1 of story 2.2: a full span, the warden mid section 4 (along 17.5) facing the far pier. A
+## Grappler's warning under the left rail of section 3 (5 m ahead, 2.5 m to the left), first on
+## TURN_FIRST_TICK, then every TURN_EVERY_TICKS, TURN_COUNT times. The debug tools pin its whisper
+## to one clip (DebugTools.prepare_night()), so "duller behind" is judged on one voice.
+static func cry_turn() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = StartState.new()
+	def.start.warden_along = 17.5
+	for i: int in TURN_COUNT:
+		def.start.warnings.append(WarningStart.grappler(3, NightTypes.Side.LEFT, TURN_FIRST_TICK + TURN_EVERY_TICKS * i))
+	return def
+
+
+## M2 of story 2.2: a full span, the warden mid section 2 (along 7.5) facing the far pier, with all
+## three places ahead, so the rear shadow does not colour the rooms. Each round: a whisper under
+## the left rail of section 1, a shriek over section 1, a sob from the far pier. The rail and the
+## deck are 5 m on along the span and the pier's edge 7.5 m: not one distance, as the epics word it
+## (story 2.2 D15: distance changes nothing until story 2.3). At most three slots are held at once.
+static func cry_rooms() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = StartState.new()
+	def.start.warden_along = 7.5
+	for i: int in ROOMS_ROUNDS:
+		var whisper: int = ROOMS_FIRST_TICK + ROOMS_ROUND_TICKS * i
+		var shriek: int = whisper + ROOMS_SHRIEK_AFTER_TICKS
+		def.start.warnings.append(WarningStart.grappler(1, NightTypes.Side.LEFT, whisper))
+		def.start.warnings.append(WarningStart.diver(1, shriek))
+		def.start.warnings.append(WarningStart.nest(NightTypes.Pier.FAR, shriek + ROOMS_SOB_AFTER_TICKS))
+	return def

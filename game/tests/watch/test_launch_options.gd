@@ -141,10 +141,48 @@ func _test_problems_do_not_stop_the_rest() -> void:
 
 
 func _test_every_row_is_a_switch() -> void:
-	# AD-61: one table, one row per switch; story 1.2 has exactly these four.
+	# AD-61: one table, one row per switch; story 1.2's four, and --frames since story 2.2.
 	var names: Array[String] = []
 	for switch_name: String in LaunchOptions.SWITCHES:
 		names.append(switch_name)
 	names.sort()
-	_check("launch: the table has --seed, --show, --start and --trace",
-			names == ["--seed", "--show", "--start", "--trace"], str(names))
+	_check("launch: the table has --frames, --seed, --show, --start and --trace",
+			names == ["--frames", "--seed", "--show", "--start", "--trace"], str(names))
+
+
+func _test_frames() -> void:
+	# Story 2.2 D1 (DW-63): --frames=N ends a run of the game after N drawn frames, through
+	# Main.leave(). A whole number of 1 or more; 0 when not given.
+	var options: LaunchOptions = _parse(["--frames=120"])
+	_check("launch: --frames=120 gives 120", options.problems.is_empty() and options.frames == 120,
+			"%s %d" % [options.problems, options.frames])
+	_check("launch: no --frames gives 0", _parse([]).frames == 0 and _parse(["--seed=3"]).frames == 0)
+	options = _parse(["--frames=1"])
+	_check("launch: --frames=1 is the least", options.problems.is_empty() and options.frames == 1, str(options.problems))
+	options = _parse(["--show=cry_turn", "--trace", "--frames=240"])
+	_check("launch: it goes beside the other switches", options.problems.is_empty() and options.frames == 240
+			and options.show == &"cry_turn" and options.trace, str(options.problems))
+
+
+func _test_bad_frames() -> void:
+	for arg: String in ["--frames=0", "--frames=-3", "--frames=x", "--frames", "--frames=", "--frames=1.5", "--frames=12x",
+			"--frames=99999999999999999999"]:
+		var options: LaunchOptions = _parse([arg])
+		_check("launch: %s is one launch.frames problem and no frame count" % arg,
+				_one_problem(options, "launch.frames:") and options.frames == 0, "%s %d" % [options.problems, options.frames])
+		_check("launch: and the line says what --frames wants", options.problems.size() == 1
+				and options.problems[0].contains("--frames=<whole number of 1 or more>"), str(options.problems))
+	# A bad value does not block a later good one; a repeat keeps the first.
+	var options: LaunchOptions = _parse(["--frames=0", "--frames=60"])
+	_check("launch: --frames=0 --frames=60 is one launch.frames problem and 60 frames",
+			_one_problem(options, "launch.frames:") and options.frames == 60, str(options.problems))
+	options = _parse(["--frames=60", "--frames=90"])
+	_check("launch: --frames twice is one launch.repeated problem, first value kept",
+			_one_problem(options, "launch.repeated:") and options.frames == 60, str(options.problems))
+	# Typed before `--` it reaches the engine, which ignores it: the run would never end.
+	var found: PackedStringArray = LaunchOptions.misplaced(PackedStringArray(["--path", "game", "--frames=120"]))
+	_check("launch: --frames=120 before -- is one launch.misplaced problem", found.size() == 1
+			and found[0].begins_with("launch.misplaced: '--frames=120'"), str(found))
+	# The engine's own --quit-after is not a launch switch and is no problem here.
+	_check("launch: the engine's --quit-after is not misplaced", LaunchOptions.misplaced(PackedStringArray(
+			["--quit-after", "120"])).is_empty())

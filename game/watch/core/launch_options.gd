@@ -13,6 +13,7 @@ enum Kind {
 	START,  ## One of START_VALUES.
 	FLAG,   ## No value: given means on, e.g. --trace. `--trace=x` is a problem.
 	NAME,   ## A non-empty lower-snake name ([a-z0-9_]+), e.g. --show=span_counts.
+	COUNT,  ## A whole number of 1 or more, e.g. --frames=120 (INT takes 0 and negatives).
 }
 
 ## The values `--start` accepts: the night (story 1.2) and planning (story 1.7: the overhead
@@ -31,6 +32,7 @@ const SWITCHES: Dictionary[String, Dictionary] = {
 	"--start": {"kind": Kind.START, "field": &"start", "given": &""},
 	"--trace": {"kind": Kind.FLAG, "field": &"trace", "given": &""},
 	"--show": {"kind": Kind.NAME, "field": &"show", "given": &""},
+	"--frames": {"kind": Kind.COUNT, "field": &"frames", "given": &""},
 }
 
 ## True when --seed was given; otherwise the caller picks a seed.
@@ -43,6 +45,11 @@ var trace: bool = false
 ## A show-me setup to open (AD-56); empty for none. `list` lists them. Whether the name exists
 ## is checked by the debug tools, not here.
 var show: StringName = &""
+## Leave after this many drawn frames (story 2.2 D1, DW-63); 0 when not given: the run goes on
+## until the window is closed. How tools/ci.sh ends its smoke runs of the game: Main leaves
+## through Main.leave(), so no sound is cut by the quit, which the engine's own `--quit-after`
+## cannot promise. Not a debug switch: it works in every build.
+var frames: int = 0
 ## One line per bad switch, "launch.<what>: <detail>", in the order given.
 var problems: PackedStringArray = []
 
@@ -101,6 +108,9 @@ static func _read(kind: Kind, value: String, has_value: bool) -> Variant:
 			# More than 18 digits may not fit in 64 bits, and to_int() would log an error.
 			var digits: int = value.trim_prefix("-").trim_prefix("+").length()
 			return value.to_int() if value.is_valid_int() and digits <= MAX_INT_DIGITS else null
+		Kind.COUNT:
+			var count: Variant = _read(Kind.INT, value, has_value)
+			return count if count is int and (count as int) >= 1 else null
 		Kind.START:
 			var wanted: StringName = StringName(value)
 			return wanted if START_VALUES.has(wanted) else null
@@ -127,4 +137,6 @@ static func _wanted(kind: Kind, switch_name: String) -> String:
 			return "%s with no value" % switch_name
 		Kind.NAME:
 			return "%s=<lower_snake name>" % switch_name
+		Kind.COUNT:
+			return "%s=<whole number of 1 or more>" % switch_name
 	return "valid"

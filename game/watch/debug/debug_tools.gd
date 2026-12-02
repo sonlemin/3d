@@ -50,3 +50,15 @@ func make_gallery(session: WatchSession, show_name: StringName = &"cry_gallery")
 	if show_name == ShowSetups.CRY_COMPARE:
 		gallery.before = CryGallery.before_library()
 	return gallery
+
+
+## What a show-me night needs beyond its NightDef (story 2.2 D15), done to the night screen before
+## it runs. For `cry_turn` the level below is pinned to its first clip: "duller behind" cannot be
+## judged across four different voices. For any other name, nothing. Main calls it by name for
+## every night it opens; `night` is the night screen (asked by call, as Main is not named here).
+func prepare_night(night: Node, show_name: StringName) -> void:
+	if show_name != ShowSetups.CRY_TURN:
+		return
+	var audio: Variant = night.call(&"cry_audio")
+	if audio is CryAudio:
+		(audio as CryAudio).pin_first_clip(NightTypes.Level.BELOW)

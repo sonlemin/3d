@@ -24,3 +24,10 @@ var lifts: Array[Vector2i] = []
 ## hold. A section outside 1 to n is `span.bad_start` and skipped; a repeat is ignored. Weights or
 ## lifts on a section that starts fallen are `span.bad_start` and skipped.
 var fallen: Array[int] = []
+## Story 2.2 (R10, D7): the dead placed in their warning phase, each with its kind, its place and
+## the tick its warning starts on (WarningStart.grappler(), .diver(), .nest()). Until the timetable
+## (story 2.5) this is how a warning starts. A bad entry is `dead.bad_start` and is dropped when
+## the sim is built: a null entry, a kind that is not a DeadKind, a section outside 1 to n for a
+## Grappler or a Diver, a side that is not a Side for a Grappler, a pier that is not a Pier for a
+## nest, a tick below 0. A field its kind does not use is ignored.
+var warnings: Array[WarningStart] = []

@@ -5,7 +5,9 @@
 ##
 ## Each tick (architecture, Novel Pattern 3): the warden's move wish and view go in, the sim
 ## advances, and the consumers read what came out: the span view, the warden's node, which
-## follows the sim's position through its TickBlend, then the forearm (HandsView). Between ticks,
+## follows the sim's position through its TickBlend, then the forearm (HandsView), then the cries
+## (CryAudio, story 2.2: it plays each CRY_STARTED in its slot and mixes it as the warden turns).
+## Between ticks,
 ## each night button's press and release goes in as a NightCommand: button states, never
 ## meanings (the sim decides what a press does). Gray boxes, plain light and a black sky (gaps
 ## read as the abyss) until epics 2 and 7.
@@ -17,6 +19,7 @@ var _sim: NightSim
 var _consumers: Array[Callable] = []
 var _warden: Warden
 var _hands: HandsView
+var _cry_audio: CryAudio
 
 
 ## Called by Main before the screen is added to the tree.
@@ -35,6 +38,20 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 	_hands.name = "Hands"
 	$Warden/Camera3D.add_child(_hands)
 	add_consumer(_hands.on_tick)
+	# Story 2.2: the cries. A child of the night at its origin, so a player's position is a world
+	# place; it gets the session's library, this night's seed (its clip choice) and this night's
+	# faults.
+	_cry_audio = CryAudio.new()
+	_cry_audio.name = "CryAudio"
+	_cry_audio.setup(_session.cries, night_seed, _faults)
+	add_child(_cry_audio)
+	add_consumer(_cry_audio.on_tick)
+
+
+## The night's cries (story 2.2); null before setup(). The debug tools prepare a show-me night
+## through it, and tests read it.
+func cry_audio() -> CryAudio:
+	return _cry_audio
 
 
 ## A consumer is `(events: Array[NightEvent], sim: NightSim)`, called after every tick in the

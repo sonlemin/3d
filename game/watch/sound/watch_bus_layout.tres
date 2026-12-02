@@ -1,5 +1,11 @@
 [gd_resource type="AudioBusLayout" format=3]
 
+[sub_resource type="AudioEffectStereoEnhance" id="AudioEffectStereoEnhance_master"]
+resource_name = "StereoEnhance"
+pan_pullout = 1.0
+time_pullout_ms = 0.0
+surround = 0.0
+
 [sub_resource type="AudioEffectHighPassFilter" id="AudioEffectHighPassFilter_above"]
 resource_name = "HighPassFilter"
 cutoff_hz = 1000.0
@@ -156,6 +162,8 @@ resonance = 0.5
 db = 0
 
 [resource]
+bus/0/effect/0/effect = SubResource("AudioEffectStereoEnhance_master")
+bus/0/effect/0/enabled = true
 bus/1/name = &"Cries"
 bus/1/solo = false
 bus/1/mute = false

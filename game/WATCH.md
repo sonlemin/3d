@@ -197,9 +197,62 @@ Story 1.6 adds the moves; an edging names the side beam it goes along:
 
 ## Sound: the cries
 
-No cry plays in a night yet (story 2.2 places them). Story 2.1 brought what they need: the game's
-own clips, its own audio buses, the table that makes every clip equally loud, and a page to hear
-them on.
+Story 2.1 brought what a cry needs: the game's own clips, its own audio buses, the table that
+makes every clip equally loud, and a page to hear them on. Since story 2.2 a cry plays in a
+night: it comes from its place, turns with the warden's head, is duller behind, and sounds in
+its level's room. Two setups let Sonlm hear that.
+
+**Hearing a cry in a night (story 2.2).** In the editor, open *Debug > Customize Run Instances*,
+put one of these in *Main Run Args*, and press **F5**:
+
+```
+-- --show=cry_turn
+```
+
+M1 of story 2.2. You stand mid-span facing the far pier. A whisper comes from under the left
+rail, one section ahead (5 m on, 2.5 m to the left), first after half a second and then every
+6.5 s, 40 times (about 4 min 20 s; then silence). It is the same whisper clip every time, so
+only your turning changes it. Turn slowly through a full circle, more than once. Listen for:
+does it stay where it is as the head turns, and is it duller when it is behind?
+
+```
+-- --show=cry_rooms
+```
+
+M2 of story 2.2. You stand on section 2 facing the far pier, and all three places are ahead of
+you: a whisper from under the left rail of section 1, 8.5 s later a shriek from over section 1,
+7 s later a sob from the far pier, 7 s later the whisper again; 12 rounds (about 4.5 min). Listen
+for: above thin and open, inside muffled and close, below far off with a long echo.
+
+M3: do both once on headphones and once on the laptop's speakers. Empty *Main Run Args* again
+afterwards.
+
+With `--trace`, a warning prints lines like these:
+
+```
+  0.500 WARNING_STARTED   grappler#1 s3 L
+  0.500 CRY_STARTED       grappler#1 slot1
+  6.500 WARNING_ENDED     grappler#1 s3 L
+  9.000 WARNING_STARTED   diver#2 s1
+ 16.000 WARNING_STARTED   nest#3 far pier
+```
+
+In these two nights nothing arrives when a warning ends, and each warning has only its first
+cry (the rope, the second shriek and the later sobs are story 2.4's). You can walk and use the
+hands as in any night; a cry does not get quieter with distance yet (story 2.3).
+
+**Closing the window** now takes a third of a second: the game stops every sound, waits 0.3 s
+and then quits, so the engine no longer prints its two leak lines when a window is closed
+mid-cry (DW-63).
+
+**How a cry is mixed (for an agent).** The night's `CryAudio` node (`watch/sound/cry_audio.gd`)
+plays each `CRY_STARTED` event: it sends that cry slot to the level's bus, puts one of the slot's
+two players at the cry's place (`SpanGeometry.cry_place()`) and plays a clip of that level, never
+the same clip twice running on a level. Every frame it asks `CryMix` (`watch/sound/cry_mix.gd`,
+pure) for the mix from where the camera is and faces: nothing changed straight ahead; straight
+behind, 10 dB less above 2 kHz (the slot's shelf) and 2 dB less overall (the player's volume);
+half of each at the side. The clip's measured gain is added on the player. The engine only
+pans. On `WARNING_ENDED` the slot's players stop.
 
 **Hearing them (the cry gallery).** In the editor, open *Debug > Customize Run Instances*, put
 this in *Main Run Args*, and press **F5**:
@@ -240,10 +293,6 @@ byte for byte; their gains are in `game/watch/debug/show/cries_before_loudness.j
 is the one place the game's code reads the ear test's folder. It is there for Sonlm's two
 listens of story 2.1 and is taken out once they are answered (DW-65).
 
-Closed while a clip sounds, Godot may print "ObjectDB instances were leaked at exit" and
-"resources still in use at exit" in the editor's output. That is the engine letting go of the
-clip late, not a fault of the game (DW-63).
-
 **Where things live.**
 
 - `game/audio/watch/cries/<level>/<freesound id>_<author>_<n>.wav`: the 13 clips, 4.3 s each.
@@ -257,8 +306,12 @@ clip late, not a fault of the game (DW-63).
 - `game/audio/watch/cries/loudness.json`: one gain per clip.
 - `game/watch/sound/watch_bus_layout.tres`: the game's audio buses. `Above`, `Inside` and `Below`
   carry the room sound; `CrySlot1` to `CrySlot4` are the four cries that can sound at once (each
-  with its own rear-shadow shelf and wound low-pass, both at rest for now); `FallSlot1` to
-  `FallSlot3` and `Hum` are for later stories. **Values edited in the editor's Audio panel are
+  with its own rear-shadow shelf, which a cry moves as the warden turns, and wound low-pass, at
+  rest until epic 4); `FallSlot1` to `FallSlot3` and `Hum` are for later stories. `Master` holds
+  one stereo effect (story 2.2): it will give the Mono sound and left/right swap settings of
+  story 2.9, and changes nothing until then.
+- `game/watch/content/sound_cues.gd`: the sound-and-cue table. Every sound the game can play is
+  a row there, with its visual cue; a sound that is not a row is not played. **Values edited in the editor's Audio panel are
   overwritten at start**: every bus value is a constant in `game/watch/sound/sound_constants.gd`.
 - `game/audio/cries/` and `default_bus_layout.tres` are the ear test's, and frozen. A test holds
   a checksum of every file in `game/audio/cries/`; the layout is kept by the ear test's own test,
@@ -278,6 +331,7 @@ uv run game/tools/cut_cries.py --self-test     # check its WAV reader; touches n
 godot --headless --path game --import
 godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write
 godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify
+godot --headless --path game -s res://tools/measure_watch_stereo.gd                # swap and mono
 ```
 
 The game's offline tool in `game/tools/`, `cut_cries.py`, is Python and runs through `uv`, which
@@ -289,6 +343,13 @@ own level's bus, records the output and measures it (ITU-R BS.1770, LUFS). `--wr
 that brings each clip to the mean of all; `--verify` plays each at its gain and fails when the
 loudest and the quietest are more than 1 LU apart. It takes about 8 s per clip, because each is
 really played. Loudness is never balanced with a bus volume.
+
+`measure_watch_stereo.gd` (story 2.2) measures the stereo effect on `Master`: it plays a sound
+that is hard left, and one that is hard right, in each of the three modes (normal, swapped,
+mono) and reads the two output channels. Normal and swapped must have 20 dB or more between
+the channels, the right way round for each; mono at most 0.5 dB. It takes no switch, runs for
+about 33 s, prints one line per case and ends with `stereo: ok`. It measures; what mono and the
+swap sound like is for Sonlm's ear when the settings arrive (story 2.9).
 
 ## Running the ear test
 
@@ -320,12 +381,19 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
 - `tools/ci.sh`: import, the purity check on `watch/sim/` (banned names, and any base type but
   `RefCounted` or a class of that folder; with a self-check of the greps), the check for any
   kind of `print` on `watch/` outside `watch/debug/`, the tests, the loudness check of the game's
-  cries (`measure_watch_loudness.gd -- --verify`: about 100 s, it prints the spread in LU), and
-  120-frame smoke runs of the game, the ear test, the game with each `--start` value (with
-  `--seed=1`), the game with each show-me setup that `--show=list` prints (the cry gallery among
-  them), and one traced night (`--trace`), whose first line must name the seed. A smoke run and
-  the loudness check fail on any ERROR or WARNING line; the import and the exports fail on any
-  ERROR line.
+  cries (`measure_watch_loudness.gd -- --verify`: about 100 s, it prints the spread in LU), the
+  stereo check (`measure_watch_stereo.gd`: about 33 s, swap and mono), and 120-frame smoke runs
+  of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
+  each show-me setup that `--show=list` prints (the cry gallery and the two cry nights among
+  them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
+  that leaves while a cry sounds (`--show=cry_turn --trace --frames=240`): its output must hold
+  a `CRY_STARTED` line. A smoke run and the two sound checks fail on any ERROR or WARNING line;
+  the import and the exports fail on any ERROR line.
+- A smoke run of the game ends with the launch switch `--frames=120`: the game leaves by itself
+  (it stops every sound, waits 0.3 s, quits), under a 120 s timeout, so a way out that is broken
+  fails the step by hanging. The engine's own `--quit-after` gives the game no say and logs a
+  leak when a sound is playing, so it is kept only for the ear test and the show list. **A run of
+  the game that may play sound ends with `-- --frames=<n>`, never with `--quit-after`.**
 - `tools/ci.sh --export`: the same, then the ear test's Windows and Linux builds into `builds/`,
   and one headless start of the Linux build to confirm it opens the ear test and writes to
   `app_userdata/Ear Test`, not to the game's folder. That start uses a scratch data folder, so
@@ -347,7 +415,8 @@ than once, the first good value stands.
 | `--seed=N` | The seed for the night's randomness, a whole number. Without it a night gets a fresh random seed, which `NIGHT_STARTED` carries and `--trace` prints, so the night can be run again with `--seed=N` |
 | `--start=<value>` | Start on that screen instead of the title. Today the values are `night` and `planning` (the overhead read-out; `--seed` is accepted with it and not used); `lesson` and `round` (epic 2) follow |
 | `--trace` | Debug. Print every night event as one line: time, kind, who, where (`  0.000 NIGHT_STARTED     one_night seed=7`, `  4.000 RAIL_STRIPPED     warden s5 L`); a refusal ends with its reason. No value |
-| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night, planning (`readout`), or the cry gallery (`cry_gallery`, and `cry_compare` with each clip from before the re-cut ahead of it; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
+| `--frames=N` | Leave after N drawn frames, a whole number of 1 or more: the game stops every sound, waits 0.3 s and quits. For smoke runs and renders; it works in every build. Without it the game runs until the window is closed |
+| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the two cry nights of story 2.2, `cry_turn` and `cry_rooms`, among them), planning (`readout`), or the cry gallery (`cry_gallery`, and `cry_compare` with each clip from before the re-cut ahead of it; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
 
 The debug switches (`--trace`, `--show`) work when run from source and in playtest builds only;
 anywhere else they are a setup problem (`launch.no_debug`).

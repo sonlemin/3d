@@ -22,9 +22,10 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_compare",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_compare, cry_turn, cry_rooms",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
-			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_compare"]),
+			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_compare", "cry_turn",
+			"cry_rooms"]),
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -356,3 +357,106 @@ func _test_cry_compare_setup() -> void:
 				and gallery.before.has_gain("res://audio/cries/below/832739_evamusik_1.wav"),
 				str(gallery.before.problems) if gallery.before != null else "null")
 	compare.free()
+
+
+# --- Story 2.2 D15: the two cry setups ------------------------------------------------------------
+
+## Each entry of `def` as [kind, section, side, pier, tick], in list order.
+func _entries(def: NightDef) -> Array[Array]:
+	var out: Array[Array] = []
+	for entry: WarningStart in def.start.warnings:
+		out.append([entry.kind, entry.section, entry.side, entry.pier, entry.tick])
+	return out
+
+
+## Runs `def` for `ticks` ticks and returns [the CRY_STARTED count, the most slots held at once,
+## the tick of each CRY_STARTED].
+func _run_cries(def: NightDef, ticks: int) -> Array:
+	var sim: NightSim = _sim_with(def, 1)
+	var cries: int = 0
+	var most: int = 0
+	var at: Array[int] = []
+	for i: int in ticks:
+		for event: NightEvent in sim.advance():
+			if event.kind == NightEvent.Kind.CRY_STARTED:
+				cries += 1
+				at.append(i)
+		most = maxi(most, sim.dead.size())
+	return [cries, most, at]
+
+
+func _test_cry_turn_setup() -> void:
+	# M1 of story 2.2: the warden mid section 4 (along 17.5: z -12.5) facing the far pier. A
+	# Grappler's warning under the left rail of section 3 (5 m ahead, 2.5 m to the left), first on
+	# tick 30, then every 390 ticks (6.5 s), 40 times.
+	var def: NightDef = ShowSetups.def_of(&"cry_turn")
+	_check("show: cry_turn is a show-me setup that opens the night", def != null and ShowSetups.screen_of(&"cry_turn") == &"night")
+	if def == null:
+		return
+	_check("show: cry_turn's line names its check", ShowSetups.list_line(&"cry_turn").contains("M1 of story 2.2"),
+			ShowSetups.list_line(&"cry_turn"))
+	var want: Array[Array] = []
+	for i: int in 40:
+		want.append([NightTypes.DeadKind.GRAPPLER, 3, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 30 + 390 * i])
+	_check("show: cry_turn has 40 Grappler warnings at section 3's left rail, on tick 30 and every 390 after",
+			_entries(def) == want, str(_entries(def).slice(0, 3)))
+	_check("show: cry_turn changes nothing else of the span", def.start.planks.is_empty() and def.start.fallen.is_empty()
+			and def.start.weights.is_empty() and def.start.stripped_rails.is_empty())
+	var sim: NightSim = _sim_with(def, 1)
+	_check("show: cry_turn starts mid section 4, facing the far pier", sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, -12.5))
+			and sim.yaw == 0.0 and sim.pitch == 0.0, str(sim.warden.position))
+	# The whisper's place: 5 m ahead of the warden (toward the far pier, -Z) and 2.5 m to the left.
+	var events: Array[NightEvent] = _advance(sim, 31)
+	_check("show: cry_turn's first whisper is on tick 30", _kinds(events) == [NightEvent.Kind.NIGHT_STARTED,
+			NightEvent.Kind.WARNING_STARTED, NightEvent.Kind.CRY_STARTED] and events[2].t == 0.5, str(_kinds(events)))
+	var place: Vector3 = sim.geometry.cry_place(NightTypes.Level.BELOW, sim.dead[0].section, sim.dead[0].side, sim.dead[0].pier)
+	_check("show: it is 5 m ahead of the warden and 2.5 m to the left, under the deck",
+			is_equal_approx(place.z - sim.warden.position.z, -5.0) and is_equal_approx(place.x - sim.warden.position.x, -2.5)
+			and place.y < 0.0, str(place))
+	# 40 whispers in about 4 min 20 s, one slot at a time, then silence.
+	var run: Array = _run_cries(def, 40 * 390 + 600)
+	_check("show: cry_turn plays 40 whispers, never two warnings at once, the last on tick 15240", run[0] == 40 and run[1] == 1
+			and (run[2] as Array)[39] == 15240, "%d %d" % [run[0], run[1]])
+	_check("show: building and running cry_turn reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_cry_rooms_setup() -> void:
+	# M2 of story 2.2: the warden mid section 2 (along 7.5: z -22.5) facing the far pier, all three
+	# places ahead. In turn, the first on tick 30: a whisper under the left rail of section 1, 510
+	# ticks later a shriek over section 1, 420 ticks later a sob from the far pier; 12 rounds of
+	# 1350 ticks (the whisper again 420 ticks after the sob).
+	var def: NightDef = ShowSetups.def_of(&"cry_rooms")
+	_check("show: cry_rooms is a show-me setup that opens the night", def != null and ShowSetups.screen_of(&"cry_rooms") == &"night")
+	if def == null:
+		return
+	_check("show: cry_rooms' line names its check", ShowSetups.list_line(&"cry_rooms").contains("M2 of story 2.2"),
+			ShowSetups.list_line(&"cry_rooms"))
+	var want: Array[Array] = []
+	for i: int in 12:
+		want.append([NightTypes.DeadKind.GRAPPLER, 1, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 30 + 1350 * i])
+		want.append([NightTypes.DeadKind.DIVER, 1, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 540 + 1350 * i])
+		want.append([NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 960 + 1350 * i])
+	_check("show: cry_rooms has 12 rounds of a whisper (tick 30), a shriek (540) and a sob (960), 1350 ticks apart",
+			_entries(def) == want, str(_entries(def).slice(0, 4)))
+	_check("show: cry_rooms changes nothing else of the span", def.start.planks.is_empty() and def.start.fallen.is_empty()
+			and def.start.weights.is_empty() and def.start.stripped_rails.is_empty())
+	var sim: NightSim = _sim_with(def, 1)
+	_check("show: cry_rooms starts mid section 2, facing the far pier", sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, -22.5))
+			and sim.yaw == 0.0 and sim.pitch == 0.0, str(sim.warden.position))
+	# All three places are ahead of the warden (toward the far pier, -Z), so the rear shadow does
+	# not colour the rooms: the rail and the deck 5 m on along the span, the pier 7.5 m on.
+	var g: SpanGeometry = sim.geometry
+	var z: float = sim.warden.position.z
+	_check("show: the whisper and the shriek are 5 m ahead along the span, the pier's edge 7.5 m",
+			is_equal_approx(7.5 - g.cry_along(NightTypes.Level.BELOW, 1, NightTypes.Pier.FAR), 5.0)
+			and is_equal_approx(7.5 - g.cry_along(NightTypes.Level.ABOVE, 1, NightTypes.Pier.FAR), 5.0)
+			and is_equal_approx(7.5 - g.cry_along(NightTypes.Level.INSIDE, 0, NightTypes.Pier.FAR), 7.5))
+	_check("show: all three places are ahead of the warden", g.cry_place(NightTypes.Level.BELOW, 1, NightTypes.Side.LEFT,
+			NightTypes.Pier.FAR).z < z and g.cry_place(NightTypes.Level.ABOVE, 1, NightTypes.Side.LEFT, NightTypes.Pier.FAR).z < z
+			and g.cry_place(NightTypes.Level.INSIDE, 0, NightTypes.Side.LEFT, NightTypes.Pier.FAR).z < z)
+	var run: Array = _run_cries(def, 12 * 1350 + 3000)
+	_check("show: cry_rooms plays 36 cries with at most three warnings at once", run[0] == 36 and run[1] == 3,
+			"%d %d" % [run[0], run[1]])
+	_check("show: its first four cries are on ticks 30, 540, 960 and 1380", (run[2] as Array).slice(0, 4) == [30, 540, 960, 1380],
+			str((run[2] as Array).slice(0, 4)))
+	_check("show: building and running cry_rooms reports no fault", _faults.total() == 0, str(_faults.codes()))

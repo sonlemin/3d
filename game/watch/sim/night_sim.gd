@@ -42,6 +42,16 @@ var look: LookTarget = LookTarget.none()
 var hands: HandsState = HandsState.new()
 ## UX-39's Holds option, a rule: set by NightCommand.set_option(). Hold until then.
 var holds: NightTypes.Holds = NightTypes.Holds.HOLD
+## The dead that exist (story 2.2: in their warning phase only), in the order they started. Only
+## DeadRules adds, changes and removes them.
+var dead: Array[DeadState] = []
+## Which of the dead holds each cry slot (AD-5, AD-7). Only VoiceRules changes it.
+var voices: VoiceState = VoiceState.new()
+## The StartState's warnings still to start (story 2.2 D7), in list order, each checked and with
+## the fields its kind does not use at rest. DeadRules.start_due() takes them as their tick comes.
+var pending_warnings: Array[WarningStart] = []
+## The id the next of the dead gets: from 1, never reused in a night.
+var next_dead_id: int = 1
 
 ## The 13 steps of AD-34, in order.
 var _steps: Array[Callable] = []
@@ -122,6 +132,14 @@ func advance() -> Array[NightEvent]:
 	return out
 
 
+## The one of the dead with that id; null when there is none (it is gone, or never was).
+func dead_by_id(id: int) -> DeadState:
+	for one: DeadState in dead:
+		if one.id == id:
+			return one
+	return null
+
+
 ## How a rule reports what happened (AD-67): stamps the time and keeps the event for advance().
 func emit(event: NightEvent) -> void:
 	event.t = float(tick) / NightTicks.TICKS_PER_SECOND
@@ -145,15 +163,29 @@ func refuse(reason: NightTypes.Reason, target: LookTarget, action: NightTypes.Ha
 ## A hash of the tick, every part count, the warden's base facts (the feet, the timed move and,
 ## since story 1.6, its section, way, ends and length, and the push),
 ## the view, the hands (the hold and the forearm), the Holds option, the span's load facts (weights,
-## lifts to come, fallen, creak and groan, story 1.5) and the generator's state (AD-37): the
-## determinism test now, the replay check in epic 6.
+## lifts to come, fallen, creak and groan, story 1.5), the dead, the cry slots, the warnings still
+## to start and the next dead id (story 2.2), and the generator's state (AD-37): the determinism
+## test now, the replay check in epic 6.
 func checksum() -> int:
+	return hash(checksum_values())
+
+
+## Every value the checksum hashes, in a fixed order. Apart from checksum(), only a test reads it,
+## for a base fact that no two nights reachable through ticks differ in alone (the slot table,
+## which follows from the dead until story 2.5).
+func checksum_values() -> Array:
 	var values: Array = [tick, rng.state, yaw, pitch, holds]
 	values.append_array(warden.values())
 	values.append_array(span.counts())
 	values.append_array(hands.values())
 	values.append_array(span.values())
-	return hash(values)
+	for one: DeadState in dead:
+		values.append(one.values())
+	values.append(voices.values())
+	for entry: WarningStart in pending_warnings:
+		values.append(entry.values())
+	values.append(next_dead_id)
+	return values
 
 
 ## 1. Inputs (AD-34): the move wish and the view; the warden's timed move counts down (AD-52: the
@@ -195,19 +227,27 @@ func _step_consequences_of_actions() -> void:
 
 
 ## 5. The wave clock and the timetable (AD-34): warnings that are due start, or wait (AD-7).
-## Tick 0 is the night's first toll (AD-33): NIGHT_STARTED.
+## Tick 0 is the night's first toll (AD-33): NIGHT_STARTED. Since story 2.2 the StartState's
+## warnings due on this tick start here, after it, in list order (DeadRules.start_due()): each takes
+## a cry slot and emits WARNING_STARTED, then CRY_STARTED. The timetable and the waiting are story
+## 2.5's.
 func _step_clock() -> void:
 	if tick == 0:
 		var started: NightEvent = NightEvent.make(NightEvent.Kind.NIGHT_STARTED)
 		started.id = def.name
 		started.seed = night_seed
 		emit(started)
+	DeadRules.start_due(self)
 
 
-## 6. The dead, including one reaching the warden (AD-34). No rule for the dead yet (epic 3);
-## the lifts of story 1.5's D1, which stand in for one of them walking off a section, run here.
+## 6. The dead, including one reaching the warden (AD-34). The lifts of story 1.5's D1, which stand
+## in for one of them walking off a section, run here; then, since story 2.2, each warning counts
+## down and ends on its tick (DeadRules.tick(): WARNING_ENDED, its slot freed). So a warning due on
+## the very tick another ends finds that slot still held (step 5 ran first). Nothing arrives when a
+## warning ends, and nobody walks the deck, until epic 3.
 func _step_dead() -> void:
 	SpanRules.take_lifts(self)
+	DeadRules.tick(self)
 
 
 ## 7. Loads, creaks, groans and collapses (AD-34): SpanRules.tick_loads(). An open section's
@@ -238,7 +278,9 @@ func _step_wounds_and_name() -> void:
 	pass
 
 
-## 12. Voices, the ally, and the scoring marks for the log (AD-34). No rule yet (epic 2).
+## 12. Voices, the ally, and the scoring marks for the log (AD-34). No rule yet: a warning's slot
+## is taken in step 5 and freed in step 6 (story 2.2); the voices of the dead on the deck are epic
+## 3's, the ally story 2.6's.
 func _step_voices_and_ally() -> void:
 	pass
 
@@ -254,7 +296,8 @@ func _step_ending() -> void:
 ## or a count outside 0 to the planks per section, is `span.bad_start`: skipped or clamped. So is a
 ## negative count of weights (clamped to 0); a lift on a bad section or before tick 0, or more lifts
 ## on a section than its weights, is `span.bad_start` and that lift is dropped. Weights or a lift on
-## a section that starts fallen are `span.bad_start` and skipped.
+## a section that starts fallen are `span.bad_start` and skipped. Last, the warnings it places
+## (story 2.2: _apply_warnings()).
 func _apply_start(start: StartState) -> void:
 	for section: int in start.planks:
 		var left: int = start.planks[section]
@@ -299,6 +342,19 @@ func _apply_start(start: StartState) -> void:
 			continue
 		lifted[lift.x] = lifted.get(lift.x, 0) + 1
 		span.add_lift(lift)
+	_apply_warnings(start.warnings)
+
+
+## Story 2.2 D7: keeps the StartState's warnings, in list order, for step 5 to start on their ticks.
+## A bad entry (DeadRules.start_problem()) is `dead.bad_start` and is dropped; a good one is kept
+## as a copy with the fields its kind does not use at rest.
+func _apply_warnings(warnings: Array[WarningStart]) -> void:
+	for entry: WarningStart in warnings:
+		var problem: String = DeadRules.start_problem(entry, def.section_count)
+		if not problem.is_empty():
+			faults.report(&"dead.bad_start", problem)
+			continue
+		pending_warnings.append(DeadRules.at_rest(entry))
 
 
 ## Story 1.6 AC 11: each section of `fallen` starts as a gap. What is still on its deck and its

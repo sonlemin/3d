@@ -1,12 +1,26 @@
-## The night's shared enums (AD-47). `DeadKind` and `Cue` arrive with the stories that use them;
-## no value is added here before a rule needs it.
+## The night's shared enums (AD-47). No value is added here before a rule needs it: `DeadKind`,
+## `Pier` and `Cue` arrived with story 2.2, each with only the values that story uses.
 class_name NightTypes
 extends RefCounted
 
 ## Where a cry comes from (GDD Game Mechanics 1; IN-6): below the deck (whispers), above it
-## (shrieks) or inside the walls (sobs). Story 2.1 brings it for the cry folders and the level
-## buses; the rules that place a cry are story 2.2's. Nothing depends on the order.
+## (shrieks) or inside the walls (sobs). Story 2.1 brought it for the cry folders and the level
+## buses; since story 2.2 a kind of the dead has its level (DeadRules.level_of()). Nothing depends
+## on the order.
 enum Level { BELOW, ABOVE, INSIDE }
+
+## The kinds of the dead (story 2.2 D7): a Grappler climbs a rail from below, a Diver dives from
+## above, a nest bursts from inside a pier. The one who keeps coming back joins in story 2.4.
+enum DeadKind { GRAPPLER, DIVER, NEST }
+
+## The two piers a nest can be in (story 2.2 D7): the far one, at along 0, and the town's, at the
+## span's length.
+enum Pier { FAR, TOWN }
+
+## A visual cue's class, the last column of content/sound_cues.gd (AD-45, AD-16). POINTER: it
+## points at where a cry comes from. The other classes of the architecture arrive with their
+## first rows; nothing draws a cue until story 2.7.
+enum Cue { POINTER }
 
 ## The warden's left and right when facing the far pier; LEFT is -X (architecture, "The span's
 ## numbers"), in planning too.
@@ -51,3 +65,14 @@ static func level_id(level: Level) -> StringName:
 			return &"above"
 		_:
 			return &"inside"
+
+
+## A kind's lower-case id: what a trace line and the playtest log call it.
+static func dead_kind_id(kind: DeadKind) -> StringName:
+	match kind:
+		DeadKind.GRAPPLER:
+			return &"grappler"
+		DeadKind.DIVER:
+			return &"diver"
+		_:
+			return &"nest"

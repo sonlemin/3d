@@ -44,6 +44,11 @@ const CRY_SLOTS: Array[StringName] = [&"CrySlot1", &"CrySlot2", &"CrySlot3", &"C
 ## AD-5, GD-57: at most three falling cries at once, outside the four.
 const FALL_SLOTS: Array[StringName] = [&"FallSlot1", &"FallSlot2", &"FallSlot3"]
 
+## How left and right reach the ears (AD-18; story 2.2 D5): as mixed, folded to mono, or swapped.
+## The Mono sound and swap settings arrive with story 2.9; SoundSetup.set_stereo() is the one way
+## to set the mode, and the stereo tool measures through it.
+enum Stereo { NORMAL, MONO, SWAPPED }
+
 ## The whole layout, left to right (story 2.1 D7). A bus can only send to a bus on its left, or
 ## Godot quietly sends it to Master: so Cries is left of the level buses, and every slot is right
 ## of them.
@@ -131,6 +136,29 @@ const SLOT_SHELF_NEUTRAL_GAIN: float = 1.0
 ## A slot's low-pass at rest, above anything heard: no wound (GD-62). Story 2.2 moves it.
 const SLOT_LOW_PASS_NEUTRAL_HZ: float = 20500.0
 
+## AD-18: Master's one effect is an AudioEffectStereoEnhance, and this is its `pan_pullout` for
+## each stereo mode: each channel becomes the middle plus this times its distance from the middle,
+## so 1 changes nothing, 0 puts the middle on both ears and -1 swaps them. Measured on 2026-12-02
+## and on every CI run by tools/measure_watch_stereo.gd: the swap is exact.
+const STEREO_PAN_PULLOUT: Dictionary[Stereo, float] = {
+	Stereo.NORMAL: 1.0,
+	Stereo.MONO: 0.0,
+	Stereo.SWAPPED: -1.0,
+}
+## AD-18: Master's stereo effect at rest: nothing changed.
+const MASTER_PAN_PULLOUT: float = 1.0
+## AD-18: Master's stereo effect delays no channel (the engine's default, written out).
+const MASTER_TIME_PULLOUT_MS: float = 0.0
+## AD-18: Master's stereo effect adds no surround (the engine's default, written out).
+const MASTER_SURROUND: float = 0.0
+
+## GDD Game Mechanics 1; IN-19 (the ear test's value): a cry straight behind is cut by this much
+## above REAR_SHADOW_CUTOFF_HZ; half of it square to a side, none ahead (CryMix).
+const REAR_SHADOW_TREBLE_DB: float = -10.0
+## GDD Game Mechanics 1; IN-19 (the ear test's value): a cry straight behind is this much quieter
+## overall; half of it square to a side, none ahead (CryMix).
+const REAR_SHADOW_VOLUME_DB: float = -2.0
+
 # --- The cry player and the clips -------------------------------------------------------------------
 
 ## The ceiling on a cry player's volume_db, which the engine caps there (story 2.1 D2; AD-6: a
@@ -188,7 +216,13 @@ const SLOT_EFFECTS: Array[Dictionary] = [
 	{"class": &"AudioEffectLowPassFilter", "values": {&"cutoff_hz": SLOT_LOW_PASS_NEUTRAL_HZ, &"resonance": FILTER_RESONANCE,
 			&"gain": FILTER_GAIN, &"db": FILTER_SLOPE}},
 ]
-## Master, Cries and the six plain buses hold no effect yet (Master's stereo effect is story 2.2's).
+## Master: the one stereo effect (AD-18; story 2.2), at rest. Mono and the swap are this effect's
+## pan_pullout and nothing else.
+const MASTER_EFFECTS: Array[Dictionary] = [
+	{"class": &"AudioEffectStereoEnhance", "values": {&"pan_pullout": MASTER_PAN_PULLOUT,
+			&"time_pullout_ms": MASTER_TIME_PULLOUT_MS, &"surround": MASTER_SURROUND}},
+]
+## Cries and the six plain buses hold no effect.
 const NO_EFFECTS: Array[Dictionary] = []
 
 
@@ -202,6 +236,8 @@ static func effects_of(bus: StringName) -> Array[Dictionary]:
 		return BELOW_EFFECTS
 	if CRY_SLOTS.has(bus) or FALL_SLOTS.has(bus) or bus == HUM:
 		return SLOT_EFFECTS
+	if bus == MASTER:
+		return MASTER_EFFECTS
 	return NO_EFFECTS
 
 

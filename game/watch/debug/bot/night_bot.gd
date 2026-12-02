@@ -48,12 +48,22 @@ const GAPS_BEAM_WEIGHTS: int = 2
 ## Story 1.6's beams path: test weights on its open section `a`, over the side beams' 2: it groans
 ## from tick 0 and falls 2 s later, under the warden edging along it.
 const BEAMS_WEIGHTS: int = 3
+## Story 2.2's cries path: how long it runs, in ticks: past the end of its last warning (tick 3000).
+const CRIES_TICKS: int = 3060
+## Story 2.2's cries path: the bot walks toward the far pier for the first half and back for the
+## second, at this share of full speed (about 36 m each way: the whole span, on either def).
+const CRIES_WALK: float = 0.4
+## Story 2.2's cries path: the view turns by this much every tick, in radians (a full circle in
+## about 2 s), and nods by CRIES_NOD around level.
+const CRIES_TURN: float = 0.05
+const CRIES_NOD: float = 0.6
 
 
 ## Every path, each `(def, seed, faults, each_tick) -> NightSim`: it builds its night on `def`
 ## (the one night or a shorter test def), runs it and returns the sim.
 static func paths() -> Array[Callable]:
-	return [NightBot.span_counts, NightBot.walk, NightBot.strip, NightBot.overload, NightBot.gaps, NightBot.beams]
+	return [NightBot.span_counts, NightBot.walk, NightBot.strip, NightBot.overload, NightBot.gaps, NightBot.beams,
+			NightBot.cries]
 
 
 ## Story 1.2: the span_counts show's StartState, then 600 ticks with a changing move wish,
@@ -446,6 +456,35 @@ static func beams_script(def: NightDef, night_seed: int, faults: WatchFaults, ea
 	_until_walking(sim, each_tick)
 	_until_moving(sim, Vector2(0.0, 1.0), each_tick)
 	_until_walking(sim, each_tick)
+	return sim
+
+
+## Story 2.2 (AD-63): warnings and their cries. Every section number comes from the def: `a` is
+## section 2 and `b` the last section but one (5 of 6, 3 of 4). Its StartState places six warnings,
+## in this order: a Grappler at `a`'s left rail (tick 30, to 390), a Diver over `b` (90, to 570), a
+## nest in the far pier (150, to 2550), a Grappler at `b`'s right rail (420, to 780), a nest in the
+## town pier (600, to 3000) and a Diver over `a` (700, to 1180). Four are held at once from tick 700
+## to 780 and never five, so no warning is ever dropped. Meanwhile the bot walks from the landing
+## toward the far pier and back, turning its view on every tick, through every cry.
+static func cries(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
+	var a: int = 2
+	var b: int = def.section_count - 1
+	var start: StartState = StartState.new()
+	start.warnings = [
+		WarningStart.grappler(a, NightTypes.Side.LEFT, 30),
+		WarningStart.diver(b, 90),
+		WarningStart.nest(NightTypes.Pier.FAR, 150),
+		WarningStart.grappler(b, NightTypes.Side.RIGHT, 420),
+		WarningStart.nest(NightTypes.Pier.TOWN, 600),
+		WarningStart.diver(a, 700),
+	]
+	def.start = start
+	var sim: NightSim = NightSim.new(def, night_seed, faults)
+	for i: int in CRIES_TICKS:
+		sim.set_move(Vector2(0.0, -CRIES_WALK if i < CRIES_TICKS / 2 else CRIES_WALK))
+		sim.set_view(wrapf(i * CRIES_TURN, -PI, PI), sin(i * 0.013) * CRIES_NOD)
+		each_tick.call(sim.advance(), sim)
+	sim.set_move(Vector2.ZERO)
 	return sim
 
 

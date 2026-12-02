@@ -13,6 +13,13 @@ extends RefCounted
 ## test's, untouched; apply() replaces it whenever the game runs.
 const BUS_LAYOUT: AudioBusLayout = preload("res://watch/sound/watch_bus_layout.tres")
 
+## DW-63 (story 2.2 D1): how long Main waits, in real time, between freeing every screen and
+## quitting. Godot 4.7.2 logs a leak when a run quits while a stream still sounds, and the audio
+## thread lets go of a stopped stream on its own clock, not on a frame: in the trial of 2026-12-02
+## a wait of 10 frames still leaked once in 10 runs, and 100 ms or more leaked in none of 20 on a
+## loaded machine. This is three times that.
+const QUIET_BEFORE_QUIT_S: float = 0.3
+
 ## What a screen needs from the mouse.
 enum ScreenKind {
 	MENU,          ## Pointed at: the mouse is visible.

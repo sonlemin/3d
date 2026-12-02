@@ -25,6 +25,9 @@ enum Kind {
 	EDGING_ENDED,  ## Step 1: the edging of that section is done; the next section decides what follows. Fields: t, section, side.
 	CROSSING_STARTED,  ## Step 1 (pushed into, chained, turned back): the warden crosses the gap of that fallen section hand over hand. Fields: t, section.
 	CROSSING_ENDED,  ## Step 1: the crossing of that gap is done; the next section decides what follows. Fields: t, section.
+	WARNING_STARTED,  ## Step 5: one of the dead began its warning at its place; `section` 0 and `along` 0 or the span's length for a pier, `side` set for a Grappler. Fields: t, dead_id, dead_kind, level, section, side, along.
+	CRY_STARTED,  ## Step 5: a cry of that warning begins in the slot the warning holds; `sound` is a row of content/sound_cues.gd. Fields: t, dead_id, dead_kind, level, section, side, along, slot, sound.
+	WARNING_ENDED,  ## Step 6: its warning ran its full length; its slot is free and nothing arrives (epic 3). Fields: t, dead_id, dead_kind, level, section, side, along, slot.
 }
 
 var kind: Kind = Kind.NIGHT_STARTED
@@ -35,11 +38,13 @@ var section: int = 0
 var side: NightTypes.Side = NightTypes.Side.LEFT
 ## Metres from the far pier.
 var along: float = 0.0
-## A cry's level. Plain int, -1 for none, until NightTypes.Level arrives (epic 2).
+## A cry's level, set from NightTypes.Level. It stays a plain int with -1 for none: an event with
+## no level must not read as BELOW (the enum's 0).
 var level: int = -1
 ## 0 for none.
 var dead_id: int = 0
-## Plain int, -1 for none, until NightTypes.DeadKind arrives (epic 3).
+## Set from NightTypes.DeadKind. A plain int with -1 for none: an event about nobody must not read
+## as a Grappler (the enum's 0).
 var dead_kind: int = -1
 ## A cry slot, 1 to 4; 0 for none.
 var slot: int = 0

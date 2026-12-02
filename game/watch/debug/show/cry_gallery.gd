@@ -18,10 +18,9 @@
 ## gain it had then, and the line starts with `before` or `after`. It is the one place the game's
 ## code reads the ear test's folder, and it goes when M1 and M2 are answered (DW-65).
 ##
-## The page opens on that quiet, not on a clip. Besides giving the ear a moment, it keeps the
-## smoke run clean: Godot 4.7.2 logs "ObjectDB instances were leaked at exit" when the game quits
-## while a stream is sounding (the audio server lets go of a stopped stream only on a later frame,
-## and `--quit-after` gives it none), and CI's 120 frames end inside the first quiet (DW-63).
+## The page opens on that quiet, not on a clip: it gives the ear a moment. It no longer has to
+## hide a clip from the quit: since story 2.2 the game leaves through Main.leave(), which frees the
+## page and waits before it quits, so a run may end while a clip sounds (DW-63).
 ##
 ## Debug code: nothing outside watch/debug/ names this class (Main asks DebugTools for the node).
 ## No pixel size is written here (AD-69): the line is in the theme's label style, and it is placed

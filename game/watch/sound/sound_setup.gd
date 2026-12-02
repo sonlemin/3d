@@ -3,7 +3,7 @@
 ## return to a menu, never during a night. It also owns the one way a cry is played outside a
 ## night (story 2.1 D2): how a cry player is set up and how a slot is sent to its level, shared by
 ## the loudness tool, the cry gallery and, from story 2.2, CryAudio. So what is measured is what
-## is played.
+## is played. Since story 2.2 it also sets the stereo mode (set_stereo(): normal, mono, swapped).
 ##
 ## Static only. Nothing here pushes a warning: a setup problem is returned as a line starting
 ## with its code, and Main reports each once (AD-28).
@@ -83,6 +83,24 @@ static func _write_effects(bus: int, bus_name: StringName) -> PackedStringArray:
 			effect.set(property, values[property])
 		AudioServer.set_bus_effect_enabled(bus, slot, SoundConstants.EFFECT_ENABLED)
 	return problems
+
+
+## Sets how left and right reach the ears (AD-18; story 2.2 D5): writes Master's stereo effect's
+## pan_pullout for `mode`. The one way to set it: the stereo tool measures through this, and the
+## settings layer will call it (story 2.9), so what is measured is what a setting plays. install()
+## always leaves NORMAL. Returns an empty string, or a `sound.effect_missing` line when Master's
+## first effect is not that effect (the game's layout is not installed, or is broken): nothing is
+## changed then.
+static func set_stereo(mode: SoundConstants.Stereo) -> String:
+	# Master is always bus 0, whatever layout is loaded.
+	var effect: AudioEffectStereoEnhance = null
+	if AudioServer.get_bus_effect_count(0) > 0:
+		effect = AudioServer.get_bus_effect(0, 0) as AudioEffectStereoEnhance
+	if effect == null:
+		return "sound.effect_missing: bus '%s' has no AudioEffectStereoEnhance (effect 0); mono and the left/right swap cannot be set" \
+				% SoundConstants.MASTER
+	effect.pan_pullout = SoundConstants.STEREO_PAN_PULLOUT[mode]
+	return ""
 
 
 ## Sets `player` up as every cry is played (story 2.1 D2). The engine's distance loss, distance

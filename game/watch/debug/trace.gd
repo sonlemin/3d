@@ -16,6 +16,10 @@ const WARDEN_KINDS: Array[NightEvent.Kind] = [
 const SIDE_KINDS: Array[NightEvent.Kind] = [
 	NightEvent.Kind.RAIL_STRIPPED, NightEvent.Kind.EDGING_STARTED, NightEvent.Kind.EDGING_ENDED,
 ]
+## The kinds about one of the dead (story 2.2 D11): their "who" is `<kind id>#<dead id>`.
+const DEAD_KINDS: Array[NightEvent.Kind] = [
+	NightEvent.Kind.WARNING_STARTED, NightEvent.Kind.CRY_STARTED, NightEvent.Kind.WARNING_ENDED,
+]
 
 
 func on_tick(events: Array[NightEvent], _sim: NightSim) -> void:
@@ -33,9 +37,14 @@ func on_tick(events: Array[NightEvent], _sim: NightSim) -> void:
 ## `landing` for WARDEN_CLIMBED onto the landing (section 0). NIGHT_STARTED's line is kept exactly:
 ## `one_night seed=7` (AD-3), so any traced night can be run again with `--seed`; tools/ci.sh greps
 ## it.
+## One of the dead (story 2.2 D11): who is its kind and id, `grappler#1`; where is its section, with
+## the rail for a Grappler (`s3 L`), or its pier for a nest (`far pier`, `town pier`: an event
+## carries no pier, so along 0.0 is the far one); a cry names its slot instead (`slot1`).
 static func line(event: NightEvent) -> String:
 	var kind_name: String = NightEvent.Kind.find_key(event.kind)
 	var parts: PackedStringArray = []
+	if DEAD_KINDS.has(event.kind):
+		return ("%7.3f %-17s %s" % [event.t, kind_name, _dead_line(event)]).strip_edges(false, true)
 	if WARDEN_KINDS.has(event.kind):
 		parts.append("warden")
 		if event.id != &"":
@@ -56,3 +65,16 @@ static func line(event: NightEvent) -> String:
 	if event.kind == NightEvent.Kind.REFUSED:
 		parts.append(NightTypes.Reason.find_key(event.reason))
 	return ("%7.3f %-17s %s" % [event.t, kind_name, " ".join(parts)]).strip_edges(false, true)
+
+
+## Who and where for a kind about one of the dead (DEAD_KINDS).
+static func _dead_line(event: NightEvent) -> String:
+	var who: String = "%s#%d" % [NightTypes.dead_kind_id(event.dead_kind as NightTypes.DeadKind), event.dead_id]
+	if event.kind == NightEvent.Kind.CRY_STARTED:
+		return "%s slot%d" % [who, event.slot]
+	if event.section == 0:
+		return "%s %s pier" % [who, "far" if event.along == 0.0 else "town"]
+	var where: String = "s%d" % event.section
+	if event.dead_kind == NightTypes.DeadKind.GRAPPLER:
+		where += " L" if event.side == NightTypes.Side.LEFT else " R"
+	return "%s %s" % [who, where]

@@ -189,6 +189,16 @@ func _test_event_fields_match_comments() -> void:
 	_check("sim: NIGHT_STARTED names t, id and seed",
 			named.get("NIGHT_STARTED", PackedStringArray()) == PackedStringArray(["t", "id", "seed"]),
 			str(named.get("NIGHT_STARTED")))
+	# Story 2.2 D11: the three kinds of a warning.
+	var of_the_dead: PackedStringArray = ["t", "dead_id", "dead_kind", "level", "section", "side", "along"]
+	_check("sim: WARNING_STARTED names t, dead_id, dead_kind, level, section, side, along",
+			named.get("WARNING_STARTED", PackedStringArray()) == of_the_dead, str(named.get("WARNING_STARTED")))
+	_check("sim: CRY_STARTED names those and slot, sound",
+			named.get("CRY_STARTED", PackedStringArray()) == of_the_dead + PackedStringArray(["slot", "sound"]),
+			str(named.get("CRY_STARTED")))
+	_check("sim: WARNING_ENDED names those and slot",
+			named.get("WARNING_ENDED", PackedStringArray()) == of_the_dead + PackedStringArray(["slot"]),
+			str(named.get("WARNING_ENDED")))
 	# The class's own fields, so one added to NightEvent cannot be missed below.
 	var fields: PackedStringArray = _event_fields()
 	_check("sim: NightEvent has exactly the fields of AD-30 and the seed", fields == FIELDS, str(fields))
@@ -216,7 +226,9 @@ func _test_event_fields_match_comments() -> void:
 	_check("sim: the overload night whose events are checked ran with no fault", overload_faults.total() == 0,
 			str(overload_faults.codes()))
 	# Story 1.6: the gaps and beams bots' nights emit the edging and crossing kinds.
-	for path: Callable in [NightBot.gaps, NightBot.beams]:
+	# Story 2.2: the cries bot's night emits the warning and cry kinds (a Grappler at a right rail and
+	# a nest in the town pier among them, so side, section and along are not all at their defaults).
+	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries]:
 		var path_faults: WatchFaults = WatchFaults.new()
 		path.call(NightDefs.one_night(), 1, path_faults,
 				func(events: Array[NightEvent], _sim: NightSim) -> void: all.append_array(events))
@@ -382,3 +394,44 @@ func _test_checksum_covers_the_push_and_a_fallen_start() -> void:
 	a = _sim_with(_def_with(fallen), 7)
 	b = _sim_with(_def_with(StartState.new()), 7)
 	_check("sim: a fallen start changes the checksum", a.checksum() != b.checksum())
+
+
+## A six-section night on seed 7 whose StartState places `entries` (story 2.2).
+func _warned(entries: Array[WarningStart]) -> NightSim:
+	var start: StartState = StartState.new()
+	start.warnings = entries
+	return _sim_with(_def_with(start), 7)
+
+
+func _test_checksum_covers_the_dead_and_the_slots() -> void:
+	# Story 2.2: the dead, the slots, the entries still to come and the next id are base facts.
+	# Each addition to the checksum, with two nights that differ in that fact alone.
+	# The pending entries: the same warning due on tick 500 or on tick 600, seen on tick 1.
+	var a: NightSim = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 500)])
+	var b: NightSim = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 600)])
+	a.advance()
+	b.advance()
+	_check("checksum: an entry still to come is in it", a.dead.is_empty() and b.dead.is_empty()
+			and a.checksum() != b.checksum())
+	# The dead: the same warning at the left rail or the right. Nothing is pending in either, the
+	# slot table and the next id are the same.
+	a = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 0)])
+	b = _warned([WarningStart.grappler(3, NightTypes.Side.RIGHT, 0)])
+	a.advance()
+	b.advance()
+	_check("checksum: the dead are in it", a.voices.values() == b.voices.values() and a.next_dead_id == b.next_dead_id
+			and a.checksum() != b.checksum())
+	# The next id: one whose only warning has ended against a night that never had one.
+	a = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 0)])
+	b = _warned([])
+	_advance(a, 400)
+	_advance(b, 400)
+	_check("checksum: the next id is in it", a.dead.is_empty() and a.voices.values() == b.voices.values()
+			and a.next_dead_id == 2 and b.next_dead_id == 1 and a.checksum() != b.checksum())
+	# The slot table follows from the dead in this story (each of the dead stores its slot), so no
+	# two nights reachable through ticks differ in it alone: it is checked on the values the
+	# checksum hashes.
+	a = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 0)])
+	a.advance()
+	_check("checksum: the slot table is among the values it hashes", a.voices.values() == [1, 0, 0, 0]
+			and a.checksum_values().has(a.voices.values()), str(a.checksum_values()))

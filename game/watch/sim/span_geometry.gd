@@ -84,6 +84,15 @@ const PLAN_DASH_STEP: float = 0.5
 ## standing rail's line stops, so every joint between two sections shows as a break in both lines.
 const PLAN_JOINT_INSET: float = 0.15
 
+## Story 2.2 D8: a cry from below comes from this far under the deck's top, under its rail's
+## middle, in metres. A starting value that cannot be heard (the engine pans by the flat direction
+## only: measured the same 3 m up, level and 3 m down); it matters from story 2.7, where the cue
+## is drawn there.
+const CRY_BELOW_DROP: float = 2.0
+## Story 2.2 D8: a cry from above comes from this far over the deck's top, over its middle, in
+## metres. A starting value, as CRY_BELOW_DROP.
+const CRY_ABOVE_RISE: float = 4.0
+
 var _sections: int
 var _places: int
 
@@ -209,6 +218,31 @@ func landing_box() -> AABB:
 ## Where the warden's feet start: the landing's centre, facing the far pier.
 func warden_start() -> Vector3:
 	return Vector3(0.0, 0.0, world_z(length() + LANDING_LENGTH / 2.0))
+
+
+## Story 2.2 D8: where a cry comes from, in world coordinates: what the engine pans by, and from
+## story 2.7 where its cue is drawn. Below: under the middle of the `side` rail of `section`,
+## CRY_BELOW_DROP under the deck's top. Above: over the middle of `section`'s deck, CRY_ABOVE_RISE
+## above it. Inside: the centre of `pier`'s box. Each level reads only its own facts of the place.
+## (The town pier's centre is straight under the middle of the landing, where a night starts:
+## heard from exactly there a town-pier nest has no flat direction.)
+func cry_place(level: NightTypes.Level, section: int, side: NightTypes.Side, pier: NightTypes.Pier) -> Vector3:
+	match level:
+		NightTypes.Level.BELOW:
+			return Vector3(_edge_x(side), -CRY_BELOW_DROP, world_z(cry_along(level, section, pier)))
+		NightTypes.Level.ABOVE:
+			return Vector3(0.0, CRY_ABOVE_RISE, world_z(cry_along(level, section, pier)))
+		_:
+			return far_pier_box().get_center() if pier == NightTypes.Pier.FAR else town_pier_box().get_center()
+
+
+## Story 2.2 D8: where a cry is along the span, in metres from the far pier: the middle of its
+## section below and above; inside, 0.0 for the far pier and the span's length for the town pier.
+## What the events carry, and what the distance loss will count from (story 2.3).
+func cry_along(level: NightTypes.Level, section: int, pier: NightTypes.Pier) -> float:
+	if level == NightTypes.Level.INSIDE:
+		return 0.0 if pier == NightTypes.Pier.FAR else length()
+	return section_start(section) + SpanConstants.SECTION_LENGTH / 2.0
 
 
 ## Story 1.5: test weight `i` (from 0) on `section`: a cube standing on the deck top, in a fixed

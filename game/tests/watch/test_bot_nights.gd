@@ -17,6 +17,11 @@
 ## 2026-11-22); a crossing (8 s, 480 ticks) 2.4 m below the deck under the gap's rope (x 0, Sonlm's
 ## play), within the gap. An edging may end in WARDEN_CAUGHT instead (AC 10). Any path can start a
 ## move (the wanders can), so this runs on all.
+## Story 2.2 AC 7, on every tick of every path: no cry slot is held by two warnings, each of the dead
+## holds the slot the table says is its own, and the table names nobody who is gone; every
+## CRY_STARTED names a slot the audio node has (1 to 4); every sound an event carries is a row of
+## the sound-and-cue table; and every WARNING_ENDED comes exactly its warning's length after its
+## WARNING_STARTED (GDD Game Mechanics 1: 6 s, 8 s and 40 s; 360, 480 and 2400 ticks).
 extends WatchTest
 
 ## GDD Game Mechanics 2: the edging and the crossing, in ticks.
@@ -32,6 +37,9 @@ const CROSS_HANG: float = 2.4
 ## GD-19: one tick's walk, 3.5 m/s at 60 ticks a second.
 const STEP: float = 3.5 / 60.0
 const TOL: float = 0.001
+## GDD Game Mechanics 1 (warnings): 6 s, 8 s and 40 s, in ticks, by NightTypes.DeadKind.
+const WARNING_TICKS: Dictionary[int, int] = {NightTypes.DeadKind.GRAPPLER: 360, NightTypes.DeadKind.DIVER: 480,
+		NightTypes.DeadKind.NEST: 2400}
 
 ## Kinds seen over every path and seed.
 var _seen: Dictionary[NightEvent.Kind, bool] = {}
@@ -62,11 +70,15 @@ var _move_from: Vector3 = Vector3.ZERO
 var _move_x_to: float = 0.0
 var _move_far: float = 0.0
 var _move_last: Vector3 = Vector3.ZERO
+## Story 2.2: dead id -> [the tick its warning started, its kind], until its WARNING_ENDED. Reset
+## per run.
+var _warned: Dictionary[int, Array] = {}
 
 
 func _reset_run() -> void:
 	_caught_at = -1
 	_fell_from = 0
+	_warned = {}
 	_forget_move()
 
 
@@ -135,10 +147,74 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 		if not ended.is_empty():
 			problems.append_array(_stepped_off(ended, sim))
 	_move_last = sim.warden.position
+	# Story 2.2 AC 7: the slots and the warnings.
+	problems.append_array(_warning_problems(events, tick, _warned))
+	problems.append_array(_slot_problems(sim.dead, sim.voices.values()))
 	if (planks != _want_planks or ropes != _want_ropes or sim.faults.total() != 0 or not problems.is_empty()) \
 			and _broken.size() < 5:
 		_broken.append("tick %d: %d planks, %d ropes, faults %s, warden at %s %s" % [tick, planks, ropes,
 				sim.faults.codes(), sim.warden.position, problems])
+
+
+## Story 2.2 AC 7, the events of one tick. `warned` is this run's record (dead id -> [start tick,
+## kind]) and is kept up here. Wrong: a CRY_STARTED whose slot is not one of the audio node's four;
+## an event whose sound is not a row of the table; a cry of a dead whose warning is not running; a
+## warning started twice; a WARNING_ENDED with no start, or not exactly its length after it (GDD:
+## 360, 480 and 2400 ticks, written out here).
+func _warning_problems(events: Array[NightEvent], tick: int, warned: Dictionary[int, Array]) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for event: NightEvent in events:
+		if event.sound != &"" and not SoundCues.has(event.sound):
+			problems.append("%s carries the sound '%s', which has no row" % [NightEvent.Kind.find_key(event.kind), event.sound])
+		match event.kind:
+			NightEvent.Kind.WARNING_STARTED:
+				if warned.has(event.dead_id):
+					problems.append("dead %d's warning started twice" % event.dead_id)
+				warned[event.dead_id] = [tick, event.dead_kind]
+			NightEvent.Kind.CRY_STARTED:
+				if event.slot < 1 or event.slot > SoundConstants.CRY_SLOTS.size():
+					problems.append("a cry in slot %d, which the audio node does not have" % event.slot)
+				if event.sound == &"":
+					problems.append("a cry with no sound")
+				if not warned.has(event.dead_id):
+					problems.append("a cry of dead %d, whose warning is not running" % event.dead_id)
+			NightEvent.Kind.WARNING_ENDED:
+				if not warned.has(event.dead_id):
+					problems.append("dead %d's warning ended with no start" % event.dead_id)
+					continue
+				var began: int = warned[event.dead_id][0]
+				var want: int = WARNING_TICKS.get(warned[event.dead_id][1], -1)
+				if tick - began != want:
+					problems.append("dead %d's warning lasted %d ticks, wanted %d" % [event.dead_id, tick - began, want])
+				warned.erase(event.dead_id)
+	return problems
+
+
+## Story 2.2 AC 7, the state at the end of one tick: `dead` is sim.dead and `holders` the slot table
+## (the dead id holding each slot, 0 for free), handed in as plain values so a test can hand in
+## wrong ones. Wrong: one of the dead with no slot of the four; two of the dead in one slot; one
+## whose slot the table gives to another; a slot the table gives to nobody among the dead.
+func _slot_problems(dead: Array[DeadState], holders: Array) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	if dead.is_empty() and holders == [0, 0, 0, 0]:
+		# Nobody and four free slots: the usual tick of the paths that place no warning.
+		return problems
+	var taken: Dictionary[int, int] = {}
+	var ids: Dictionary[int, bool] = {}
+	for one: DeadState in dead:
+		ids[one.id] = true
+		if one.slot < 1 or one.slot > holders.size():
+			problems.append("dead %d holds slot %d" % [one.id, one.slot])
+			continue
+		if taken.has(one.slot):
+			problems.append("slot %d is held by dead %d and dead %d" % [one.slot, taken[one.slot], one.id])
+		taken[one.slot] = one.id
+		if holders[one.slot - 1] != one.id:
+			problems.append("dead %d holds slot %d, which the table gives to %d" % [one.id, one.slot, holders[one.slot - 1]])
+	for i: int in holders.size():
+		if holders[i] != 0 and not ids.has(holders[i]):
+			problems.append("slot %d is held by dead %d, who is gone" % [i + 1, holders[i]])
+	return problems
 
 
 ## Records the move `event` begins, worked out here from where the feet are on its first tick: which
@@ -840,3 +916,211 @@ func _test_beams_reaches_its_cases() -> void:
 					missing.is_empty(), "%s %s" % [missing, log])
 			_check("bot: beams' script, %d sections, seed %d: no fault" % [sections, night_seed],
 					script_faults.total() == 0, str(script_faults.codes()))
+
+
+# --- Story 2.2: the cries path and the checks of AC 7 ---------------------------------------------
+
+func _test_cries_reaches_its_cases() -> void:
+	# Story 2.2 T8: the cries path, on both nights and three seeds. Six warnings, in this order, with
+	# `a` = section 2 and `b` = the last section but one (5 of 6, 3 of 4); each starts and ends on its
+	# tick (GDD: 6 s, 8 s, 40 s). Four are held at once from tick 700 to 780 and never five. The
+	# path runs 3060 ticks, so every warning ends. Meanwhile the bot walks toward the far pier and
+	# back and turns its view every tick.
+	for sections: int in [6, 4]:
+		var length: float = sections * 5.0
+		var b: int = sections - 1
+		var grappler: int = NightTypes.DeadKind.GRAPPLER
+		var diver: int = NightTypes.DeadKind.DIVER
+		var nest: int = NightTypes.DeadKind.NEST
+		# [dead id, kind, section, side, along, the tick it starts, the tick it ends]
+		var want: Array[Array] = [
+			[1, grappler, 2, NightTypes.Side.LEFT, 7.5, 30, 390],
+			[2, diver, b, NightTypes.Side.LEFT, b * 5.0 - 2.5, 90, 570],
+			[3, nest, 0, NightTypes.Side.LEFT, 0.0, 150, 2550],
+			[4, grappler, b, NightTypes.Side.RIGHT, b * 5.0 - 2.5, 420, 780],
+			[5, nest, 0, NightTypes.Side.LEFT, length, 600, 3000],
+			[6, diver, 2, NightTypes.Side.LEFT, 7.5, 700, 1180],
+		]
+		for night_seed: int in [1, 2, 3]:
+			var started: Array[Array] = []
+			var ends: Dictionary[int, int] = {}
+			var held: Dictionary[int, int] = {}
+			var alongs: Array[float] = []
+			var yaws: Dictionary[float, bool] = {}
+			var still: Array[int] = [0]
+			var last_yaw: Array[float] = [INF]
+			var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4)
+			var faults: WatchFaults = WatchFaults.new()
+			var sim: NightSim = NightBot.cries(def, night_seed, faults,
+					func(events: Array[NightEvent], night: NightSim) -> void:
+						var tick: int = night.tick - 1
+						for event: NightEvent in events:
+							if event.kind == NightEvent.Kind.WARNING_STARTED:
+								started.append([event.dead_id, event.dead_kind, event.section, event.side, event.along, tick])
+							elif event.kind == NightEvent.Kind.WARNING_ENDED:
+								ends[event.dead_id] = tick
+						held[tick] = night.dead.size()
+						alongs.append(night.warden.position.z + length)
+						if night.yaw == last_yaw[0]:
+							still[0] += 1
+						last_yaw[0] = night.yaw
+						yaws[snappedf(wrapf(night.yaw, -PI, PI), 0.5)] = true)
+			var label: String = "bot: cries, %d sections, seed %d" % [sections, night_seed]
+			var got: Array[Array] = []
+			for row: Array in started:
+				got.append(row + [ends.get(row[0], -1)])
+			var same: bool = got.size() == want.size()
+			for i: int in mini(got.size(), want.size()):
+				same = same and got[i].slice(0, 4) == want[i].slice(0, 4) and is_equal_approx(got[i][4], want[i][4]) \
+						and got[i].slice(5) == want[i].slice(5)
+			_check("%s: its six warnings start and end on their ticks, at their places" % label, same, str(got))
+			var four: bool = true
+			var most: int = 0
+			for tick: int in held:
+				most = maxi(most, held[tick])
+				four = four and (held[tick] == 4) == (tick >= 700 and tick < 780)
+			_check("%s: four are held at once from tick 700 to 780, and never five" % label, four and most == 4, str(most))
+			_check("%s: it runs 3060 ticks and every warning has ended" % label, sim.tick == 3060 and sim.dead.is_empty()
+					and sim.voices.values() == [0, 0, 0, 0], "%d %s" % [sim.tick, sim.voices.values()])
+			# It walks toward the far pier and back: at least 10 m from where it started, then within
+			# 2 m of it again; and the view turns on every tick, through the whole circle.
+			var farthest: float = alongs.min()
+			_check("%s: the bot walks at least 10 m toward the far pier and comes back" % label,
+					alongs[0] - farthest >= 10.0 and absf(alongs[alongs.size() - 1] - alongs[0]) < 2.0,
+					"%f %f %f" % [alongs[0], farthest, alongs[alongs.size() - 1]])
+			_check("%s: the view turns on every tick, through the whole circle" % label, still[0] == 0 and yaws.size() >= 12,
+					"%d %d" % [still[0], yaws.size()])
+			_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
+
+
+func _test_the_warning_checks_can_fail() -> void:
+	# Each check of AC 7 on the events, given a wrong event by hand: it must say so.
+	var grappler: int = NightTypes.DeadKind.GRAPPLER
+	var make: Callable = func(kind: NightEvent.Kind, dead_id: int, dead_kind: int, slot: int, sound: StringName) -> NightEvent:
+		var event: NightEvent = NightEvent.make(kind)
+		event.dead_id = dead_id
+		event.dead_kind = dead_kind
+		event.slot = slot
+		event.sound = sound
+		return event
+	var started: NightEvent = make.call(NightEvent.Kind.WARNING_STARTED, 1, grappler, 0, &"")
+	var cry: NightEvent = make.call(NightEvent.Kind.CRY_STARTED, 1, grappler, 1, &"cry_below")
+	var ended: NightEvent = make.call(NightEvent.Kind.WARNING_ENDED, 1, grappler, 1, &"")
+	var warned: Dictionary[int, Array] = {}
+	var good: Array[NightEvent] = [started, cry]
+	_check("checks: a good start and cry are no problem", _warning_problems(good, 30, warned).is_empty() and warned.has(1))
+	var end_only: Array[NightEvent] = [ended]
+	_check("checks: its end 360 ticks later is no problem, and the record is cleared",
+			_warning_problems(end_only, 390, warned).is_empty() and warned.is_empty())
+	# The length: a tick early, a tick late, and each kind's own length.
+	for case: Array in [[grappler, 359], [grappler, 361], [NightTypes.DeadKind.DIVER, 360], [NightTypes.DeadKind.DIVER, 479],
+			[NightTypes.DeadKind.NEST, 480], [NightTypes.DeadKind.NEST, 2401]]:
+		warned = {1: [30, case[0]]}
+		var found: PackedStringArray = _warning_problems(end_only, 30 + (case[1] as int), warned)
+		_check("checks: a %s's warning of %d ticks is a problem" % [NightTypes.DeadKind.find_key(case[0]), case[1]],
+				found.size() == 1 and found[0].contains("lasted %d ticks" % case[1]), str(found))
+	for case: Array in [[grappler, 360], [NightTypes.DeadKind.DIVER, 480], [NightTypes.DeadKind.NEST, 2400]]:
+		warned = {1: [30, case[0]]}
+		_check("checks: a %s's warning of %d ticks is none" % [NightTypes.DeadKind.find_key(case[0]), case[1]],
+				_warning_problems(end_only, 30 + (case[1] as int), warned).is_empty())
+	warned = {}
+	var found: PackedStringArray = _warning_problems(end_only, 390, warned)
+	_check("checks: an end with no start is a problem", found.size() == 1 and found[0].contains("no start"), str(found))
+	warned = {1: [30, grappler]}
+	var again: Array[NightEvent] = [started]
+	found = _warning_problems(again, 40, warned)
+	_check("checks: a warning started twice is a problem", found.size() == 1 and found[0].contains("twice"), str(found))
+	# The slot of a cry: 0 and 5 are not slots of the audio node; 1 and 4 are.
+	for slot: int in [0, 5, -1]:
+		warned = {1: [30, grappler]}
+		var bad: Array[NightEvent] = [make.call(NightEvent.Kind.CRY_STARTED, 1, grappler, slot, &"cry_below")]
+		found = _warning_problems(bad, 30, warned)
+		_check("checks: a cry in slot %d is a problem" % slot, found.size() == 1 and found[0].contains("slot %d" % slot), str(found))
+	for slot: int in [1, 4]:
+		warned = {1: [30, grappler]}
+		var fine: Array[NightEvent] = [make.call(NightEvent.Kind.CRY_STARTED, 1, grappler, slot, &"cry_below")]
+		_check("checks: a cry in slot %d is none" % slot, _warning_problems(fine, 30, warned).is_empty())
+	# The sound: one with no row, on any kind; and a cry with none at all.
+	warned = {1: [30, grappler]}
+	var no_row: Array[NightEvent] = [make.call(NightEvent.Kind.CRY_STARTED, 1, grappler, 1, &"cry_nowhere")]
+	found = _warning_problems(no_row, 30, warned)
+	_check("checks: a cry whose sound has no row is a problem", found.size() == 1 and found[0].contains("no row"), str(found))
+	var other: Array[NightEvent] = [make.call(NightEvent.Kind.CREAK_STARTED, 0, -1, 0, &"creak_nowhere")]
+	found = _warning_problems(other, 30, warned)
+	_check("checks: so is any other event's", found.size() == 1 and found[0].contains("no row"), str(found))
+	var silent: Array[NightEvent] = [make.call(NightEvent.Kind.CRY_STARTED, 1, grappler, 1, &"")]
+	found = _warning_problems(silent, 30, warned)
+	_check("checks: a cry with no sound is a problem", found.size() == 1 and found[0].contains("no sound"), str(found))
+	warned = {}
+	var orphan: Array[NightEvent] = [cry]
+	found = _warning_problems(orphan, 30, warned)
+	_check("checks: a cry of a dead whose warning is not running is a problem", found.size() == 1
+			and found[0].contains("not running"), str(found))
+
+
+func _test_the_slot_checks_can_fail() -> void:
+	# Each check of AC 7 on the state, given a wrong state by hand: it must say so.
+	var make: Callable = func(id: int, slot: int) -> DeadState:
+		var one: DeadState = DeadState.new()
+		one.id = id
+		one.slot = slot
+		return one
+	var two: Array[DeadState] = [make.call(1, 1), make.call(2, 3)]
+	_check("checks: two of the dead in slots 1 and 3, as the table says, are no problem",
+			_slot_problems(two, [1, 0, 2, 0]).is_empty())
+	var nobody: Array[DeadState] = []
+	_check("checks: nobody and a free table are none", _slot_problems(nobody, [0, 0, 0, 0]).is_empty())
+	var left_over: PackedStringArray = _slot_problems(nobody, [0, 3, 0, 0])
+	_check("checks: nobody among the dead and a slot still held is a problem", left_over.size() == 1
+			and left_over[0].contains("slot 2 is held by dead 3, who is gone"), str(left_over))
+	var shared: Array[DeadState] = [make.call(1, 2), make.call(2, 2)]
+	var found: PackedStringArray = _slot_problems(shared, [0, 2, 0, 0])
+	_check("checks: two of the dead in one slot is a problem", found.size() == 2 and found[0].contains("which the table gives to 2")
+			and found[1].contains("held by dead 1 and dead 2"), str(found))
+	found = _slot_problems(two, [2, 0, 1, 0])
+	_check("checks: a slot the table gives to another is a problem, for each", found.size() == 2
+			and found[0].contains("dead 1 holds slot 1") and found[1].contains("dead 2 holds slot 3"), str(found))
+	found = _slot_problems(two, [1, 0, 0, 0])
+	_check("checks: a slot one of the dead holds and the table calls free is a problem", found.size() == 1
+			and found[0].contains("dead 2 holds slot 3"), str(found))
+	found = _slot_problems(two, [1, 0, 2, 7])
+	_check("checks: a slot the table gives to someone who is gone is a problem", found.size() == 1
+			and found[0].contains("slot 4 is held by dead 7, who is gone"), str(found))
+	for slot: int in [0, 5]:
+		var off: Array[DeadState] = [make.call(1, slot)]
+		found = _slot_problems(off, [0, 0, 0, 0])
+		_check("checks: one of the dead holding slot %d is a problem" % slot, found.size() == 1
+				and found[0].contains("holds slot %d" % slot), str(found))
+
+
+func _test_every_tick_is_checked_for_cries() -> void:
+	# The two checks above really run on every tick of a bot night: _each_tick() given a tick with
+	# a wrong event, and one with a wrong state, notes it. The wrong state is made through a rule,
+	# not by writing a field: a slot released while its warning still runs.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0)]
+	var sim: NightSim = _sim_with(_def_with(start), 1)
+	_each_tick(sim.advance(), sim)
+	_check("checks: a good tick with a warning notes nothing", _broken.is_empty(), str(_broken))
+	var stray: NightEvent = NightEvent.make(NightEvent.Kind.CRY_STARTED)
+	stray.dead_id = 1
+	stray.slot = 5
+	stray.sound = &"cry_below"
+	var events: Array[NightEvent] = [stray]
+	sim.advance()
+	_each_tick(events, sim)
+	_check("checks: a tick with a cry in slot 5 is noted", _broken.size() == 1 and _broken[0].contains("slot 5"), str(_broken))
+	_broken = []
+	var faults: WatchFaults = _faults
+	VoiceRules.release(1, sim)
+	var none: Array[NightEvent] = []
+	_each_tick(none, sim)
+	_check("checks: a tick where one of the dead holds a slot the table calls free is noted", _broken.size() == 1
+			and _broken[0].contains("dead 1 holds slot 1") and faults.total() == 0, str(_broken))
+	_broken = []
+	_reset_run()

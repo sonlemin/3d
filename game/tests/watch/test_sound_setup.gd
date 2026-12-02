@@ -116,12 +116,13 @@ func _test_sends() -> void:
 
 func _test_plain_values() -> void:
 	_install_real()
-	# D7: every volume 0 dB; D6: mute, solo and bypass off. Master has no effect yet.
+	# D7: every volume 0 dB; D6: mute, solo and bypass off. Master's one effect is story 2.2's
+	# (_test_master_stereo_effect).
 	for i: int in AudioServer.bus_count:
 		_check("layout: %s is at 0 dB, not muted, soloed or bypassed" % AudioServer.get_bus_name(i),
 				AudioServer.get_bus_volume_db(i) == 0.0 and not AudioServer.is_bus_mute(i)
 				and not AudioServer.is_bus_solo(i) and not AudioServer.is_bus_bypassing_effects(i))
-	for bus_name: StringName in [&"Master", &"Cries", &"Ambience", &"Ally", &"Bridge", &"Town", &"Hands", &"Screens"]:
+	for bus_name: StringName in [&"Cries", &"Ambience", &"Ally", &"Bridge", &"Town", &"Hands", &"Screens"]:
 		_check("layout: %s has no effect" % bus_name, AudioServer.get_bus_effect_count(_bus(bus_name)) == 0,
 				str(_classes(bus_name)))
 
@@ -479,3 +480,97 @@ func _test_configure_cry_player() -> void:
 	_check("player: max_db is 24", player.max_db == 24.0, str(player.max_db))
 	_check("player: panning strength is 1", player.panning_strength == 1.0, str(player.panning_strength))
 	player.free()
+
+
+# --- Story 2.2: the one stereo effect on Master (AD-18) -------------------------------------------
+
+func _master_effect() -> AudioEffectStereoEnhance:
+	return AudioServer.get_bus_effect(0, 0) as AudioEffectStereoEnhance if AudioServer.get_bus_effect_count(0) > 0 else null
+
+
+func _test_master_stereo_effect() -> void:
+	# AD-18: one AudioEffectStereoEnhance on Master: pan_pullout 1 changes nothing, 0 is mono, -1
+	# swaps left and right. At rest: 1.0, no time pullout, no surround.
+	_install_real()
+	_check("master: Master holds exactly one effect, an AudioEffectStereoEnhance",
+			_classes(&"Master") == PackedStringArray(["AudioEffectStereoEnhance"]), str(_classes(&"Master")))
+	var effect: AudioEffectStereoEnhance = _master_effect()
+	if effect == null:
+		return
+	_check("master: at rest pan_pullout is 1.0, time_pullout_ms 0.0, surround 0.0", effect.pan_pullout == 1.0
+			and effect.time_pullout_ms == 0.0 and effect.surround == 0.0,
+			"%f %f %f" % [effect.pan_pullout, effect.time_pullout_ms, effect.surround])
+	_check("master: the effect is enabled", AudioServer.is_bus_effect_enabled(0, 0))
+	_check("master: it is no other bus's object", effect != AudioServer.get_bus_effect(_bus(&"CrySlot1"), 0))
+	# The constant wins over the file for it too: every value wrong, and switched off.
+	var layout: AudioBusLayout = _fresh()
+	var in_file: AudioEffectStereoEnhance = layout.get("bus/0/effect/0/effect") as AudioEffectStereoEnhance
+	_check("master: the layout file itself holds the effect on bus 0", in_file != null)
+	if in_file == null:
+		return
+	in_file.pan_pullout = -1.0
+	in_file.time_pullout_ms = 7.0
+	in_file.surround = 0.4
+	layout.set("bus/0/effect/0/enabled", false)
+	var problems: PackedStringArray = SoundSetup.install(layout)
+	effect = _master_effect()
+	_check("master: a layout with every value of it wrong installs with the constants' values, switched on",
+			problems.is_empty() and effect != null and effect.pan_pullout == 1.0 and effect.time_pullout_ms == 0.0
+			and effect.surround == 0.0 and AudioServer.is_bus_effect_enabled(0, 0), str(problems))
+
+
+func _test_set_stereo() -> void:
+	# D5: the one way to set the stereo mode. NORMAL 1.0, MONO 0.0, SWAPPED -1.0 (AD-18).
+	_install_real()
+	var effect: AudioEffectStereoEnhance = _master_effect()
+	if effect == null:
+		_check("stereo: Master has its effect", false)
+		return
+	var wanted: Dictionary[SoundConstants.Stereo, float] = {SoundConstants.Stereo.MONO: 0.0,
+			SoundConstants.Stereo.SWAPPED: -1.0, SoundConstants.Stereo.NORMAL: 1.0}
+	_check("stereo: there are three modes", SoundConstants.Stereo.keys() == ["NORMAL", "MONO", "SWAPPED"],
+			str(SoundConstants.Stereo.keys()))
+	for mode: SoundConstants.Stereo in wanted:
+		var problem: String = SoundSetup.set_stereo(mode)
+		_check("stereo: set_stereo(%s) writes pan_pullout %.1f, with no problem" % [SoundConstants.Stereo.find_key(mode),
+				wanted[mode]], problem.is_empty() and effect.pan_pullout == wanted[mode], "%s %f" % [problem, effect.pan_pullout])
+		_check("stereo: and nothing else of the effect", effect.time_pullout_ms == 0.0 and effect.surround == 0.0)
+	# install() always ends in NORMAL: a mode never outlives a screen change (AD-51) until the
+	# settings layer writes it again (story 2.9).
+	SoundSetup.set_stereo(SoundConstants.Stereo.SWAPPED)
+	_check("stereo: swapped reads -1.0", _master_effect().pan_pullout == -1.0)
+	SoundSetup.install(_snapshot())
+	_check("stereo: install() puts 1.0 back", _master_effect() != null and _master_effect().pan_pullout == 1.0,
+			str(_master_effect().pan_pullout) if _master_effect() != null else "no effect")
+	SoundSetup.set_stereo(SoundConstants.Stereo.MONO)
+	_check("stereo: and so does EngineGlobals.apply()", EngineGlobals.apply().is_empty() and _master_effect().pan_pullout == 1.0)
+	# It moves no other bus's effect.
+	SoundSetup.set_stereo(SoundConstants.Stereo.SWAPPED)
+	_check("stereo: a slot's shelf is not touched", _all_near(_values(&"CrySlot1", 0, FILTER_KEYS), [2000.0, 0.5, 1.0, 0.0]))
+	SoundSetup.set_stereo(SoundConstants.Stereo.NORMAL)
+
+
+func _test_master_without_its_effect() -> void:
+	# A layout with no effect on Master is one sound.effect_missing problem, and set_stereo() then
+	# answers with that line too: mono and the swap would silently do nothing.
+	_install_real()
+	AudioServer.remove_bus_effect(0, 0)
+	var problems: PackedStringArray = SoundSetup.install(_snapshot())
+	_check("master: a layout with no effect on Master is one sound.effect_missing problem naming it",
+			_codes(problems) == PackedStringArray(["sound.effect_missing"]) and problems[0].contains("Master")
+			and problems[0].contains("AudioEffectStereoEnhance"), str(problems))
+	var problem: String = SoundSetup.set_stereo(SoundConstants.Stereo.MONO)
+	_check("master: set_stereo() without the effect is a sound.effect_missing line", problem.begins_with("sound.effect_missing: ")
+			and problem.contains("Master"), problem)
+	# Another effect where it belongs: refused the same way, and that effect is not written to.
+	_install_real()
+	AudioServer.remove_bus_effect(0, 0)
+	AudioServer.add_bus_effect(0, AudioEffectDelay.new(), 0)
+	problem = SoundSetup.set_stereo(SoundConstants.Stereo.MONO)
+	_check("master: set_stereo() with another effect in its place is a sound.effect_missing line too",
+			problem.begins_with("sound.effect_missing: "), problem)
+	# With the ear test's layout loaded (no effect on its Master) it answers the same.
+	AudioServer.set_bus_layout(load(DEFAULT_LAYOUT_PATH) as AudioBusLayout)
+	problem = SoundSetup.set_stereo(SoundConstants.Stereo.SWAPPED)
+	_check("master: and with the game's layout not installed", problem.begins_with("sound.effect_missing: "), problem)
+	_check("after: the real file still installs clean", _install_real().is_empty())

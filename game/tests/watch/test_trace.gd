@@ -104,3 +104,69 @@ func _test_traced_strip() -> void:
 		lines.append(NightTrace.line(event))
 	_check("trace: a strip traced as begun on tick 1 and done on tick 121", lines == PackedStringArray([
 			"  0.017 HOLD_STARTED      warden strip_plank s4", "  2.017 PLANK_STRIPPED    warden s4"]), str(lines))
+
+
+func _dead_event(kind: NightEvent.Kind, t: float, dead_id: int, dead_kind: NightTypes.DeadKind, section: int,
+		side: NightTypes.Side = NightTypes.Side.LEFT, along: float = 0.0, slot: int = 0) -> NightEvent:
+	var event: NightEvent = NightEvent.make(kind)
+	event.t = t
+	event.dead_id = dead_id
+	event.dead_kind = dead_kind
+	event.level = DeadRules.level_of(dead_kind)
+	event.section = section
+	event.side = side
+	event.along = along
+	event.slot = slot
+	return event
+
+
+func _test_warning_lines() -> void:
+	# Story 2.2 D11: who is `<kind id>#<dead id>`; where is the section, with the rail for a
+	# Grappler, or the pier; a cry names its slot.
+	var grappler: NightTypes.DeadKind = NightTypes.DeadKind.GRAPPLER
+	var diver: NightTypes.DeadKind = NightTypes.DeadKind.DIVER
+	var nest: NightTypes.DeadKind = NightTypes.DeadKind.NEST
+	var right: NightTypes.Side = NightTypes.Side.RIGHT
+	var cry: NightEvent = _dead_event(NightEvent.Kind.CRY_STARTED, 0.5, 1, grappler, 3, NightTypes.Side.LEFT, 12.5, 1)
+	cry.sound = &"cry_below"
+	var nest_cry: NightEvent = _dead_event(NightEvent.Kind.CRY_STARTED, 2.5, 3, nest, 0, NightTypes.Side.LEFT, 30.0, 4)
+	nest_cry.sound = &"cry_inside"
+	var cases: Array[Array] = [
+		[_dead_event(NightEvent.Kind.WARNING_STARTED, 0.5, 1, grappler, 3, NightTypes.Side.LEFT, 12.5),
+				"  0.500 WARNING_STARTED   grappler#1 s3 L"],
+		[_dead_event(NightEvent.Kind.WARNING_STARTED, 0.5, 12, grappler, 5, right, 22.5),
+				"  0.500 WARNING_STARTED   grappler#12 s5 R"],
+		[_dead_event(NightEvent.Kind.WARNING_STARTED, 1.5, 2, diver, 4, NightTypes.Side.LEFT, 17.5),
+				"  1.500 WARNING_STARTED   diver#2 s4"],
+		[_dead_event(NightEvent.Kind.WARNING_STARTED, 2.5, 3, nest, 0, NightTypes.Side.LEFT, 0.0),
+				"  2.500 WARNING_STARTED   nest#3 far pier"],
+		[_dead_event(NightEvent.Kind.WARNING_STARTED, 2.5, 4, nest, 0, NightTypes.Side.LEFT, 30.0),
+				"  2.500 WARNING_STARTED   nest#4 town pier"],
+		[cry, "  0.500 CRY_STARTED       grappler#1 slot1"],
+		[nest_cry, "  2.500 CRY_STARTED       nest#3 slot4"],
+		[_dead_event(NightEvent.Kind.WARNING_ENDED, 6.5, 1, grappler, 3, NightTypes.Side.LEFT, 12.5, 1),
+				"  6.500 WARNING_ENDED     grappler#1 s3 L"],
+		[_dead_event(NightEvent.Kind.WARNING_ENDED, 9.5, 2, diver, 4, NightTypes.Side.LEFT, 17.5, 2),
+				"  9.500 WARNING_ENDED     diver#2 s4"],
+		[_dead_event(NightEvent.Kind.WARNING_ENDED, 42.5, 4, nest, 0, NightTypes.Side.LEFT, 20.0, 3),
+				" 42.500 WARNING_ENDED     nest#4 town pier"],
+	]
+	for case: Array in cases:
+		var got: String = NightTrace.line(case[0])
+		_check("trace: '%s'" % case[1], got == case[1], "'%s'" % got)
+
+
+func _test_traced_warning() -> void:
+	# A real warning through the sim, traced: a Grappler under section 3's right rail and a nest in
+	# the town pier, both due on tick 30 (GDD: a Grappler's warning lasts 6 s).
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.RIGHT, 30), WarningStart.nest(NightTypes.Pier.TOWN, 30)]
+	var sim: NightSim = _sim_with(_def_with(start), 1)
+	var lines: PackedStringArray = []
+	for event: NightEvent in _advance(sim, 391):
+		lines.append(NightTrace.line(event))
+	_check("trace: two warnings traced from their start to the first one's end", lines == PackedStringArray([
+			"  0.000 NIGHT_STARTED     test_night seed=1",
+			"  0.500 WARNING_STARTED   grappler#1 s3 R", "  0.500 CRY_STARTED       grappler#1 slot1",
+			"  0.500 WARNING_STARTED   nest#2 town pier", "  0.500 CRY_STARTED       nest#2 slot2",
+			"  6.500 WARNING_ENDED     grappler#1 s3 R"]), str(lines))

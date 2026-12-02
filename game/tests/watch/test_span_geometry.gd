@@ -236,3 +236,55 @@ func _test_plan_outline() -> void:
 		ok = ok and _aabb_is(dashes[30 + i], Vector3(-2.375 + 0.5 * i, -0.1, -10.05), Vector3(-2.125 + 0.5 * i, 0.0, -9.95))
 	_check("plan: the town end's are z -10.05 to -9.95", ok, str(dashes.slice(30, 40)))
 	_check("plan: the plan shapes report no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+# --- Story 2.2 D8: where a cry comes from ---------------------------------------------------------
+
+func _test_cry_places() -> void:
+	# Below: under the middle of that rail, 2 m under the deck's top. Above: 4 m over the middle of
+	# that deck. Inside: the centre of that pier's box. Section 3's middle is along 12.5: z -17.5 on
+	# six sections (30 m) and z -7.5 on four (20 m).
+	var below: NightTypes.Level = NightTypes.Level.BELOW
+	var above: NightTypes.Level = NightTypes.Level.ABOVE
+	var inside: NightTypes.Level = NightTypes.Level.INSIDE
+	var far: NightTypes.Pier = NightTypes.Pier.FAR
+	var town: NightTypes.Pier = NightTypes.Pier.TOWN
+	for sections: int in [6, 4]:
+		var g: SpanGeometry = _geometry(sections)
+		var length: float = sections * 5.0
+		var z3: float = 12.5 - length
+		var place: Vector3 = g.cry_place(below, 3, LEFT, far)
+		_check("cry, %d sections: below section 3's left rail is x -2.5 (the rail's line), y -2.0, along 12.5" % sections,
+				place.is_equal_approx(Vector3(-2.5, -2.0, z3)), str(place))
+		_check("cry, %d sections: its x is the left rail's own" % sections,
+				is_equal_approx(place.x, g.rail_box(3, LEFT).get_center().x))
+		place = g.cry_place(below, 3, RIGHT, far)
+		_check("cry, %d sections: below the right rail is x 2.5" % sections, place.is_equal_approx(Vector3(2.5, -2.0, z3)),
+				str(place))
+		place = g.cry_place(below, 1, LEFT, town)
+		_check("cry, %d sections: below section 1 is along 2.5, whatever the pier says" % sections,
+				place.is_equal_approx(Vector3(-2.5, -2.0, 2.5 - length)), str(place))
+		place = g.cry_place(above, 3, RIGHT, town)
+		_check("cry, %d sections: above section 3 is x 0, y 4.0, along 12.5, whatever the side and the pier say" % sections,
+				place.is_equal_approx(Vector3(0.0, 4.0, z3)), str(place))
+		place = g.cry_place(above, sections, LEFT, far)
+		_check("cry, %d sections: above the last section is along %.1f" % [sections, length - 2.5],
+				place.is_equal_approx(Vector3(0.0, 4.0, -2.5)), str(place))
+		# The far pier: 7 m wide, from 2 m under the deck to 3 m over it, 4 m long beyond along 0.
+		place = g.cry_place(inside, 3, RIGHT, far)
+		_check("cry, %d sections: inside the far pier is its box's centre, whatever the section and the side say" % sections,
+				place.is_equal_approx(Vector3(0.0, 0.5, -length - 2.0)) and place.is_equal_approx(g.far_pier_box().get_center()),
+				str(place))
+		# The town pier: 7 m wide, 2 m deep under the landing, 4 m long from the span's town end.
+		place = g.cry_place(inside, 0, LEFT, town)
+		_check("cry, %d sections: inside the town pier is its box's centre" % sections,
+				place.is_equal_approx(Vector3(0.0, -1.0, 2.0)) and place.is_equal_approx(g.town_pier_box().get_center()), str(place))
+		# Along the span: the section's middle; 0.0 for the far pier and the span's length for the town's.
+		_check("cry, %d sections: along is 12.5 below and above section 3" % sections,
+				is_equal_approx(g.cry_along(below, 3, far), 12.5) and is_equal_approx(g.cry_along(above, 3, town), 12.5),
+				"%f %f" % [g.cry_along(below, 3, far), g.cry_along(above, 3, town)])
+		_check("cry, %d sections: along is 2.5 at section 1 and %.1f at the last" % [sections, length - 2.5],
+				is_equal_approx(g.cry_along(below, 1, town), 2.5) and is_equal_approx(g.cry_along(above, sections, far), length - 2.5))
+		_check("cry, %d sections: along is 0.0 for the far pier and %.1f for the town pier" % [sections, length],
+				g.cry_along(inside, 3, far) == 0.0 and is_equal_approx(g.cry_along(inside, 3, town), length),
+				"%f %f" % [g.cry_along(inside, 3, far), g.cry_along(inside, 3, town)])
