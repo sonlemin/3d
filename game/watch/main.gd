@@ -49,10 +49,14 @@ var _session: WatchSession
 var _debug: Object = null
 ## True from leave() on: the screens are freed and the quit is waited for.
 var _leaving: bool = false
-## Time.get_ticks_msec() when leave() was called.
-var _left_at_ms: int = 0
+## Engine.get_process_frames() when leave() was called: the screens are freed at that frame's end.
+var _left_on_frame: int = 0
+## Time.get_ticks_msec() on the first frame after that one, when the quiet began; -1 before it.
+var _quiet_from_ms: int = -1
 ## The exit code leave() was given.
 var _leave_code: int = 0
+## The tree's own auto_accept_quit, as it was before Main came into it: put back in _exit_tree().
+var _accept_quit_before: bool = true
 ## Frames drawn since the first _process(), until leaving.
 var _frames_drawn: int = 0
 ## `--frames=N`: leave after this many drawn frames; 0 for never.
@@ -62,6 +66,7 @@ var _frames_wanted: int = 0
 func _ready() -> void:
 	# A close request must not quit the tree at once (a cry may be sounding): Main gets the
 	# request and leaves in its own time. Put back in _exit_tree().
+	_accept_quit_before = get_tree().auto_accept_quit
 	get_tree().auto_accept_quit = false
 	var options: LaunchOptions = LaunchOptions.from_command_line()
 	_frames_wanted = options.frames
@@ -96,7 +101,7 @@ func _ready() -> void:
 
 ## Tests open Main on the runner's own tree: the tree's own setting goes back when Main leaves it.
 func _exit_tree() -> void:
-	get_tree().auto_accept_quit = true
+	get_tree().auto_accept_quit = _accept_quit_before
 
 
 ## Closing the window is leaving (story 2.2 D1): otherwise every listen closed mid-cry would end
@@ -106,12 +111,17 @@ func _notification(what: int) -> void:
 		leave()
 
 
-## Counts drawn frames for `--frames`, and once leaving, quits when the quiet has lasted. The one
-## line that quits is reached only by real runs; tests reach the judgement through quit_due() and
-## frames_up().
+## Counts drawn frames for `--frames`, and once leaving, quits when the quiet has lasted. The
+## quiet is counted from the first frame after the one leave() was called on: the screens, and the
+## sounding players with them, are freed at that frame's end, however long it took. The one line
+## that quits is reached only by real runs; tests reach the judgement through quiet_begun(),
+## quit_due() and frames_up().
 func _process(_delta: float) -> void:
 	if _leaving:
-		if quit_due(_left_at_ms, Time.get_ticks_msec()):
+		if _quiet_from_ms < 0:
+			if quiet_begun(_left_on_frame, Engine.get_process_frames()):
+				_quiet_from_ms = Time.get_ticks_msec()
+		elif quit_due(_quiet_from_ms, Time.get_ticks_msec()):
 			get_tree().quit(_leave_code)
 		return
 	_frames_drawn += 1
@@ -122,13 +132,19 @@ func _process(_delta: float) -> void:
 ## The one way the game quits once a screen is open (story 2.2 D1, DW-63): frees every child of
 ## Main, the screen on show and every sounding player with it (at the end of the frame, AD-51),
 ## then _process() quits with `code` after EngineGlobals.QUIET_BEFORE_QUIT_S of real time. A second
-## call while leaving does nothing.
+## call while leaving does nothing, and no screen is opened from then on (_open()). A paused tree
+## is set running again: Main's _process() holds the quit, and it does not run while the tree is
+## paused, so a paused game could otherwise never be closed (code review of story 2.2). With
+## `--trace` the debug tools first print how many players were sounding (CI's cry step reads it).
 func leave(code: int = 0) -> void:
 	if _leaving:
 		return
 	_leaving = true
 	_leave_code = code
-	_left_at_ms = Time.get_ticks_msec()
+	_left_on_frame = Engine.get_process_frames()
+	if _debug != null and _session.options.trace:
+		_debug.call(&"trace_leave", self)
+	EngineGlobals.set_paused(get_tree(), false)
 	for child: Node in get_children():
 		child.queue_free()
 
@@ -138,11 +154,22 @@ func is_leaving() -> bool:
 	return _leaving
 
 
-## Pure: whether the quiet before the quit has lasted, for a leave() at `left_at_ms` seen at
-## `now_ms`. Counted in real time, never in frames: the audio thread lets go of a stopped stream on
-## its own clock.
-static func quit_due(left_at_ms: int, now_ms: int) -> bool:
-	return now_ms - left_at_ms >= roundi(EngineGlobals.QUIET_BEFORE_QUIT_S * 1000.0)
+## The exit code the game will quit with: the first leave()'s. For tests.
+func leave_code() -> int:
+	return _leave_code
+
+
+## Pure: whether the quiet has begun, for a leave() on process frame `left_on_frame` seen on
+## `now_frame`: only on a later frame, when the screens that frame queued for freeing are gone.
+static func quiet_begun(left_on_frame: int, now_frame: int) -> bool:
+	return now_frame > left_on_frame
+
+
+## Pure: whether the quiet before the quit has lasted, for a quiet that began at `quiet_from_ms`
+## seen at `now_ms`. Counted in real time, never in frames: the audio thread lets go of a stopped
+## stream on its own clock.
+static func quit_due(quiet_from_ms: int, now_ms: int) -> bool:
+	return now_ms - quiet_from_ms >= roundi(EngineGlobals.QUIET_BEFORE_QUIT_S * 1000.0)
 
 
 ## Pure: whether `--frames=wanted` is up after `drawn` frames. Never when the switch was not given
@@ -151,8 +178,11 @@ static func frames_up(drawn: int, wanted: int) -> bool:
 	return wanted > 0 and drawn >= wanted
 
 
-## Opens the screen choose() decided on.
+## Opens the screen choose() decided on. Not once the game is leaving: a close request can come
+## before the first frame's deferred call of this, and a screen opened then would outlive leave().
 func _open(choice: Choice, options: LaunchOptions) -> void:
+	if _leaving:
+		return
 	if choice.open == OPEN_NIGHT:
 		_show_night(choice.def, options.seed if options.seed_given else _fresh_seed())
 	elif choice.open == OPEN_PLANNING:

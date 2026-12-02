@@ -53,6 +53,26 @@ func _test_heard() -> void:
 			and not Tool.carried(MONO, -25.0, -61.0) and not Tool.carried(MONO, -61.0, -25.0))
 
 
+func _test_case_ok() -> void:
+	# A case's whole verdict (D6): it was measured, the side that should carry the sound did, and
+	# the channels are as AC 6 asks. Each alone is not enough.
+	_check("stereo: normal, the near side at -15 dB and the far at the floor, is a pass",
+			Tool.case_ok(SoundConstants.Stereo.NORMAL, -15.0, -120.0))
+	_check("stereo: swapped, the far side at -15 dB and the near at the floor, is a pass",
+			Tool.case_ok(SoundConstants.Stereo.SWAPPED, -120.0, -15.0))
+	_check("stereo: mono, both at -21 dB, is a pass", Tool.case_ok(SoundConstants.Stereo.MONO, -21.0, -21.0))
+	# Nothing played: the two channels are equal, which alone would pass as mono.
+	_check("stereo: mono with both channels at the floor is no pass (nothing was played)",
+			not Tool.case_ok(SoundConstants.Stereo.MONO, -120.0, -120.0))
+	_check("stereo: normal, 50 dB apart but the near side at -70 dB, is no pass (too quiet to count)",
+			not Tool.case_ok(SoundConstants.Stereo.NORMAL, -70.0, -120.0))
+	_check("stereo: normal, heard but only 8.24 dB apart, is no pass",
+			not Tool.case_ok(SoundConstants.Stereo.NORMAL, -21.08, -29.32))
+	# A case that could not be measured fails whatever it read.
+	_check("stereo: a case with trouble (the mode not set) is no pass, whatever its levels",
+			not Tool.case_ok(SoundConstants.Stereo.NORMAL, -15.0, -120.0, "sound.effect_missing: ..."))
+
+
 func _test_channel_db() -> void:
 	# The level of each channel of a recording, in dB of its RMS: a full-scale square wave on the
 	# left is 0 dB; half scale on the right is -6.02 dB; silence reads the floor, -120 dB.

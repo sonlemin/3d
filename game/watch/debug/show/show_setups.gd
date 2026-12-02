@@ -250,7 +250,9 @@ static func cry_turn() -> NightDef:
 
 
 ## M2 of story 2.2: a full span, the warden mid section 2 (along 7.5) facing the far pier, with all
-## three places ahead, so the rear shadow does not colour the rooms. Each round: a whisper under
+## three places ahead, so the rear shadow hardly colours the rooms: none on the shriek and the sob,
+## which are straight ahead, and on the whisper, whose rail is 26.6 degrees to the left, 0.53 dB
+## above 2 kHz and 0.11 dB overall (code review of story 2.2). Each round: a whisper under
 ## the left rail of section 1, a shriek over section 1, a sob from the far pier. The rail and the
 ## deck are 5 m on along the span and the pier's edge 7.5 m: not one distance, as the epics word it
 ## (story 2.2 D15: distance changes nothing until story 2.3). At most three slots are held at once.

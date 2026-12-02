@@ -170,3 +170,14 @@ func _test_traced_warning() -> void:
 			"  0.500 WARNING_STARTED   grappler#1 s3 R", "  0.500 CRY_STARTED       grappler#1 slot1",
 			"  0.500 WARNING_STARTED   nest#2 town pier", "  0.500 CRY_STARTED       nest#2 slot2",
 			"  6.500 WARNING_ENDED     grappler#1 s3 R"]), str(lines))
+
+
+func _test_leave_line() -> void:
+	# Code review of story 2.2: with --trace the game prints how many players were sounding as it
+	# left; tools/ci.sh greps this line, so it is kept exactly. No time: Main does not know the
+	# night's.
+	_check("trace: the leave line with one player sounding", NightTrace.leave_line(1) == "        GAME_LEFT         sounding=1",
+			"'%s'" % NightTrace.leave_line(1))
+	_check("trace: with none", NightTrace.leave_line(0) == "        GAME_LEFT         sounding=0", "'%s'" % NightTrace.leave_line(0))
+	_check("trace: its word starts in the kinds' column, as an event's kind does",
+			NightTrace.leave_line(3).find("GAME_LEFT") == NightTrace.line(NightEvent.make(NightEvent.Kind.NIGHT_STARTED)).find("NIGHT_STARTED"))

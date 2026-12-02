@@ -10,7 +10,8 @@
 ## On CRY_STARTED the slot's send is switched to the cry's level bus, a free player of the slot is
 ## put at the dead's place (SpanGeometry.cry_place()), the slot is mixed once, and the clip plays.
 ## Each drawn frame every sounding slot is mixed again as the warden turns and walks: the slot's
-## shelf and low-pass, and each playing player's volume. The gain goes on the player, never on a
+## shelf and low-pass, and each playing player's volume and panning strength (CryMix narrows the
+## panning near the point straight over or under a cry). The gain goes on the player, never on a
 ## bus volume. On WARNING_ENDED both players of the slot stop.
 ##
 ## The node sits at the night scene's origin, unturned, so a player's position is a world place.
@@ -200,20 +201,25 @@ func _mix_slot(slot: int) -> void:
 		_write_mix(slot, sounding[0].position, sounding)
 
 
-## Writes CryMix's answer for a cry at `source` onto `slot`'s shelf and low-pass and onto each of
-## `players`' volume. A slot whose bus or effects are not there (the game's layout is not
-## installed) is left alone: starting a cry there is already `sound.bad_slot`.
+## Writes CryMix's answer for a cry at `source`: each of `players`' volume (its own clip's gain)
+## and panning strength, then, once, `slot`'s shelf and low-pass (the same for both players: they
+## are at one place). `players` is never empty: the one starting, or those sounding. Each filter is written only when the effect in its place is that kind of
+## filter: a slot whose bus or effects are not there, or are not in SoundConstants.SLOT_EFFECTS'
+## order (the game's layout is not installed, or is broken: a setup problem at start), is left
+## alone, so a shelf's gain never lands on a low-pass.
 func _write_mix(slot: int, source: Vector3, players: Array[AudioStreamPlayer3D]) -> void:
-	var bus: int = AudioServer.get_bus_index(SoundConstants.CRY_SLOTS[slot - 1])
 	var facing: Vector3 = -_listener.basis.z
+	var mix: CryMix.Mix = null
 	for player: AudioStreamPlayer3D in players:
-		var mix: CryMix.Mix = CryMix.mix(_listener.origin, facing, source, _gains.get(player, 0.0), NO_WOUNDS)
+		mix = CryMix.mix(_listener.origin, facing, source, _gains.get(player, 0.0), NO_WOUNDS)
 		player.volume_db = mix.gain_db
-		if bus < 0 or AudioServer.get_bus_effect_count(bus) <= LOW_PASS_EFFECT:
-			continue
-		var shelf: AudioEffectFilter = AudioServer.get_bus_effect(bus, SHELF_EFFECT) as AudioEffectFilter
-		var low_pass: AudioEffectFilter = AudioServer.get_bus_effect(bus, LOW_PASS_EFFECT) as AudioEffectFilter
-		if shelf != null:
-			shelf.gain = mix.shelf_gain
-		if low_pass != null:
-			low_pass.cutoff_hz = mix.low_pass_hz
+		player.panning_strength = mix.pan_strength
+	var bus: int = AudioServer.get_bus_index(SoundConstants.CRY_SLOTS[slot - 1])
+	if bus < 0 or AudioServer.get_bus_effect_count(bus) <= LOW_PASS_EFFECT:
+		return
+	var shelf: AudioEffectHighShelfFilter = AudioServer.get_bus_effect(bus, SHELF_EFFECT) as AudioEffectHighShelfFilter
+	var low_pass: AudioEffectLowPassFilter = AudioServer.get_bus_effect(bus, LOW_PASS_EFFECT) as AudioEffectLowPassFilter
+	if shelf != null:
+		shelf.gain = mix.shelf_gain
+	if low_pass != null:
+		low_pass.cutoff_hz = mix.low_pass_hz

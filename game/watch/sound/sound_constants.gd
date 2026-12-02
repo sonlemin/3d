@@ -136,17 +136,19 @@ const SLOT_SHELF_NEUTRAL_GAIN: float = 1.0
 ## A slot's low-pass at rest, above anything heard: no wound (GD-62). Story 2.2 moves it.
 const SLOT_LOW_PASS_NEUTRAL_HZ: float = 20500.0
 
+## AD-18: Master's stereo effect at rest: nothing changed. The normal mode is this same value.
+const MASTER_PAN_PULLOUT: float = 1.0
 ## AD-18: Master's one effect is an AudioEffectStereoEnhance, and this is its `pan_pullout` for
 ## each stereo mode: each channel becomes the middle plus this times its distance from the middle,
-## so 1 changes nothing, 0 puts the middle on both ears and -1 swaps them. Measured on 2026-12-02
-## and on every CI run by tools/measure_watch_stereo.gd: the swap is exact.
+## so 1 changes nothing, 0 puts the middle on both ears and -1 swaps them. The trial of 2026-12-02
+## measured the swap as exact (the other side at the floor of the measurement); on every CI run
+## tools/measure_watch_stereo.gd holds AC 6's marks: 20 dB or more between the channels, and the
+## two within 0.5 dB in mono.
 const STEREO_PAN_PULLOUT: Dictionary[Stereo, float] = {
-	Stereo.NORMAL: 1.0,
+	Stereo.NORMAL: MASTER_PAN_PULLOUT,
 	Stereo.MONO: 0.0,
 	Stereo.SWAPPED: -1.0,
 }
-## AD-18: Master's stereo effect at rest: nothing changed.
-const MASTER_PAN_PULLOUT: float = 1.0
 ## AD-18: Master's stereo effect delays no channel (the engine's default, written out).
 const MASTER_TIME_PULLOUT_MS: float = 0.0
 ## AD-18: Master's stereo effect adds no surround (the engine's default, written out).
@@ -158,6 +160,13 @@ const REAR_SHADOW_TREBLE_DB: float = -10.0
 ## GDD Game Mechanics 1; IN-19 (the ear test's value): a cry straight behind is this much quieter
 ## overall; half of it square to a side, none ahead (CryMix).
 const REAR_SHADOW_VOLUME_DB: float = -2.0
+## Code review of story 2.2 (Sonlm, 2026-12-03; GDD wording owed, DW-62): within this flat distance
+## of a cry's place, in metres, its side and its rear shadow fade together, to none at the point
+## straight over or under it (CryMix.near_amount()). The engine pans by the flat direction alone,
+## so without the fade a cry overhead flips from ear to ear within a step (measured: 80 dB between
+## the channels 0.1 m beside the point under a shriek) and its shadow jumps with it. Beyond this
+## distance nothing is changed. A starting value, to tune by ear.
+const CRY_NEAR_FADE: float = 2.0
 
 # --- The cry player and the clips -------------------------------------------------------------------
 
@@ -166,7 +175,8 @@ const REAR_SHADOW_VOLUME_DB: float = -2.0
 ## to +6.4 dB); the loudness tool fails on a gain above it.
 const CRY_PLAYER_MAX_DB: float = 24.0
 ## Full stereo panning for a cry (story 2.1 D2; the project's 3d_panning_strength is 1.0 too):
-## direction was the easy cue in the ear test (GD-4), and nothing may narrow it.
+## direction was the easy cue in the ear test (GD-4), and nothing may narrow it but CryMix's fade
+## within CRY_NEAR_FADE of the point straight over or under a cry.
 const CRY_PLAYER_PANNING_STRENGTH: float = 1.0
 ## The engine's distance filter on a cry player, in dB: 0 is off (story 2.1 D2; AD-6: how a cry
 ## changes with distance is a rule of the game, and the engine only pans).

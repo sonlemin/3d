@@ -170,7 +170,7 @@ echo "ok ($(grep -oE '^[0-9]+ passed, 0 failed' <<<"$total"), $(grep -oE '[0-9]+
 # its gain through the game's own buses, and the loudest and the quietest may be 1 LU apart at
 # most. About 100 s: each clip is really played.
 step "loudness check (the game's cries)"
-"$GODOT" --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify >"$log" 2>&1 || fail
+timeout 600 "$GODOT" --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify >"$log" 2>&1 || fail
 grep -qE "$BAD_LINES" "$log" && fail
 spread="$(sed -nE 's/^spread: ([0-9]+\.[0-9]+) LU$/\1/p' "$log")"
 [[ -n "$spread" ]] || { echo "the tool printed no spread line" >>"$log"; fail; }
@@ -178,9 +178,10 @@ echo "ok (spread $spread LU)"
 
 # Story 2.2 AC 6 (AD-18): the one stereo effect on Master really swaps left and right and really
 # folds to mono, measured through the game's own buses: a hard-left and a hard-right source in
-# each of the three modes. About 33 s: each case is really played.
+# each of the three modes. About 33 s: each case is really played. Both sound checks run under a
+# timeout, as the smoke runs do: a tool that hangs fails its step (exit 124).
 step "stereo check (swap and mono)"
-"$GODOT" --headless --path game -s res://tools/measure_watch_stereo.gd >"$log" 2>&1 || fail
+timeout 300 "$GODOT" --headless --path game -s res://tools/measure_watch_stereo.gd >"$log" 2>&1 || fail
 grep -qE "$BAD_LINES" "$log" && fail
 grep -qE '^stereo: ok$' "$log" || { echo "the tool printed no 'stereo: ok' line" >>"$log"; fail; }
 echo "ok"
@@ -253,13 +254,19 @@ grep -qE '^ +0\.000 NIGHT_STARTED +one_night seed=1$' "$log" || fail
 echo "ok"
 
 # Story 2.2 D16 (DW-63): one night that leaves while a cry sounds, on every commit. `cry_turn`'s
-# first whisper is on tick 30 (0.5 s), and a headless frame took 6.9 ms when story 2.1 measured it,
-# so 240 frames are about 1.6 s: the whisper has started, and the game leaves 4.3 s before it ends.
-# The step fails unless the output holds a CRY_STARTED line and no bad line. On a machine fast
-# enough to draw 240 frames in under 0.5 s no cry starts, and the step fails in plain sight.
-smoke_game "smoke run: a night leaves while a cry sounds" 240 --show=cry_turn --trace --seed=1
-step "trace: a cry had started when it left"
+# first whisper starts on tick 30 and its clip lasts 4.3 s. The engine's --fixed-fps 60 makes every
+# drawn frame one tick of the night, whatever the machine's speed (measured in the code review of
+# story 2.2: 90 frames leave on tick 90, on a quiet machine and under load; without it 240 frames
+# were 107 to 112 ticks). So the game leaves 1 s into the whisper's 4.3 s. With --trace the game
+# prints how many players were sounding as it left (GAME_LEFT): the step fails unless a cry had
+# started, at least one player was sounding at the leave, and no bad line was printed.
+step "smoke run: a night leaves while a cry sounds"
+timeout 120 "$GODOT" --headless --path game --fixed-fps 60 -- --frames=90 --show=cry_turn --trace --seed=1 >"$log" 2>&1 || fail
+grep -qE "$BAD_LINES" "$log" && fail
+echo "ok"
+step "trace: a cry was sounding when it left"
 grep -qE '^ +0\.500 CRY_STARTED +grappler#1 slot1$' "$log" || fail
+grep -qE '^ +GAME_LEFT +sounding=[1-9][0-9]*$' "$log" || { echo "no GAME_LEFT line with a player sounding" >>"$log"; fail; }
 echo "ok"
 
 if [[ "${1:-}" == "--export" ]]; then

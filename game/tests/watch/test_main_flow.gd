@@ -327,6 +327,24 @@ func _test_main_opens_what_was_chosen() -> void:
 
 # --- Story 2.2 D1 (DW-63): Main owns leaving, and a run never quits while a sound is playing ------
 
+## Stands in for the debug tools where Main only calls them: it notes each trace_leave() and how
+## many children Main had at that moment.
+class FakeDebug extends RefCounted:
+	var left: Array[int] = []
+
+	func trace_leave(main: Node) -> void:
+		left.append(main.get_child_count())
+
+
+func _test_quiet_begun() -> void:
+	# Code review of story 2.2: the quiet is counted from the first frame after the one leave() was
+	# called on (the screens are freed at that frame's end), never from the call itself.
+	_check("leave: on the frame of leave() the quiet has not begun", not MainScript.quiet_begun(240, 240))
+	_check("leave: on the next frame it has", MainScript.quiet_begun(240, 241))
+	_check("leave: and on any later one", MainScript.quiet_begun(240, 300) and MainScript.quiet_begun(0, 1))
+	_check("leave: never on an earlier frame", not MainScript.quiet_begun(240, 239))
+
+
 func _test_quit_due() -> void:
 	# D1: after leave(), 0.3 s of real time before the quit (the audio thread lets go of a stopped
 	# stream on its own clock: 100 ms held 20 times of 20 in the trial, and this is three times that).
@@ -372,8 +390,79 @@ func _test_leave_frees_every_screen() -> void:
 	# A second call while leaving does nothing: a node added since is not freed by it.
 	var late: Node = Node.new()
 	main.add_child(late)
+	_check("leave: leave() with no code will quit with 0", main.call(&"leave_code") == 0)
 	main.call(&"leave", 3)
-	_check("leave: a second leave() changes nothing", main.call(&"is_leaving") == true and not late.is_queued_for_deletion())
+	_check("leave: a second leave() changes nothing, the exit code neither", main.call(&"is_leaving") == true
+			and not late.is_queued_for_deletion() and main.call(&"leave_code") == 0, str(main.call(&"leave_code")))
+	# Nor is a screen opened once the game is leaving (a close request can come before the first
+	# frame's deferred _open()).
+	var count: int = main.get_child_count()
+	for args: Array in [[], ["--start=night", "--seed=1"], ["--start=planning"], ["--show=cry_gallery"]]:
+		var options: LaunchOptions = LaunchOptions.parse(PackedStringArray(args))
+		main.call(&"_open", MainScript.choose(options, DebugTools.new(), true), options)
+	_check("leave: no screen is opened after leave()", main.get_child_count() == count, str(main.get_child_count() - count))
+	# On the frame of leave() itself, a _process() neither starts the quiet nor quits (the test
+	# runner would end here if it did).
+	for i: int in 3:
+		main.call(&"_process", 0.016)
+	_check("leave: on the frame it left, the quiet has not begun", main.get(&"_quiet_from_ms") == -1,
+			str(main.get(&"_quiet_from_ms")))
+	_close_main(main)
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+
+
+func _test_leave_keeps_its_code_and_wakes_a_paused_tree() -> void:
+	# D1: the game quits with the code leave() was given. And a paused tree is set running again:
+	# Main's _process() holds the quit and does not run while the tree is paused, so a paused game
+	# could otherwise never be closed (code review of story 2.2).
+	var tree: SceneTree = root.get_tree()
+	var main: Node = _open_main()
+	EngineGlobals.set_paused(tree, true)
+	_check("leave: the tree is paused", tree.paused)
+	main.call(&"leave", 2)
+	_check("leave: leave(2) will quit with 2", main.call(&"leave_code") == 2, str(main.call(&"leave_code")))
+	_check("leave: and the tree runs again", not tree.paused)
+	_close_main(main)
+	EngineGlobals.set_paused(tree, false)
+	# A close request on a paused tree goes the same way.
+	main = _open_main()
+	EngineGlobals.set_paused(tree, true)
+	main.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	_check("leave: a close request on a paused tree leaves and wakes it", main.call(&"is_leaving") == true and not tree.paused)
+	_close_main(main)
+	EngineGlobals.set_paused(tree, false)
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+
+
+func _test_leave_tells_the_trace() -> void:
+	# Code review of story 2.2: with --trace, leave() asks the debug tools for the leave line before
+	# it frees the screens, once; without --trace, or without the tools, it asks nothing.
+	var main: Node = _open_main()
+	var session: WatchSession = main.get(&"_session") as WatchSession
+	var night_options: LaunchOptions = LaunchOptions.parse(PackedStringArray(["--start=night", "--seed=1"]))
+	main.call(&"_open", MainScript.choose(night_options, DebugTools.new(), true), night_options)
+	var fake: FakeDebug = FakeDebug.new()
+	main.set(&"_debug", fake)
+	session.options.trace = true
+	main.call(&"leave")
+	main.call(&"leave")
+	session.options.trace = false
+	_check("leave: with --trace the debug tools are asked once, while the screen is still there", fake.left.size() == 1
+			and fake.left[0] >= 1, str(fake.left))
+	_close_main(main)
+	main = _open_main()
+	fake = FakeDebug.new()
+	main.set(&"_debug", fake)
+	main.call(&"leave")
+	_check("leave: without --trace they are not asked", fake.left.is_empty(), str(fake.left))
+	_close_main(main)
+	main = _open_main()
+	main.set(&"_debug", null)
+	session = main.get(&"_session") as WatchSession
+	session.options.trace = true
+	main.call(&"leave")
+	session.options.trace = false
+	_check("leave: with --trace and no debug tools it still leaves", main.call(&"is_leaving") == true)
 	_close_main(main)
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
 
@@ -393,4 +482,10 @@ func _test_closing_the_window_leaves() -> void:
 	_check("close: a close request starts leaving", main.call(&"is_leaving") == true)
 	_close_main(main)
 	_check("close: once Main is out of the tree, the tree accepts a quit by itself again", tree.auto_accept_quit)
+	# The tree's own setting goes back, whatever it was: a tree that did not accept a quit by
+	# itself before Main does not after it.
+	tree.auto_accept_quit = false
+	main = _open_main()
+	_close_main(main)
+	_check("close: a tree that did not accept a quit before Main does not after it either", not tree.auto_accept_quit)
 	tree.auto_accept_quit = true

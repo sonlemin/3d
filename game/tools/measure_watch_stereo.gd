@@ -22,8 +22,9 @@ extends SceneTree
 ## runs it. It takes no switch. Nothing here is heard: what mono and the swap sound like is
 ## Sonlm's to judge when the settings arrive (story 2.9).
 ##
-## Real time: about 30 s (18 cases). The waits are counted in frames of the mix, as the loudness
-## tool's are, so a slow or busy machine measures the same window.
+## Real time: about 33 s in all (18 cases of 1.6 s of the mix, and the start). The waits are
+## counted in frames of the mix, as the loudness tool's are, so a slow or busy machine measures
+## the same window.
 ##
 ## The order of the cases matters. The effect is the same sum on every sample, so an echo still
 ## ringing from the last case is swapped or folded like the rest, as long as the next source is on
@@ -62,9 +63,6 @@ const TONE_RATE: int = 44100
 ## D6: a cry is played this far square to the listener's side, in metres. With the engine's
 ## attenuation off the distance changes nothing; it only has to be square to the side.
 const SOURCE_AWAY: float = 5.0
-## After the last stop, this much real time before the run ends (DW-63: the audio thread lets go
-## of a stopped stream on its own clock).
-const QUIET_BEFORE_QUIT_S: float = 0.3
 ## Switches of the game's other tool, which mean nothing here: typed before `--` the engine takes
 ## them and says nothing, so they are named.
 const OTHER_SWITCHES: PackedStringArray = ["--write", "--verify", "--slot", "--only"]
@@ -76,7 +74,11 @@ var _listener: Camera3D
 var _tone_player: AudioStreamPlayer
 var _cry_player: AudioStreamPlayer3D
 var _capture: AudioEffectCapture
+## One line per failed case.
 var _failures: PackedStringArray = []
+## What kept the case being recorded from being measured (the mode not set, the mix standing
+## still); empty when it was measured. _judge() puts it on the case's one failure line.
+var _trouble: String = ""
 
 
 func _initialize() -> void:
@@ -111,7 +113,7 @@ func _run() -> void:
 			await _measure_cry(level, true, mode)
 	SoundSetup.set_stereo(SoundConstants.Stereo.NORMAL)
 	# DW-63: nothing sounds any more; the audio thread gets its time before the run ends.
-	var until_ms: int = Time.get_ticks_msec() + roundi(QUIET_BEFORE_QUIT_S * 1000.0)
+	var until_ms: int = Time.get_ticks_msec() + roundi(EngineGlobals.QUIET_BEFORE_QUIT_S * 1000.0)
 	while Time.get_ticks_msec() < until_ms:
 		await process_frame
 	if _failures.is_empty():
@@ -172,11 +174,11 @@ func _measure_cry(level: NightTypes.Level, left: bool, mode: SoundConstants.Ster
 
 
 ## Sets `mode`, lets LEAD_S of the sound go by, and returns the level of each channel over the
-## next MEASURE_S. Both floors when the mode could not be set or the mix stood still.
+## next MEASURE_S. Both floors when the mode could not be set or the mix stood still, with the
+## reason in _trouble: the case then fails once, in _judge().
 func _record(mode: SoundConstants.Stereo) -> Vector2:
-	var problem: String = SoundSetup.set_stereo(mode)
-	if not problem.is_empty():
-		_failures.append(problem)
+	_trouble = SoundSetup.set_stereo(mode)
+	if not _trouble.is_empty():
 		return Vector2(FLOOR_DB, FLOOR_DB)
 	var rate: float = AudioServer.get_mix_rate()
 	_capture.clear_buffer()
@@ -184,7 +186,7 @@ func _record(mode: SoundConstants.Stereo) -> Vector2:
 	_capture.clear_buffer()
 	var window: int = ceili(MEASURE_S * rate)
 	if not await _frames_arrive(window, rate):
-		_failures.append("the mix stood still while measuring")
+		_trouble = "the mix stood still while measuring"
 		return Vector2(FLOOR_DB, FLOOR_DB)
 	return channel_db(_capture.get_buffer(window))
 
@@ -193,10 +195,12 @@ func _record(mode: SoundConstants.Stereo) -> Vector2:
 func _judge(label: String, left: bool, mode: SoundConstants.Stereo, db: Vector2) -> void:
 	var near_db: float = db.x if left else db.y
 	var far_db: float = db.y if left else db.x
-	var ok: bool = carried(mode, near_db, far_db) and passes(mode, near_db, far_db)
+	var ok: bool = case_ok(mode, near_db, far_db, _trouble)
 	var mode_name: String = (SoundConstants.Stereo.find_key(mode) as String).to_lower()
 	var line: String = "%-34s %-8s L %8.2f dB   R %8.2f dB   near - far %+8.2f dB   %s" % [label, mode_name, db.x, db.y,
 			near_db - far_db, "pass" if ok else "FAIL"]
+	if not _trouble.is_empty():
+		line += "   (%s)" % _trouble
 	print("  " + line)
 	if not ok:
 		_failures.append(line)
@@ -255,6 +259,13 @@ static func passes(mode: SoundConstants.Stereo, near_db: float, far_db: float) -
 			return far_db - near_db >= NEAR_FAR_MIN_DB
 		_:
 			return absf(near_db - far_db) <= MONO_MAX_DB
+
+
+## A case's whole verdict: it was measured (no `trouble`), the side that should carry the sound
+## did (D6: nothing played would otherwise pass as mono), and the channels are as far apart, or as
+## close, as AC 6 asks.
+static func case_ok(mode: SoundConstants.Stereo, near_db: float, far_db: float, trouble: String = "") -> bool:
+	return trouble.is_empty() and carried(mode, near_db, far_db) and passes(mode, near_db, far_db)
 
 
 ## True when a channel reading `db` carried a sound.

@@ -82,6 +82,15 @@ func _test_one_kind_per_level() -> void:
 		NightTypes.DeadKind.NEST: [INSIDE, &"cry_inside"],
 	}
 	_check("dead: every DeadKind is covered here", wanted.size() == NightTypes.DeadKind.size())
+	# A kind added later must not fall into another kind's arm unseen (story 2.4 adds one): every
+	# kind has an id of its own, and the three of today have the ids the trace prints.
+	var ids: Dictionary[StringName, bool] = {}
+	for kind: NightTypes.DeadKind in NightTypes.DeadKind.values():
+		ids[NightTypes.dead_kind_id(kind)] = true
+	_check("dead: every kind has an id of its own", ids.size() == NightTypes.DeadKind.size(), str(ids.keys()))
+	_check("dead: the ids are grappler, diver and nest", NightTypes.dead_kind_id(NightTypes.DeadKind.GRAPPLER) == &"grappler"
+			and NightTypes.dead_kind_id(NightTypes.DeadKind.DIVER) == &"diver"
+			and NightTypes.dead_kind_id(NightTypes.DeadKind.NEST) == &"nest")
 	for kind: NightTypes.DeadKind in wanted:
 		for section: int in [1, 4]:
 			for side: NightTypes.Side in [LEFT, RIGHT]:

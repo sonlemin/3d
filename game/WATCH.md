@@ -199,8 +199,9 @@ Story 1.6 adds the moves; an edging names the side beam it goes along:
 
 Story 2.1 brought what a cry needs: the game's own clips, its own audio buses, the table that
 makes every clip equally loud, and a page to hear them on. Since story 2.2 a cry plays in a
-night: it comes from its place, turns with the warden's head, is duller behind, and sounds in
-its level's room. Two setups let Sonlm hear that.
+night. It is built to come from its place, to stay there as the warden's head turns, to be
+duller behind and to sound in its level's room. That has been measured, not heard: whether it
+does is M1 to M4 of story 2.2, Sonlm's to judge on the two setups below.
 
 **Hearing a cry in a night (story 2.2).** In the editor, open *Debug > Customize Run Instances*,
 put one of these in *Main Run Args*, and press **F5**:
@@ -222,28 +223,48 @@ does it stay where it is as the head turns, and is it duller when it is behind?
 M2 of story 2.2. You stand on section 2 facing the far pier, and all three places are ahead of
 you: a whisper from under the left rail of section 1, 8.5 s later a shriek from over section 1,
 7 s later a sob from the far pier, 7 s later the whisper again; 12 rounds (about 4.5 min). Listen
-for: above thin and open, inside muffled and close, below far off with a long echo.
+for: above thin and open, inside muffled and close, below far off with a long echo. (The shriek
+and the sob are straight ahead and carry no rear shadow. The whisper's rail is 27° to the left,
+so it alone carries a little: 0.5 dB less above 2 kHz, 0.1 dB less overall.)
 
-M3: do both once on headphones and once on the laptop's speakers. Empty *Main Run Args* again
-afterwards.
+M3: do both once on headphones and once on the laptop's speakers.
+
+M4 of story 2.2 (added by its code review), in `cry_rooms`: when the shriek starts, walk straight
+on (hold **W**) so that you pass under it; it is over the middle of the next section, 5 m ahead.
+Listen for: does it stay overhead as you pass, without snapping into one ear, and does it grow
+duller smoothly once it is behind you? Within 2 m of the point under (or over) a cry, its side
+and its dullness fade together to nothing; before the review a cry flipped from ear to ear there
+within a step. Empty *Main Run Args* again afterwards.
 
 With `--trace`, a warning prints lines like these:
 
 ```
-  0.500 WARNING_STARTED   grappler#1 s3 L
+  0.000 NIGHT_STARTED     cry_rooms seed=1
+  0.500 WARNING_STARTED   grappler#1 s1 L
   0.500 CRY_STARTED       grappler#1 slot1
-  6.500 WARNING_ENDED     grappler#1 s3 L
+  6.500 WARNING_ENDED     grappler#1 s1 L
   9.000 WARNING_STARTED   diver#2 s1
+  9.000 CRY_STARTED       diver#2 slot1
  16.000 WARNING_STARTED   nest#3 far pier
+ 16.000 CRY_STARTED       nest#3 slot2
+        GAME_LEFT         sounding=2
 ```
+
+(What `godot --headless --path game --fixed-fps 60 -- --frames=970 --show=cry_rooms --trace --seed=1`
+printed: the first 16 s of `cry_rooms`. The last line is printed when the game leaves, by
+`--frames` or a closed window: how many sound players were sounding at that moment. Two here,
+because that run draws its frames faster than the clock and the shriek's clip had not ended;
+played at the clock's pace only the sob would be sounding then.)
 
 In these two nights nothing arrives when a warning ends, and each warning has only its first
 cry (the rope, the second shriek and the later sobs are story 2.4's). You can walk and use the
 hands as in any night; a cry does not get quieter with distance yet (story 2.3).
 
 **Closing the window** now takes a third of a second: the game stops every sound, waits 0.3 s
-and then quits, so the engine no longer prints its two leak lines when a window is closed
-mid-cry (DW-63).
+and then quits, so that the engine does not print its two leak lines when a window is closed
+mid-cry (DW-63). Measured with a close request sent by a script, headless (0 of 20 runs printed
+them); a real window's close button is still to be seen: close the window in the middle of a
+whisper once and look for red lines in the editor's output.
 
 **How a cry is mixed (for an agent).** The night's `CryAudio` node (`watch/sound/cry_audio.gd`)
 plays each `CRY_STARTED` event: it sends that cry slot to the level's bus, puts one of the slot's
@@ -252,7 +273,12 @@ the same clip twice running on a level. Every frame it asks `CryMix` (`watch/sou
 pure) for the mix from where the camera is and faces: nothing changed straight ahead; straight
 behind, 10 dB less above 2 kHz (the slot's shelf) and 2 dB less overall (the player's volume);
 half of each at the side. The clip's measured gain is added on the player. The engine only
-pans. On `WARNING_ENDED` the slot's players stop.
+pans, and it pans by the flat direction alone, which turns right round within a step at the point
+straight over or under a cry: so within 2 m (flat) of that point `CryMix` fades the side (the
+player's `panning_strength`) and the shadow together, in a straight line, to none at the point
+itself (`SoundConstants.CRY_NEAR_FADE`; Sonlm, code review of story 2.2). Measured walking past
+0.1 m beside the point under a shriek: 80 dB between the channels without the fade, 0.5 dB at
+most with it. On `WARNING_ENDED` the slot's players stop.
 
 **Hearing them (the cry gallery).** In the editor, open *Debug > Customize Run Instances*, put
 this in *Main Run Args*, and press **F5**:
@@ -386,8 +412,10 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
   of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
   each show-me setup that `--show=list` prints (the cry gallery and the two cry nights among
   them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
-  that leaves while a cry sounds (`--show=cry_turn --trace --frames=240`): its output must hold
-  a `CRY_STARTED` line. A smoke run and the two sound checks fail on any ERROR or WARNING line;
+  that leaves while a cry sounds (the engine's `--fixed-fps 60`, so that a frame is a tick, then
+  `-- --frames=90 --show=cry_turn --trace --seed=1`): its output must hold the `CRY_STARTED` line
+  and a `GAME_LEFT` line with at least one player sounding. The two sound checks run under a
+  timeout, as the smoke runs do. A smoke run and the two sound checks fail on any ERROR or WARNING line;
   the import and the exports fail on any ERROR line.
 - A smoke run of the game ends with the launch switch `--frames=120`: the game leaves by itself
   (it stops every sound, waits 0.3 s, quits), under a 120 s timeout, so a way out that is broken

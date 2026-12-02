@@ -39,8 +39,8 @@ const MEASURE_TAIL_S: float = 1.0
 const VERIFY_SPREAD_LU: float = 1.0
 ## The capture's length in seconds: more than the longest wait (a 4.3 s clip and its tail).
 const CAPTURE_S: float = 8.0
-## After a clip is stopped, this much of the mix goes by before anything else: the audio server
-## lets go of a stopped stream on a later mix, and a run that ended sooner would log a leak.
+## After a clip is stopped, this much of the mix goes by before the next one. (Before the run
+## ends it waits EngineGlobals.QUIET_BEFORE_QUIT_S of real time: _leave().)
 const RELEASE_S: float = 0.1
 ## How many times a wait's own length the clock may run before the wait is given up.
 const PATIENCE: float = 4.0
@@ -116,7 +116,7 @@ func _run() -> void:
 		var ok: bool = verify_ok(values)
 		print("The loudest and the quietest clip are %.2f LU apart at their gains (limit %.1f): %s"
 				% [spread_lu(values), VERIFY_SPREAD_LU, "OK" if ok else "FAIL"])
-		quit(0 if ok else 1)
+		await _leave(0 if ok else 1)
 		return
 	var table: Dictionary = table_for(measured)
 	var gains: Array = (table["gains_db"] as Dictionary).values()
@@ -132,7 +132,7 @@ func _run() -> void:
 		file.store_string(JSON.stringify(table, "\t", true) + "\n")
 		file.close()
 		print("Wrote %s" % SoundConstants.LOUDNESS_TABLE_PATH)
-	quit(0)
+	await _leave(0)
 
 
 ## The listener, one cry player straight ahead of it, and a capture on Master, added after the
@@ -195,10 +195,22 @@ func _frames_arrive(count: int, rate: float) -> bool:
 	return true
 
 
+## Ends a run that played sound (DW-63; the rule for every tool since story 2.2): the audio thread
+## lets go of a stopped stream on its own clock, so the run waits EngineGlobals.QUIET_BEFORE_QUIT_S
+## of real time after the last stop before it quits. 0.1 s of the mix, as it was until the code
+## review of story 2.2, is the shortest wait the trial never saw leak (50 ms leaked in 9 of 20).
+func _leave(code: int) -> void:
+	var until_ms: int = Time.get_ticks_msec() + roundi(EngineGlobals.QUIET_BEFORE_QUIT_S * 1000.0)
+	while Time.get_ticks_msec() < until_ms:
+		await process_frame
+	quit(code)
+
+
+## A run that failed, before or after anything was played: it leaves the same way.
 func _fail(lines: PackedStringArray) -> void:
 	for line: String in lines:
 		printerr("measure_watch_loudness: " + line)
-	quit(1)
+	_leave(1)
 
 
 # --- The pure parts (tests/watch/test_measure_watch_loudness.gd) -------------------------------------

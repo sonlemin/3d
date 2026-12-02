@@ -40,6 +40,13 @@ const TOL: float = 0.001
 ## GDD Game Mechanics 1 (warnings): 6 s, 8 s and 40 s, in ticks, by NightTypes.DeadKind.
 const WARNING_TICKS: Dictionary[int, int] = {NightTypes.DeadKind.GRAPPLER: 360, NightTypes.DeadKind.DIVER: 480,
 		NightTypes.DeadKind.NEST: 2400}
+## FR13, written out: each kind's level and the sound of its cry (a Grappler whispers below, a
+## Diver shrieks above, a nest sobs inside).
+const CRY_OF_KIND: Dictionary[int, Array] = {
+	NightTypes.DeadKind.GRAPPLER: [NightTypes.Level.BELOW, &"cry_below"],
+	NightTypes.DeadKind.DIVER: [NightTypes.Level.ABOVE, &"cry_above"],
+	NightTypes.DeadKind.NEST: [NightTypes.Level.INSIDE, &"cry_inside"],
+}
 
 ## Kinds seen over every path and seed.
 var _seen: Dictionary[NightEvent.Kind, bool] = {}
@@ -149,6 +156,7 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	_move_last = sim.warden.position
 	# Story 2.2 AC 7: the slots and the warnings.
 	problems.append_array(_warning_problems(events, tick, _warned))
+	problems.append_array(_cry_problems(events, sim.dead))
 	problems.append_array(_slot_problems(sim.dead, sim.voices.values()))
 	if (planks != _want_planks or ropes != _want_ropes or sim.faults.total() != 0 or not problems.is_empty()) \
 			and _broken.size() < 5:
@@ -187,6 +195,35 @@ func _warning_problems(events: Array[NightEvent], tick: int, warned: Dictionary[
 				if tick - began != want:
 					problems.append("dead %d's warning lasted %d ticks, wanted %d" % [event.dead_id, tick - began, want])
 				warned.erase(event.dead_id)
+	return problems
+
+
+## Code review of story 2.2: each CRY_STARTED of one tick against its own dead (`dead` is sim.dead at
+## the end of that tick, handed in so a test can hand in a wrong one). CryAudio takes the slot from
+## the event and the room from the dead's kind, so the two must agree. Wrong: a cry whose dead is
+## not among the dead; whose slot is not the one its dead holds; whose kind is not its dead's; whose
+## level or sound is not its kind's (FR13, written out here: a Grappler whispers below, a Diver
+## shrieks above, a nest sobs inside).
+func _cry_problems(events: Array[NightEvent], dead: Array[DeadState]) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for event: NightEvent in events:
+		if event.kind != NightEvent.Kind.CRY_STARTED:
+			continue
+		var crier: DeadState = null
+		for one: DeadState in dead:
+			if one.id == event.dead_id:
+				crier = one
+		if crier == null:
+			problems.append("a cry of dead %d, who is not among the dead" % event.dead_id)
+			continue
+		if event.slot != crier.slot:
+			problems.append("dead %d cries in slot %d and holds slot %d" % [crier.id, event.slot, crier.slot])
+		if event.dead_kind != crier.kind:
+			problems.append("dead %d's cry names kind %d, and it is kind %d" % [crier.id, event.dead_kind, crier.kind])
+		var want: Array = CRY_OF_KIND.get(crier.kind, [-1, &""])
+		if event.level != want[0] or event.sound != want[1]:
+			problems.append("dead %d (kind %d) cries '%s' at level %d, wanted '%s' at level %d"
+					% [crier.id, crier.kind, event.sound, event.level, want[1], want[0]])
 	return problems
 
 
@@ -1058,6 +1095,56 @@ func _test_the_warning_checks_can_fail() -> void:
 			and found[0].contains("not running"), str(found))
 
 
+func _test_the_cry_checks_can_fail() -> void:
+	# Each check of a cry against its own dead, given a wrong event or a wrong dead by hand: it must
+	# say so. A Diver, dead 2, holding slot 3.
+	var diver: DeadState = DeadState.new()
+	diver.id = 2
+	diver.kind = NightTypes.DeadKind.DIVER
+	diver.slot = 3
+	var dead: Array[DeadState] = [diver]
+	var make: Callable = func(dead_id: int, dead_kind: int, slot: int, level: int, sound: StringName) -> Array[NightEvent]:
+		var event: NightEvent = NightEvent.make(NightEvent.Kind.CRY_STARTED)
+		event.dead_id = dead_id
+		event.dead_kind = dead_kind
+		event.slot = slot
+		event.level = level
+		event.sound = sound
+		var out: Array[NightEvent] = [event]
+		return out
+	var above: int = NightTypes.Level.ABOVE
+	var kind: int = NightTypes.DeadKind.DIVER
+	_check("checks: a Diver's shriek above in its own slot is no problem", _cry_problems(make.call(2, kind, 3, above, &"cry_above"),
+			dead).is_empty())
+	var found: PackedStringArray = _cry_problems(make.call(7, kind, 3, above, &"cry_above"), dead)
+	_check("checks: a cry of a dead who is not among the dead is a problem", found.size() == 1
+			and found[0].contains("dead 7, who is not among the dead"), str(found))
+	found = _cry_problems(make.call(2, kind, 1, above, &"cry_above"), dead)
+	_check("checks: a cry in a slot its dead does not hold is a problem", found.size() == 1
+			and found[0].contains("cries in slot 1 and holds slot 3"), str(found))
+	found = _cry_problems(make.call(2, NightTypes.DeadKind.GRAPPLER, 3, above, &"cry_above"), dead)
+	_check("checks: a cry naming another kind than its dead's is a problem", found.size() == 1
+			and found[0].contains("names kind"), str(found))
+	found = _cry_problems(make.call(2, kind, 3, NightTypes.Level.BELOW, &"cry_above"), dead)
+	_check("checks: a Diver's cry at the level below is a problem", found.size() == 1 and found[0].contains("wanted 'cry_above'"),
+			str(found))
+	found = _cry_problems(make.call(2, kind, 3, above, &"cry_inside"), dead)
+	_check("checks: a Diver's cry with a sob's sound is a problem", found.size() == 1 and found[0].contains("cries 'cry_inside'"),
+			str(found))
+	# Each kind's own level and sound, written out (FR13).
+	for case: Array in [[NightTypes.DeadKind.GRAPPLER, NightTypes.Level.BELOW, &"cry_below"],
+			[NightTypes.DeadKind.DIVER, NightTypes.Level.ABOVE, &"cry_above"],
+			[NightTypes.DeadKind.NEST, NightTypes.Level.INSIDE, &"cry_inside"]]:
+		diver.kind = case[0]
+		_check("checks: kind %d crying '%s' at level %d is no problem" % [case[0], case[2], case[1]],
+				_cry_problems(make.call(2, case[0], 3, case[1], case[2]), dead).is_empty())
+	# Another event kind is not looked at.
+	var other: NightEvent = NightEvent.make(NightEvent.Kind.WARNING_STARTED)
+	other.dead_id = 9
+	var others: Array[NightEvent] = [other]
+	_check("checks: only a CRY_STARTED is checked against its dead", _cry_problems(others, dead).is_empty())
+
+
 func _test_the_slot_checks_can_fail() -> void:
 	# Each check of AC 7 on the state, given a wrong state by hand: it must say so.
 	var make: Callable = func(id: int, slot: int) -> DeadState:
@@ -1115,6 +1202,18 @@ func _test_every_tick_is_checked_for_cries() -> void:
 	sim.advance()
 	_each_tick(events, sim)
 	_check("checks: a tick with a cry in slot 5 is noted", _broken.size() == 1 and _broken[0].contains("slot 5"), str(_broken))
+	_broken = []
+	# A cry that is right in itself but in a slot its dead does not hold (dead 1 holds slot 1).
+	var misplaced: NightEvent = NightEvent.make(NightEvent.Kind.CRY_STARTED)
+	misplaced.dead_id = 1
+	misplaced.dead_kind = NightTypes.DeadKind.GRAPPLER
+	misplaced.level = NightTypes.Level.BELOW
+	misplaced.slot = 2
+	misplaced.sound = &"cry_below"
+	var wrong_slot: Array[NightEvent] = [misplaced]
+	_each_tick(wrong_slot, sim)
+	_check("checks: a tick with a cry in a slot its dead does not hold is noted", _broken.size() == 1
+			and _broken[0].contains("cries in slot 2 and holds slot 1"), str(_broken))
 	_broken = []
 	var faults: WatchFaults = _faults
 	VoiceRules.release(1, sim)

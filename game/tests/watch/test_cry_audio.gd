@@ -45,6 +45,10 @@ func _before_all() -> void:
 
 
 func _after_all() -> void:
+	# The cases here write on the installed layout's own effect objects, as CryAudio does in a
+	# night (the audio server keeps the very objects of the layout it is handed): the constants go
+	# back on them before the ear test's layout is put back.
+	EngineGlobals.apply()
 	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
 	FakeCries.clear()
 
@@ -243,14 +247,34 @@ func _test_the_mix_follows_the_listener() -> void:
 	for case: Array in cases:
 		# A wound's low-pass is not this story's, but the slot's neutral value is written every mix.
 		(AudioServer.get_bus_effect(AudioServer.get_bus_index(&"CrySlot1"), 1) as AudioEffectFilter).cutoff_hz = 1200.0
+		# Nor is the panning this case's, 10 m from the cry: it is written full every mix.
+		playing[0].panning_strength = 0.4
 		audio.mix_now(_listener(ear, case[0]))
-		_check("audio: yaw %.2f: shelf %.4f, volume the clip's gain %+.0f dB, low-pass 20500 Hz" % [case[0], case[1], case[2]],
-				absf(_shelf(1) - (case[1] as float)) < TOL and absf(playing[0].volume_db - (gain + (case[2] as float))) < TOL
-				and _low_pass(1) == 20500.0, "%f %f %f" % [_shelf(1), playing[0].volume_db, _low_pass(1)])
+		_check("audio: yaw %.2f: shelf %.4f, volume the clip's gain %+.0f dB, low-pass 20500 Hz, panning 1.0"
+				% [case[0], case[1], case[2]], absf(_shelf(1) - (case[1] as float)) < TOL
+				and absf(playing[0].volume_db - (gain + (case[2] as float))) < TOL and _low_pass(1) == 20500.0
+				and playing[0].panning_strength == 1.0,
+				"%f %f %f %f" % [_shelf(1), playing[0].volume_db, _low_pass(1), playing[0].panning_strength])
 	# Walking counts too: 20 m on, past the cry and still facing the far pier, it is straight behind.
 	audio.mix_now(_listener(Vector3(-2.5, 1.6, -27.5), 0.0))
 	_check("audio: walked past it, facing on: the full shadow", absf(_shelf(1) - 0.5623) < TOL
 			and absf(playing[0].volume_db - (gain - 2.0)) < TOL, "%f %f" % [_shelf(1), playing[0].volume_db])
+	# Near the point straight over the cry, its side and its shadow fade together (code review of
+	# story 2.2, Sonlm 2026-12-03: within 2 m of flat distance). 1 m past it and facing on, it is
+	# straight behind: half the shadow (-5 dB above 2 kHz, -1 dB) and half the panning. Straight
+	# over it: no shadow and no panning. 2 m past it: all of both again.
+	audio.mix_now(_listener(Vector3(-2.5, 1.6, -18.5), 0.0))
+	_check("audio: 1 m past the cry: shelf 0.7499, the clip's gain -1 dB, panning 0.5", absf(_shelf(1) - 0.7499) < TOL
+			and absf(playing[0].volume_db - (gain - 1.0)) < TOL and absf(playing[0].panning_strength - 0.5) < TOL,
+			"%f %f %f" % [_shelf(1), playing[0].volume_db, playing[0].panning_strength])
+	audio.mix_now(_listener(Vector3(-2.5, 1.6, -17.5), 0.0))
+	_check("audio: straight over the cry: shelf 1.0, the clip's gain, panning 0", absf(_shelf(1) - 1.0) < TOL
+			and absf(playing[0].volume_db - gain) < TOL and playing[0].panning_strength == 0.0,
+			"%f %f %f" % [_shelf(1), playing[0].volume_db, playing[0].panning_strength])
+	audio.mix_now(_listener(Vector3(-2.5, 1.6, -19.5), 0.0))
+	_check("audio: 2 m past the cry: the full shadow and the full panning", absf(_shelf(1) - 0.5623) < TOL
+			and absf(playing[0].volume_db - (gain - 2.0)) < TOL and playing[0].panning_strength == 1.0,
+			"%f %f %f" % [_shelf(1), playing[0].volume_db, playing[0].panning_strength])
 	# A pitched view: the flat facing still decides (80 degrees up, facing the cry).
 	audio.mix_now(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(80.0)), ear))
 	_check("audio: looking 80 degrees up toward it: no shadow", absf(_shelf(1) - 1.0) < TOL
@@ -295,6 +319,19 @@ func _test_a_cry_is_mixed_as_it_starts() -> void:
 	_check("audio: with no listener known yet, the origin facing -Z: a cry ahead starts at shelf 1.0, one behind at 0.5623",
 			absf(_shelf(1) - 1.0) < TOL and absf(_shelf(2) - 0.5623) < TOL, "%f %f" % [_shelf(1), _shelf(2)])
 	_close()
+	# The panning too is written before the clip plays: a sob from the town pier, whose centre is
+	# straight under the night's start (x 0, z 2 on six sections), starts with none for a listener
+	# standing there, and with half of it for one 1 m to the side.
+	for case: Array in [[Vector3(0.0, 1.6, 2.0), 0.0], [Vector3(1.0, 1.6, 2.0), 0.5], [Vector3(0.0, 1.6, -3.0), 1.0]]:
+		audio = _open(cries)
+		sim = _night([WarningStart.nest(TOWN, 0)])
+		audio.mix_now(_listener(case[0], 0.0))
+		_feed(audio, sim, 1)
+		playing = _playing(audio, 1)
+		_check("audio: a town-pier sob heard from %s starts with panning %.1f" % [case[0], case[1]], playing.size() == 1
+				and absf(playing[0].panning_strength - (case[1] as float)) < TOL,
+				str(playing[0].panning_strength) if playing.size() == 1 else "no player")
+		_close()
 
 
 func _test_the_camera_is_the_listener() -> void:
@@ -343,6 +380,19 @@ func _test_two_clips_in_one_slot() -> void:
 	audio.on_tick(_events([_cry(1, 1, &"cry_above", ABOVE)]), sim)
 	var both: Array[AudioStreamPlayer3D] = _playing(audio, 1)
 	_check("audio: a second CRY_STARTED in the slot: both players play", first.size() == 1 and both.size() == 2)
+	# What the trace prints as the game leaves (code review of story 2.2): the players sounding
+	# under a node, counted by the debug tools. Two here; one that is not playing is not counted.
+	_check("debug: two players are sounding under the viewport, of the eight there", DebugTools.sounding_players(_port) == 2
+			and _port.find_children("*", "AudioStreamPlayer3D", true, false).size() == 8, str(DebugTools.sounding_players(_port)))
+	var plain: AudioStreamPlayer = AudioStreamPlayer.new()
+	_port.add_child(plain)
+	_check("debug: a silent player of another kind adds none", DebugTools.sounding_players(_port) == 2)
+	plain.stream = cries.stream_for(cries.clips_for(ABOVE)[0])
+	plain.play()
+	_check("debug: a sounding one is counted too", DebugTools.sounding_players(_port) == 3, str(DebugTools.sounding_players(_port)))
+	plain.stop()
+	_port.remove_child(plain)
+	plain.free()
 	if both.size() != 2:
 		_close()
 		return
@@ -446,7 +496,9 @@ func _test_the_clip_is_cry_audios_choice() -> void:
 	# night's seed: never the same clip twice running on a level, over many cries.
 	var cries: WatchCryLibrary = _cries()
 	var orders: Dictionary[int, PackedStringArray] = {}
-	for night_seed: int in [1, 1, 2, 3]:
+	var seeds: Array[int] = [1]
+	seeds.append_array(range(1, 21))
+	for night_seed: int in seeds:
 		var audio: CryAudio = _open(cries, night_seed)
 		var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0)], night_seed)
 		_feed(audio, sim, 1)
@@ -464,10 +516,13 @@ func _test_the_clip_is_cry_audios_choice() -> void:
 		if orders.has(night_seed):
 			_check("audio: the same seed gives the same order", orders[night_seed] == order)
 		orders[night_seed] = order
-		# The rule is per level: a shriek between two whispers does not let a whisper repeat.
 		_close()
-	_check("audio: another seed gives another order", orders[1] != orders[2] and orders[2] != orders[3]
-			and orders[1] != orders[3])
+	# Seeds 1 to 20: no two of them give the same 200 clips in the same order.
+	var distinct: Dictionary[PackedStringArray, bool] = {}
+	for night_seed: int in orders:
+		distinct[orders[night_seed]] = true
+	_check("audio: 20 seeds give 20 different orders", orders.size() == 20 and distinct.size() == 20,
+			"%d %d" % [orders.size(), distinct.size()])
 
 
 func _test_the_clip_rule_is_per_level() -> void:
@@ -616,6 +671,26 @@ func _test_a_mix_without_its_buses_or_effects() -> void:
 	_check("audio: with no low-pass in the slot, the volume and the shelf are still written",
 			absf(playing[0].volume_db - (gain - 2.0)) < TOL and absf(_shelf(1) - 0.5623) < TOL,
 			"%f %f" % [playing[0].volume_db, _shelf(1)])
+	# The slot's two filters are in each other's place (a low-pass first, then a shelf): neither is
+	# written, so a shelf's gain never lands on a low-pass nor a cutoff on a shelf.
+	EngineGlobals.apply()
+	bus = AudioServer.get_bus_index(&"CrySlot1")
+	AudioServer.remove_bus_effect(bus, 1)
+	AudioServer.remove_bus_effect(bus, 0)
+	var stray_low_pass: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+	stray_low_pass.gain = 0.9
+	stray_low_pass.cutoff_hz = 3000.0
+	var stray_shelf: AudioEffectHighShelfFilter = AudioEffectHighShelfFilter.new()
+	stray_shelf.gain = 0.8
+	stray_shelf.cutoff_hz = 777.0
+	AudioServer.add_bus_effect(bus, stray_low_pass, 0)
+	AudioServer.add_bus_effect(bus, stray_shelf, 1)
+	audio.mix_now(_listener(ear, PI))
+	_check("audio: with the two filters in each other's place, the volume is written and neither filter is",
+			absf(playing[0].volume_db - (gain - 2.0)) < TOL and absf(stray_low_pass.gain - 0.9) < TOL
+			and stray_low_pass.cutoff_hz == 3000.0 and absf(stray_shelf.gain - 0.8) < TOL and stray_shelf.cutoff_hz == 777.0,
+			"%f %f %f %f %f" % [playing[0].volume_db, stray_low_pass.gain, stray_low_pass.cutoff_hz, stray_shelf.gain,
+			stray_shelf.cutoff_hz])
 	# The slot has only one effect.
 	EngineGlobals.apply()
 	bus = AudioServer.get_bus_index(&"CrySlot1")
@@ -665,7 +740,7 @@ func _test_the_night_feeds_it() -> void:
 	night.call(&"setup", session, _def_with(start), 5)
 	_port.add_child(night)
 	var audio: CryAudio = night.call(&"cry_audio") as CryAudio
-	_check("night: it has a CryAudio, a child named CryAudio, after the hands were made", audio != null
+	_check("night: it has a CryAudio, a child named CryAudio, and its hands", audio != null
 			and audio == night.get_node_or_null("CryAudio") and night.get_node_or_null("Warden/Camera3D/Hands") != null)
 	if audio == null:
 		_close()
@@ -679,8 +754,8 @@ func _test_the_night_feeds_it() -> void:
 	var night_faults: WatchFaults = night.get(&"_faults") as WatchFaults
 	_check("night: the night ran with no fault", night_faults != null and night_faults.total() == 0,
 			str(night_faults.codes()) if night_faults != null else "")
-	# The first whisper started with the night's camera as the listener: the warden on the landing
-	# faces the far pier, the cry is ahead and a little left, so nearly no shadow.
+	# (That a cry is mixed with the viewport's camera as its listener is
+	# _test_the_camera_is_the_listener's.)
 	_check("night: the cries play through slot 1 into Below", _send(1) == &"Below")
 	_close()
 	var twin: CryAudio = _open(cries, 5)

@@ -2,7 +2,9 @@
 ## the ear test's curve: a high shelf above 2 kHz cut by up to 10 dB and the volume by up to 2 dB
 ## straight behind, each times (1 - cos θ) / 2 of the flat angle θ to the source, so half of each
 ## square to a side (GDD Game Mechanics 1). The clip's measured gain is added. Spec values are
-## written out, to 0.001; nothing is read from the constants under test.
+## written out, to 0.001; nothing is read from the constants under test. Within 2 m (flat) of the
+## point straight over or under a cry, its side and its shadow fade together to none (code review
+## of story 2.2, Sonlm 2026-12-03); every other case here is 5 m or more away.
 extends TestCase
 
 const NO_WOUNDS: Array[NightTypes.Side] = []
@@ -85,6 +87,8 @@ func _test_the_shadow() -> void:
 				and _near(mirrored.shelf_gain, mix.shelf_gain))
 		_check("mix: %d degrees off: the low-pass stays at 20500 Hz (no wound until epic 4)" % case[0],
 				mix.low_pass_hz == 20500.0, str(mix.low_pass_hz))
+		_check("mix: %d degrees off, 5 m away: the panning is full (1.0)" % case[0], mix.pan_strength == 1.0,
+				str(mix.pan_strength))
 
 
 func _test_the_clips_gain_is_added() -> void:
@@ -96,9 +100,9 @@ func _test_the_clips_gain_is_added() -> void:
 	_check("mix: the clip's gain does not move the shelf", _near(_mix_at(180.0, -7.4).shelf_gain, 0.5623))
 	# Straight ahead is exactly the chain the loudness tool measured: the gain, shelf 1.0, 20500 Hz.
 	var ahead: CryMix.Mix = _mix_at(0.0, -7.4)
-	_check("mix: straight ahead is exactly the clip's gain, shelf 1.0 and 20500 Hz", ahead.gain_db == -7.4
-			and ahead.shelf_gain == 1.0 and ahead.low_pass_hz == 20500.0,
-			"%f %f %f" % [ahead.gain_db, ahead.shelf_gain, ahead.low_pass_hz])
+	_check("mix: straight ahead is exactly the clip's gain, shelf 1.0, 20500 Hz and full panning", ahead.gain_db == -7.4
+			and ahead.shelf_gain == 1.0 and ahead.low_pass_hz == 20500.0 and ahead.pan_strength == 1.0,
+			"%f %f %f %f" % [ahead.gain_db, ahead.shelf_gain, ahead.low_pass_hz, ahead.pan_strength])
 
 
 func _test_height_and_distance_change_nothing() -> void:
@@ -120,6 +124,70 @@ func _test_height_and_distance_change_nothing() -> void:
 				mix.gain_db == -3.0 and mix.shelf_gain == 1.0, "%f %f" % [mix.gain_db, mix.shelf_gain])
 	var no_facing: CryMix.Mix = CryMix.mix(EAR, Vector3.ZERO, EAR + Vector3(0.0, 0.0, 5.0), -3.0, NO_WOUNDS)
 	_check("mix: a zero facing gives no shadow", no_facing.gain_db == -3.0 and no_facing.shelf_gain == 1.0)
+
+
+func _test_near_amount() -> void:
+	# Code review of story 2.2 (Sonlm, 2026-12-03): 1 at 2 m of flat distance and beyond, falling in
+	# a straight line to 0 at the point straight over or under the cry. Height is not counted.
+	# [to the source, the amount]
+	var cases: Array[Array] = [
+		[Vector3(0.0, 0.0, 0.0), 0.0],
+		[Vector3(0.0, 4.0, 0.0), 0.0],
+		[Vector3(0.0, -2.0, 0.0), 0.0],
+		[Vector3(0.1, 2.4, 0.0), 0.05],
+		[Vector3(0.0, 0.0, -0.5), 0.25],
+		[Vector3(1.0, 0.0, 0.0), 0.5],
+		[Vector3(-1.0, 4.0, 0.0), 0.5],
+		[Vector3(0.6, -2.0, 0.8), 0.5],
+		[Vector3(0.0, 0.0, 1.5), 0.75],
+		[Vector3(0.0, 0.0, -2.0), 1.0],
+		[Vector3(2.0, 9.0, 0.0), 1.0],
+		[Vector3(0.0, 0.0, 2.1), 1.0],
+		[Vector3(3.0, 0.0, -4.0), 1.0],
+		[Vector3(0.0, 0.0, 30.0), 1.0],
+	]
+	for case: Array in cases:
+		var got: float = CryMix.near_amount(case[0])
+		_check("mix: near amount for a source %s away is %.2f" % [case[0], case[1]], absf(got - (case[1] as float)) < 0.0001,
+				str(got))
+
+
+func _test_near_a_cry_its_side_and_its_shadow_fade() -> void:
+	# Within 2 m of the point over or under a cry, the shadow and the panning are both multiplied by
+	# the near amount; at 2 m and beyond, nothing is changed (GDD: 10 dB and 2 dB behind).
+	# [degrees off, metres of flat distance, the volume's dip, the treble's cut, the panning strength]
+	var cases: Array[Array] = [
+		[180.0, 2.0, -2.0, -10.0, 1.0],
+		[180.0, 1.0, -1.0, -5.0, 0.5],
+		[180.0, 0.5, -0.5, -2.5, 0.25],
+		[180.0, 0.06, -0.06, -0.3, 0.03],
+		[90.0, 1.0, -0.5, -2.5, 0.5],
+		[90.0, 0.1, -0.05, -0.25, 0.05],
+		[90.0, 3.0, -1.0, -5.0, 1.0],
+		[0.0, 1.0, 0.0, 0.0, 0.5],
+		[0.0, 0.06, 0.0, 0.0, 0.03],
+	]
+	for case: Array in cases:
+		# A shriek's height over the ear (4 m over the deck, the ear 1.6 m up): it changes nothing.
+		for up: float in [0.0, 2.4, -3.6]:
+			var mix: CryMix.Mix = _mix_at(case[0], -3.0, up, case[1])
+			var treble_db: float = 40.0 * log(mix.shelf_gain) / log(10.0)
+			_check("mix: %d degrees off, %.2f m away, %.1f m up: gain -3 %+.2f dB, treble %+.2f dB, panning %.2f"
+					% [case[0], case[1], up, case[2], case[3], case[4]], _near(mix.gain_db, -3.0 + (case[2] as float))
+					and _near(treble_db, case[3]) and _near(mix.pan_strength, case[4]),
+					"%f %f %f" % [mix.gain_db, treble_db, mix.pan_strength])
+	# Straight over and straight under: no side and no shadow at all, whatever way the listener faces.
+	for facing: Vector3 in [AHEAD, Vector3(0.0, 0.0, 1.0), Vector3(1.0, 0.0, 0.0)]:
+		for up: float in [2.4, -3.6]:
+			var mix: CryMix.Mix = CryMix.mix(EAR, facing, EAR + Vector3(0.0, up, 0.0), -3.0, NO_WOUNDS)
+			_check("mix: a source %.1f m straight %s, facing %s: panning 0, no shadow" % [absf(up),
+					"over" if up > 0.0 else "under", facing], mix.pan_strength == 0.0 and mix.gain_db == -3.0
+					and mix.shelf_gain == 1.0, "%f %f %f" % [mix.pan_strength, mix.gain_db, mix.shelf_gain])
+	# Walking under a shriek on its own line: no jump from one tick's step (0.06 m) to the next.
+	var before: CryMix.Mix = CryMix.mix(EAR + Vector3(0.0, 0.0, 0.06), AHEAD, EAR + Vector3(0.0, 2.4, 0.0), 0.0, NO_WOUNDS)
+	var past: CryMix.Mix = CryMix.mix(EAR + Vector3(0.0, 0.0, -0.06), AHEAD, EAR + Vector3(0.0, 2.4, 0.0), 0.0, NO_WOUNDS)
+	_check("mix: a step short of the point under a shriek and a step past it differ by 0.06 dB of volume, not 2",
+			_near(before.gain_db, 0.0) and _near(past.gain_db, -0.06), "%f %f" % [before.gain_db, past.gain_db])
 
 
 func _test_the_listeners_place_counts() -> void:

@@ -62,3 +62,22 @@ func prepare_night(night: Node, show_name: StringName) -> void:
 	var audio: Variant = night.call(&"cry_audio")
 	if audio is CryAudio:
 		(audio as CryAudio).pin_first_clip(NightTypes.Level.BELOW)
+
+
+## With `--trace`: the line Main.leave() asks for before it frees the screens (code review of story
+## 2.2), saying how many sound players under `main` are sounding at that moment. CI's step "a
+## night leaves while a cry sounds" reads it: the sim's CRY_STARTED line alone is printed whether
+## or not anything plays.
+func trace_leave(main: Node) -> void:
+	print(NightTrace.leave_line(sounding_players(main)))
+
+
+## How many of the sound players under `node` are playing: the plain ones and the placed ones (the
+## game has no 2D player).
+static func sounding_players(node: Node) -> int:
+	var count: int = 0
+	for class_id: String in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for player: Node in node.find_children("*", class_id, true, false):
+			if player.get(&"playing") == true:
+				count += 1
+	return count

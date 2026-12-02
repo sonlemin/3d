@@ -67,6 +67,14 @@ static func line(event: NightEvent) -> String:
 	return ("%7.3f %-17s %s" % [event.t, kind_name, " ".join(parts)]).strip_edges(false, true)
 
 
+## The line printed when the game leaves (Main.leave(), code review of story 2.2): no time (Main
+## does not know the night's), the word `GAME_LEFT` in the kinds' column, and how many sound
+## players were sounding, `sounding=1`. Not an event: nothing in the sim knows the game left.
+## tools/ci.sh greps it. Pure.
+static func leave_line(sounding: int) -> String:
+	return "%7s %-17s sounding=%d" % ["", "GAME_LEFT", sounding]
+
+
 ## Who and where for a kind about one of the dead (DEAD_KINDS).
 static func _dead_line(event: NightEvent) -> String:
 	var who: String = "%s#%d" % [NightTypes.dead_kind_id(event.dead_kind as NightTypes.DeadKind), event.dead_id]
