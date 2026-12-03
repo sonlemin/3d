@@ -273,10 +273,11 @@ What is built, so you know what you are listening to:
   near whisper is 15° to the left, the middle one 7° and the far one 5°.
 - The shriek and the last whisper get the same 11.7 dB of distance loss. Each clip's own
   loudness is the loudness table's work (every clip within 1 LU of the others at no distance).
-- After each of the three whispers there are 5.2 s of quiet, because each is quieter than the
-  one before it and the cave's echo rings on. Measured on a render, not heard: when the second
+- Between the three whispers there are 5.2 s of quiet, because each is quieter than the one
+  before it and the cave's echo rings on. Measured on a render, not heard: when the second
   whisper starts, the echo of the first is 28.1 dB under it; when the third starts, the echo of
-  the second is 30.9 dB under it.
+  the second is 30.9 dB under it. (After the third there are 4.2 s before the shriek, whose
+  start has the echo 29.5 dB under it.)
 
 Empty *Main Run Args* again afterwards.
 
