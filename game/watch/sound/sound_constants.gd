@@ -167,6 +167,14 @@ const REAR_SHADOW_VOLUME_DB: float = -2.0
 ## the channels 0.1 m beside the point under a shriek) and its shadow jumps with it. Beyond this
 ## distance nothing is changed. A starting value, to tune by ear.
 const CRY_NEAR_FADE: float = 2.0
+## GD-56, AD-6 (GDD Game Mechanics 1; story 2.3): a cry is this much quieter, in dB, for each metre
+## between the listener and the cry along the span (3 dB per 5 m section). Height and sideways offset
+## do not count. A rule of the game, in CryMix.distance_db(): the engine's own attenuation is off.
+const DISTANCE_LOSS_DB_PER_METRE: float = -0.6
+## GD-56, AD-6 (GDD Game Mechanics 1; story 2.3): the most a cry loses to distance, in dB. With
+## DISTANCE_LOSS_DB_PER_METRE it is reached 25 m along, so everything farther is equally quiet (from
+## the landing's centre on six sections: section 1 and most of section 2).
+const DISTANCE_LOSS_MAX_DB: float = -15.0
 
 # --- The cry player and the clips -------------------------------------------------------------------
 

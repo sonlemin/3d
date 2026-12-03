@@ -8,6 +8,11 @@
 ## _after_all() puts the ear test's back. Places are written out from the story (D8): below, under
 ## the rail's middle, 2 m under the deck top; above, 4 m over the deck's middle; inside, the centre
 ## of the pier's box.
+##
+## Story 2.3 (AC 2, 3; D3, D5): the player's volume also carries the distance loss, 0.6 dB for each
+## metre between the listener and the cry along the span, up to 15 dB (GDD Game Mechanics 1), counted
+## to the cry's place along the span (a nest's: its pier's end of the span). Every volume here is
+## written out as the clip's gain, less the distance, less the shadow.
 extends WatchTest
 
 const NightScene := preload("res://watch/night/night.tscn")
@@ -227,6 +232,7 @@ func _test_the_mix_follows_the_listener() -> void:
 	# AC 4: the slot's shelf and the player's volume are CryMix's, as the warden turns. A whisper
 	# under section 3's left rail, the listener 10 m short of it on the same line: facing it, side
 	# on (both ways) and facing away. GDD: 0, -5 and -10 dB above 2 kHz; 0, -1 and -2 dB overall.
+	# Story 2.3: and 6.0 dB less for the 10 m along the span (0.6 dB per metre): -6, -7 and -8 dB.
 	var cries: WatchCryLibrary = _cries()
 	var audio: CryAudio = _open(cries)
 	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0)])
@@ -241,44 +247,47 @@ func _test_the_mix_follows_the_listener() -> void:
 	var gain: float = cries.gain_db(audio.clip_of(playing[0]))
 	_check("audio: the clip has a gain of its own (between -3 and 1 dB here)", cries.has_gain(audio.clip_of(playing[0]))
 			and gain > -3.0 and gain < 1.0, str(gain))
-	# [yaw, shelf gain, the volume's dip]
-	var cases: Array[Array] = [[0.0, 1.0, 0.0], [PI / 2.0, 0.7499, -1.0], [-PI / 2.0, 0.7499, -1.0], [PI, 0.5623, -2.0],
-			[0.0, 1.0, 0.0]]
+	# [yaw, shelf gain, the volume under the clip's gain]
+	var cases: Array[Array] = [[0.0, 1.0, -6.0], [PI / 2.0, 0.7499, -7.0], [-PI / 2.0, 0.7499, -7.0], [PI, 0.5623, -8.0],
+			[0.0, 1.0, -6.0]]
 	for case: Array in cases:
 		# A wound's low-pass is not this story's, but the slot's neutral value is written every mix.
 		(AudioServer.get_bus_effect(AudioServer.get_bus_index(&"CrySlot1"), 1) as AudioEffectFilter).cutoff_hz = 1200.0
 		# Nor is the panning this case's, 10 m from the cry: it is written full every mix.
 		playing[0].panning_strength = 0.4
 		audio.mix_now(_listener(ear, case[0]))
-		_check("audio: yaw %.2f: shelf %.4f, volume the clip's gain %+.0f dB, low-pass 20500 Hz, panning 1.0"
+		_check("audio: yaw %.2f: shelf %.4f, volume the clip's gain %+.1f dB, low-pass 20500 Hz, panning 1.0"
 				% [case[0], case[1], case[2]], absf(_shelf(1) - (case[1] as float)) < TOL
 				and absf(playing[0].volume_db - (gain + (case[2] as float))) < TOL and _low_pass(1) == 20500.0
 				and playing[0].panning_strength == 1.0,
 				"%f %f %f %f" % [_shelf(1), playing[0].volume_db, _low_pass(1), playing[0].panning_strength])
-	# Walking counts too: 20 m on, past the cry and still facing the far pier, it is straight behind.
+	# Walking counts too: 20 m on, past the cry and still facing the far pier, it is straight behind,
+	# and 10 m along from it again: -6.0 - 2.0.
 	audio.mix_now(_listener(Vector3(-2.5, 1.6, -27.5), 0.0))
-	_check("audio: walked past it, facing on: the full shadow", absf(_shelf(1) - 0.5623) < TOL
-			and absf(playing[0].volume_db - (gain - 2.0)) < TOL, "%f %f" % [_shelf(1), playing[0].volume_db])
+	_check("audio: walked past it, facing on: the full shadow, the clip's gain -8 dB", absf(_shelf(1) - 0.5623) < TOL
+			and absf(playing[0].volume_db - (gain - 8.0)) < TOL, "%f %f" % [_shelf(1), playing[0].volume_db])
 	# Near the point straight over the cry, its side and its shadow fade together (code review of
 	# story 2.2, Sonlm 2026-12-03: within 2 m of flat distance). 1 m past it and facing on, it is
 	# straight behind: half the shadow (-5 dB above 2 kHz, -1 dB) and half the panning. Straight
-	# over it: no shadow and no panning. 2 m past it: all of both again.
+	# over it: no shadow and no panning. 2 m past it: all of both again. The distance loss is not
+	# faded with them (story 2.3): 0.6 dB at 1 m, none straight over, 1.2 dB at 2 m.
 	audio.mix_now(_listener(Vector3(-2.5, 1.6, -18.5), 0.0))
-	_check("audio: 1 m past the cry: shelf 0.7499, the clip's gain -1 dB, panning 0.5", absf(_shelf(1) - 0.7499) < TOL
-			and absf(playing[0].volume_db - (gain - 1.0)) < TOL and absf(playing[0].panning_strength - 0.5) < TOL,
+	_check("audio: 1 m past the cry: shelf 0.7499, the clip's gain -0.6 - 1.0 dB, panning 0.5", absf(_shelf(1) - 0.7499) < TOL
+			and absf(playing[0].volume_db - (gain - 1.6)) < TOL and absf(playing[0].panning_strength - 0.5) < TOL,
 			"%f %f %f" % [_shelf(1), playing[0].volume_db, playing[0].panning_strength])
 	audio.mix_now(_listener(Vector3(-2.5, 1.6, -17.5), 0.0))
 	_check("audio: straight over the cry: shelf 1.0, the clip's gain, panning 0", absf(_shelf(1) - 1.0) < TOL
 			and absf(playing[0].volume_db - gain) < TOL and playing[0].panning_strength == 0.0,
 			"%f %f %f" % [_shelf(1), playing[0].volume_db, playing[0].panning_strength])
 	audio.mix_now(_listener(Vector3(-2.5, 1.6, -19.5), 0.0))
-	_check("audio: 2 m past the cry: the full shadow and the full panning", absf(_shelf(1) - 0.5623) < TOL
-			and absf(playing[0].volume_db - (gain - 2.0)) < TOL and playing[0].panning_strength == 1.0,
+	_check("audio: 2 m past the cry: the full shadow and the full panning, the clip's gain -1.2 - 2.0 dB",
+			absf(_shelf(1) - 0.5623) < TOL
+			and absf(playing[0].volume_db - (gain - 3.2)) < TOL and playing[0].panning_strength == 1.0,
 			"%f %f %f" % [_shelf(1), playing[0].volume_db, playing[0].panning_strength])
 	# A pitched view: the flat facing still decides (80 degrees up, facing the cry).
 	audio.mix_now(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(80.0)), ear))
-	_check("audio: looking 80 degrees up toward it: no shadow", absf(_shelf(1) - 1.0) < TOL
-			and absf(playing[0].volume_db - gain) < TOL, "%f %f" % [_shelf(1), playing[0].volume_db])
+	_check("audio: looking 80 degrees up toward it: no shadow, the clip's gain -6 dB", absf(_shelf(1) - 1.0) < TOL
+			and absf(playing[0].volume_db - (gain - 6.0)) < TOL, "%f %f" % [_shelf(1), playing[0].volume_db])
 	# Only a sounding slot is mixed: the three silent ones were never written.
 	(AudioServer.get_bus_effect(AudioServer.get_bus_index(&"CrySlot3"), 0) as AudioEffectFilter).gain = 0.3
 	audio.mix_now(_listener(ear, 0.0))
@@ -307,8 +316,10 @@ func _test_a_cry_is_mixed_as_it_starts() -> void:
 	var playing: Array[AudioStreamPlayer3D] = _playing(audio, 1)
 	_check("audio: the new cry plays in slot 1", playing.size() == 1 and sim.voices.holder(1) == 2)
 	if playing.size() == 1:
-		_check("audio: its shelf reads 1.0 and its volume its own gain, straight after on_tick()", absf(_shelf(1) - 1.0) < TOL
-				and absf(playing[0].volume_db - cries.gain_db(audio.clip_of(playing[0]))) < TOL,
+		# 10 m along from the last listener known (z -7.5 to z -17.5): the clip's gain less 6.0 dB.
+		_check("audio: its shelf reads 1.0 and its volume its own gain -6 dB, straight after on_tick()",
+				absf(_shelf(1) - 1.0) < TOL
+				and absf(playing[0].volume_db - (cries.gain_db(audio.clip_of(playing[0])) - 6.0)) < TOL,
 				"%f %f" % [_shelf(1), playing[0].volume_db])
 	_close()
 	# Before any mix_now() the listener is at the origin, facing -Z: a cry on the span (all of it at
@@ -345,19 +356,34 @@ func _test_the_camera_is_the_listener() -> void:
 	camera.global_transform = _listener(Vector3(-2.5, 1.6, -7.5), PI)
 	_check("audio: the viewport's camera is the one added", _port.get_camera_3d() == camera)
 	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0)])
-	# The last listener given is the other way round: the camera wins.
-	audio.mix_now(_listener(Vector3(-2.5, 1.6, -7.5), 0.0))
+	# The last listener given is the other way round, and 5 m farther from the cry: the camera wins.
+	audio.mix_now(_listener(Vector3(-2.5, 1.6, -2.5), 0.0))
 	_feed(audio, sim, 1)
 	var playing: Array[AudioStreamPlayer3D] = _playing(audio, 1)
 	_check("audio: started with the camera facing away: the full shadow at once", playing.size() == 1
 			and absf(_shelf(1) - 0.5623) < TOL, str(_shelf(1)))
+	if playing.size() != 1:
+		_close()
+		return
+	var gain: float = cries.gain_db(audio.clip_of(playing[0]))
+	# Story 2.3: and from the camera's place, 10 m along from the cry (the last listener given was
+	# 15 m): the clip's gain -6.0 - 2.0 dB at once.
+	_check("audio: started 10 m along from the camera: the clip's gain -8 dB at once", absf(playing[0].volume_db - (gain - 8.0)) < TOL,
+			str(playing[0].volume_db - gain))
 	# Each drawn frame: _process() mixes with the camera as it is now.
 	camera.global_transform = _listener(Vector3(-2.5, 1.6, -7.5), PI / 2.0)
 	audio._process(0.016)
-	_check("audio: a frame later, the camera side on: half the shadow", absf(_shelf(1) - 0.7499) < TOL, str(_shelf(1)))
+	_check("audio: a frame later, the camera side on: half the shadow, the clip's gain -7 dB", absf(_shelf(1) - 0.7499) < TOL
+			and absf(playing[0].volume_db - (gain - 7.0)) < TOL, "%f %f" % [_shelf(1), playing[0].volume_db - gain])
 	camera.global_transform = _listener(Vector3(-2.5, 1.6, -7.5), 0.0)
 	audio._process(0.016)
-	_check("audio: and facing it: none", absf(_shelf(1) - 1.0) < TOL, str(_shelf(1)))
+	_check("audio: and facing it: none, the clip's gain -6 dB", absf(_shelf(1) - 1.0) < TOL
+			and absf(playing[0].volume_db - (gain - 6.0)) < TOL, "%f %f" % [_shelf(1), playing[0].volume_db - gain])
+	# The camera walked 5 m toward the cry (z -12.5): 5 m along, the clip's gain -3 dB.
+	camera.global_transform = _listener(Vector3(-2.5, 1.6, -12.5), 0.0)
+	audio._process(0.016)
+	_check("audio: the camera 5 m nearer: the clip's gain -3 dB", absf(playing[0].volume_db - (gain - 3.0)) < TOL,
+			str(playing[0].volume_db - gain))
 	# With no camera, a frame mixes nothing (a headless test calls mix_now() itself).
 	_port.remove_child(camera)
 	camera.free()
@@ -407,9 +433,11 @@ func _test_two_clips_in_one_slot() -> void:
 			"%s %s" % [second_clip, first_clip])
 	# Each playing player keeps its own clip's gain through a mix.
 	audio.mix_now(_listener(Vector3(0.0, 1.6, -7.5), PI))
-	_check("audio: a mix sets each player's volume from its own clip's gain (both 2 dB down, faced away from)",
-			absf(first[0].volume_db - (cries.gain_db(first_clip) - 2.0)) < TOL
-			and absf(second.volume_db - (cries.gain_db(second_clip) - 2.0)) < TOL)
+	# (10 m along from the shriek and faced away from: -6.0 - 2.0 dB under each clip's own gain.)
+	_check("audio: a mix sets each player's volume from its own clip's gain (both 8 dB down, 10 m along and faced away from)",
+			absf(first[0].volume_db - (cries.gain_db(first_clip) - 8.0)) < TOL
+			and absf(second.volume_db - (cries.gain_db(second_clip) - 8.0)) < TOL,
+			"%f %f" % [first[0].volume_db - cries.gain_db(first_clip), second.volume_db - cries.gain_db(second_clip)])
 	# A third while both sound (it cannot happen with 4.3 s clips 3.7 s apart): the one that started
 	# first is stopped and plays the new clip.
 	audio.on_tick(_events([_cry(1, 1, &"cry_above", ABOVE)]), sim)
@@ -443,14 +471,40 @@ func _test_a_whole_fed_night() -> void:
 	# AC 8: over a whole night of warnings, no player sounds in a slot the sim says is free, and a
 	# slot that is held sounds (no time passes here, so a clip never runs out). The bot path's six
 	# warnings: four held at once from tick 700 to 780.
-	var audio: CryAudio = _open(_cries())
+	# Story 2.3 AC 2, on every tick: the warden walks the span and back as the bot's cries path does
+	# (0.4 of full speed toward the far pier for half the ticks, then back), the listener is put at
+	# the warden's eye facing the far pier, and every playing player's volume less its clip's gain is
+	# this test's own sum: 0.6 dB per metre along the span, up to 15 dB, plus the shadow's dip (2 dB
+	# straight behind) times the near amount (the flat distance over 2 m, at most 1).
+	var cries: WatchCryLibrary = _cries()
+	var audio: CryAudio = _open(cries)
 	var sim: NightSim = _night([WarningStart.grappler(2, LEFT, 30), WarningStart.diver(5, 90), WarningStart.nest(FAR, 150),
 			WarningStart.grappler(5, RIGHT, 420), WarningStart.nest(TOWN, 600), WarningStart.diver(2, 700)])
+	# Each warning's place and the world z its distance is counted to, by dead id, written out for
+	# six sections (D1, D8 of story 2.2): under a rail 2 m down, over the deck 4 m up, at the
+	# section's middle; a nest in its pier's box centre, counted to its pier's end of the span.
+	var places: Dictionary[int, Array] = {
+		1: [Vector3(-2.5, -2.0, -22.5), -22.5],
+		2: [Vector3(0.0, 4.0, -7.5), -7.5],
+		3: [Vector3(0.0, 0.5, -32.0), -30.0],
+		4: [Vector3(2.5, -2.0, -7.5), -7.5],
+		5: [Vector3(0.0, -1.0, 2.0), 0.0],
+		6: [Vector3(0.0, 4.0, -22.5), -22.5],
+	}
 	var wrong: PackedStringArray = []
+	var off: PackedStringArray = []
 	var most: int = 0
+	var mixed: Dictionary[int, int] = {}
+	var least_db: float = INF
+	var greatest_db: float = -INF
 	var levels: Dictionary[StringName, StringName] = {&"cry_below": &"Below", &"cry_above": &"Above", &"cry_inside": &"Inside"}
 	for i: int in 3060:
+		sim.set_move(Vector2(0.0, -0.4 if i < 1530 else 0.4))
 		var events: Array[NightEvent] = sim.advance()
+		# The eye, 1.6 m over the feet, facing the far pier: handed in before the tick's events, so
+		# a cry that starts on this tick is mixed from it as well.
+		var ear: Vector3 = sim.warden.position + Vector3(0.0, 1.6, 0.0)
+		audio.mix_now(_listener(ear, 0.0))
 		audio.on_tick(events, sim)
 		var sounding: int = 0
 		for slot: int in range(1, 5):
@@ -460,6 +514,20 @@ func _test_a_whole_fed_night() -> void:
 			elif sim.voices.holder(slot) != 0 and playing != 1:
 				wrong.append("tick %d: slot %d is held and %d players sound" % [i, slot, playing])
 			sounding += mini(playing, 1)
+			for player: AudioStreamPlayer3D in _playing(audio, slot):
+				var facts: Array = places.get(sim.voices.holder(slot), [Vector3.INF, INF])
+				var place: Vector3 = facts[0]
+				var distance_db: float = maxf(-0.6 * absf(ear.z - (facts[1] as float)), -15.0)
+				var flat: Vector2 = Vector2(place.x - ear.x, place.z - ear.z)
+				# Facing -Z: (1 - cos) / 2 of the flat angle is (1 + z / length) / 2.
+				var behind: float = 0.0 if flat.length() < 0.00001 else (1.0 + flat.y / flat.length()) / 2.0
+				var want: float = distance_db - 2.0 * behind * minf(flat.length() / 2.0, 1.0)
+				var got: float = player.volume_db - cries.gain_db(audio.clip_of(player))
+				mixed[sim.voices.holder(slot)] = mixed.get(sim.voices.holder(slot), 0) + 1
+				least_db = minf(least_db, distance_db)
+				greatest_db = maxf(greatest_db, distance_db)
+				if absf(got - want) > TOL or not player.position.is_equal_approx(place):
+					off.append("tick %d, slot %d: %.4f dB at %s, wanted %.4f at %s" % [i, slot, got, player.position, want, place])
 		most = maxi(most, sounding)
 		for event: NightEvent in events:
 			if event.kind == NightEvent.Kind.CRY_STARTED and _send(event.slot) != levels.get(event.sound, &""):
@@ -467,6 +535,15 @@ func _test_a_whole_fed_night() -> void:
 	_check("audio: on every tick of a fed night, a free slot is silent and a held one sounds, in its level's room",
 			wrong.is_empty(), " | ".join(wrong.slice(0, 5)))
 	_check("audio: four slots sounded at once, and none at the end", most == 4 and sim.dead.is_empty(), str(most))
+	_check("audio: on every tick, every playing player's volume is its clip's gain, less 0.6 dB per metre along (up to 15), less its shadow",
+			off.is_empty(), " | ".join(off.slice(0, 5)))
+	# What that check saw: each of the six warnings on every tick of its length (360, 480, 2400, 360,
+	# 2400 and 480 ticks), from the cap (the far pier's nest heard from the landing) to a cry the
+	# warden is level with.
+	_check("audio: all six warnings were checked on every tick of their lengths", mixed == {1: 360, 2: 480, 3: 2400, 4: 360,
+			5: 2400, 6: 480}, str(mixed))
+	_check("audio: the distance loss seen ran from the cap, -15 dB, to under 0.1 dB", least_db == -15.0 and greatest_db > -0.1
+			and greatest_db <= 0.0, "%f %f" % [least_db, greatest_db])
 	# CryAudio writes no bus volume (loudness is never balanced with one).
 	var loud: PackedStringArray = []
 	for bus: int in AudioServer.bus_count:
@@ -475,6 +552,275 @@ func _test_a_whole_fed_night() -> void:
 	_check("audio: every bus is still at 0 dB", loud.is_empty() and AudioServer.bus_count == 19, str(loud))
 	_check("audio: no fault", _audio_faults.total() == 0 and _faults.total() == 0, str(_audio_faults.codes()))
 	_close()
+
+
+# --- Story 2.3: the distance loss, as CryAudio plays it ----------------------------------------------
+
+func _test_a_shriek_and_a_whisper_at_one_distance_along() -> void:
+	# AC 2: a Diver over section 3 and a Grappler under its left rail, heard by one listener at
+	# z -7.5 facing the far pier from the centre line. Both are 10 m along (the two places are 6.5 m
+	# apart in a straight line): each player's volume less its own clip's gain is -6.0 dB, less its
+	# own shadow: none for the shriek, straight ahead; 0.0299 dB for the whisper, whose rail is
+	# 14.04 degrees to the left (2 dB x (1 - cos 14.04) / 2).
+	var cries: WatchCryLibrary = _cries()
+	var audio: CryAudio = _open(cries)
+	var sim: NightSim = _night([WarningStart.diver(3, 0), WarningStart.grappler(3, LEFT, 0)])
+	audio.mix_now(_listener(Vector3(0.0, 1.6, -7.5), 0.0))
+	_feed(audio, sim, 1)
+	var shriek: Array[AudioStreamPlayer3D] = _playing(audio, 1)
+	var whisper: Array[AudioStreamPlayer3D] = _playing(audio, 2)
+	if shriek.size() != 1 or whisper.size() != 1:
+		_check("audio: a player of each slot plays", false)
+		_close()
+		return
+	var shriek_db: float = shriek[0].volume_db - cries.gain_db(audio.clip_of(shriek[0]))
+	var whisper_db: float = whisper[0].volume_db - cries.gain_db(audio.clip_of(whisper[0]))
+	_check("audio: the shriek over section 3 is at (0, 4, -17.5), the whisper under its left rail at (-2.5, -2, -17.5)",
+			shriek[0].position.is_equal_approx(Vector3(0.0, 4.0, -17.5)) and whisper[0].position.is_equal_approx(S3_LEFT_BELOW))
+	_check("audio: 10 m along, the shriek is its clip's gain -6.0 dB, as it starts", absf(shriek_db + 6.0) < TOL, str(shriek_db))
+	_check("audio: 10 m along, the whisper is its clip's gain -6.0 dB less its small shadow (-6.0299), as it starts",
+			absf(whisper_db + 6.0299) < TOL, str(whisper_db))
+	# And a frame later, from 5 m nearer on the left rail's own line: both 5 m along, the whisper
+	# now straight ahead (no shadow), the shriek 26.57 degrees to the right (0.1056 dB).
+	audio.mix_now(_listener(Vector3(-2.5, 1.6, -12.5), 0.0))
+	shriek_db = shriek[0].volume_db - cries.gain_db(audio.clip_of(shriek[0]))
+	whisper_db = whisper[0].volume_db - cries.gain_db(audio.clip_of(whisper[0]))
+	_check("audio: 5 m along, the whisper is -3.0 dB and the shriek -3.1056 dB", absf(whisper_db + 3.0) < TOL
+			and absf(shriek_db + 3.1056) < TOL, "%f %f" % [whisper_db, shriek_db])
+	_close()
+
+
+func _test_a_nest_is_counted_to_its_piers_end_of_the_span() -> void:
+	# D1: a nest's place is its pier's box centre, 2 m beyond the span's end, and its distance is
+	# counted to the span's end. The far pier's (0, 0.5, -32), counted to z -30: heard from z -20
+	# facing it, 10 m along: the clip's gain -6.0 dB (to the place it would be 12 m, -7.2 dB).
+	var cries: WatchCryLibrary = _cries()
+	var audio: CryAudio = _open(cries)
+	var sim: NightSim = _night([WarningStart.nest(FAR, 0)])
+	audio.mix_now(_listener(Vector3(0.0, 1.6, -20.0), 0.0))
+	_feed(audio, sim, 1)
+	var playing: Array[AudioStreamPlayer3D] = _playing(audio, 1)
+	_check("audio: a far-pier sob plays from the pier's centre", playing.size() == 1
+			and playing[0].position.is_equal_approx(FAR_PIER_CENTRE))
+	if playing.size() == 1:
+		var got: float = playing[0].volume_db - cries.gain_db(audio.clip_of(playing[0]))
+		_check("audio: heard from z -20, it is its clip's gain -6.0 dB (to the span's end), not -7.2 (to its place)",
+				absf(got + 6.0) < TOL, str(got))
+	_close()
+	# The town pier's (0, -1, 2), counted to z 0: heard from z -5 facing the far pier, it is 5 m
+	# along and straight behind: -3.0 - 2.0 dB (to the place it would be 7 m: -4.2 - 2.0).
+	audio = _open(cries)
+	sim = _night([WarningStart.nest(TOWN, 0)])
+	audio.mix_now(_listener(Vector3(0.0, 1.6, -5.0), 0.0))
+	_feed(audio, sim, 1)
+	playing = _playing(audio, 1)
+	if playing.size() == 1:
+		var got: float = playing[0].volume_db - cries.gain_db(audio.clip_of(playing[0]))
+		_check("audio: a town-pier sob heard from z -5 is its clip's gain -5.0 dB (5 m to the span's end, and behind)",
+				absf(got + 5.0) < TOL, str(got))
+	else:
+		_check("audio: a town-pier sob plays", false)
+	_close()
+	# On four sections the far pier's end is z -20: heard from z -10 it is 10 m along.
+	audio = _open(cries)
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.nest(FAR, 0), WarningStart.grappler(1, RIGHT, 0)]
+	sim = _sim_with(_def_with(start, 4), 1)
+	audio.mix_now(_listener(Vector3(0.0, 1.6, -10.0), 0.0))
+	_feed(audio, sim, 1)
+	playing = _playing(audio, 1)
+	var rail: Array[AudioStreamPlayer3D] = _playing(audio, 2)
+	if playing.size() == 1 and rail.size() == 1:
+		var got: float = playing[0].volume_db - cries.gain_db(audio.clip_of(playing[0]))
+		_check("audio: on four sections, a far-pier sob heard from z -10 is its clip's gain -6.0 dB", absf(got + 6.0) < TOL,
+				str(got))
+		# Section 1's middle is z -17.5 there: 7.5 m along (-4.5 dB), its right rail 18.43 degrees
+		# to the right (2 dB x (1 - cos 18.43) / 2 = 0.0513 dB).
+		got = rail[0].volume_db - cries.gain_db(audio.clip_of(rail[0]))
+		_check("audio: and a whisper under section 1's right rail is -4.5513 dB", absf(got + 4.5513) < TOL, str(got))
+	else:
+		_check("audio: on four sections, both cries play", false)
+	_close()
+
+
+func _test_each_slot_keeps_its_own_crys_distance() -> void:
+	# D3: CryAudio notes each slot's place along the span at the CRY_STARTED, before that cry's
+	# first mix. A listener mid section 6 (z -2.5) facing the far pier. A whisper under section 1's
+	# left rail (z -27.5) is 25 m along: the cap, -15.0 dB, less its small shadow (5.71 degrees to
+	# the left: 0.0050 dB). Its warning ends on tick 360; on tick 361 a shriek over section 5
+	# (z -7.5) takes the same slot, 5 m along: its volume reads the clip's gain -3.0 dB straight
+	# after on_tick(), before any mix_now().
+	var cries: WatchCryLibrary = _cries()
+	var audio: CryAudio = _open(cries)
+	var sim: NightSim = _night([WarningStart.grappler(1, LEFT, 0), WarningStart.diver(5, 361)])
+	var ear: Transform3D = _listener(Vector3(0.0, 1.6, -2.5), 0.0)
+	audio.mix_now(ear)
+	_feed(audio, sim, 1)
+	var playing: Array[AudioStreamPlayer3D] = _playing(audio, 1)
+	if playing.size() != 1:
+		_check("audio: a player of slot 1 plays", false)
+		_close()
+		return
+	var got: float = playing[0].volume_db - cries.gain_db(audio.clip_of(playing[0]))
+	_check("audio: the whisper 25 m along starts at its clip's gain -15.005 dB", absf(got + 15.005) < TOL, str(got))
+	_feed(audio, sim, 360)
+	_check("audio: its warning ended and the slot is silent", _playing(audio, 1).is_empty() and sim.voices.holder(1) == 0)
+	_feed(audio, sim, 1)
+	playing = _playing(audio, 1)
+	_check("audio: the shriek plays in the same slot", playing.size() == 1 and sim.voices.holder(1) == 2)
+	if playing.size() == 1:
+		got = playing[0].volume_db - cries.gain_db(audio.clip_of(playing[0]))
+		_check("audio: 5 m along, it starts at its clip's gain -3.0 dB, straight after on_tick() (not the last cry's -15)",
+				absf(got + 3.0) < TOL, str(got))
+		audio.mix_now(ear)
+		got = playing[0].volume_db - cries.gain_db(audio.clip_of(playing[0]))
+		_check("audio: and stays there at the next mix", absf(got + 3.0) < TOL, str(got))
+	_close()
+	# Two slots sounding at once keep a distance each: the same two cries started on one tick, then
+	# mixed again (a later cry's start must not move an earlier slot's distance).
+	audio = _open(cries)
+	sim = _night([WarningStart.grappler(1, LEFT, 0), WarningStart.diver(5, 0)])
+	audio.mix_now(ear)
+	_feed(audio, sim, 1)
+	var far: Array[AudioStreamPlayer3D] = _playing(audio, 1)
+	var near: Array[AudioStreamPlayer3D] = _playing(audio, 2)
+	if far.size() == 1 and near.size() == 1:
+		audio.mix_now(ear)
+		var far_db: float = far[0].volume_db - cries.gain_db(audio.clip_of(far[0]))
+		var near_db: float = near[0].volume_db - cries.gain_db(audio.clip_of(near[0]))
+		_check("audio: two slots at once: the whisper 25 m along -15.005 dB, the shriek 5 m along -3.0 dB",
+				absf(far_db + 15.005) < TOL and absf(near_db + 3.0) < TOL, "%f %f" % [far_db, near_db])
+		# And a second cry of the far warning (story 2.4's, fed by hand) keeps slot 1's own distance.
+		audio.on_tick(_events([_cry(1, 1)]), sim)
+		var both: Array[AudioStreamPlayer3D] = _playing(audio, 1)
+		var all_far: bool = both.size() == 2
+		for player: AudioStreamPlayer3D in both:
+			all_far = all_far and absf(player.volume_db - cries.gain_db(audio.clip_of(player)) + 15.005) < TOL
+		_check("audio: a second cry in the far slot starts at its own clip's gain -15.005 dB too", all_far)
+	else:
+		_check("audio: a player of each slot plays", false)
+	_close()
+
+
+func _test_the_distance_follows_the_listener_with_no_step() -> void:
+	# AC 3: the gain follows the listener's place with no step at a section's edge. A shriek over
+	# section 3 (z -17.5), the listener on the centre line facing it (no shadow).
+	var cries: WatchCryLibrary = _cries()
+	var audio: CryAudio = _open(cries)
+	var sim: NightSim = _night([WarningStart.diver(3, 0)])
+	audio.mix_now(_listener(Vector3(0.0, 1.6, -7.5), 0.0))
+	_feed(audio, sim, 1)
+	var playing: Array[AudioStreamPlayer3D] = _playing(audio, 1)
+	if playing.size() != 1:
+		_check("audio: a player of slot 1 plays", false)
+		_close()
+		return
+	var gain: float = cries.gain_db(audio.clip_of(playing[0]))
+	var at_start: float = playing[0].volume_db
+	_check("audio: 10 m along it starts at its clip's gain -6.0 dB", absf(at_start - (gain - 6.0)) < TOL, str(at_start - gain))
+	# A twentieth of a walking tick's step (3.5 m/s at 60 ticks a second: 0.0583 m; a twentieth,
+	# 0.0029 m) nearer moves the volume by 0.0018 dB: what a drawn frame between two ticks does.
+	audio.mix_now(_listener(Vector3(0.0, 1.6, -7.5029), 0.0))
+	_check("audio: 0.0029 m nearer, the volume is 0.0018 dB up", absf(playing[0].volume_db - at_start - 0.0018) < 0.0002,
+			str(playing[0].volume_db - at_start))
+	# Either side of a section's edge (z -5: sections 5 and 6 meet there) the two differ by 0.012 dB,
+	# not by 3.
+	audio.mix_now(_listener(Vector3(0.0, 1.6, -4.99), 0.0))
+	var town_side: float = playing[0].volume_db
+	audio.mix_now(_listener(Vector3(0.0, 1.6, -5.01), 0.0))
+	var pier_side: float = playing[0].volume_db
+	_check("audio: 1 cm either side of a section's edge the volume differs by 0.012 dB", absf(pier_side - town_side - 0.012) < 0.001,
+			str(pier_side - town_side))
+	# A whole walk from the landing (z 2) to the far pier's end, a tick's step at a time: no two
+	# neighbouring mixes differ by more than 0.1 dB (0.035 dB of distance; under the shriek, where
+	# its shadow fades in behind, 0.058 dB more), and it is loudest level with the shriek.
+	var worst: float = 0.0
+	var loudest: float = -INF
+	var loudest_z: float = 0.0
+	audio.mix_now(_listener(Vector3(0.0, 1.6, 2.0), 0.0))
+	var last: float = playing[0].volume_db
+	_check("audio: from the landing's centre (19.5 m along) it is its clip's gain -11.7 dB", absf(last - (gain - 11.7)) < TOL,
+			str(last - gain))
+	for i: int in range(1, 544):
+		var z: float = 2.0 - i * (3.5 / 60.0)
+		audio.mix_now(_listener(Vector3(0.0, 1.6, z), 0.0))
+		worst = maxf(worst, absf(playing[0].volume_db - last))
+		last = playing[0].volume_db
+		if last > loudest:
+			loudest = last
+			loudest_z = z
+	_check("audio: walking the span a tick's step at a time, no mix differs from the last by more than 0.1 dB", worst < 0.1
+			and worst > 0.03, str(worst))
+	_check("audio: and it is loudest within a step of the point under the shriek, less than 0.05 dB under its clip's gain",
+			absf(loudest_z + 17.5) < 0.06 and gain - loudest < 0.05 and gain - loudest >= 0.0, "%f %f" % [loudest_z, gain - loudest])
+	_close()
+
+
+func _test_the_night_mixes_from_its_camera() -> void:
+	# D5: AC 3 is met by the camera CryAudio already reads. The night's camera is a child of the
+	# warden's node, which _process() moves to its blend's value each drawn frame; CryAudio mixes
+	# each drawn frame from the viewport's current camera. The warden's node comes before CryAudio
+	# among the night's children, so in one frame it has moved before the cries are mixed.
+	var cries: WatchCryLibrary = _cries()
+	var start: StartState = StartState.new()
+	start.warden_along = 22.5
+	start.warnings = [WarningStart.diver(3, 0)]
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), cries)
+	EngineGlobals.apply()
+	_port = SubViewport.new()
+	_port.size = Vector2i(1280, 720)
+	root.add_child(_port)
+	var night: Node = NightScene.instantiate()
+	night.call(&"setup", session, _def_with(start), 5)
+	_port.add_child(night)
+	var audio: CryAudio = night.call(&"cry_audio") as CryAudio
+	var warden: Warden = night.get_node_or_null("Warden") as Warden
+	var camera: Camera3D = night.get_node_or_null("Warden/Camera3D") as Camera3D
+	_check("night: the warden's node comes before CryAudio among the night's children", warden != null and audio != null
+			and warden.get_parent() == night and audio.get_parent() == night and warden.get_index() < audio.get_index(),
+			"%d %d" % [warden.get_index() if warden != null else -1, audio.get_index() if audio != null else -1])
+	_check("night: the viewport's current camera is the warden's", camera != null and _port.get_camera_3d() == camera)
+	if audio == null or warden == null or camera == null:
+		_close()
+		return
+	# Tick 0: the shriek starts over section 3 (z -17.5), the warden mid section 5 (z -7.5), the eye
+	# on the centre line facing it: 10 m along, no shadow.
+	night.call(&"_physics_process", 1.0 / 60.0)
+	var playing: Array[AudioStreamPlayer3D] = _playing(audio, 1)
+	if playing.size() != 1:
+		_check("night: the shriek plays in slot 1", false)
+		_close()
+		EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+		return
+	var gain: float = cries.gain_db(audio.clip_of(playing[0]))
+	_check("night: the shriek starts 10 m along from the camera: its clip's gain -6.0 dB", absf(camera.global_position.z + 7.5) < TOL
+			and absf(playing[0].volume_db - (gain - 6.0)) < TOL, "%f %f" % [camera.global_position.z, playing[0].volume_db - gain])
+	# Two ticks of walking toward it (3.5 m/s: 0.1167 m), with no frame drawn: the sim's feet have
+	# moved and the node, with its camera, has not. A frame's mix reads the camera, not the sim.
+	Input.action_press(&"watch_move_forward")
+	night.call(&"_physics_process", 1.0 / 60.0)
+	night.call(&"_physics_process", 1.0 / 60.0)
+	Input.action_release(&"watch_move_forward")
+	var feet_z: float = (night.get(&"_sim") as NightSim).warden.position.z
+	_check("night: after two ticks' walk the feet are 0.1167 m on and the camera, not yet drawn, is where it was",
+			absf(feet_z + 7.6167) < TOL and absf(camera.global_position.z + 7.5) < TOL,
+			"%f %f" % [feet_z, camera.global_position.z])
+	audio._process(0.016)
+	_check("night: a mix before the node is drawn is the camera's: still the clip's gain -6.0 dB (the feet's would be -5.93)",
+			absf(playing[0].volume_db - (gain - 6.0)) < TOL, str(playing[0].volume_db - gain))
+	# A drawn frame: the warden's node first (to its blend's value, between the last two ticks by the
+	# engine's fraction at this moment), then CryAudio: the volume is the one for the camera's new z.
+	var drawn_z: float = lerpf(-7.5 - 3.5 / 60.0, -7.5 - 7.0 / 60.0, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
+	warden._process(0.016)
+	audio._process(0.016)
+	_check("night: after the node's frame the camera is at the blend's place, and the mix is the one for that place",
+			absf(camera.global_position.z - drawn_z) < TOL and absf(camera.global_position.z + 7.5) > 0.05
+			and absf(playing[0].volume_db - (gain - 0.6 * absf(drawn_z + 17.5))) < TOL,
+			"%f %f %f" % [camera.global_position.z, drawn_z, playing[0].volume_db - gain])
+	var night_faults: WatchFaults = night.get(&"_faults") as WatchFaults
+	_check("night: no fault", night_faults != null and night_faults.total() == 0)
+	_close()
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
 
 
 ## The clip each of `count` cries of `level` plays, fed by hand one after another (each ended
@@ -659,8 +1005,9 @@ func _test_a_mix_without_its_buses_or_effects() -> void:
 	AudioServer.add_bus_effect(bus, AudioEffectDelay.new(), 0)
 	(AudioServer.get_bus_effect(bus, 1) as AudioEffectFilter).cutoff_hz = 1200.0
 	audio.mix_now(_listener(ear, PI / 2.0))
+	# (Every volume here is 10 m along from the cry: 6.0 dB under the gain, less the shadow.)
 	_check("audio: with no shelf in the slot, the volume and the low-pass are still written, and nothing is logged",
-			absf(playing[0].volume_db - (gain - 1.0)) < TOL and _low_pass(1) == 20500.0,
+			absf(playing[0].volume_db - (gain - 7.0)) < TOL and _low_pass(1) == 20500.0,
 			"%f %f" % [playing[0].volume_db, _low_pass(1)])
 	# The slot's low-pass is not a filter.
 	EngineGlobals.apply()
@@ -669,7 +1016,7 @@ func _test_a_mix_without_its_buses_or_effects() -> void:
 	AudioServer.add_bus_effect(bus, AudioEffectDelay.new(), 1)
 	audio.mix_now(_listener(ear, PI))
 	_check("audio: with no low-pass in the slot, the volume and the shelf are still written",
-			absf(playing[0].volume_db - (gain - 2.0)) < TOL and absf(_shelf(1) - 0.5623) < TOL,
+			absf(playing[0].volume_db - (gain - 8.0)) < TOL and absf(_shelf(1) - 0.5623) < TOL,
 			"%f %f" % [playing[0].volume_db, _shelf(1)])
 	# The slot's two filters are in each other's place (a low-pass first, then a shelf): neither is
 	# written, so a shelf's gain never lands on a low-pass nor a cutoff on a shelf.
@@ -687,7 +1034,7 @@ func _test_a_mix_without_its_buses_or_effects() -> void:
 	AudioServer.add_bus_effect(bus, stray_shelf, 1)
 	audio.mix_now(_listener(ear, PI))
 	_check("audio: with the two filters in each other's place, the volume is written and neither filter is",
-			absf(playing[0].volume_db - (gain - 2.0)) < TOL and absf(stray_low_pass.gain - 0.9) < TOL
+			absf(playing[0].volume_db - (gain - 8.0)) < TOL and absf(stray_low_pass.gain - 0.9) < TOL
 			and stray_low_pass.cutoff_hz == 3000.0 and absf(stray_shelf.gain - 0.8) < TOL and stray_shelf.cutoff_hz == 777.0,
 			"%f %f %f %f %f" % [playing[0].volume_db, stray_low_pass.gain, stray_low_pass.cutoff_hz, stray_shelf.gain,
 			stray_shelf.cutoff_hz])
@@ -697,13 +1044,13 @@ func _test_a_mix_without_its_buses_or_effects() -> void:
 	AudioServer.remove_bus_effect(bus, 1)
 	audio.mix_now(_listener(ear, PI / 2.0))
 	_check("audio: with one effect missing from the slot, the volume is still written and the shelf is left alone",
-			absf(playing[0].volume_db - (gain - 1.0)) < TOL and absf(_shelf(1) - 1.0) < TOL,
+			absf(playing[0].volume_db - (gain - 7.0)) < TOL and absf(_shelf(1) - 1.0) < TOL,
 			"%f %f" % [playing[0].volume_db, _shelf(1)])
 	# The game's layout is not there at all (the ear test's is the project's default).
 	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
 	audio.mix_now(_listener(ear, PI))
 	_check("audio: with the game's buses gone, the volume is still written and nothing is logged",
-			absf(playing[0].volume_db - (gain - 2.0)) < TOL, str(playing[0].volume_db))
+			absf(playing[0].volume_db - (gain - 8.0)) < TOL, str(playing[0].volume_db))
 	EngineGlobals.apply()
 	_close()
 	# The debug tools prepare a night that was never set up (the scene run on its own): nothing
@@ -841,4 +1188,75 @@ func _test_show_cry_turn_is_pinned_by_the_debug_tools() -> void:
 			_check("debug: prepared for %s, a night's whispers are not pinned (two running differ)" % show_name,
 					clips.size() == 2 and clips[0] != clips[1] and not clips.has("none"), str(clips))
 		_close()
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+
+
+func _test_show_cry_distance_pins_its_whisper_and_its_shriek() -> void:
+	# Story 2.3 D7: for `cry_distance` the debug tools pin the level below and the level above to
+	# their first clips ("near, middle and far" cannot be judged across four voices), and nothing
+	# else; `cry_turn` still pins below only, and no other night pins anything. Six cries of each
+	# level, fed by hand to a night prepared under each name.
+	var cries: WatchCryLibrary = _cries()
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), cries)
+	# [the setup's name, is below pinned, is above pinned]; inside never is.
+	for case: Array in [[&"walk", false, false], [&"cry_rooms", false, false], [&"cry_turn", true, false],
+			[&"cry_distance", true, true]]:
+		EngineGlobals.apply()
+		_port = SubViewport.new()
+		root.add_child(_port)
+		var night: Node = NightScene.instantiate()
+		night.call(&"setup", session, _def_with(StartState.new()), 2)
+		DebugTools.new().prepare_night(night, case[0])
+		_port.add_child(night)
+		var audio: CryAudio = night.call(&"cry_audio") as CryAudio
+		var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(3, 0), WarningStart.nest(FAR, 0)], 2)
+		sim.advance()
+		for facts: Array in [[BELOW, 1, case[1], "below", "33_cy_1.wav", 4], [ABOVE, 2, case[2], "above", "11_ann_1.wav", 3],
+				[INSIDE, 3, false, "inside", "22_bo_1.wav", 2]]:
+			var order: PackedStringArray = _clip_order(audio, sim, facts[0], 6, facts[1], facts[1])
+			var used: Dictionary[String, bool] = {}
+			var repeats: int = 0
+			for i: int in order.size():
+				used[order[i]] = true
+				if i > 0 and order[i] == order[i - 1]:
+					repeats += 1
+			if facts[2]:
+				_check("debug: prepared for %s, every cry of %s is its first clip" % [case[0], facts[3]], used.size() == 1
+						and order[0] == FakeCries.path(facts[3], facts[4]), str(order))
+			else:
+				_check("debug: prepared for %s, %s is not pinned: no clip twice running, more than one used" % [case[0], facts[3]],
+						repeats == 0 and used.size() > 1 and used.size() <= (facts[5] as int) and not used.has("none"), str(order))
+		_close()
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+	# And through Main, as `cry_turn` is: `--show=cry_distance` opens the night with the setup's def
+	# and Main asks the debug tools to prepare it by name. Its first two whispers (ticks 30 and 600)
+	# are the real library's first clip of below, and its shriek (tick 1680) the first of above.
+	var main: Node = (load("res://watch/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	var options: LaunchOptions = LaunchOptions.parse(PackedStringArray(["--show=cry_distance", "--seed=1"]))
+	var choice: MainScript.Choice = MainScript.choose(options, DebugTools.new(), true)
+	_check("main: --show=cry_distance opens the night with the setup's def", choice.open == MainScript.OPEN_NIGHT
+			and choice.def != null and choice.def.name == &"cry_distance" and choice.problems.is_empty(), str(choice.problems))
+	main.set(&"_debug", DebugTools.new())
+	var real_options: LaunchOptions = (main.get(&"_session") as WatchSession).options
+	real_options.show = &"cry_distance"
+	main.call(&"_open", choice, options)
+	real_options.show = &""
+	var real_night: Node = main.get_child(main.get_child_count() - 1)
+	var real_audio: CryAudio = real_night.call(&"cry_audio") as CryAudio
+	var heard: PackedStringArray = []
+	for i: int in 1681:
+		real_night.call(&"_physics_process", 1.0 / 60.0)
+		if i == 30 or i == 600 or i == 1680:
+			for slot: int in range(1, 5):
+				for player: AudioStreamPlayer3D in _playing(real_audio, slot):
+					heard.append(real_audio.clip_of(player))
+	_check("main: cry_distance's first two whispers are the first clip of below, and its shriek the first of above",
+			heard == PackedStringArray(["res://audio/watch/cries/below/193812_geoneo0_1.wav",
+			"res://audio/watch/cries/below/193812_geoneo0_1.wav",
+			(main.get(&"_session") as WatchSession).cries.clips_for(ABOVE)[0]])
+			and (main.get(&"_session") as WatchSession).cries.clips_for(ABOVE)[0].begins_with("res://audio/watch/cries/above/"),
+			str(heard))
+	root.remove_child(main)
+	main.free()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)

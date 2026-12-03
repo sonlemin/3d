@@ -22,6 +22,12 @@
 ## CRY_STARTED names a slot the audio node has (1 to 4); every sound an event carries is a row of
 ## the sound-and-cue table; and every WARNING_ENDED comes exactly its warning's length after its
 ## WARNING_STARTED (GDD Game Mechanics 1: 6 s, 8 s and 40 s; 360, 480 and 2400 ticks).
+## Story 2.3 AC 4, on every tick of every path, for every warning that is sounding: the distance loss
+## of its cry, before the clip's own gain and the rear shadow, is 0.6 dB for each metre between the
+## warden's feet and the cry along the span, up to 15 dB (GDD Game Mechanics 1), by this file's own
+## arithmetic of where each is along the span; never above 0 dB and never below -15 dB. Both the
+## rule (CryMix.distance_db()) and the mix as CryAudio asks for it (CryMix.mix() with the cry's
+## place and its along from SpanGeometry, a clip gain of 0 and no facing, so no shadow) are checked.
 extends WatchTest
 
 ## GDD Game Mechanics 2: the edging and the crossing, in ticks.
@@ -47,6 +53,9 @@ const CRY_OF_KIND: Dictionary[int, Array] = {
 	NightTypes.DeadKind.DIVER: [NightTypes.Level.ABOVE, &"cry_above"],
 	NightTypes.DeadKind.NEST: [NightTypes.Level.INSIDE, &"cry_inside"],
 }
+
+## AD-17: the warden's wounds. Empty until epic 4.
+const NO_WOUNDS: Array[NightTypes.Side] = []
 
 ## Kinds seen over every path and seed.
 var _seen: Dictionary[NightEvent.Kind, bool] = {}
@@ -80,12 +89,21 @@ var _move_last: Vector3 = Vector3.ZERO
 ## Story 2.2: dead id -> [the tick its warning started, its kind], until its WARNING_ENDED. Reset
 ## per run.
 var _warned: Dictionary[int, Array] = {}
+## Story 2.3: what the per-tick distance check saw in this run: how many distance losses it looked
+## at (two for each of the dead on each tick: the rule's and the mix's), and the least and the
+## greatest of them, in dB. Reset per run. The cries path's reach checks read them.
+var _distance_checked: int = 0
+var _distance_least: float = INF
+var _distance_greatest: float = -INF
 
 
 func _reset_run() -> void:
 	_caught_at = -1
 	_fell_from = 0
 	_warned = {}
+	_distance_checked = 0
+	_distance_least = INF
+	_distance_greatest = -INF
 	_forget_move()
 
 
@@ -158,6 +176,14 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	problems.append_array(_warning_problems(events, tick, _warned))
 	problems.append_array(_cry_problems(events, sim.dead))
 	problems.append_array(_slot_problems(sim.dead, sim.voices.values()))
+	# Story 2.3 AC 4: the distance loss of every warning that is sounding, as the rule gives it and
+	# as the mix gives it.
+	for row: Array in _distance_gains(sim):
+		for got: Array in [["distance gain", row[2]], ["mix", row[3]]]:
+			problems.append_array(_distance_problems(row[0], row[1], got[1], got[0]))
+			_distance_checked += 1
+			_distance_least = minf(_distance_least, got[1])
+			_distance_greatest = maxf(_distance_greatest, got[1])
 	if (planks != _want_planks or ropes != _want_ropes or sim.faults.total() != 0 or not problems.is_empty()) \
 			and _broken.size() < 5:
 		_broken.append("tick %d: %d planks, %d ropes, faults %s, warden at %s %s" % [tick, planks, ropes,
@@ -251,6 +277,45 @@ func _slot_problems(dead: Array[DeadState], holders: Array) -> PackedStringArray
 	for i: int in holders.size():
 		if holders[i] != 0 and not ids.has(holders[i]):
 			problems.append("slot %d is held by dead %d, who is gone" % [i + 1, holders[i]])
+	return problems
+
+
+## Story 2.3 AC 4: for each of the dead (each is a warning that is sounding, until epic 3), [its id,
+## the metres between the warden's feet and its cry along the span, the rule's distance gain for
+## those metres, the mix's gain]. The metres are this file's own arithmetic: the feet's along is
+## their z plus the span's length; a Grappler's or a Diver's cry is at its section's middle (sections
+## of 5 m, GD-19), a nest's at its pier's end of the span (0, or the span's length; story 2.3 D1).
+## The mix is asked as CryAudio asks it: the listener at the warden's eye, the cry's place and the
+## world z of its along from SpanGeometry; with a clip gain of 0 and no facing (so no shadow), its
+## gain is the distance loss alone.
+func _distance_gains(sim: NightSim) -> Array[Array]:
+	var out: Array[Array] = []
+	var feet_along: float = sim.warden.position.z + _length
+	for one: DeadState in sim.dead:
+		var cry_along: float = one.section * 5.0 - 2.5
+		if one.kind == NightTypes.DeadKind.NEST:
+			cry_along = 0.0 if one.pier == NightTypes.Pier.FAR else _length
+		var metres: float = absf(feet_along - cry_along)
+		var level: NightTypes.Level = CRY_OF_KIND[one.kind][0]
+		var mix: CryMix.Mix = CryMix.mix(sim.warden.position + Vector3(0.0, 1.6, 0.0), Vector3.ZERO,
+				sim.geometry.cry_place(level, one.section, one.side, one.pier),
+				sim.geometry.world_z(sim.geometry.cry_along(level, one.section, one.pier)), 0.0, NO_WOUNDS)
+		out.append([one.id, metres, CryMix.distance_db(metres), mix.gain_db])
+	return out
+
+
+## Story 2.3 AC 4, one distance loss: `got_db` is what the game gave for a cry of dead `dead_id`,
+## `metres` along the span from the warden, handed in as plain values so a test can hand in wrong
+## ones; `what` names where it came from. Wrong: a gain that is not 0.6 dB per metre, up to 15 dB
+## (GDD Game Mechanics 1, written out here), to 0.0001; and, in AC 4's own words, a gain above 0 dB
+## or below -15 dB (it follows from the first, and is kept as its own line).
+func _distance_problems(dead_id: int, metres: float, got_db: float, what: String) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	var want: float = maxf(-0.6 * metres, -15.0)
+	if absf(got_db - want) > 0.0001:
+		problems.append("dead %d: the %s is %.4f dB at %.3f m along, wanted %.4f" % [dead_id, what, got_db, metres, want])
+	if got_db > 0.0 or got_db < -15.0:
+		problems.append("dead %d: the %s is %.4f dB, outside 0 to -15 dB" % [dead_id, what, got_db])
 	return problems
 
 
@@ -963,6 +1028,8 @@ func _test_cries_reaches_its_cases() -> void:
 	# tick (GDD: 6 s, 8 s, 40 s). Four are held at once from tick 700 to 780 and never five. The
 	# path runs 3060 ticks, so every warning ends. Meanwhile the bot walks toward the far pier and
 	# back and turns its view every tick.
+	# Story 2.3 D6: each tick also goes through _each_tick(), whose distance check leaves its count
+	# and the least and greatest distance loss it saw; the reach checks below read them.
 	for sections: int in [6, 4]:
 		var length: float = sections * 5.0
 		var b: int = sections - 1
@@ -988,8 +1055,14 @@ func _test_cries_reaches_its_cases() -> void:
 			var last_yaw: Array[float] = [INF]
 			var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4)
 			var faults: WatchFaults = WatchFaults.new()
+			_reset_run()
+			_broken = []
+			_want_planks = sections * 8
+			_want_ropes = sections * 2
+			_length = length
 			var sim: NightSim = NightBot.cries(def, night_seed, faults,
 					func(events: Array[NightEvent], night: NightSim) -> void:
+						_each_tick(events, night)
 						var tick: int = night.tick - 1
 						for event: NightEvent in events:
 							if event.kind == NightEvent.Kind.WARNING_STARTED:
@@ -1019,12 +1092,36 @@ func _test_cries_reaches_its_cases() -> void:
 			_check("%s: four are held at once from tick 700 to 780, and never five" % label, four and most == 4, str(most))
 			_check("%s: it runs 3060 ticks and every warning has ended" % label, sim.tick == 3060 and sim.dead.is_empty()
 					and sim.voices.values() == [0, 0, 0, 0], "%d %s" % [sim.tick, sim.voices.values()])
-			# It walks toward the far pier and back: at least 10 m from where it started, then within
-			# 2 m of it again; and the view turns on every tick, through the whole circle.
+			# It walks the whole span (story 2.3 D6): from the landing to within 0.5 m of the far pier's
+			# end (the feet stop 0.3 m short of it), and back to within 2 m of where it started; and the
+			# view turns on every tick, through the whole circle.
 			var farthest: float = alongs.min()
-			_check("%s: the bot walks at least 10 m toward the far pier and comes back" % label,
-					alongs[0] - farthest >= 10.0 and absf(alongs[alongs.size() - 1] - alongs[0]) < 2.0,
+			_check("%s: the bot walks from the landing to within 0.5 m of the far pier's end and comes back" % label,
+					alongs[0] > length and farthest <= 0.5 and farthest >= 0.0
+					and absf(alongs[alongs.size() - 1] - alongs[0]) < 2.0,
 					"%f %f %f" % [alongs[0], farthest, alongs[alongs.size() - 1]])
+			# Story 2.3 AC 4, D6: the per-tick checks found nothing, and they looked: at the rule's and
+			# at the mix's distance loss for each warning on each tick of its length (360 + 480 + 2400
+			# + 360 + 2400 + 480 = 6480 ticks, twice).
+			_check("%s: every tick's checks found nothing" % label, _broken.is_empty(), " | ".join(_broken))
+			_check("%s: the distance loss was checked 12960 times, twice for each warning on each of its ticks" % label,
+					_distance_checked == 12960, str(_distance_checked))
+			# What they reached. The greatest: the bot passes level with a cry (under 0.1 dB of loss).
+			# The least, on six sections: the cap, -15 dB (the far pier's nest starts while the bot is
+			# 28.5 m from that pier's end; 25 m is the cap). On four sections the cap is never reached:
+			# the longest distance there is the far pier's nest (ticks 150 to 2550) heard from the
+			# landing's town edge, which the bot is back at from tick 2532: the landing is 4 m long
+			# beyond the span's 20 m and the feet stop 0.3 m short of its edge, so 23.7 m from the far
+			# pier's end, and 23.7 x 0.6 = 14.22 dB.
+			_check("%s: the greatest distance gain seen is above -0.1 dB (the bot passes level with a cry)" % label,
+					_distance_greatest > -0.1 and _distance_greatest <= 0.0, str(_distance_greatest))
+			if sections == 6:
+				_check("%s: the least distance gain seen is -15.0 dB (the cap is reached)" % label, _distance_least == -15.0,
+						str(_distance_least))
+			else:
+				_check("%s: the least distance gain seen is -14.22 dB (23.7 m: the cap is never reached)" % label,
+						absf(_distance_least + 14.22) < 0.001 and _distance_least > -15.0 and _distance_least < -12.0,
+						str(_distance_least))
 			_check("%s: the view turns on every tick, through the whole circle" % label, still[0] == 0 and yaws.size() >= 12,
 					"%d %d" % [still[0], yaws.size()])
 			_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
@@ -1223,3 +1320,71 @@ func _test_every_tick_is_checked_for_cries() -> void:
 			and _broken[0].contains("dead 1 holds slot 1") and faults.total() == 0, str(_broken))
 	_broken = []
 	_reset_run()
+
+
+# --- Story 2.3: the distance checks of AC 4 --------------------------------------------------------
+
+func _test_the_distance_checks_can_fail() -> void:
+	# Each check of AC 4 on a distance loss, given a wrong value by hand: it must say so. GDD Game
+	# Mechanics 1: 0.6 dB per metre along the span, up to 15 dB.
+	for case: Array in [[0.0, 0.0], [5.0, -3.0], [12.5, -7.5], [25.0, -15.0], [30.0, -15.0], [23.7, -14.22]]:
+		_check("checks: %.1f m along and %.2f dB is no problem" % [case[0], case[1]],
+				_distance_problems(1, case[0], case[1], "mix").is_empty(), str(_distance_problems(1, case[0], case[1], "mix")))
+	# In range and wrong: one problem, the rule's.
+	# [metres, the gain handed in, what is wrong with it]
+	for case: Array in [[5.0, -2.5, "0.5 dB per metre"], [5.0, -6.0, "1.2 dB per metre"], [10.0, -6.2, "a straight line"],
+			[7.0, -3.0, "a step of 3 dB per whole section"], [30.0, -12.0, "a cap of 12 dB"], [20.0, -12.001, "a thousandth off"],
+			[0.0, -0.6, "a metre too many"], [24.0, -15.0, "the cap a metre early"]]:
+		var found: PackedStringArray = _distance_problems(4, case[0], case[1], "mix")
+		_check("checks: %.1f m along and %.3f dB (%s) is a problem" % [case[0], case[1], case[2]], found.size() == 1
+				and found[0].contains("dead 4: the mix is") and found[0].contains("wanted"), str(found))
+	# Out of range: AC 4's own line says so too.
+	for case: Array in [[30.0, -18.0, "no cap"], [5.0, 3.0, "louder with distance"], [0.0, 0.01, "above 0 dB"],
+			[26.0, -15.001, "below -15 dB"]]:
+		var found: PackedStringArray = _distance_problems(2, case[0], case[1], "distance gain")
+		_check("checks: %.1f m along and %.3f dB (%s) is two problems, one of them AC 4's range" % [case[0], case[1], case[2]],
+				found.size() == 2 and found[0].contains("wanted") and found[1].contains("dead 2: the distance gain is")
+				and found[1].contains("outside 0 to -15 dB"), str(found))
+
+
+func _test_every_tick_is_checked_for_distance() -> void:
+	# The distance check really runs on every tick of a bot night, for each of the dead: _each_tick()
+	# given a tick with two warnings looks twice and leaves what it saw. From the landing's centre
+	# (along 32 of 30), a Grappler at section 3 (its middle is along 12.5) is 19.5 m along, -11.7 dB,
+	# and a nest in the town pier (along 30) 2 m, -1.2 dB.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0), WarningStart.nest(NightTypes.Pier.TOWN, 0)]
+	var sim: NightSim = _sim_with(_def_with(start), 1)
+	_each_tick(sim.advance(), sim)
+	_check("checks: a good tick with two warnings notes nothing, and looked at both, twice each (the rule's and the mix's)",
+			_broken.is_empty() and _distance_checked == 4,
+			"%s %d" % [_broken, _distance_checked])
+	_check("checks: it saw -11.7 dB (19.5 m) and -1.2 dB (2 m)", absf(_distance_least + 11.7) < 0.0001
+			and absf(_distance_greatest + 1.2) < 0.0001, "%f %f" % [_distance_least, _distance_greatest])
+	var rows: Array[Array] = _distance_gains(sim)
+	_check("checks: the rows are [id, metres, the rule's gain, the mix's gain] for each of the dead", rows.size() == 2
+			and rows[0][0] == 1 and absf((rows[0][1] as float) - 19.5) < 0.0001 and absf((rows[0][2] as float) + 11.7) < 0.0001
+			and absf((rows[0][3] as float) + 11.7) < 0.0001 and rows[1][0] == 2 and absf((rows[1][1] as float) - 2.0) < 0.0001
+			and absf((rows[1][2] as float) + 1.2) < 0.0001 and absf((rows[1][3] as float) + 1.2) < 0.0001, str(rows))
+	# A second tick adds four more looks; a run's reset forgets them.
+	_each_tick(sim.advance(), sim)
+	_check("checks: a second tick looks four times more", _distance_checked == 8 and _broken.is_empty(), str(_distance_checked))
+	# A tick whose mix does not agree with this file's own arithmetic is noted: here the file is told
+	# the span is 20 m long while the night's is 30. Its metres for the Grappler are then 9.5 (the
+	# feet at along 22 by the file, the cry at 12.5) where the night's are 19.5, so the mix's -11.7 dB
+	# is not the file's -5.7; the rule's line, asked with the file's own metres, agrees with itself.
+	# (The nest in the town pier is 2 m along either way: the file counts both ends from its length.)
+	_length = 20.0
+	_each_tick(sim.advance(), sim)
+	_check("checks: a tick whose mix is not this file's arithmetic is noted, naming the dead and the mix", _broken.size() == 1
+			and _broken[0].contains("dead 1: the mix is -11.7000 dB at 9.500 m along, wanted -5.7000")
+			and not _broken[0].contains("distance gain"), str(_broken))
+	_broken = []
+	_reset_run()
+	_check("checks: a run's reset forgets what the distance check saw", _distance_checked == 0 and _distance_least == INF
+			and _distance_greatest == -INF)

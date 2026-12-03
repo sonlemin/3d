@@ -22,10 +22,10 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_compare, cry_turn, cry_rooms",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_compare, cry_turn, cry_rooms, cry_distance",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
 			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_compare", "cry_turn",
-			"cry_rooms"]),
+			"cry_rooms", "cry_distance"]) and tools.show_names().size() == 16,
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -460,3 +460,81 @@ func _test_cry_rooms_setup() -> void:
 	_check("show: its first four cries are on ticks 30, 540, 960 and 1380", (run[2] as Array).slice(0, 4) == [30, 540, 960, 1380],
 			str((run[2] as Array).slice(0, 4)))
 	_check("show: building and running cry_rooms reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+# --- Story 2.3 D7: the distance setup ----------------------------------------------------------------
+
+func _test_cry_distance_setup() -> void:
+	# M1 and M2 of story 2.3: the warden on the landing's centre (along 32: z 2) facing the far pier.
+	# Each round of 2580 ticks (43 s), the first on tick 30: the same whisper from under the left
+	# rail of section 5, 570 ticks later of section 3, 570 later of section 1; 510 ticks later a
+	# shriek over section 3; 420 later the whisper under section 3's left rail again. Six rounds.
+	var def: NightDef = ShowSetups.def_of(&"cry_distance")
+	_check("show: cry_distance is a show-me setup that opens the night, named by ShowSetups.CRY_DISTANCE", def != null
+			and ShowSetups.screen_of(&"cry_distance") == &"night" and ShowSetups.CRY_DISTANCE == &"cry_distance")
+	if def == null:
+		return
+	_check("show: cry_distance's line names its checks", ShowSetups.list_line(&"cry_distance").contains("M1 and M2 of story 2.3"),
+			ShowSetups.list_line(&"cry_distance"))
+	var grappler: int = NightTypes.DeadKind.GRAPPLER
+	var diver: int = NightTypes.DeadKind.DIVER
+	var left: int = NightTypes.Side.LEFT
+	var far: int = NightTypes.Pier.FAR
+	# The first two rounds, written out: [kind, section, side, pier, tick].
+	var want: Array[Array] = [
+		[grappler, 5, left, far, 30],
+		[grappler, 3, left, far, 600],
+		[grappler, 1, left, far, 1170],
+		[diver, 3, left, far, 1680],
+		[grappler, 3, left, far, 2100],
+		[grappler, 5, left, far, 2610],
+		[grappler, 3, left, far, 3180],
+		[grappler, 1, left, far, 3750],
+		[diver, 3, left, far, 4260],
+		[grappler, 3, left, far, 4680],
+	]
+	_check("show: cry_distance's first two rounds: whispers at sections 5, 3 and 1, a shriek over 3, a whisper at 3",
+			_entries(def).slice(0, 10) == want, str(_entries(def).slice(0, 10)))
+	# And the other four the same, 2580 ticks apart: thirty entries in six rounds.
+	for i: int in range(2, 6):
+		for row: Array in want.slice(0, 5):
+			want.append([row[0], row[1], row[2], row[3], (row[4] as int) + 2580 * i])
+	_check("show: cry_distance has six rounds of 2580 ticks, thirty entries", _entries(def) == want and _entries(def).size() == 30,
+			"%d %s" % [_entries(def).size(), _entries(def).slice(10, 15)])
+	_check("show: cry_distance changes nothing else of the span", def.start.planks.is_empty() and def.start.fallen.is_empty()
+			and def.start.weights.is_empty() and def.start.stripped_rails.is_empty())
+	var sim: NightSim = _sim_with(def, 1)
+	_check("show: cry_distance starts on the landing's centre, facing the far pier",
+			sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, 2.0)) and sim.yaw == 0.0 and sim.pitch == 0.0,
+			str(sim.warden.position))
+	# From there (along 32) the three whispers are 9.5, 19.5 and 29.5 m along: 5.7, 11.7 and 15.0 dB
+	# down (GDD: 0.6 dB per metre, up to 15 dB; 29.5 m would be 17.7 without the cap). So near to
+	# middle is 6.0 dB and middle to far 3.3 dB. The shriek is 19.5 m along, as the middle whisper.
+	var g: SpanGeometry = sim.geometry
+	var feet_along: float = sim.warden.position.z + 30.0
+	var metres: Array[float] = []
+	var gains: Array[float] = []
+	for section: int in [5, 3, 1]:
+		metres.append(feet_along - g.cry_along(NightTypes.Level.BELOW, section, NightTypes.Pier.FAR))
+		gains.append(CryMix.distance_db(metres[metres.size() - 1]))
+	_check("show: the three whispers are 9.5, 19.5 and 29.5 m along from the warden", is_equal_approx(metres[0], 9.5)
+			and is_equal_approx(metres[1], 19.5) and is_equal_approx(metres[2], 29.5), str(metres))
+	_check("show: their distance gains are -5.7, -11.7 and -15.0 dB: steps of 6.0 and 3.3 dB", absf(gains[0] + 5.7) < 0.0001
+			and absf(gains[1] + 11.7) < 0.0001 and absf(gains[2] + 15.0) < 0.0001 and absf(gains[0] - gains[1] - 6.0) < 0.0001
+			and absf(gains[1] - gains[2] - 3.3) < 0.0001, str(gains))
+	_check("show: the shriek over section 3 is 19.5 m along too, the same -11.7 dB",
+			is_equal_approx(feet_along - g.cry_along(NightTypes.Level.ABOVE, 3, NightTypes.Pier.FAR), 19.5))
+	# All of it is ahead of the warden; the whispers are a little to the left (the rail's line).
+	var eye: Vector3 = sim.warden.position + Vector3(0.0, 1.6, 0.0)
+	for section: int in [5, 3, 1]:
+		var place: Vector3 = g.cry_place(NightTypes.Level.BELOW, section, NightTypes.Side.LEFT, NightTypes.Pier.FAR)
+		_check("show: the whisper at section %d is ahead of the warden, 2.5 m to the left" % section, place.z < eye.z
+				and is_equal_approx(place.x, -2.5))
+	# 30 cries in six rounds, at most two warnings at once (the Diver's 8 s and the last whisper),
+	# the last cry on tick 30 + 2580 x 5 + 2070; then silence.
+	var run: Array = _run_cries(def, 6 * 2580 + 600)
+	_check("show: cry_distance plays 30 cries with at most two warnings at once, the last on tick 15000", run[0] == 30
+			and run[1] == 2 and (run[2] as Array)[29] == 15000, "%d %d" % [run[0], run[1]])
+	_check("show: its first six cries are on ticks 30, 600, 1170, 1680, 2100 and 2610",
+			(run[2] as Array).slice(0, 6) == [30, 600, 1170, 1680, 2100, 2610], str((run[2] as Array).slice(0, 6)))
+	_check("show: building and running cry_distance reports no fault", _faults.total() == 0, str(_faults.codes()))

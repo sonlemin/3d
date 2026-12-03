@@ -201,7 +201,11 @@ Story 2.1 brought what a cry needs: the game's own clips, its own audio buses, t
 makes every clip equally loud, and a page to hear them on. Since story 2.2 a cry plays in a
 night. It is built to come from its place, to stay there as the warden's head turns, to be
 duller behind and to sound in its level's room. That has been measured, not heard: whether it
-does is M1 to M4 of story 2.2, Sonlm's to judge on the two setups below.
+does is M1 to M4 of story 2.2, Sonlm's to judge on the two setups below. Since story 2.3 a cry
+is also built to be quieter the farther along the span it is: 0.6 dB for each metre between you
+and the cry along the span, up to 15 dB (so everything 25 m or more away is equally quiet).
+Height and sideways distance do not count. That too is measured, not heard: whether near, middle
+and far can be told apart is M1 to M3 of story 2.3, on the third setup below.
 
 **Hearing a cry in a night (story 2.2).** In the editor, open *Debug > Customize Run Instances*,
 put one of these in *Main Run Args*, and press **F5**:
@@ -214,7 +218,9 @@ M1 of story 2.2. You stand mid-span facing the far pier. A whisper comes from un
 rail, one section ahead (5 m on, 2.5 m to the left), first after half a second and then every
 6.5 s, 40 times (about 4 min 20 s; then silence). It is the same whisper clip every time, so
 only your turning changes it. Turn slowly through a full circle, more than once. Listen for:
-does it stay where it is as the head turns, and is it duller when it is behind?
+does it stay where it is as the head turns, and is it duller when it is behind? (Since story 2.3
+the whisper is 3.0 dB quieter than before, steadily: it is 5 m along the span from you. Nothing
+about the check changes while you stand still.)
 
 ```
 -- --show=cry_rooms
@@ -225,7 +231,10 @@ you: a whisper from under the left rail of section 1, 8.5 s later a shriek from 
 7 s later a sob from the far pier, 7 s later the whisper again; 12 rounds (about 4.5 min). Listen
 for: above thin and open, inside muffled and close, below far off with a long echo. (The shriek
 and the sob are straight ahead and carry no rear shadow. The whisper's rail is 27° to the left,
-so it alone carries a little: 0.5 dB less above 2 kHz, 0.1 dB less overall.)
+so it alone carries a little: 0.5 dB less above 2 kHz, 0.1 dB less overall. Since story 2.3 the
+distance counts too: the whisper and the shriek are 5 m along the span from you, 3.0 dB down; the
+sob is counted to the far pier's end of the span, 7.5 m, 4.5 dB down. So the sob plays 1.5 dB
+under the other two.)
 
 M3: do both once on headphones and once on the laptop's speakers.
 
@@ -234,7 +243,42 @@ on (hold **W**) so that you pass under it; it is over the middle of the next sec
 Listen for: does it stay overhead as you pass, without snapping into one ear, and does it grow
 duller smoothly once it is behind you? Within 2 m of the point under (or over) a cry, its side
 and its dullness fade together to nothing; before the review a cry flipped from ear to ear there
-within a step. Empty *Main Run Args* again afterwards.
+within a step. Since story 2.3 the shriek also grows by 3 dB over the 5 m you walk up to it (0.6 dB
+for each metre), and falls again as you walk on past it.
+
+```
+-- --show=cry_distance
+```
+
+M1 and M2 of story 2.3. You stand on the landing facing the far pier and do not need to move.
+Each round is 43 s, and there are 6 (4 min 18 s; then silence):
+
+1. The same whisper three times, 9.5 s apart, from under the left rail of section 5, then
+   section 3, then section 1: 9.5 m, 19.5 m and 29.5 m along the span from you. **M1: can you
+   tell near, middle and far apart?**
+2. Then a shriek from over section 3, and 7 s later a whisper from under section 3's left rail:
+   both 19.5 m along. **M2: do the two sound equally loud?**
+
+M3: do both once on headphones and once on the laptop's speakers.
+
+What is built, so you know what you are listening to:
+
+- The three whispers play 5.7 dB, 11.7 dB and 15.0 dB down. So near to middle is a step of
+  6.0 dB, and middle to far only 3.3 dB: from the landing, section 1 is past 25 m, where the
+  loss stops growing (without that cap it would be 17.7 dB down, a second step of 6.0). The far
+  step is the smaller one by the rule itself.
+- It is one whisper clip and one shriek clip every time (the debug tools pin them for this
+  setup), so the three whispers differ only by where they come from.
+- With the distance, the side moves a little too: a rail cannot be on the centre line, so the
+  near whisper is 15° to the left, the middle one 7° and the far one 5°.
+- The shriek and the last whisper get the same 11.7 dB of distance loss. Each clip's own
+  loudness is the loudness table's work (every clip within 1 LU of the others at no distance).
+- After each of the three whispers there are 5.2 s of quiet, because each is quieter than the
+  one before it and the cave's echo rings on. Measured on a render, not heard: when the second
+  whisper starts, the echo of the first is 28.1 dB under it; when the third starts, the echo of
+  the second is 30.9 dB under it.
+
+Empty *Main Run Args* again afterwards.
 
 With `--trace`, a warning prints lines like these:
 
@@ -256,9 +300,10 @@ printed: the first 16 s of `cry_rooms`. The last line is printed when the game l
 because that run draws its frames faster than the clock and the shriek's clip had not ended;
 played at the clock's pace only the sob would be sounding then.)
 
-In these two nights nothing arrives when a warning ends, and each warning has only its first
+In these three nights nothing arrives when a warning ends, and each warning has only its first
 cry (the rope, the second shriek and the later sobs are story 2.4's). You can walk and use the
-hands as in any night; a cry does not get quieter with distance yet (story 2.3).
+hands as in any night, and a cry gets louder as you walk toward it along the span and quieter as
+you walk away (story 2.3), in these three nights as in any other.
 
 **Closing the window** now takes a third of a second: the game stops every sound, waits 0.3 s
 and then quits, so that the engine does not print its two leak lines when a window is closed
@@ -272,11 +317,19 @@ two players at the cry's place (`SpanGeometry.cry_place()`) and plays a clip of 
 the same clip twice running on a level. Every frame it asks `CryMix` (`watch/sound/cry_mix.gd`,
 pure) for the mix from where the camera is and faces: nothing changed straight ahead; straight
 behind, 10 dB less above 2 kHz (the slot's shelf) and 2 dB less overall (the player's volume);
-half of each at the side. The clip's measured gain is added on the player. The engine only
+half of each at the side. The clip's measured gain is added on the player, and so is the
+distance loss (story 2.3; `CryMix.distance_db()`): 0.6 dB for each metre between the camera and
+the cry along the span, up to 15 dB (`SoundConstants.DISTANCE_LOSS_DB_PER_METRE`,
+`DISTANCE_LOSS_MAX_DB`). Only the world z counts, never height or sideways offset, and it is
+counted to the cry's place along the span (`SpanGeometry.cry_along()`, which `CryAudio` notes
+for each slot when its cry starts): for a nest that is its pier's end of the span, not the
+pier's centre 2 m beyond it. It is never a bus volume, and the engine's own attenuation stays
+off. The warning's other sounds will use the same function (the rope, story 2.4). The engine only
 pans, and it pans by the flat direction alone, which turns right round within a step at the point
 straight over or under a cry: so within 2 m (flat) of that point `CryMix` fades the side (the
 player's `panning_strength`) and the shadow together, in a straight line, to none at the point
-itself (`SoundConstants.CRY_NEAR_FADE`; Sonlm, code review of story 2.2). Measured walking past
+itself (`SoundConstants.CRY_NEAR_FADE`; Sonlm, code review of story 2.2); the distance loss is not
+part of that fade. Measured walking past
 0.1 m beside the point under a shriek: 80 dB between the channels without the fade, 0.5 dB at
 most with it. On `WARNING_ENDED` the slot's players stop.
 
@@ -410,7 +463,7 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
   cries (`measure_watch_loudness.gd -- --verify`: about 100 s, it prints the spread in LU), the
   stereo check (`measure_watch_stereo.gd`: about 33 s, swap and mono), and 120-frame smoke runs
   of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
-  each show-me setup that `--show=list` prints (the cry gallery and the two cry nights among
+  each show-me setup that `--show=list` prints (the cry gallery and the three cry nights among
   them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
   that leaves while a cry sounds (the engine's `--fixed-fps 60`, so that a frame is a tick, then
   `-- --frames=90 --show=cry_turn --trace --seed=1`): its output must hold the `CRY_STARTED` line
@@ -444,7 +497,7 @@ than once, the first good value stands.
 | `--start=<value>` | Start on that screen instead of the title. Today the values are `night` and `planning` (the overhead read-out; `--seed` is accepted with it and not used); `lesson` and `round` (epic 2) follow |
 | `--trace` | Debug. Print every night event as one line: time, kind, who, where (`  0.000 NIGHT_STARTED     one_night seed=7`, `  4.000 RAIL_STRIPPED     warden s5 L`); a refusal ends with its reason. No value |
 | `--frames=N` | Leave after N drawn frames, a whole number of 1 or more: the game stops every sound, waits 0.3 s and quits. For smoke runs and renders; it works in every build. Without it the game runs until the window is closed |
-| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the two cry nights of story 2.2, `cry_turn` and `cry_rooms`, among them), planning (`readout`), or the cry gallery (`cry_gallery`, and `cry_compare` with each clip from before the re-cut ahead of it; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
+| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3), planning (`readout`), or the cry gallery (`cry_gallery`, and `cry_compare` with each clip from before the re-cut ahead of it; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
 
 The debug switches (`--trace`, `--show`) work when run from source and in playtest builds only;
 anywhere else they are a setup problem (`launch.no_debug`).

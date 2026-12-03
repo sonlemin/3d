@@ -1,9 +1,13 @@
+---
+baseline_commit: 628b17cc1f9b6e77a5d37436bfbde8febf44a81a
+---
+
 <!-- Story 2.3 of epic 2 (The ear). Written by gds-create-story on 2026-12-03 from epics.md draft 0.9. -->
 <!-- Validation is optional. Run validate-create-story for a quality check before dev-story. -->
 
 # Story 2.3: Cries come from the rails, the piers and overhead, and get quieter with distance
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -83,28 +87,28 @@ Readings taken while writing the story, where the documents leave room. Each is 
 
 Build order (AD-46): the failing tests first, then the constants, the pure rule, the audio node; then the bot check and the show-me setup. There is no state, tick step or event in this story.
 
-- [ ] **T0. Baseline** (all ACs)
-  - [ ] `pgrep -fa "ci.sh|run_tests|godot"` first: never two engines on this tree. (Another project on this server also runs Godot; leave its processes alone.)
-  - [ ] Run `tools/ci.sh` on the untouched tree, in the background (about 11 min). Record in the Debug Log: tests, expected, show-me setups, the loudness spread, the time. Expect 3289 tests and 15 setups, as the commit `0ff00d3` had.
-- [ ] **T1. Failing tests first** (all ACs). The tests are under "Tests" below, with their spec values written out. Write all of them now, run them from a scratch runner, see them fail or not load, and record that. AC 1's tests exist and pass: run `test_span_geometry.gd` and record that its `cry_place()` and `cry_along()` checks cover both defs.
-- [ ] **T2. The constants** (AC 2; D4): `DISTANCE_LOSS_DB_PER_METRE`, `DISTANCE_LOSS_MAX_DB`.
-- [ ] **T3. `CryMix`** (AC 2; D1, D2): `distance_db()`, the new `mix()` signature, the script's header comment ("No distance term yet" goes; say what counts and what does not).
-- [ ] **T4. `CryAudio`** (AC 2, 3; D3, D5): the per-slot along, noted at `CRY_STARTED` before the first mix; `_write_mix()` hands it on. Update the script's header comment.
-- [ ] **T5. Every other caller of `mix()`**: search the tree (`grep -rn "CryMix.mix(" game`). Today the only runtime caller is `CryAudio`; the tests are listed under "Tests that pin what changes".
-- [ ] **T6. The bot's checks** (AC 4; D6): in `test_bot_nights.gd`, the per-tick distance check on every path, the reach checks and the walk check on the `cries` path, and their can-fail tests. `night_bot.gd` changes only if the walk check shows the path stops short of the far pier's end on either def (it should not: 3.5 × 0.4 × 25.5 s is 35.7 m).
-- [ ] **T7. The show-me setup** (AC 5; D7)
-  - [ ] `ShowSetups`: the row `cry_distance` ("M1 and M2 of story 2.3"), `ShowSetups.CRY_DISTANCE`, its builder with named constants for the ticks of D7's table.
-  - [ ] `DebugTools.prepare_night()`: for `cry_distance` it pins below and above to their first clips.
-  - [ ] CI needs no new step: it smoke-runs every setup that `--show=list` prints.
-- [ ] **T8. Docs**
-  - [ ] `game/WATCH.md`: the setup in the form Sonlm uses (*Debug > Customize Run Instances > Main Run Args*: `-- --show=cry_distance`), what plays and what to listen for, the 6.0 and 3.3 dB steps and why the far step is smaller, and that the side moves a little with the distance; in `cry_turn` and `cry_rooms`, what D9 says (the line "a cry does not get quieter with distance yet" goes); in "How a cry is mixed", the distance term.
-  - [ ] `_bmad-output/project-context.md`: the `CryMix` paragraph (the signature, the distance term, D1's nest reading); the sentence "Straight ahead (and 2 m or more away) the mix is exactly the chain the loudness tool measured" becomes true only at 0 m along: say so; "the distance loss joins in story 2.3" goes; "Last Updated".
-  - [ ] `deferred-work.md`, DW-62: the wording owed below.
-- [ ] **T9. Undo each rule** (project-context.md, Testing Rules). In copies of `game/` in the scratchpad, each with its own `XDG_DATA_HOME`, break one thing at a time from a script and run the named test files. The list is under "Undo list". Every catch must be a failed check, not a file that did not load. Fix every survivor. Write "undone N, caught N" in the Debug Log. Run it again on whatever a late task changes.
-- [ ] **T10. Measured checks, then `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`.
-  - [ ] Render one round of `cry_distance` on a virtual display with its sound track (`xvfb-run`, `--write-movie`, ended with `-- --frames=<n>`, never `--quit-after`). From `frame.wav`, over the same 1.0 s window inside each of the three whispers (it is one pinned clip, so the three differ only by the mix): record each level and the two differences. Expect 6.0 dB and 3.3 dB, each within 0.3 dB. Record the level in the 0.3 s before the second and the third whisper against that whisper's own level (the echo's margin of D7).
-  - [ ] Render `cry_rooms` with the warden walked straight on from tick 30 by a scratch `SceneTree` script (outside the project, as story 2.2's T12 did: it opens `res://watch/main.tscn` and feeds the forward key), and the same walk from a scratch copy with both distance constants at 0. The difference between the two tracks at each time is the distance term: record it against the warden's along (logged per frame). Expect −0.6 dB per metre with no step where the warden passes along 5.0 (a section's edge), 0 dB level with the whisper (along 2.5) and falling again past it.
-  - [ ] These are measurements. M1 and M2 are sound: list them as NOT verified.
+- [x] **T0. Baseline** (all ACs)
+  - [x] `pgrep -fa "ci.sh|run_tests|godot"` first: never two engines on this tree. (Another project on this server also runs Godot; leave its processes alone.)
+  - [x] Run `tools/ci.sh` on the untouched tree, in the background (about 11 min). Record in the Debug Log: tests, expected, show-me setups, the loudness spread, the time. Expect 3289 tests and 15 setups, as the commit `0ff00d3` had.
+- [x] **T1. Failing tests first** (all ACs). The tests are under "Tests" below, with their spec values written out. Write all of them now, run them from a scratch runner, see them fail or not load, and record that. AC 1's tests exist and pass: run `test_span_geometry.gd` and record that its `cry_place()` and `cry_along()` checks cover both defs.
+- [x] **T2. The constants** (AC 2; D4): `DISTANCE_LOSS_DB_PER_METRE`, `DISTANCE_LOSS_MAX_DB`.
+- [x] **T3. `CryMix`** (AC 2; D1, D2): `distance_db()`, the new `mix()` signature, the script's header comment ("No distance term yet" goes; say what counts and what does not).
+- [x] **T4. `CryAudio`** (AC 2, 3; D3, D5): the per-slot along, noted at `CRY_STARTED` before the first mix; `_write_mix()` hands it on. Update the script's header comment.
+- [x] **T5. Every other caller of `mix()`**: search the tree (`grep -rn "CryMix.mix(" game`). Today the only runtime caller is `CryAudio`; the tests are listed under "Tests that pin what changes".
+- [x] **T6. The bot's checks** (AC 4; D6): in `test_bot_nights.gd`, the per-tick distance check on every path, the reach checks and the walk check on the `cries` path, and their can-fail tests. `night_bot.gd` changes only if the walk check shows the path stops short of the far pier's end on either def (it should not: 3.5 × 0.4 × 25.5 s is 35.7 m).
+- [x] **T7. The show-me setup** (AC 5; D7)
+  - [x] `ShowSetups`: the row `cry_distance` ("M1 and M2 of story 2.3"), `ShowSetups.CRY_DISTANCE`, its builder with named constants for the ticks of D7's table.
+  - [x] `DebugTools.prepare_night()`: for `cry_distance` it pins below and above to their first clips.
+  - [x] CI needs no new step: it smoke-runs every setup that `--show=list` prints.
+- [x] **T8. Docs**
+  - [x] `game/WATCH.md`: the setup in the form Sonlm uses (*Debug > Customize Run Instances > Main Run Args*: `-- --show=cry_distance`), what plays and what to listen for, the 6.0 and 3.3 dB steps and why the far step is smaller, and that the side moves a little with the distance; in `cry_turn` and `cry_rooms`, what D9 says (the line "a cry does not get quieter with distance yet" goes); in "How a cry is mixed", the distance term.
+  - [x] `_bmad-output/project-context.md`: the `CryMix` paragraph (the signature, the distance term, D1's nest reading); the sentence "Straight ahead (and 2 m or more away) the mix is exactly the chain the loudness tool measured" becomes true only at 0 m along: say so; "the distance loss joins in story 2.3" goes; "Last Updated".
+  - [x] `deferred-work.md`, DW-62: the wording owed below.
+- [x] **T9. Undo each rule** (project-context.md, Testing Rules). In copies of `game/` in the scratchpad, each with its own `XDG_DATA_HOME`, break one thing at a time from a script and run the named test files. The list is under "Undo list". Every catch must be a failed check, not a file that did not load. Fix every survivor. Write "undone N, caught N" in the Debug Log. Run it again on whatever a late task changes.
+- [x] **T10. Measured checks, then `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`.
+  - [x] Render one round of `cry_distance` on a virtual display with its sound track (`xvfb-run`, `--write-movie`, ended with `-- --frames=<n>`, never `--quit-after`). From `frame.wav`, over the same 1.0 s window inside each of the three whispers (it is one pinned clip, so the three differ only by the mix): record each level and the two differences. Expect 6.0 dB and 3.3 dB, each within 0.3 dB. Record the level in the 0.3 s before the second and the third whisper against that whisper's own level (the echo's margin of D7).
+  - [x] Render `cry_rooms` with the warden walked straight on from tick 30 by a scratch `SceneTree` script (outside the project, as story 2.2's T12 did: it opens `res://watch/main.tscn` and feeds the forward key), and the same walk from a scratch copy with both distance constants at 0. The difference between the two tracks at each time is the distance term: record it against the warden's along (logged per frame). Expect −0.6 dB per metre with no step where the warden passes along 5.0 (a section's edge), 0 dB level with the whisper (along 2.5) and falling again past it.
+  - [x] These are measurements. M1 and M2 are sound: list them as NOT verified.
 
 ## Dev Notes
 
@@ -265,14 +269,74 @@ Not asked, and open to being overruled: D1 to D8 and D10. The ones Sonlm would n
 
 ### Agent Model Used
 
+Claude Fable 5.2 (claude-fable-5-2), gds-dev-story.
+
 ### Debug Log References
+
+- Agent start: 2026-12-03 13:13 +0700 (gds-dev-story). Baseline commit 628b17c.
+- T0 baseline (`tools/ci.sh` on the untouched tree): all checks passed. Tests 3289 passed, 0 failed, 90 expected; 2 `--start` values; 15 show-me setups; loudness spread 0.11 LU; 10 min 16 s. No other engine was on this tree (`pgrep` showed only another project's wait loop).
+- T1 red (scratch runner, in a scratch copy of `game/`, before any implementation): `test_cry_mix.gd`, `test_bot_nights.gd` and `test_show_setups.gd` did not load (`mix()` took five arguments; `CryMix.distance_db()` and `ShowSetups.CRY_DISTANCE` did not exist); `test_cry_audio.gd` loaded and failed 45 checks (157 passed). AC 1: `test_span_geometry.gd` is unchanged and passes (83 checks); its `cry_place()` and `cry_along()` checks are 11 on a 6-section def and the same 11 on a 4-section def.
+- Engine facts printed before they were relied on: while the tests run, `Engine.get_physics_interpolation_fraction()` is 1.0 (0.0 before the first frame), so a blended place there is the sim's own; and a lambda captures a local number by value (a first scratch script's counters stayed at their start values).
+- The `cries` path, printed from the bot before the test's values were written. Six sections: the feet go from along 32.0 to 0.3 (tick 1358) and back to 33.7 (tick 2961); the distance loss runs from -15.0 dB (first on tick 150, the far pier's nest from 28.48 m) to -0.00006 dB. Four sections: from along 22.0 to 0.3 (tick 930) and back to 23.7 (tick 2532); from -14.22 dB (tick 2532, the far pier's nest from 23.7 m) to -0.002 dB. On each def a warning is sounding on 6480 dead-ticks (360 + 480 + 2400 + 360 + 2400 + 480). So D6's "the least on four sections" is -14.22 dB, as the story worked out: the landing is 4 m long beyond the span's 20 m, and the feet stop 0.3 m short of its edge.
+- T2 to T7 green (scratch runner on the project tree): `test_cry_mix` 156 passed (101 before), `test_cry_audio` 203, `test_show_setups` 178, `test_bot_nights` 208 of 209 on its whole run (6 min 11 s). All four passed on their first run against the code but for that one check, and the mistake was in the check: it looked for `dead 1's mix` in the bot's record of broken ticks, which is an array printed as text, with the apostrophe escaped. The two problem messages now have no apostrophe; the file's three new tests then passed (85 checks), and the whole file ran again in the final CI.
+- T9, the undo pass: 107 single changes, each in its own copy of `game/` with its own `XDG_DATA_HOME`, 5 at a time, from a script; the three fast files and the bot file's three new tests (`ONLY`) run in each copy; 9 min 52 s. **Undone 107, caught 107**, every one by a failed check in a file that loaded (no copy failed to load). One was caught by the suite's own check for script errors: the `audio is CryAudio` test in `DebugTools._pin()`, whose state the night that was never set up reaches. By group: the rule 16 (0.5, 1.2 and 0.61 dB per metre; the cap at 12, 18 and 14.9; no cap; the cap as a floor on the distance; two stepped rules; the sign; the guard on a negative distance, two ways; a free first metre; always 0; always the cap), `mix()` 18 (not added; added twice; a straight line; flat; to `source.z`; across as well as along; height as well; times the near amount; times the rear amount; no `absf`, each way; the clip's gain or the shadow's dip dropped; the shelf, the low-pass or the panning made to depend on it; the near amount or the shadow read from the along and not the place), `CryAudio` 17 and the night 1 (the along not noted, or noted after the first mix, or after the clip plays; one value for all slots; the next slot's value; `cry_along()` with a fixed pier, section or level; the place's z; the along not turned into a world z; the mix counting to the source's z or to the listener's own; the listener's z taken from the sim; the start mix made with the last listener; `CryAudio` put before the warden's node), the bot 16 (the per-tick call, the rule's line and the mix's line each taken out; each half of each check; the tolerance; the check's own 0.6 and 15; the file's own arithmetic of a nest and of a section; the reset; the walk made about 10 m, stopped 1 m short, never walked back), the setup 27 (every tick constant, the round count both ways, each section, each kind and side, a missing entry, the start, the span, the screen, the line, the name) and the pins 12 (each pin missing; a pin too many; another setup pinned; only the first or the last of the pins made).
+  - Before the pass, one guard was taken out rather than tested: `prepare_night()` returned early when a name had nothing to pin, which changed nothing. It now calls a helper, `_pin()`, for the two names that pin.
+  - After the pass: one comment wrapped in `cry_audio.gd` and two lines of `WATCH.md` corrected. No rule, branch or constant changed, so the pass was not run again.
+- T10, measured on a virtual display (`xvfb-run`, Forward+ on llvmpipe, `--write-movie` at 30 fps ended with `-- --frames=<n>`), from a copy of the final tree. Nothing here was heard.
+  - **One round of `cry_distance`** (`--frames=1330 --show=cry_distance --trace --seed=1`; the trace's `CRY_STARTED` lines at 0.5, 10.0, 19.5, 28.0 and 35.0 s). Both channels' combined power over the same 1.0 s window (1.0 to 2.0 s after each start); it is one pinned clip, so the three differ only by the mix:
+
+    | Cry | Level | Left, right | The 0.3 s before it |
+    |---|---|---|---|
+    | whisper, section 5 | -25.13 dB | -27.18, -29.37 | silence |
+    | whisper, section 3 | -31.12 dB | -33.62, -34.71 | -59.27 dB: 28.1 dB under it |
+    | whisper, section 1 | -34.44 dB | -37.10, -37.84 | -65.34 dB: 30.9 dB under it |
+    | shriek, section 3 | -33.01 dB | -36.02, -36.02 | -62.50 dB: 29.5 dB under it |
+    | whisper, section 3 again | -31.14 dB | -33.63, -34.74 | silence |
+
+    Near less middle: **5.99 dB** (the rule: 6.0). Middle less far: **3.33 dB** (the rule: 3.3). Both within the 0.3 dB the task allows. The echo's margin of D7 is 28.1 and 30.9 dB (the story's sum was about 28 and 31), over the 20 dB asked, so the 570 ticks stay. The middle whisper and its repeat are 0.02 dB apart. The shriek reads 1.87 dB under the whisper at the same distance in plain RMS: by D8 that is neither a pass nor a failure (RMS is not LUFS; the two get the same -11.70 dB of distance loss, which the tests hold).
+  - The same render from the tree as it was before the `_pin()` helper gave the same numbers to 0.01 dB.
+  - **A walk in `cry_rooms`**, rendered twice with `--seed=1` and the same keys from a scratch `SceneTree` script outside the project: once from the final tree and once from a copy with both distance constants at 0. The script holds W from frame 15 (tick 30) to frame 150, then S from frame 270 (tick 540, the shriek's start), and prints the warden's z and each playing player's clip and `volume_db` on every frame. Both runs were at the same place with the same clip on all 420 frames (`271633_carmsie_1`, then `384213_vidrik_2`).
+    - **The players' volumes** (the two runs' difference is the distance term): on all 259 frames a cry played, within 0.0001 dB of 0.6 dB per metre between the warden's z and the cry's along. Walking toward the whisper it read -2.95 dB at along 7.41, -0.0075 dB at 2.51 (level with it, at 2.5) and -1.32 dB at the far pier's stop (along 0.3); walking back under the shriek, -0.0076 dB at along 2.49, then -1.46, -1.53 and -1.60 dB at along 4.94, 5.05 and 5.17 (across a section's edge at 5.0), -4.47 and -4.54 dB at 9.95 and 10.07 (across the next), -7.62 dB at 15.2. The greatest change from one frame to the next was 0.0701 dB (a frame's walk is 0.1167 m).
+    - **The two sound tracks**, in windows of 0.2 s: under the shriek, whose room is nearly dry, the tracks' difference was within 0.15 dB of the rule in each of the 18 windows where the clip was sounding, and within 0.09 dB in 17 of them (from -0.13 dB level with it to -6.00 dB at along 12.5); after the clip ended, what is left is echo and the difference lags. Under the whisper the cave's echo carries what was played up to seconds before, so the tracks' difference lags the rule by up to 0.82 dB while the warden walks (it read -2.30 dB where the rule gives -1.48), and settles on -1.32 dB, the rule's value, once the warden stands. So "0 dB level with the whisper" and "no step at along 5.0" rest on the players' volumes and on the shriek's track, not on the whisper's track.
+  - What the frames show: frame 1320 of the `cry_distance` render is the night's view from the landing along a full span toward the far pier, the aim aid's dot at its centre; the last frames are the empty window after the game has left.
+- Final `tools/ci.sh` on the final tree: all checks passed. Tests 3458 passed, 0 failed, 90 expected (169 more than the baseline); 2 `--start` values; 16 show-me setups (`cry_distance` among the smoke runs); loudness spread 0.11 LU, as before; the stereo check ok; 10 min 5 s.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (gds-create-story, 2026-12-03).
+- **What was built (2026-12-03, gds-dev-story).** One term in the mix. `CryMix.distance_db(along_m)` gives the distance loss: 0.6 dB for each metre, never more than 15 dB, in a straight line, 0 for a negative distance (`SoundConstants.DISTANCE_LOSS_DB_PER_METRE`, `DISTANCE_LOSS_MAX_DB`). `CryMix.mix()` has a new input, `source_along_z`, and adds the loss for the metres between the listener's z and it; nothing else of `Mix` changes (AC 2). `CryAudio` keeps one along per slot, written at each `CRY_STARTED` before that cry's first mix, and hands it on (D3). The show-me setup `cry_distance` and its two pins are in (D7). AC 1 was met by story 2.2 and still holds. No sim file, bus, clip or table changed; the loudness check reads 0.11 LU as before.
+- **AC 3** is met by the camera `CryAudio` already read (D5); no code path was added for it. What holds it: the order of the night's children, the mix read from the camera on a frame where the camera and the sim's feet differ, and on a rendered walk the players' volumes changing by 0.07 dB a frame with no step at a section's edge.
+- **Readings taken while building, each open to being overruled:**
+  - **The test for D5 proves "the camera, not the sim" on a frame that has not been drawn.** While the tests run the engine's blend fraction is 1.0, so the blended place is the sim's own and the two cannot be told apart there. The test ticks the night twice while walking without drawing the warden's node: the camera is still at the start and the feet are 0.1167 m on, and the mix is the camera's. It then draws the node and reads the mix for the blend's place.
+  - **The bot's per-tick check looks at two things for each warning,** not one: `CryMix.distance_db()` of the file's own metres (D6), and the gain `CryMix.mix()` gives when it is asked as `CryAudio` asks it (the place and the along from `SpanGeometry`, a clip gain of 0 and no facing, so no shadow). The second is what catches a distance counted to the wrong place. It also counts its looks (12960 on the `cries` path: twice for each warning on each of its ticks), so the check taken out of `_each_tick()` shows.
+  - **The reach checks read what `_each_tick()` left** (the count, the least and the greatest), through the `cries` test's own run of the path on three seeds per def, not a second calculation.
+  - **`_test_a_whole_fed_night` walks:** the warden goes to the far pier's stop and back as the bot's path does, so the listener passes level with cries and far from them. Each warning's place and along are written out in the test.
+  - **T10's walk also goes back under the shriek** (S from tick 540). Walking on from tick 30 reaches the far pier's stop in 2 s, during the whisper, whose cave echo blurs the track; the shriek's room is nearly dry, so its track can be read against the rule.
+  - **Names the story did not give:** `CryAudio._along_z`; `ShowSetups.DISTANCE_SECTIONS` and `DISTANCE_PAIR_SECTION` beside D7's tick constants (`DISTANCE_FIRST_TICK`, `DISTANCE_WHISPER_EVERY_TICKS`, `DISTANCE_SHRIEK_AFTER_TICKS`, `DISTANCE_LAST_AFTER_TICKS`, `DISTANCE_ROUND_TICKS`, `DISTANCE_ROUNDS`); `DebugTools._pin()`.
+  - `night_bot.gd` is not changed: the path already walks to 0.3 m from the far pier's end on both defs.
+  - `project-context.md` also gained two facts of the test runner (the blend fraction; what a lambda captures), under Testing Rules.
+  - One comment in `watch/sim/span_geometry.gd` still says the distance loss "will count from" `cry_along()`. It is left: the story changes nothing in `watch/sim/`.
+- **Tests:** four files changed (`test_cry_mix`, `test_cry_audio`, `test_bot_nights`, `test_show_setups`); `test_span_geometry` unchanged. Every `volume_db` in `test_cry_audio.gd` was visited: those the story listed moved to its values, and the two-clips difference and the hand-fed cases did not move. Undo pass: undone 107, caught 107 (Debug Log).
+- **Not proven by anything here:** that near, middle and far can be told apart by ear; that the shriek and the whisper sound equally loud; anything on speakers. The whisper's sound track was never read at 0 dB level with the cry (the echo lags; Debug Log).
+- **M1: NOT verified, needs Sonlm (sound).** `-- --show=cry_distance`: can near, middle and far be told apart? Measured only, from the sound track of the agent's render (`M1/frame.wav` in the session's scratch folder, not kept in the repository; a virtual display, Forward+ on llvmpipe, not a real GPU): the three whispers are 5.99 dB and 3.33 dB apart. Verified on that virtual display (frame 1320 of the same render, `M1/frame00001320.png`): only that the setup opens the night on the landing, facing the far pier along a full span.
+- **M2: NOT verified, needs Sonlm (sound).** The same setup's last two cries: do the shriek over section 3 and the whisper under its rail sound equally loud? Both get the same 11.70 dB of distance loss (tests). In plain RMS the render reads the shriek 1.87 dB under the whisper, which says nothing either way (D8).
+- **M3: NOT verified, needs Sonlm (sound, on headphones and on the laptop's speakers).** The server has neither.
+- **Also changed for story 2.2's listens (D9):** `cry_turn`'s whisper is a steady 3.0 dB down; in `cry_rooms` the whisper and the shriek are 3.0 dB down and the sob 4.5 dB down; in M4 the shriek grows by 3 dB over the 5 m walked up to it. `WATCH.md` says each beside its check.
+- Agent time: 2026-12-03 13:13 +0700 to 2026-12-03 13:58 +0700 (45 min), measured by the agent. It leaves out the commit's own CI run, which follows.
 
 ### File List
+
+Changed:
+- `game/watch/sound/sound_constants.gd`, `cry_mix.gd`, `cry_audio.gd`
+- `game/watch/debug/debug_tools.gd`, `game/watch/debug/show/show_setups.gd`
+- `game/tests/watch/test_cry_mix.gd`, `test_cry_audio.gd`, `test_bot_nights.gd`, `test_show_setups.gd`
+- `game/WATCH.md`
+- `_bmad-output/project-context.md`, `_bmad-output/implementation-artifacts/deferred-work.md` (DW-62)
+- `.claude/memory-notes/MEMORY.md`, `.claude/memory-notes/epics-one-night-game.md`
+
+New: none. Not changed: everything in `game/watch/sim/`; `game/watch/debug/bot/night_bot.gd`; `watch_bus_layout.tres`; `game/audio/watch/cries/loudness.json`; the two sound tools; the cry gallery; `tools/ci.sh`; everything of the ear test.
 
 ## Change Log
 
 - 2026-12-03: story created (gds-create-story), with a trial of a cut on the cry player through each level's bus, and the setup's numbers printed from `SpanGeometry` and `CryMix`.
+- 2026-12-03: implemented (gds-dev-story). `CryMix.distance_db()` and `mix()`'s `source_along_z`; `CryAudio` keeps each slot's along; the setup `cry_distance` with its two pins; the bot's per-tick distance check. Undone 107, caught 107. Status review: M1 to M3 are owed.

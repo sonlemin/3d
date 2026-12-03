@@ -8,11 +8,19 @@
 ## player has one volume_db.
 ##
 ## On CRY_STARTED the slot's send is switched to the cry's level bus, a free player of the slot is
-## put at the dead's place (SpanGeometry.cry_place()), the slot is mixed once, and the clip plays.
+## put at the dead's place (SpanGeometry.cry_place()), the slot's place along the span is noted
+## (SpanGeometry.cry_along(), story 2.3 D3: the distance loss is counted to it, and for a nest it
+## is not the player's own z), the slot is mixed once, and the clip plays.
 ## Each drawn frame every sounding slot is mixed again as the warden turns and walks: the slot's
 ## shelf and low-pass, and each playing player's volume and panning strength (CryMix narrows the
-## panning near the point straight over or under a cry). The gain goes on the player, never on a
-## bus volume. On WARNING_ENDED both players of the slot stop.
+## panning near the point straight over or under a cry). The volume carries the clip's gain, the
+## distance loss and the rear shadow's dip; it goes on the player, never on a bus volume. On
+## WARNING_ENDED both players of the slot stop.
+##
+## The listener is the viewport's current camera, the engine's own. In a night that is the
+## warden's camera, which the warden's node moves to its TickBlend's value each drawn frame, before
+## this node's _process() (the warden's node comes first among the night's children): so the
+## distance loss follows the blended place with no step between ticks (story 2.3 D5).
 ##
 ## The node sits at the night scene's origin, unturned, so a player's position is a world place.
 ## When the night is freed the players go with it; EngineGlobals.apply() at the next night build
@@ -34,6 +42,10 @@ var _faults: WatchFaults
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## The players of each slot, slot 1 first.
 var _players: Array[Array] = []
+## Each slot's place along the span, as a world z, slot 1 first (story 2.3 D3): its cry's
+## cry_along(), written at every CRY_STARTED before that cry's first mix. Both players of a slot
+## belong to one warning, so one value per slot is enough. 0.0 until a slot's first cry.
+var _along_z: Array[float] = []
 ## The clip each player last started, and its measured gain.
 var _clips: Dictionary[AudioStreamPlayer3D, String] = {}
 var _gains: Dictionary[AudioStreamPlayer3D, float] = {}
@@ -64,6 +76,7 @@ func setup(cries: WatchCryLibrary, night_seed: int, faults: WatchFaults) -> void
 			add_child(player)
 			of_slot.append(player)
 		_players.append(of_slot)
+		_along_z.append(0.0)
 
 
 ## A consumer of the night (`on_tick(events, sim)`): its two kinds, in the order they came.
@@ -91,8 +104,8 @@ func mix_now(listener: Transform3D) -> void:
 		_mix_slot(slot)
 
 
-## For the debug tools (`--show=cry_turn`, story 2.2 D15): `level` plays its first clip, in
-## file-name order, every time. R1 holds everywhere else.
+## For the debug tools (`--show=cry_turn`, story 2.2 D15; `--show=cry_distance`, story 2.3 D7):
+## `level` plays its first clip, in file-name order, every time. R1 holds everywhere else.
 func pin_first_clip(level: NightTypes.Level) -> void:
 	_pinned[level] = true
 
@@ -135,13 +148,14 @@ func _start(event: NightEvent, sim: NightSim) -> void:
 		return
 	var player: AudioStreamPlayer3D = _free_player(event.slot)
 	player.position = sim.geometry.cry_place(level, dead.section, dead.side, dead.pier)
+	_along_z[event.slot - 1] = sim.geometry.world_z(sim.geometry.cry_along(level, dead.section, dead.pier))
 	player.stream = _cries.stream_for(clip)
 	_clips[player] = clip
 	_gains[player] = _cries.gain_db(clip)
 	_started += 1
 	_starts[player] = _started
-	# Mixed before it plays, so a slot never starts a clip on the last cry's shelf: with the
-	# viewport's camera when there is one, else the last listener known.
+	# Mixed before it plays, so a slot never starts a clip on the last cry's shelf or distance: with
+	# the viewport's camera when there is one, else the last listener known.
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera != null:
 		_listener = camera.global_transform
@@ -201,17 +215,19 @@ func _mix_slot(slot: int) -> void:
 		_write_mix(slot, sounding[0].position, sounding)
 
 
-## Writes CryMix's answer for a cry at `source`: each of `players`' volume (its own clip's gain)
+## Writes CryMix's answer for a cry at `source`, counted along the span to the slot's own place
+## (_along_z): each of `players`' volume (its own clip's gain, the distance loss, the shadow's dip)
 ## and panning strength, then, once, `slot`'s shelf and low-pass (the same for both players: they
-## are at one place). `players` is never empty: the one starting, or those sounding. Each filter is written only when the effect in its place is that kind of
-## filter: a slot whose bus or effects are not there, or are not in SoundConstants.SLOT_EFFECTS'
-## order (the game's layout is not installed, or is broken: a setup problem at start), is left
-## alone, so a shelf's gain never lands on a low-pass.
+## are at one place). `players` is never empty: the one starting, or those sounding. Each filter
+## is written only when the effect in its place is that kind of filter: a slot whose bus or
+## effects are not there, or are not in SoundConstants.SLOT_EFFECTS' order (the game's layout is
+## not installed, or is broken: a setup problem at start), is left alone, so a shelf's gain never
+## lands on a low-pass.
 func _write_mix(slot: int, source: Vector3, players: Array[AudioStreamPlayer3D]) -> void:
 	var facing: Vector3 = -_listener.basis.z
 	var mix: CryMix.Mix = null
 	for player: AudioStreamPlayer3D in players:
-		mix = CryMix.mix(_listener.origin, facing, source, _gains.get(player, 0.0), NO_WOUNDS)
+		mix = CryMix.mix(_listener.origin, facing, source, _along_z[slot - 1], _gains.get(player, 0.0), NO_WOUNDS)
 		player.volume_db = mix.gain_db
 		player.panning_strength = mix.pan_strength
 	var bus: int = AudioServer.get_bus_index(SoundConstants.CRY_SLOTS[slot - 1])

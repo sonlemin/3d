@@ -54,14 +54,24 @@ func make_gallery(session: WatchSession, show_name: StringName = &"cry_gallery")
 
 ## What a show-me night needs beyond its NightDef (story 2.2 D15), done to the night screen before
 ## it runs. For `cry_turn` the level below is pinned to its first clip: "duller behind" cannot be
-## judged across four different voices. For any other name, nothing. Main calls it by name for
-## every night it opens; `night` is the night screen (asked by call, as Main is not named here).
+## judged across four different voices. For `cry_distance` (story 2.3 D7) the level below and the
+## level above are both pinned: "near, middle and far" cannot be judged across four voices either.
+## For any other name, nothing. Main calls it by name for every night it opens; `night` is the
+## night screen (asked by call, as Main is not named here).
 func prepare_night(night: Node, show_name: StringName) -> void:
-	if show_name != ShowSetups.CRY_TURN:
-		return
+	if show_name == ShowSetups.CRY_TURN:
+		_pin(night, [NightTypes.Level.BELOW])
+	elif show_name == ShowSetups.CRY_DISTANCE:
+		_pin(night, [NightTypes.Level.BELOW, NightTypes.Level.ABOVE])
+
+
+## Pins each of `levels` to its first clip on `night`'s CryAudio. A night that was never set up
+## (the scene run on its own) has none, and nothing is pinned.
+func _pin(night: Node, levels: Array[NightTypes.Level]) -> void:
 	var audio: Variant = night.call(&"cry_audio")
 	if audio is CryAudio:
-		(audio as CryAudio).pin_first_clip(NightTypes.Level.BELOW)
+		for level: NightTypes.Level in levels:
+			(audio as CryAudio).pin_first_clip(level)
 
 
 ## With `--trace`: the line Main.leave() asks for before it frees the screens (code review of story

@@ -3,7 +3,8 @@
 ## 1.7, the screen it opens (the night or planning). Since story 2.1 a setup can also open the cry
 ## gallery, a debug page that is not a night: such a row has no builder and no NightDef (story 2.1
 ## D1; AD-56's "a setup is a small NightDef" does not hold for it). Since story 2.2 a night's
-## StartState can place warnings with their start ticks (cry_turn, cry_rooms).
+## StartState can place warnings with their start ticks (cry_turn, cry_rooms; cry_distance since
+## story 2.3).
 ##     godot --path game -- --show=span_counts
 ##     godot --path game -- --show=list
 class_name ShowSetups
@@ -19,6 +20,8 @@ const GALLERY: StringName = &"gallery"
 const CRY_COMPARE: StringName = &"cry_compare"
 ## The night whose whisper the debug tools pin to one clip (DebugTools.prepare_night()).
 const CRY_TURN: StringName = &"cry_turn"
+## The night whose whisper and whose shriek the debug tools pin to one clip each.
+const CRY_DISTANCE: StringName = &"cry_distance"
 
 ## Story 2.2 D15, cry_turn: the first whisper's tick, the ticks from one to the next (6.5 s: a
 ## Grappler's warning of 6 s, then half a second with the slot free), and how many there are (about
@@ -34,6 +37,22 @@ const ROOMS_SHRIEK_AFTER_TICKS: int = 510
 const ROOMS_SOB_AFTER_TICKS: int = 420
 const ROOMS_ROUND_TICKS: int = 1350
 const ROOMS_ROUNDS: int = 12
+## Story 2.3 D7, cry_distance: the first whisper's tick; the ticks from one of the three whispers
+## to the next (9.5 s: 5.2 s of quiet after a 4.3 s clip, a second more than cry_rooms leaves,
+## because each whisper is quieter than the one before it and the cave's echo of the last one sits
+## higher under it); the shriek 510 ticks after the far whisper; the last whisper 420 after the
+## shriek; a round's length (43 s: the next round's first whisper 510 ticks after the last one);
+## and how many rounds (4 min 18 s; then silence). Debug values, not rules of play.
+const DISTANCE_FIRST_TICK: int = 30
+const DISTANCE_WHISPER_EVERY_TICKS: int = 570
+const DISTANCE_SHRIEK_AFTER_TICKS: int = 510
+const DISTANCE_LAST_AFTER_TICKS: int = 420
+const DISTANCE_ROUND_TICKS: int = 2580
+const DISTANCE_ROUNDS: int = 6
+## Story 2.3 D7, cry_distance: the sections of the three whispers, near to far from the landing
+## (9.5, 19.5 and 29.5 m along from its centre), and the section of the shriek and the last whisper.
+const DISTANCE_SECTIONS: Array[int] = [5, 3, 1]
+const DISTANCE_PAIR_SECTION: int = 3
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
@@ -66,6 +85,8 @@ static func _table() -> Dictionary[StringName, Array]:
 				ShowSetups.cry_turn, NIGHT],
 		&"cry_rooms": ["a whisper, a shriek and a sob in turn, all from ahead: the three rooms (M2 of story 2.2)",
 				ShowSetups.cry_rooms, NIGHT],
+		CRY_DISTANCE: ["from the landing: one whisper from under the rail of section 5, then 3, then 1; then a shriek over section 3 and a whisper under its rail (M1 and M2 of story 2.3)",
+				ShowSetups.cry_distance, NIGHT],
 	}
 
 
@@ -239,7 +260,8 @@ static func readout_start(section_count: int) -> StartState:
 ## M1 of story 2.2: a full span, the warden mid section 4 (along 17.5) facing the far pier. A
 ## Grappler's warning under the left rail of section 3 (5 m ahead, 2.5 m to the left), first on
 ## TURN_FIRST_TICK, then every TURN_EVERY_TICKS, TURN_COUNT times. The debug tools pin its whisper
-## to one clip (DebugTools.prepare_night()), so "duller behind" is judged on one voice.
+## to one clip (DebugTools.prepare_night()), so "duller behind" is judged on one voice. Since story
+## 2.3 (D9) the whisper plays a steady 3.0 dB down: it is 5 m along the span from the warden.
 static func cry_turn() -> NightDef:
 	var def: NightDef = NightDefs.one_night()
 	def.start = StartState.new()
@@ -254,8 +276,9 @@ static func cry_turn() -> NightDef:
 ## which are straight ahead, and on the whisper, whose rail is 26.6 degrees to the left, 0.53 dB
 ## above 2 kHz and 0.11 dB overall (code review of story 2.2). Each round: a whisper under
 ## the left rail of section 1, a shriek over section 1, a sob from the far pier. The rail and the
-## deck are 5 m on along the span and the pier's edge 7.5 m: not one distance, as the epics word it
-## (story 2.2 D15: distance changes nothing until story 2.3). At most three slots are held at once.
+## deck are 5 m on along the span and the pier's edge 7.5 m: not one distance, as the epics word it.
+## Since story 2.3 (D9) the distance loss applies here as in every night: the whisper and the
+## shriek play 3.0 dB down and the sob 4.5 dB down. At most three slots are held at once.
 static func cry_rooms() -> NightDef:
 	var def: NightDef = NightDefs.one_night()
 	def.start = StartState.new()
@@ -266,4 +289,27 @@ static func cry_rooms() -> NightDef:
 		def.start.warnings.append(WarningStart.grappler(1, NightTypes.Side.LEFT, whisper))
 		def.start.warnings.append(WarningStart.diver(1, shriek))
 		def.start.warnings.append(WarningStart.nest(NightTypes.Pier.FAR, shriek + ROOMS_SOB_AFTER_TICKS))
+	return def
+
+
+## M1 and M2 of story 2.3: a full span, the warden on the landing's centre (the default start)
+## facing the far pier. Each round: a Grappler's warning under the left rail of each of
+## DISTANCE_SECTIONS in turn, near to far (the same whisper from 9.5, 19.5 and 29.5 m along: 5.7,
+## 11.7 and 15.0 dB down, the last on the 15 dB cap, so the steps are 6.0 and 3.3 dB); then a
+## Diver's over DISTANCE_PAIR_SECTION and a Grappler's under its left rail, both 19.5 m along (the
+## same 11.7 dB down). The debug tools pin the whisper and the shriek to one clip each
+## (DebugTools.prepare_night()): near, middle and far cannot be judged across four voices. At most
+## two slots are held at once (the Diver's 8 s and the last whisper).
+static func cry_distance() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = StartState.new()
+	for i: int in DISTANCE_ROUNDS:
+		var tick: int = DISTANCE_FIRST_TICK + DISTANCE_ROUND_TICKS * i
+		for section: int in DISTANCE_SECTIONS:
+			def.start.warnings.append(WarningStart.grappler(section, NightTypes.Side.LEFT, tick))
+			tick += DISTANCE_WHISPER_EVERY_TICKS
+		var shriek: int = tick - DISTANCE_WHISPER_EVERY_TICKS + DISTANCE_SHRIEK_AFTER_TICKS
+		def.start.warnings.append(WarningStart.diver(DISTANCE_PAIR_SECTION, shriek))
+		def.start.warnings.append(WarningStart.grappler(DISTANCE_PAIR_SECTION, NightTypes.Side.LEFT,
+				shriek + DISTANCE_LAST_AFTER_TICKS))
 	return def
