@@ -760,7 +760,9 @@ func _test_the_night_mixes_from_its_camera() -> void:
 	# D5: AC 3 is met by the camera CryAudio already reads. The night's camera is a child of the
 	# warden's node, which _process() moves to its blend's value each drawn frame; CryAudio mixes
 	# each drawn frame from the viewport's current camera. The warden's node comes before CryAudio
-	# among the night's children, so in one frame it has moved before the cries are mixed.
+	# among the night's children and at no later process priority (the engine runs a frame's
+	# _process() calls by priority first, then by tree order), so in one frame it has moved before
+	# the cries are mixed.
 	var cries: WatchCryLibrary = _cries()
 	var start: StartState = StartState.new()
 	start.warden_along = 22.5
@@ -779,6 +781,9 @@ func _test_the_night_mixes_from_its_camera() -> void:
 	_check("night: the warden's node comes before CryAudio among the night's children", warden != null and audio != null
 			and warden.get_parent() == night and audio.get_parent() == night and warden.get_index() < audio.get_index(),
 			"%d %d" % [warden.get_index() if warden != null else -1, audio.get_index() if audio != null else -1])
+	_check("night: and its process priority is not after CryAudio's, so the engine runs its frame first",
+			warden != null and audio != null and warden.process_priority <= audio.process_priority,
+			"%d %d" % [warden.process_priority if warden != null else -1, audio.process_priority if audio != null else -1])
 	_check("night: the viewport's current camera is the warden's", camera != null and _port.get_camera_3d() == camera)
 	if audio == null or warden == null or camera == null:
 		_close()
@@ -808,12 +813,15 @@ func _test_the_night_mixes_from_its_camera() -> void:
 	audio._process(0.016)
 	_check("night: a mix before the node is drawn is the camera's: still the clip's gain -6.0 dB (the feet's would be -5.93)",
 			absf(playing[0].volume_db - (gain - 6.0)) < TOL, str(playing[0].volume_db - gain))
-	# A drawn frame: the warden's node first (to its blend's value, between the last two ticks by the
-	# engine's fraction at this moment), then CryAudio: the volume is the one for the camera's new z.
+	# A drawn frame: the warden's node first, to its blend's value at the engine's fraction, then
+	# CryAudio: the volume is the one for the camera's new z. While the tests run that fraction is
+	# 1.0 (project-context.md, Testing Rules), so the place drawn here is the newest tick's. A place
+	# between two ticks is never drawn in a test (DW-67); the code review of story 2.3 measured it
+	# once in a real frame loop.
 	var drawn_z: float = lerpf(-7.5 - 3.5 / 60.0, -7.5 - 7.0 / 60.0, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
 	warden._process(0.016)
 	audio._process(0.016)
-	_check("night: after the node's frame the camera is at the blend's place, and the mix is the one for that place",
+	_check("night: after the node's frame the camera is at the blend's place for the engine's fraction, and the mix is the one for that place",
 			absf(camera.global_position.z - drawn_z) < TOL and absf(camera.global_position.z + 7.5) > 0.05
 			and absf(playing[0].volume_db - (gain - 0.6 * absf(drawn_z + 17.5))) < TOL,
 			"%f %f %f" % [camera.global_position.z, drawn_z, playing[0].volume_db - gain])
@@ -1195,12 +1203,21 @@ func _test_show_cry_distance_pins_its_whisper_and_its_shriek() -> void:
 	# Story 2.3 D7: for `cry_distance` the debug tools pin the level below and the level above to
 	# their first clips ("near, middle and far" cannot be judged across four voices), and nothing
 	# else; `cry_turn` still pins below only, and no other night pins anything. Six cries of each
-	# level, fed by hand to a night prepared under each name.
+	# level, fed by hand to a night prepared under each name: every name the debug tools list (Main
+	# hands prepare_night() the launch switch's name whatever it opens) and no name at all, which is
+	# what a night without `--show` is prepared under.
 	var cries: WatchCryLibrary = _cries()
 	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), cries)
-	# [the setup's name, is below pinned, is above pinned]; inside never is.
-	for case: Array in [[&"walk", false, false], [&"cry_rooms", false, false], [&"cry_turn", true, false],
-			[&"cry_distance", true, true]]:
+	# The names that pin, written out: [is below pinned, is above pinned]; inside never is.
+	var pins: Dictionary[StringName, Array] = {&"cry_turn": [true, false], &"cry_distance": [true, true]}
+	var cases: Array[Array] = [[&"", false, false]]
+	for show_name: String in DebugTools.new().show_names():
+		var pinned: Array = pins.get(StringName(show_name), [false, false])
+		cases.append([StringName(show_name), pinned[0], pinned[1]])
+	_check("debug: seventeen names are tried: none, and the sixteen the debug tools list, cry_turn and cry_distance among them",
+			cases.size() == 17 and cases.has([&"cry_turn", true, false]) and cases.has([&"cry_distance", true, true]), str(cases.size()))
+	# [the setup's name, is below pinned, is above pinned].
+	for case: Array in cases:
 		EngineGlobals.apply()
 		_port = SubViewport.new()
 		root.add_child(_port)
@@ -1229,8 +1246,18 @@ func _test_show_cry_distance_pins_its_whisper_and_its_shriek() -> void:
 		_close()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
 	# And through Main, as `cry_turn` is: `--show=cry_distance` opens the night with the setup's def
-	# and Main asks the debug tools to prepare it by name. Its first two whispers (ticks 30 and 600)
-	# are the real library's first clip of below, and its shriek (tick 1680) the first of above.
+	# and Main asks the debug tools to prepare it by name. One round, read on the tick each cry
+	# starts (30, 600, 1170, 1680, 2100; no time passes, so the shriek still plays on tick 2100 and
+	# is read again, before the last whisper). The whispers are the real library's first clip of
+	# below and the shriek its first of above, both file names written out.
+	# Each player's volume less its clip's gain (code review of story 2.3: what M1 and M2 play, held
+	# on the real night and not on a render alone). The camera is on the landing's centre (z 2), on
+	# the centre line, facing the far pier; a whisper is under the left rail (x -2.5) of section 5,
+	# 3 or 1 (z -7.5, -17.5, -27.5), so 9.5, 19.5 and 29.5 m along: 5.7, 11.7 and 15.0 dB down (the
+	# cap; GDD: 0.6 dB per metre, up to 15 dB), less its small shadow, 2 dB x (1 - cos) / 2 of the
+	# flat angle off the facing: cos is 9.5 / sqrt(9.5^2 + 2.5^2) = 0.967075, 19.5 / sqrt(19.5^2 +
+	# 2.5^2) = 0.991882 and 29.5 / sqrt(29.5^2 + 2.5^2) = 0.996428, so 0.0329, 0.0081 and 0.0036 dB.
+	# The shriek is over section 3 on the centre line, straight ahead: 11.7 dB down and no shadow.
 	var main: Node = (load("res://watch/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	var options: LaunchOptions = LaunchOptions.parse(PackedStringArray(["--show=cry_distance", "--seed=1"]))
@@ -1244,19 +1271,27 @@ func _test_show_cry_distance_pins_its_whisper_and_its_shriek() -> void:
 	real_options.show = &""
 	var real_night: Node = main.get_child(main.get_child_count() - 1)
 	var real_audio: CryAudio = real_night.call(&"cry_audio") as CryAudio
+	var real_cries: WatchCryLibrary = (main.get(&"_session") as WatchSession).cries
 	var heard: PackedStringArray = []
-	for i: int in 1681:
+	var down_db: Array[float] = []
+	for i: int in 2101:
 		real_night.call(&"_physics_process", 1.0 / 60.0)
-		if i == 30 or i == 600 or i == 1680:
+		if i == 30 or i == 600 or i == 1170 or i == 1680 or i == 2100:
 			for slot: int in range(1, 5):
 				for player: AudioStreamPlayer3D in _playing(real_audio, slot):
 					heard.append(real_audio.clip_of(player))
-	_check("main: cry_distance's first two whispers are the first clip of below, and its shriek the first of above",
-			heard == PackedStringArray(["res://audio/watch/cries/below/193812_geoneo0_1.wav",
-			"res://audio/watch/cries/below/193812_geoneo0_1.wav",
-			(main.get(&"_session") as WatchSession).cries.clips_for(ABOVE)[0]])
-			and (main.get(&"_session") as WatchSession).cries.clips_for(ABOVE)[0].begins_with("res://audio/watch/cries/above/"),
-			str(heard))
+					down_db.append(player.volume_db - real_cries.gain_db(real_audio.clip_of(player)))
+	var whisper: String = "res://audio/watch/cries/below/193812_geoneo0_1.wav"
+	var shriek: String = "res://audio/watch/cries/above/319258_the-sound-side_1.wav"
+	_check("main: cry_distance's whispers are all the first clip of below, and its shriek the first of above",
+			heard == PackedStringArray([whisper, whisper, whisper, shriek, shriek, whisper]), str(heard))
+	var want_db: Array[float] = [-5.7329, -11.7081, -15.0036, -11.7, -11.7, -11.7081]
+	var off_db: PackedStringArray = []
+	for i: int in mini(down_db.size(), want_db.size()):
+		if absf(down_db[i] - want_db[i]) > TOL:
+			off_db.append("cry %d: %.4f dB, wanted %.4f" % [i, down_db[i], want_db[i]])
+	_check("main: in the real cry_distance night the three whispers play 5.7, 11.7 and 15.0 dB down (less 0.03, 0.01 and 0.00 of shadow), and the shriek and the whisper at section 3 both 11.7",
+			down_db.size() == 6 and off_db.is_empty(), "%s %s" % [down_db, off_db])
 	root.remove_child(main)
 	main.free()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)

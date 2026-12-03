@@ -522,8 +522,10 @@ func _test_cry_distance_setup() -> void:
 	_check("show: their distance gains are -5.7, -11.7 and -15.0 dB: steps of 6.0 and 3.3 dB", absf(gains[0] + 5.7) < 0.0001
 			and absf(gains[1] + 11.7) < 0.0001 and absf(gains[2] + 15.0) < 0.0001 and absf(gains[0] - gains[1] - 6.0) < 0.0001
 			and absf(gains[1] - gains[2] - 3.3) < 0.0001, str(gains))
+	var shriek_metres: float = feet_along - g.cry_along(NightTypes.Level.ABOVE, 3, NightTypes.Pier.FAR)
 	_check("show: the shriek over section 3 is 19.5 m along too, the same -11.7 dB",
-			is_equal_approx(feet_along - g.cry_along(NightTypes.Level.ABOVE, 3, NightTypes.Pier.FAR), 19.5))
+			is_equal_approx(shriek_metres, 19.5) and absf(CryMix.distance_db(shriek_metres) + 11.7) < 0.0001,
+			"%f %f" % [shriek_metres, CryMix.distance_db(shriek_metres)])
 	# All of it is ahead of the warden; the whispers are a little to the left (the rail's line).
 	var eye: Vector3 = sim.warden.position + Vector3(0.0, 1.6, 0.0)
 	for section: int in [5, 3, 1]:

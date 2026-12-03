@@ -173,7 +173,8 @@ const CRY_NEAR_FADE: float = 2.0
 const DISTANCE_LOSS_DB_PER_METRE: float = -0.6
 ## GD-56, AD-6 (GDD Game Mechanics 1; story 2.3): the most a cry loses to distance, in dB. With
 ## DISTANCE_LOSS_DB_PER_METRE it is reached 25 m along, so everything farther is equally quiet (from
-## the landing's centre on six sections: section 1 and most of section 2).
+## the landing's centre on six sections: a cry of section 1 and the far pier's nest; a cry of
+## section 2 comes from its middle, 24.5 m along, and is 14.7 dB down).
 const DISTANCE_LOSS_MAX_DB: float = -15.0
 
 # --- The cry player and the clips -------------------------------------------------------------------

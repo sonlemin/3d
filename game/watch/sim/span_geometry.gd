@@ -238,7 +238,8 @@ func cry_place(level: NightTypes.Level, section: int, side: NightTypes.Side, pie
 
 ## Story 2.2 D8: where a cry is along the span, in metres from the far pier: the middle of its
 ## section below and above; inside, 0.0 for the far pier and the span's length for the town pier.
-## What the events carry, and what the distance loss will count from (story 2.3).
+## What the events carry, and what the distance loss is counted to (story 2.3: the mix is handed
+## its world z).
 func cry_along(level: NightTypes.Level, section: int, pier: NightTypes.Pier) -> float:
 	if level == NightTypes.Level.INSIDE:
 		return 0.0 if pier == NightTypes.Pier.FAR else length()
