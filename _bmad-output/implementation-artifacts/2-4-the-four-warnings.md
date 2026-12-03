@@ -1,0 +1,406 @@
+<!-- Story 2.4 of epic 2 (The ear). Written by gds-create-story on 2026-12-03 from epics.md draft 0.9. -->
+<!-- Validation is optional. Run validate-create-story for a quality check before dev-story. -->
+
+# Story 2.4: The four warnings play as specified, and the nest's sobs quicken
+
+Status: ready-for-dev
+
+## Story
+
+As the warden,
+I want each kind of threat to announce itself with its own whole warning,
+so that I know what is coming and have the full warning to act on.
+
+Delivers: GDD Game Mechanics 1 (warnings; the one named exception); Asset Requirements (the tune, as a stand-in). FR14, FR19. Architecture A5 (all four warnings): AD-45 (a warning is a sequence the sim emits). Decided 2026-11-28: stand-ins made by script.
+
+## Acceptance Criteria
+
+Copied from `epics.md` ("Epic 2: story detail", story 2.4), numbered for the tasks. The Decisions below say how each is read where the text leaves room.
+
+1. **A Grappler's warning.** Given a Grappler's warning starting on tick T, when it runs, then:
+   - its whisper starts on T, the straining rope (`&"rope_strained"`, a `SOUNDED` event from the same rail, on the `Bridge` bus) on T + 258 (4.3 s), and `WARNING_ENDED` comes on T + 360 (6 s);
+   - the rope follows story 2.3's distance rule, so it is never louder or quieter for its distance than the whisper before it (R2).
+2. **A Diver's warning.** Given a Diver's warning starting on tick T, when it runs, then its two shrieks start on T and T + 222 (3.7 s), both in the warning's one slot (the second does not cut the first), and it ends on T + 480 (8 s).
+3. **A nest's warning.** Given a nest's warning starting on tick T, when it runs, then:
+   - its seven sobs start on T, T + 456, T + 872, T + 1249, T + 1586, T + 1884 and T + 2142, which leaves gaps of 198, 158, 119, 79, 40 and 0 ticks (GDD: closing from about 3.3 s to none), and it ends on T + 2400 (40 s);
+   - every sob plays at the same gain: the sobs quicken, they do not get louder.
+4. **The warning of the one who keeps coming back.** Given its warning starting on tick T, when it runs, then:
+   - one phrase of the tune starts on T, from a rail, through the `Below` level bus, the straining rope on T + 258, and it ends on T + 360 (6 s);
+   - it counts as a cry and holds a slot (FR21).
+5. **The stand-ins.** Given the stand-in script `game/tools/make_watch_stand_ins.py` (run through `uv`, a fixed seed, no AI), when it is run, then:
+   - it writes the tune's phrase to `audio/watch/tune/`, the straining rope to `audio/watch/bridge/`, the town bell to `audio/watch/town/` and the wind bed to `audio/watch/ambience/`, each named `placeholder_*.wav`, with a line in that folder's `CREDITS.md` saying it is a stand-in until story 5.9;
+   - the tune's phrase has its entry in `audio/watch/tune/loudness.json`, which `measure_watch_loudness` writes and verifies with the cries' table, and it passes the 1 LU check against the cries;
+   - no `placeholder_*.wav` sits in a folder with a real file;
+   - the tune's phrase is 258 ticks and the rope 102 (1.7 s), give or take 1, checked by the same length test as the cries.
+6. **A warning cut short.** Given any warning, when it is cut short in a test (a fault), then the bot invariant fails: every `WARNING_ENDED` comes exactly its full length after its `WARNING_STARTED`.
+7. **Manual checks for Sonlm** (one show-me setup per warning, standing mid-span; M1 to M5 below; an agent never reports any of them as heard): `--show=warning_grappler`, `--show=warning_diver`, `--show=warning_nest` and `--show=warning_tune`. Each sounds as the GDD describes. The nest's sobs are heard to quicken without getting louder. The straining rope reads as a rope under strain, not as a second cry. The tune reads as a different voice from the whispers, and as below.
+
+## Decisions for this story
+
+Readings taken while writing the story, where the documents leave room. Each is a starting point and can be overruled. The numbers rest on scratch trials in a copy of `game/` at `6004374` ("Trial results"). The three marked **(asked)** were put to Sonlm as options, and Sonlm chose what is written here; "Decisions taken with Sonlm" has what was declined.
+
+**The sim**
+
+- **D1. The fourth kind is `NightTypes.DeadKind.RETURNER`.** The documents call it "the one who keeps coming back" and the timetable writes R. Its id is `&"returner"` (the trace prints `returner#4 s2 L`).
+  - "It behaves as a Grappler but sings the tune" (GDD Game Mechanics 5). So: its place is a rail (a section and a side), its level is below, and its warning's length is the Grappler's own constant, not a second one (`DeadRules.warning_ticks(RETURNER)` is `ticks.grappler_warning`). Tuning the Grappler's 6 s moves both.
+  - A `StartState` places it with `WarningStart.returner(section, side, tick)`. A bad entry is `dead.bad_start`, checked as a Grappler's is.
+  - What it does after its warning (the hook, the name, coming back each wave) is epics 3 and 5.
+- **D2. A warning's later sounds are data, emitted from its countdown.** `DeadRules.warning_sounds(kind, ticks) -> Array[Array]` is pure and gives what a kind's warning sounds after its first cry, in order, each `[ticks after the start, sound id]`:
+
+  | Kind | After its first cry |
+  |---|---|
+  | Grappler | `[258, &"rope_strained"]` |
+  | Diver | `[222, &"cry_above"]` |
+  | Nest | `[456, …]`, `[872, …]`, `[1249, …]`, `[1586, …]`, `[1884, …]`, `[2142, …]`, each `&"cry_inside"` |
+  | Returner | `[258, &"rope_strained"]` |
+
+  - `DeadRules.tick()` (step 6) emits them. After it counts a warning down, the ticks run are `warning_ticks(kind) − ticks_left`; each entry whose offset equals that is emitted on this tick. So nothing is compared with the clock, a warning that story 2.5 makes wait keeps its whole sequence, and **no new base fact is stored** (AD-35).
+  - An entry whose sound is the kind's own cry (`DeadRules.cry_sound(kind)`) is a `CRY_STARTED` in the warning's slot. Any other is a `SOUNDED` (D5).
+  - The first cry stays where story 2.2 put it: `start_due()`, step 5, on the warning's first tick.
+  - **One `dead_rules.gd` still.** Story 2.2 expected the per-kind rule scripts here. The sequences turned out to be one table, not three pieces of rule code, and the architecture's "Built when" row puts "the rules per kind" in epic 3, with the phases after the warning. The variance is recorded in DW-62 (T13).
+  - Every `match` on a kind names all four kinds. No kind falls into a `_:` arm (the code review of story 2.2 found that a fourth kind would have been a nest without a failing test).
+- **D3. The constants, and the nest's arithmetic.** In `dead_constants.gd`, each with its `##` line citing GDD Game Mechanics 1 (warnings):
+  - `CRY_CLIP_S: float = 4.3`: a cry clip's length, the sim's own copy. The sim cannot name `SoundConstants` (boundary 1), so a test ties it to `SoundConstants.CRY_CLIP_S`, as the slot count is tied. The rope starts when the whisper's clip ends: 258 ticks.
+  - `DIVER_SECOND_SHRIEK_S: float = 3.7`: 222 ticks.
+  - `NEST_SOB_COUNT: int = 7` and `NEST_FIRST_GAP_S: float = 3.3` (198 ticks).
+  - The gap after sob *i* (1 to 6) is `roundi(first gap in ticks × (6 − i) / 5.0)`: 198, 158, 119, 79, 40, 0. A sob starts one clip and one gap after the sob before it: 0, 456, 872, 1249, 1586, 1884, 2142. The last sob ends on 2142 + 258 = 2400, the warning's end. In seconds it is exact: 7 × 4.3 + 3.3 × (5 + 4 + 3 + 2 + 1) / 5 = 40.0.
+  - `NightTicks` gains `cry_clip`, `diver_second_shriek` and `nest_first_gap`.
+  - No constant for the rope's 1.7 s: only its start is a rule (one clip after the first cry), and 1.7 s is what is left of the warning (360 − 258 = 102 ticks). The length test writes 101 to 103 ticks out for the rope's clip, and a test holds 258 + 102 = 360.
+- **D4. `DeadRules.cry_sound()` takes a kind, not a level.** The level below now has two voices: `&"cry_below"` for a Grappler and `&"tune"` for the returner. Above and inside are as they were. `level_of(RETURNER)` is `BELOW`. FR13 still holds and its test now walks all four kinds: no entry can start a kind at another level, and no kind can sound another kind's cry.
+- **D5. `NightEvent.Kind.SOUNDED`.** A sound of a warning that is not a cry. Fields: `t, dead_id, dead_kind, level, section, side, along, sound` (the dead's own facts, as `CRY_STARTED` carries them, without the slot). The rope comes from the warning's own place: `SpanGeometry.cry_place()` of that dead, the same point the whisper or the tune came from, and its distance is counted to the same `cry_along()`. So the rope can never contradict the cry's side or distance (R2).
+  - The trace prints it as the architecture's example does: `  4.800 SOUNDED           rope_strained s3 L` (the sound, then where).
+- **D6. `WarningStart.first_cry_only`.** **(asked)** A `StartState` entry can ask for a warning as stories 2.2 and 2.3 built it: its full length, its slot, and only its first cry. `DeadState` keeps it (a base fact, in the checksum). `DeadRules.tick()` emits no later sound for such a warning.
+  - **Why:** the three older show-me setups were timed around single cries, and their listens are still owed. With whole warnings, `cry_distance`'s last whisper would start 420 ticks after the Diver, inside its second shriek (ticks 222 to 480), which breaks M2 of story 2.3. `cry_rooms`'s sob would start inside the same second shriek, and sobs two to seven of each nest would sound over the next rounds (a round is 1350 ticks, a nest's warning 2400). `cry_turn` would only gain a rope between whispers.
+  - So `cry_turn`, `cry_rooms` and `cry_distance` set it on every entry and play exactly what they play today. The numbers measured for them in stories 2.2 and 2.3 stay true. The whole warnings are heard in this story's four setups.
+  - It is a `StartState` facility for tests and show-me setups, like the test weights. The timetable of story 2.5 never sets it.
+
+**The sounds and where they live**
+
+- **D7. The table's rows, and what a row's clips column means.** Two rows join `content/sound_cues.gd`:
+
+  ```gdscript
+  [&"tune", "tune/phrase", &"Below", &"ropes_sway", NightTypes.Cue.POINTER],
+  [&"rope_strained", "bridge/strain", &"Bridge", &"ropes_shake", NightTypes.Cue.POINTER],
+  ```
+
+  - The rope's row is the architecture's own example (Novel Pattern 2). The tune's cue is "its rail's ropes sway in time with it" (GDD; a pointer cue in `EXPERIENCE.md`). Nothing draws a cue until story 2.7.
+  - For a level's cry the clips column is a folder (`"cries/below"`), as today. **For every other sound it is `"<folder>/<what>"`**: the clips are `audio/watch/<folder>/<what>_<n>.wav`, or `placeholder_<what>_<n>.wav` while they are stand-ins. This reads the architecture's examples (`"bridge/hook"`, `"town/window"`) together with its rule "every other sound: `<what>_<n>.wav` in its folder under `game/audio/watch/`".
+  - So the files are `audio/watch/tune/placeholder_phrase_1.wav`, `audio/watch/bridge/placeholder_strain_1.wav`, `audio/watch/town/placeholder_bell_1.wav` and `audio/watch/ambience/placeholder_wind_1.wav`.
+  - The bell and the wind get no row in this story. A sound that is not a row cannot be played, and nothing plays them until stories 2.8 and 2.5. Their files and credits exist because criterion 5 asks for them here.
+- **D8. `WatchSoundLibrary` (`watch/sound/watch_sound_library.gd`), new.** The game's sounds that are not a level's cry. `WatchCryLibrary` is not widened: its 13 real clips, its one table and its "no stand-in here" rule stay exactly as tested.
+  - For every row of `SoundCues` whose clips do not start with `cries/`, `discover()` lists `res://audio/watch/<folder>/`, takes the `.wav` files named `<what>_<n>.wav` or `placeholder_<what>_<n>.wav`, loads each once, and reads one gain per clip from `<folder>/loudness.json` (the same shape as the cries' table).
+  - `clips_of(sound: StringName) -> PackedStringArray` (in file-name order), `stream_for(path)`, `gain_db(path)`, `has_gain(path)`, `problems`.
+  - Its problems, each a line starting with its code, never pushed (Main reports them once): `sound.no_clips` (a row with no clip that loads), `sound.unloadable`, `sound.no_loudness_table`, `sound.no_loudness`, `sound.stale_loudness`, and `sound.placeholder_mixed` (a `placeholder_*.wav` and a real `.wav` in one folder).
+  - **A stand-in alone is not a problem.** CI fails on any WARNING line, and until story 5.9 these folders hold only stand-ins.
+  - It swaps `Callable`s for its folder listing and loader, as `WatchCryLibrary` does, so its tests need no files. Do not copy the table reading: move it into one static that both libraries call. `WatchCryLibrary.wav_names()` is static already.
+  - `Main` makes one at start beside the cry library (`start_sound(cries, sounds, layout)`), and `WatchSession.sounds` hands it on (never null: a session made without one has an empty library).
+- **D9. `CryAudio` chooses a clip by the event's sound, not by the level.** Today `_choose(level)` asks the cry library for the level's clips, so a returner would sing a whisper.
+  - From the row of `event.sound`: clips starting with `cries/` come from the cry library, by the dead's level, as today; any other row's clips come from `WatchSoundLibrary.clips_of(event.sound)`, with their gain from that library.
+  - "Never the same clip twice running" is kept per sound id (it was per level; for the three cries that is the same thing). `pin_first_clip(level)` keeps its meaning: the level's own cry.
+  - Everything else is as it is: the slot is routed to the dead's level bus (`Below` for the returner), the place and the along come from `SpanGeometry`, and `CryMix.mix()` mixes the tune as it mixes any cry (the distance loss, the rear shadow, the near fade). AD-17 names the tune beside the cries for this.
+  - `setup()` gains the sound library: `setup(cries, sounds, night_seed, faults)`.
+- **D10. `SfxAudio` (`watch/sound/sfx_audio.gd`), new: the placed sounds that are not cries.** A `Node3D` at the night's origin and a consumer, as `CryAudio` is. In this story it carries out `SOUNDED`.
+  - `SoundConstants.SFX_PLAYER_COUNT = 8` players. **Each is set up by `SoundSetup.configure_cry_player()`.** A fresh `AudioStreamPlayer3D` has the engine's own distance loss on (inverse distance, unit size 10, a 5 kHz distance filter of −24 dB, a ceiling of 3 dB: printed in the trial), which would stack on the game's rule. With that setup the engine only pans (AD-6).
+  - On `SOUNDED`: the sound must be a row (`sound.no_row`), and its dead must be in the night (`sound.unknown_dead`). The player's bus is the row's bus (`Bridge`). It is put at that dead's `cry_place()`, its along is noted (`world_z(event.along)`), it is mixed once and then played. A sound with no clip plays nothing and reports nothing (it was a setup problem at start).
+  - **The mix, each drawn frame, for each playing player:** `volume_db` is the clip's gain plus `CryMix.distance_db()` of the metres between the listener's z and the sound's along. `panning_strength` is `SoundConstants.CRY_PLAYER_PANNING_STRENGTH × CryMix.near_amount()`, so a rope right under the warden does not jump from ear to ear. Never write the distance rule a second time.
+  - **No rear shadow on the rope.** The GDD's "behind is duller" is a rule of cries, the `Bridge` bus has no shelf, and AD-17 gives `SfxAudio` only the wound's cut (epic 4). So a rope straight behind is up to 2 dB louder against its whisper than a rope ahead. R2 asks for the same distance rule, and that is what is built.
+  - It holds no slot: the rope is not a cry (FR21). `WARNING_ENDED` does not stop it; a 1.7 s rope that starts 258 ticks in ends with its warning.
+  - It plays the sound's first clip in file-name order. Variety among several clips of one sound arrives with the real recordings (story 5.9).
+  - When every player is sounding, the one that started first is stopped and reused, as `CryAudio._free_player()` does. Four slots mean at most four ropes at once, so only a test that feeds events by hand reaches it.
+  - The night adds it after `CryAudio`. It reads the same camera, so the warden's node must come before it among the night's children and at no later process priority (DW-67; a test holds both, as for `CryAudio`).
+- **D11. How loud the rope is.** **(asked)** The documents give the rope's distance rule and no level. It is part of a warning, and a warning sounds for its whole length, so it cannot sit down at the ambience level (23 LU under a near cry: a rope far away would not be heard at all).
+  - Built as: **as loud as a cry at the same distance.** `SoundConstants.SOUND_LEVEL_LU: Dictionary[StringName, float] = {&"tune": 0.0, &"rope_strained": 0.0}` says how far from a cry's loudness each of these sounds sits; the loudness tool brings each clip to the cries' target plus that (D12).
+  - Whether the rope then "reads as a rope under strain, not as a second cry" is M1, Sonlm's.
+- **D12. The loudness tool measures these sounds too, and the cries' table does not move.** `tools/measure_watch_loudness.gd`:
+  - It measures the 13 cries as today. The target is their mean, as today. **`cries/loudness.json` must come out byte for byte as it is** (the trial: a fresh `--write` gave the same file). If it does not, stop and find out why before going on.
+  - Then each clip of `WatchSoundLibrary`, played as the game plays it, straight ahead at 0 m: a sound whose row's bus is a level's bus goes through `CrySlot1` into that bus, as a cry does (the tune, through `Below`); any other through its row's bus on a player set up the same way (the rope, through `Bridge`).
+  - `--write` also saves each folder's `loudness.json`: `gains_db` is the cries' target plus the sound's `SOUND_LEVEL_LU`, less what was measured, rounded to 0.1 dB.
+  - `--verify` plays everything at its gain. The cries' own `spread:` line stays as it is (CI reads it, and the records quote it). One more line gives the spread of the cries together with the other sounds, each sound's loudness taken less its `SOUND_LEVEL_LU`; the run fails when that is over 1.0 LU. A test hands the pure part a tune 1.1 LU from the quietest cry and expects a failure; exactly 1.0 passes.
+  - It adds about 16 s to CI (two more clips).
+- **D13. The stand-in script.** `game/tools/make_watch_stand_ins.py`, with the PEP 723 header that brings numpy, run as `uv run game/tools/make_watch_stand_ins.py`. Plain synthesis from one fixed seed; no AI, no recording.
+  - It writes the four files of D7: mono, 16-bit, 44,100 Hz, each normalised to −18 dBFS RMS with peaks under −1 dBFS (as the cutting tool does), edges faded.
+  - Lengths, in samples: the tune's phrase 189,630 (4.3 s, a cry clip's length exactly); the rope 74,970 (1.7 s); the bell 176,400 (4.0 s, one stroke with its ring; strokes are 1.5 s apart, so they overlap); the wind 882,000 (20 s, its end meeting its start so that it can loop). The bell's and the wind's lengths are starting values: stories 2.8 and 2.5 own them and may change the script.
+  - What each is made of, so that it can be told apart by ear from what it is not:
+    - **The tune's phrase:** a low, wordless hummed melody. Four or five notes of a minor mode with fundamentals between about 110 and 165 Hz, each a harmonic series rolled off above 1 kHz (a hum, mouth closed), soft note starts, a slow vibrato, a little breath noise. Pitched and sung, where a whisper is noise with no pitch.
+    - **The rope:** a rope under load. Stick-slip creaks: short bursts of noise through a few resonances between about 300 and 1200 Hz that are not multiples of one another, coming faster and rising a little as the strain builds. No steady pitch and no voice-like formants, so it does not read as a second cry.
+    - **The bell:** one stroke of a large bell: partials that are not harmonic (hum, prime, tierce, quint, nominal), each dying away at its own rate.
+    - **The wind:** slow, low-passed noise that swells and falls.
+  - It refuses to write into a folder that holds a `.wav` not named `placeholder_*` (criterion 5). It never touches `audio/watch/cries/`. A file written again keeps its `.import`. `--check` makes the four in memory and says whether the files on disk are the same bytes.
+  - Each folder gets a `CREDITS.md` with one table row per file (`| \`placeholder_phrase_1.wav\` | … |`) saying: synthesised by this script, made for this project, no AI, no recording, **a stand-in until story 5.9**.
+- **D14. The four stand-ins are imported uncompressed.** **(asked; DW-64)** These are the first sounds of the game that are not cries, and DW-64 says each kind of sound chooses its import mode when it first arrives. Godot's default for a new `.wav` is Quite OK Audio, which is lossy. Built as: `compress/mode=0` in each of the four `.wav.import` files, as the cries have. Together they are about 2.6 MB (the wind is 1.76 MB of it).
+  - A new clip's `.import` is written with the default. Set it to 0, import again, and only then measure. A test holds `FORMAT_16_BITS`, mono, 44,100 Hz and no loop for all four.
+- **D15. "Every sob plays at the same gain" (criterion 3) is read as the same mix, not the same `volume_db`.** Each clip has its own measured gain, so the seven sobs' `volume_db` differ by design. The testable reading: for a listener who does not move, `volume_db` less the clip's own gain is the same for all seven sobs, to 0.001 dB. Nothing in the sim or the mix knows which sob it is.
+
+**Hearing and proving it**
+
+- **D16. The four show-me setups.** Each is a night (`ShowSetups.NIGHT`) on a full span, the warden mid-span (`warden_along` 15.0) facing the far pier, the first warning on tick 30. No clip is pinned: they play what the game plays (R1).
+
+  | Setup | Each round | A round | Rounds | From the warden |
+  |---|---|---|---|---|
+  | `warning_grappler` | a Grappler under the left rail of section 2 | 600 ticks (10 s) | 25 | 7.5 m along, 18.4° left; the whisper 4.55 dB down, the rope 4.50 |
+  | `warning_diver` | a Diver over section 2 | 720 ticks (12 s) | 20 | 7.5 m along, straight ahead; 4.50 dB down |
+  | `warning_nest` | a nest in the far pier | 2700 ticks (45 s) | 6 | 15 m along, straight ahead; 9.00 dB down |
+  | `warning_tune` | a Grappler under the left rail of section 2, and 600 ticks later the returner under the same rail | 1200 ticks (20 s) | 12 | as `warning_grappler`, both |
+
+  - `warning_tune` plays a whisper's warning and then the tune's from one place, so "a different voice from the whispers" is judged side by side with everything else equal.
+  - At most one slot is held at any time in each. Each runs about 4 minutes, then silence.
+  - The whisper's cave echo is still sounding when the rope starts (the rope is dry, on `Bridge`). That is how every below warning will sound, not an accident of the setup.
+  - CI needs no new step: it smoke-runs every setup that `--show=list` prints (four more runs).
+- **D17. The bot.** A new path, `NightBot.warnings` (600 ticks, on both defs, `a` = section 2 and `b` = the last section but one): the returner under `a`'s right rail (tick 30, to 390), a Grappler under `b`'s left rail (60, to 420), a Diver over `a` (90, to 570), while the bot walks and turns as on the `cries` path. It produces `SOUNDED`, the fourth kind and a second shriek. The nests' seven sobs are reached by the `cries` path, whose script does not change.
+  - **A per-tick check that can fail**, on every path, with each kind's sequence written out in the test: every `CRY_STARTED` and `SOUNDED` of a warning comes on one of its kind's ticks after its `WARNING_STARTED`, with that tick's sound, and once; at its `WARNING_ENDED` all of them have come. A warning with `first_cry_only` has its first cry and nothing else. A `SOUNDED` or a later cry for a warning that is not running is a problem.
+  - Criterion 6's check exists since story 2.2 (`_warning_problems()`); it gains the returner's 360 ticks, and its can-fail test gains the cases 359, 361 and 360 for the returner.
+- **D18. Not in this story.** Nothing arrives when a warning ends (epic 3). The limit, the 1.5 s spacing, the waiting and the wind's level (2.5). The bell's toll (2.8). Any drawn cue (2.7). The lesson's single playings (2.9). The tune's three variations, its resolving phrase and the hum (5.9). No setting, no screen.
+
+## Tasks / Subtasks
+
+Build order (AD-46): the failing tests first; then the constants, the state, the rule and its events, the table's rows; the sim part passes before anything is played; then the stand-ins, the library, the tool, the two audio nodes; then the bot path and the show-me setups.
+
+- [ ] **T0. Baseline** (all ACs)
+  - [ ] `pgrep -fa "ci.sh|run_tests|godot"` first: never two engines on this tree. (Another project on this server also runs Godot; leave its processes alone.)
+  - [ ] Run `tools/ci.sh` on the untouched tree, in the background (about 10 min). Record in the Debug Log: tests, expected, show-me setups, the loudness spread, the time. Expect 3500 tests, 90 expected, 16 setups and 0.11 LU, as the commit `6004374` had.
+  - [ ] While it runs, write the failing tests in a scratch copy of `game/` with its own `XDG_DATA_HOME` (copy once the CI's import step is past).
+- [ ] **T1. Failing tests first** (all ACs). The tests are under "Tests" below, with their spec values written out. Write them, run them from a scratch runner, see them fail or not load, and record that.
+- [ ] **T2. Constants and ticks** (AC 1 to 4; D3): `DeadConstants`, `NightTicks`.
+- [ ] **T3. The kind and the start** (AC 4; D1, D6): `NightTypes.DeadKind.RETURNER` and `dead_kind_id()`; `WarningStart.returner()`, `first_cry_only` with a small helper that sets it and returns the entry, `values()`; `DeadState.first_cry_only`, `values()`; `DeadRules.start_problem()` and `at_rest()` (it must keep `first_cry_only`); the comment on `StartState.warnings`.
+- [ ] **T4. The rule and its events** (AC 1 to 4; D2, D4, D5): `DeadRules.level_of()`, `cry_sound(kind)`, `warning_ticks()`, `warning_sounds()`, `tick()`; `NightEvent.Kind.SOUNDED` with its Fields comment, and `CRY_STARTED`'s comment (step 5 or step 6); the step comments in `night_sim.gd` (5, 6 and 12); `NightTrace` (`SOUNDED`'s line; a returner's rail, as a Grappler's). Search for every caller of `cry_sound(`.
+- [ ] **T5. The table's rows** (AC 1, 4; D7): `sound_cues.gd`, with its header comment on what the clips column means.
+- [ ] **The sim part is green here** (`test_dead`, `test_voices`, `test_night_sim`, `test_sound_cues`, `test_trace`), before T6.
+- [ ] **T6. The stand-ins** (AC 5; D13, D14): the script; the four files; the four `CREDITS.md`; import, set `compress/mode=0` in the four `.import` files, import again. Run the script twice and `--check`: the same bytes.
+- [ ] **T7. `WatchSoundLibrary`** (AC 4, 5; D8): the class; `WatchSession.sounds`; `Main.start_sound()`; `SoundConstants` (the sounds' root folder, `SOUND_LEVEL_LU`, `SFX_PLAYER_COUNT`), each with its `##` line.
+- [ ] **T8. The loudness tool** (AC 5; D11, D12): measure, `--write`, `--verify`, the pure parts and their tests. Run `--write`, then `git diff --stat game/audio/watch/cries/loudness.json` (expect nothing), then `--verify`.
+- [ ] **T9. `CryAudio`** (AC 2, 3, 4; D9, D15): the clip by the event's sound; `setup()`; `night.gd`; its header comment.
+- [ ] **T10. `SfxAudio`** (AC 1, 4; D10): the node; `night.gd` (made after `CryAudio`, a consumer, with an accessor `sfx_audio()` for tests; its header comment).
+- [ ] **T11. The bot** (AC 6; D17): `NightBot.warnings` in `paths()`; in `test_bot_nights.gd` the per-tick sequence check with its written-out table, the returner in `WARNING_TICKS` and `CRY_OF_KIND`, the reach test of the new path, and the can-fail tests.
+- [ ] **T12. The show-me setups** (AC 7; D6, D16): the four rows and builders with named tick constants; `first_cry_only` on every entry of `cry_turn`, `cry_rooms` and `cry_distance`.
+- [ ] **T13. Docs**
+  - [ ] `game/WATCH.md`: the four setups in the form Sonlm uses (*Debug > Customize Run Instances > Main Run Args*: `-- --show=warning_grappler`), what each plays and what to listen for, what is measured and not heard; that the three older cry setups still play only each warning's first cry, and why; the stand-ins (what they are, where, how to make them again); the loudness tool's new lines; "How a cry is mixed" (the tune, the rope); the line "the rope, the second shriek and the later sobs are story 2.4's" goes.
+  - [ ] `_bmad-output/project-context.md`: the dead (four kinds, `warning_sounds()`, `first_cry_only`, `SOUNDED`), Sound (`WatchSoundLibrary`, `SfxAudio`, the clips column, the two new tables, a stand-in alone is no problem), CI's time, "Last Updated".
+  - [ ] `deferred-work.md`: DW-62 gains the wording owed below; DW-64 gains what was chosen for these four sounds; DW-67 gains `SfxAudio`; one new item for story 2.11 (the playtest presets' include filter needs `audio/watch/tune/loudness.json` and `audio/watch/bridge/loudness.json` beside the cries' table) and one for story 5.9 (replace and re-measure the four stand-ins; variety among several clips of one sound in `SfxAudio`).
+- [ ] **T14. Undo each rule** (project-context.md, Testing Rules). In copies of `game/` in the scratchpad, each with its own `XDG_DATA_HOME`, break one thing at a time from a script and run the named test files (group the changes so one that touches only a setup does not wait for the bot file). The list is under "Undo list". Every catch must be a failed check, not a file that did not load. Fix every survivor. Write "undone N, caught N" in the Debug Log. Run it again on whatever a late task changes.
+- [ ] **T15. Measured checks, then `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed.
+  - [ ] Render one round of each of the four setups on a virtual display with its sound track (`xvfb-run`, `--write-movie`, `--fixed-fps 60` so that a frame is a tick, ended with `-- --frames=<n>`, never `--quit-after`), with `--trace --seed=1`.
+  - [ ] From each trace: the event lines and their times against criteria 1 to 4.
+  - [ ] From each `frame.wav`: where sound begins and ends against those times. For the rope, render `warning_grappler` a second time from a scratch copy whose `SfxAudio` plays nothing: the two tracks' difference is the rope alone. Record when it starts and ends (expect 4.3 s and 6.0 s after the whisper's start, each within 0.05 s) and its level against the whisper's.
+  - [ ] For the nest: the seven starts, each within 0.05 s of its tick. Do not report the sobs' levels as equal or unequal from RMS: they are different clips (story 2.3 D8: RMS is not LUFS).
+  - [ ] DW-67: the code review of story 2.3 ran a night in a real frame loop (a scratch `SceneTree` script outside the project that adds `Main` and prints on every drawn frame, `--fixed-fps 144`, W held). Run it once on `warning_grappler`: on every frame the rope plays, its player's `volume_db` less its clip's gain is 0.6 dB per metre for the camera's z, also on frames where the camera's z differs from the sim's. Record the count of frames and the greatest change from one frame to the next, and add the result to DW-67.
+  - [ ] These are measurements. M1 to M5 are sound: list them as NOT verified.
+
+## Dev Notes
+
+### What this story is
+
+Until now a warning was a countdown with one cry at its start. This story gives each of the four warnings its whole score. The sim emits every part on its tick, `CryAudio` plays the cries (the tune among them), and a new node, `SfxAudio`, plays the rope. The tune and three other sounds are stand-ins that a script makes; the tune and the rope are measured like cries.
+
+It is the largest story since 2.2. It has three parts that can each be green on their own: the sim (T2 to T5), the sounds and their measurement (T6 to T8), and the playing (T9 to T12).
+
+### Trial results (scratch scripts in a copy of `game/` at `6004374`, 2026-12-03, Godot 4.7.2 headless, Dummy audio driver)
+
+Nothing here was heard.
+
+- **A fresh `AudioStreamPlayer3D`** has `attenuation_model` 0 (inverse distance), `unit_size` 10, `max_db` 3, `attenuation_filter_cutoff_hz` 5000, `attenuation_filter_db` −24, `panning_strength` 1. After `SoundSetup.configure_cry_player()`: `attenuation_model` 3 (disabled), `attenuation_filter_db` 0, `max_db` 24. So every player of `SfxAudio` must go through that setup (D10).
+- **The ticks:** 4.3 s is 258, 3.7 s is 222, 1.7 s is 102, 3.3 s is 198 (`NightTicks.of()`). The nest's sobs by D3's rule start on 0, 456, 872, 1249, 1586, 1884 and 2142 with gaps 198, 158, 119, 79, 40 and 0; the last ends on 2400. Summing in seconds first and rounding each start gives the same seven ticks.
+- **From mid-span on six sections** (the feet at along 15.0, z −15, facing the far pier), printed from `SpanGeometry` and `CryMix`: under the left rail of section 2, the place is (−2.5, −2, −22.5), 7.5 m along, 7.91 m away flat, 18.4° left; `mix()` gives −4.551 dB (−4.50 of distance, the rest the small shadow) and a shelf of −0.26 dB. Over section 2: (0, 4, −22.5), 7.5 m, straight ahead, −4.500 dB. The far pier: (0, 0.5, −32), 15.0 m along, −9.000 dB. Under the left rail of section 3 it would be 45° left with a shelf of −1.46 dB, which is why the setups use section 2.
+- **A fresh `--write` of the loudness tool reproduces `audio/watch/cries/loudness.json` byte for byte** (`cmp`), with the target at −19.4 LUFS and gains from −10.7 to +6.8 dB. So the tool can be run with `--write` for the new tables without moving any cry.
+- **The buses:** `Bridge` (index 4), `Town` and `Ambience` send to Master and hold no effect; `Below` holds its low-pass and its reverb.
+
+### Current state of the files this story changes (read 2026-12-03 at `6004374`)
+
+- `watch/sim/dead_rules.gd`: `level_of(kind)`, `cry_sound(level)`, `warning_ticks(kind, ticks)`, `start_problem()`, `at_rest()`, `start_due(sim)` (step 5: takes the lowest free slot, emits `WARNING_STARTED` then `CRY_STARTED`), `tick(sim)` (step 6: counts down, not on the tick it began; on 0 emits `WARNING_ENDED`, frees the slot, drops the dead), `_event()`. Three of its `match`es end in a `_:` arm that means "a nest". Keep the tick arithmetic exactly: begun on T of N ticks ends on T + N.
+- `watch/sim/dead_state.gd`: `id, kind, phase, ticks_left, began, section, side, pier, slot`; `values()` for the checksum. `Phase` has one member, `WARNING`. No phase is added here.
+- `watch/sim/warning_start.gd`: `kind, section, side, pier, tick`; factories `grappler()`, `diver()`, `nest()`; `values()`.
+- `watch/sim/night_event.gd`: 22 kinds, each with a "Fields:" comment that a test reads from the source. `level` and `dead_kind` are plain `int` with −1 for none.
+- `watch/sim/night_types.gd`: `DeadKind { GRAPPLER, DIVER, NEST }`; `dead_kind_id()` ends in a `_:` arm.
+- `watch/content/sound_cues.gd`: three rows; `has()`, `row()`, `ids()`; the column constants `SOUND`, `CLIPS`, `BUS`, `CUE`, `CUE_CLASS`.
+- `watch/sound/cry_audio.gd`: `setup(cries, night_seed, faults)`; `_start()` checks slot, dead and row, routes the slot, calls `_choose(level)`, places a free player, notes the along and the gain, mixes once and plays; `_end()` stops both players of a slot; `_choose(level)` with `_last_clip` and `_pinned` keyed by level; `_free_player()`; `_mix_slot()`, `_write_mix()`. Keep the order inside `_start()`: the along and the gain are written before the first mix.
+- `watch/sound/sound_setup.gd`: `configure_cry_player()`, `route_slot()`. Not changed; `SfxAudio` calls the first.
+- `watch/sound/watch_cry_library.gd`: discovers the three level folders and one table. Not changed, but for the table reading moved into a static both libraries call (D8).
+- `watch/night/night.gd`: `setup()` makes the span view, the warden, the hands and `CryAudio`, in that order, each a consumer.
+- `watch/core/watch_session.gd`: `options`, `setup_problems`, `cries`. `watch/main.gd`: `start_sound(cries, layout)` is static and tested (`test_main_flow.gd`).
+- `tools/measure_watch_loudness.gd`: `_run()` measures `_library.all_clips()` through `options["slot"]` and each clip's level; the pure parts are statics at the bottom, each with a test.
+- `watch/debug/show/show_setups.gd`: sixteen rows; `cry_turn`, `cry_rooms` and `cry_distance` are the patterns (named tick constants, a loop over rounds). `watch/debug/debug_tools.gd`: `prepare_night()` pins clips for two setups; nothing is pinned here.
+- `watch/debug/bot/night_bot.gd`: `paths()` lists every path; `cries` (3060 ticks, six warnings) is the pattern for the new one.
+- `watch/debug/trace.gd`: `DEAD_KINDS` and `_dead_line()` (a rail is printed for a Grappler only).
+- **Not touched:** `SpanGeometry` (the places are there); `CryMix` (the rope calls `distance_db()` and `near_amount()`); `watch_bus_layout.tres`; the 13 cry clips and `cries/loudness.json`; the stereo tool; the cry gallery; `tools/ci.sh`; everything of the ear test.
+
+### The sim
+
+- The ticks of a tick: step 5 starts what is due (`WARNING_STARTED`, then the first cry); step 6 counts every warning down and emits what its score has on this tick, then any `WARNING_ENDED`. A warning is not counted on the tick it began, so its first later sound cannot come on that tick.
+- Events of one tick are in the order of `sim.dead` (the order the dead started). For one of the dead, a later sound and its `WARNING_ENDED` never share a tick: the last entry of every score is before the end.
+- `CRY_STARTED` for a later cry carries the same facts as the first: the dead's id, kind, level, section, side, along, its slot, and the sound.
+- The checksum already covers `ticks_left`; `first_cry_only` joins it through `DeadState.values()` and `WarningStart.values()`.
+- A bare `match` arm for a kind that is not one of the four is a state that cannot happen once `start_problem()` has dropped bad entries: do not add a guard for it (project rule), name the four.
+
+### The players
+
+- **A Diver's second shriek** starts 36 ticks (0.6 s) before the first ends. `CryAudio` has two players per slot for this (story 2.2); R1 makes the second another clip than the first.
+- **A nest's sobs:** sob seven starts on the tick sob six ends. In real time sob six's player may still be sounding for a few milliseconds, so sob seven takes the slot's other player, which has been free since sob five ended. That is the design, not a fault.
+- **`WARNING_ENDED` stops a slot's players on the tick their last clip is due to end** (a Diver's second shriek, a nest's seventh sob). On a machine that drops frames the sim's ticks and the sound's own clock can be a few milliseconds apart, and the stop can fall inside the clip's faded tail. Story 2.2's rule is kept; if a listen finds a clipped tail, that is a finding for the deferred list, not something to work round here.
+- **In the test runner no sound time passes,** so a player never ends by itself: once a second cry has started in a slot, both of its players read as playing until `WARNING_ENDED`. Tests that count playing players must expect that (see "Tests that pin what changes").
+- `DebugTools.sounding_players()` counts every `AudioStreamPlayer3D` under `Main`, so `SfxAudio`'s players are in the `GAME_LEFT` line with no change.
+
+### Tests (one file per system; spec values written out literally, never read from the constants under test)
+
+- **`test_dead.gd`** (changed):
+  - the four kinds and their ids; `level_of()`, `cry_sound(kind)` and `warning_ticks()` for each (360, 480, 2400, 360); the FR13 walk over all four kinds (a returner's events carry level below and the sound `tune`, whatever else its entry holds);
+  - `warning_sounds()` for each kind, as D2's table, and that every entry is inside its warning's length and in rising order;
+  - a Grappler due on 30: `SOUNDED` on 288 with `rope_strained`, its dead's facts, no slot; ended on 390; nothing else;
+  - a Diver due on 10: cries on 10 and 232, both slot 1 and `cry_above`; ended on 490;
+  - a nest due on 20: cries on 20, 476, 892, 1269, 1606, 1904 and 2162 (seven, all slot 1, `cry_inside`); ended on 2420; in each pier and on both defs;
+  - a returner due on 30 at a right rail: `WARNING_STARTED` (kind returner, level below, its section and side) and `CRY_STARTED` with `tune` in slot 1; `SOUNDED` on 288; ended on 390;
+  - an entry with `first_cry_only`, for each kind: its first cry, its full length, nothing else; `at_rest()` keeps it;
+  - bad returner entries (`dead.bad_start`): a section outside 1 to n, a side that is not a side, a tick below 0;
+  - the tie: `DeadConstants.CRY_CLIP_S` equals `SoundConstants.CRY_CLIP_S`; 258 + 102 = 360.
+- **`test_night_sim.gd`** (changed): `SOUNDED`'s Fields comment; the kinds the events' check drives through (add `NightBot.warnings`); two nights that differ only in one entry's `first_cry_only` have different checksums on the tick after it starts.
+- **`test_sound_cues.gd`** (changed): the five rows written out; every kind's cry has a row; every sound `warning_sounds()` can name has a row; the tune's bus is the level bus of the returner's level; a level's cry row agrees with the cry library's folder, as today.
+- **`test_trace.gd`** (changed): a returner's lines (`returner#4 s2 L`); `SOUNDED`'s line; the traced warning gains its rope line.
+- **`test_watch_sound_library.gd`** (new): with fakes: a row's clips are found by `<what>_<n>.wav` and by `placeholder_<what>_<n>.wav`, and not by another sound's name in the same folder; each problem code, and that nothing is pushed; a stand-in alone is no problem; a stand-in beside a real clip is `sound.placeholder_mixed`. On the real folders: no problem; `tune` has one clip, 257 to 259 ticks long; `rope_strained` one, 101 to 103; all four stand-ins are `FORMAT_16_BITS`, mono, 44,100 Hz, not looping (the bell and the wind are read from their paths, since they have no row); the tune's and the rope's gains are in their folders' tables.
+- **`test_project_setup.gd`** (changed): every `.wav` under `audio/watch/` outside `cries/` has a row of its own in its folder's `CREDITS.md`; each `placeholder_*` row says it is a stand-in until story 5.9 and names no AI; no folder holds a stand-in beside a real clip. Each check has its can-fail line, as the cry credits have.
+- **`test_measure_watch_loudness.gd`** (changed): a sound's gain against a given target and level; the verify judgement over the cries and the other sounds (1.1 LU fails, 1.0 passes, a level other than 0 is taken off first); what stops a run now that there are two libraries.
+- **`test_cry_audio.gd`** (changed):
+  - a returner's `CRY_STARTED`: the slot sends to `Below`, the player is at the rail's place, the clip is the tune's and its gain the tune's; over many cries a Grappler never plays the tune's clip and a returner never a whisper;
+  - "never the same clip twice running" still holds per sound;
+  - a Diver from the sim: after tick 222 two players sound in its slot with two different clips; after `WARNING_ENDED` none;
+  - a nest from the sim, the listener still: seven clips start on the seven ticks; `volume_db` less the clip's gain is the same for all seven (D15), and no two running are the same clip;
+  - a sound with no clip in the library plays nothing and reports nothing.
+- **`test_sfx_audio.gd`** (new): eight players, each set up as a cry player (`ATTENUATION_DISABLED`, the distance filter 0 dB, `max_db` 24); a `SOUNDED` rope: its bus is `Bridge`, its place the rail's, its stream the rope's; its `volume_db` is the clip's gain less 0.6 dB per metre along (0, 5, 12.5, 25 and 30 m: 0, −3.0, −7.5, −15.0, −15.0), the same whatever the facing (no shadow), and it follows the listener with no step; AC 1's second half: for one listener facing the rail's place from 10 m along, a Grappler's whisper through a real `CryAudio` and its rope through a real `SfxAudio` each read their own clip's gain less 6.0 dB (the whisper also less its small shadow, written out); its panning strength is 1 at 2 m flat and beyond, 0.5 at 1 m, 0 over the point; right after `on_tick()`, before any `mix_now()`, the volume is already right; `WARNING_ENDED` does not stop it; the faults `sound.no_row` and `sound.unknown_dead`; a ninth sound while eight play takes the player that started first; in a night screen, the warden's node comes before `SfxAudio` and at no later process priority, and `SfxAudio` after `CryAudio`.
+- **`test_show_setups.gd`** (changed): twenty names; each new row, its def (the start at along 15, each entry's kind, place and tick for the first two rounds written out, the round count), its screen; each of the three older setups has `first_cry_only` on every entry and still plays 40, 36 and 30 cries; the four new ones have it on none.
+- **`test_bot_nights.gd`** (changed): D17's checks and their can-fail tests.
+- **`test_main_flow.gd`** (changed where it calls `start_sound()`): the sound library's problems reach the start page; the real start has none.
+- **Not testable headless:** what any of it sounds like. Those are M1 to M5.
+
+### Tests that pin what changes (change the test with the code, and say so in the record)
+
+- `test_dead.gd`: the enum's keys; "nothing from tick 31 to 389" for a Grappler (a `SOUNDED` on 288 now); "events on ticks 0, 10 and 490 only" for a Diver (and 232); "0, 20 and 2420 only" for a nest (and the six later sobs); every call of `cry_sound(level)`.
+- `test_sound_cues.gd`: the list of ids; "every row was looked at" counts three; `cry_sound(level)`.
+- `test_trace.gd`: `_test_traced_warning` (a Grappler and a nest due on 30, 391 ticks) gains `  4.800 SOUNDED           rope_strained s3 R` before the Grappler's end.
+- `test_cry_audio.gd`:
+  - `_open()` and every `setup()` call (the sound library);
+  - `_clip_order()` and others that call `DeadRules.cry_sound(level)`;
+  - `_test_a_warning_ends`: its Diver's slot holds two players from tick 222, so "slot 2's player plays on" reads 2, not 1;
+  - `_test_a_whole_fed_night`: "a held slot sounds exactly one player" becomes one before a warning's second cry and two after it; the count of looks per dead becomes `{1: 360, 2: 738, 3: 4344, 4: 360, 5: 4344, 6: 738}` (a Diver: 480 + 258; a nest: 2400 + 1944); the distance reach does not move. Work the counts out again before writing them;
+  - `_test_two_clips_in_one_slot` feeds its second cry by hand because the sim had none: let the sim's own second shriek do it.
+- `test_bot_nights.gd`: `WARNING_TICKS` and `CRY_OF_KIND` (the returner); the `cries` path's counts of `WARNING_STARTED` and of distance looks (12960) do not move, because its six warnings do not.
+- `test_show_setups.gd`: the list of sixteen names and `size() == 16`.
+- `test_main_flow.gd`, `test_watch_cry_library.gd`: only where a signature moved.
+
+### Undo list (T14; at least one test must go red for each)
+
+- **The score:** each offset a tick early and a tick late (258, 222, each of the six sob starts); a sob missing; an eighth sob; the gaps equal (99 each) and reversed; the rope as a cry (`CRY_STARTED`) and a later sob as `SOUNDED`; the Diver's second shriek with another sound; the returner with no rope; the score read from `sim.tick − began` made wrong by one; a later sound emitted on the start tick; a later sound after `WARNING_ENDED`.
+- **The kind:** the returner at another level; with the Grappler's sound; with its own warning length of 300; missing from `start_problem()` (a bad section accepted); `at_rest()` dropping its side; `dead_kind_id()` giving it another kind's id.
+- **`first_cry_only`:** ignored (the score plays); it shortens the warning; `at_rest()` drops it; left out of either `values()`.
+- **`SOUNDED`:** a slot set on it; the wrong along, section or side; no `dead_id`.
+- **The table:** each new row's bus, clips and cue; a row missing.
+- **`WatchSoundLibrary`:** a sound finding another sound's clip in its folder; a stand-in raising a problem; a mixed folder raising none; a missing table entry raising none.
+- **The tool:** the cries' target moved by the other sounds; the level added with the wrong sign; verify passing at 1.1 LU; the tune measured through `Bridge`; the rope through `Below`.
+- **`CryAudio`:** the clip chosen by level (a returner whispers); the tune's gain taken from the cry library (0 dB); the same-clip rule keyed so that a tune resets a whisper's.
+- **`SfxAudio`:** a player not set up (the engine's attenuation on); the distance not added, added twice, counted to the place's z; a rear dip added; the panning not narrowed; the mix made after `play()`; stopped on `WARNING_ENDED`; the bus not the row's; `SfxAudio` put before the warden's node.
+- **The bot:** each line of the sequence check handed a wrong value by hand; the per-tick call taken out of `_each_tick()`; the returner's 360 made 359.
+- **The setups:** each entry's kind, place and tick; each round count; the start; `first_cry_only` missing from one entry of each older setup, and set on one of a new one.
+
+### Manual checks for Sonlm (each with its show-me setup)
+
+- **M1** (Main Run Args `-- --show=warning_grappler`): a whisper from ahead and a little to the left, then a straining rope from the same place, 6 s in all, every 10 s. Does the rope read as a rope under strain, and not as a second cry? Does it seem to come from where the whisper came from, neither nearer nor farther?
+- **M2** (`-- --show=warning_diver`): two shrieks from ahead, the second starting before the first has ended, 8 s in all, every 12 s. Does it read as one threat overhead?
+- **M3** (`-- --show=warning_nest`): seven sobs from the far pier over 40 s, every 45 s. Are they heard to quicken? Do they stay as loud as they began?
+- **M4** (`-- --show=warning_tune`): a whisper and its rope; 10 s later the tune and its rope, from the same rail. Does the tune read as a different voice from the whispers? Does it read as coming from below?
+- **M5:** M1 to M4 once on headphones and once on the laptop's speakers.
+- The agent may render the setups and measure their sound tracks (T15). What is heard is NOT verified until Sonlm says so. Record Sonlm's words as given.
+- The bell and the wind are not played by anything yet; their listens are stories 2.8's and 2.5's.
+
+### Wording owed (goes into DW-62 in T13; no planning document is edited by this story)
+
+- Architecture, the dead: the fourth kind is `DeadKind.RETURNER`; a warning's later sounds are one table in `DeadRules` (`warning_sounds()`), emitted in step 6; the per-kind rule scripts arrive in epic 3 with the phases after the warning, not in story 2.4 as story 2.2's record said.
+- Architecture, Event System: `SOUNDED` and its fields. Novel Pattern 2: for a sound that is not a level's cry, the clips column is `<folder>/<what>`; `WatchSoundLibrary` loads those clips and their gains; a `StartState` entry can ask for a warning's first cry only.
+- Architecture, Audio: `SfxAudio` sets its players up as cry players and applies the distance loss and the near fade, and no rear shadow; every played folder under `audio/watch/` has its own `loudness.json`, measured against the cries' target.
+- GDD, Game Mechanics 1: the straining rope is as loud as a cry at the same distance (Sonlm, 2026-12-03) and has no rear shadow; the nest's gaps are 3.3 s falling by a fifth each time (198, 158, 119, 79, 40 and 0 ticks).
+- `epics.md`, story 2.4: the rope's clip is `bridge/placeholder_strain_1.wav` and the tune's `tune/placeholder_phrase_1.wav`; the three older cry setups keep single cries.
+
+### Project Structure Notes
+
+- New in `game/watch/`: `sound/watch_sound_library.gd` (`WatchSoundLibrary`), `sound/sfx_audio.gd` (`SfxAudio`). The architecture names `sfx_audio.gd`; the library is this story's (in "Wording owed"). Two new `class_name`s: run the import before the tests.
+- New elsewhere: `game/tools/make_watch_stand_ins.py`; `game/audio/watch/tune/`, `bridge/`, `town/`, `ambience/`, each with its `.wav`, its `.wav.import` and `CREDITS.md`, and `loudness.json` in the first two; `game/tests/watch/test_watch_sound_library.gd`, `test_sfx_audio.gd`.
+- No new file in `watch/sim/`: the purity check stays as it is.
+- `tests/` and `tools/` are not runtime: the stand-in script is never run by the game or by CI.
+
+### Project Context Rules (the ones this story touches)
+
+- Fully typed GDScript; `:=` only for `const X := preload(...)`. `##` on every script and every non-obvious member, saying why.
+- `watch/sim/` is node-free and names nothing outside `watch/sim/`, `watch/content/` and `WatchFaults`. Its sound ids are plain `StringName`s, and a test ties each to its row.
+- Time is whole ticks. Constants are seconds with `_S`, turned into ticks once in `NightTicks`. A timed rule counts down; nothing compares against the clock.
+- Store base facts only. Every stored fact is in the checksum.
+- Every number that is a rule of play or of sound is a named constant with a `##` line citing its source and a unit suffix (`_S`, `_DB`, `_LU`; metres carry none).
+- The audio nodes decide nothing but which clip plays: the sim emits each part of a warning as a timed event. A sound that is not a row of `SoundCues` cannot be played.
+- Distance loudness is a rule, not the engine's (AD-6): every placed player uses `ATTENUATION_DISABLED`. Never balance with a bus volume. A bus value has one owner (AD-51).
+- No `load()` during play: both libraries are discovered at start. A setup problem is collected and shown on the start page; nothing in a library pushes.
+- A fault is `faults.report(&"system.what", detail)`; no `assert`, no crash, no `print` in runtime code outside `watch/debug/`.
+- `watch/debug/` is one-way: `Main` reaches it by `call`, never by name.
+- Offline tools are Python with numpy, in `game/tools/`, run through `uv`, each with its PEP 723 header.
+- No AI voices, no AI-made cries; every asset allows commercial use and is credited; a stand-in is named `placeholder_*` and never sits beside a real file.
+- After adding an asset: `godot --headless --path game --import`. A new `.wav` is imported with the lossy default until its `.import` says otherwise.
+- Tests: spec values written out; a situation only through a `StartState`; a test that installs the game's layout puts the default back in `_after_all()`, after `EngineGlobals.apply()`.
+- Undo each rule, guards too; a catch is a failed check, never a file that did not load; a guard whose state cannot happen is deleted.
+- Headless cannot check sound: M1 to M5 are Sonlm's, each with its show-me setup, and are never reported as verified.
+- Run CI and any commit touching `game/` in the background, one at a time (about 10 min). To run only some tests, use a scratch copy of the runner that takes `TESTS` and `ONLY` from the environment. Never two engines on the real tree.
+- A render of the game ends with `-- --frames=<n>`, never `--quit-after`. A tool that plays sound waits 0.3 s of real time after its last `stop()` before it quits.
+- Commit on `ear-test-prototype` and push it after the commit (never `main`, never `--no-verify`, never a force push). The repository is public.
+
+### Previous story intelligence (stories 2.2 and 2.3 and their code reviews)
+
+- **Records say only what was measured.** Ticks, levels, differences, counts. Never "sounds right", "quickens" or "reads as a rope": those are Sonlm's.
+- **A document must not state as fact what a listen is still to judge.** Write what is built and measured, and name the check that will judge it.
+- **A check that cannot fail is the usual finding.** A per-tick check that only looks at ranges, a count read from the code under test, an expected clip read from the library under test. D17 is written against that; write expected file names and ticks out.
+- **Print engine facts before relying on them.** The trial did for the player's defaults. An engine property is a 32-bit float: compare what is read back with a tolerance.
+- **In the test runner** the engine's blend fraction is 1.0, no sound time passes, and a lambda captures a local number by value (what a lambda records goes into an array or a member).
+- **A cry measured straight after a `Below` cry reads the cave's echo.** The tune goes through `Below`: in the tool it is measured after the tool's own quiet, as the below cries are, and in renders the rope is read from the difference of two tracks, not from one.
+- **The audio server keeps the layout's own effect objects.** A test that writes on them calls `EngineGlobals.apply()` before it puts the default layout back.
+- **A new clip's `.import`** gets the lossy default; `test_watch_cry_library.gd` caught that for the cries, and this story's library test must for the stand-ins.
+- **Timing of the work** (story 2.3, 45 min): the baseline CI's 10 minutes are for writing the failing tests in a scratch copy; the undo script gives each change a group so a setup change does not wait for the bot file; after the final CI nothing under `game/` is touched until the commit has landed, and a correction found meanwhile is a follow-up commit.
+
+### Git intelligence
+
+The last commits are story 2.3 (`628b17c` the story file, `cc8d874` the implementation, `5ea205f` three wordings, `b926ea7` a memory note, `6004374` the review's fixes). Patterns to follow: `watch/sound/cry_audio.gd` (a consumer that checks, places, notes, mixes once and plays: `SfxAudio` is the same shape without slots or filters); `watch/sound/watch_cry_library.gd` and `tests/watch/fake_cries.gd` (a library with swapped `Callable`s and its fakes); `tools/cut_cries.py` (the PEP 723 header, the WAV writing, the normalising, keeping a clip's `.import`); `watch/debug/show/show_setups.gd` (`cry_distance`); `tests/watch/test_bot_nights.gd` (`_cry_problems()`: a per-tick check that takes plain values so a test can hand it wrong ones). No library was added to the project.
+
+### Latest technical notes (Godot 4.7.2, pinned; no upgrade in this story)
+
+- `AudioStreamPlayer3D`'s defaults are listed under "Trial results": never play a placed sound of the game on a player that has not been through `SoundSetup.configure_cry_player()`.
+- A player's `bus` is a `StringName` set per player; `SfxAudio` sets it from the row before each play. `Bridge` holds no effect, so nothing of a slot's filters applies.
+- `AudioStreamWAV.get_length()` gives the clip's seconds; the length tests round `× 60` to ticks, as the cries' test does.
+- The import setting is `compress/mode` in the clip's `.wav.import` (0: uncompressed PCM; 2: Quite OK Audio, the default for a new file).
+- `uv run <script>` reads the script's own PEP 723 header; nothing is installed into the system.
+
+### Decisions taken with Sonlm
+
+Asked at the end of `gds-create-story`, 2026-12-03, each with what it is for. Sonlm chose the recommended option in all three:
+
+- **D6, the three older listening setups:** `cry_turn`, `cry_rooms` and `cry_distance` keep playing only each warning's first cry, through `first_cry_only` on their entries, so their timing and the numbers measured for them in stories 2.2 and 2.3 stay true. Whole warnings are heard in this story's four setups. Declined: whole warnings in those three, re-timed and measured again; holding this story's build until the listens of 2.2 and 2.3 are answered.
+- **D11, the rope's level:** as loud as a cry at the same distance, measured by the loudness tool under the same 1 LU rule. Declined: 3 dB under a cry; 6 dB under a cry.
+- **D14, how the four stand-ins are imported (DW-64):** uncompressed, as the cries are. Declined: uncompressed but for the wind; Godot's default for all four.
+
+Not asked, and open to being overruled: every other decision. The ones Sonlm would notice by ear are D10 (the rope has no rear shadow: behind the warden it is as bright as ahead, and up to 2 dB louder against its whisper), D13 (what each stand-in is made of), D16 (where each setup's warning comes from; the nest's 9 dB down from mid-span; no clip pinned, so a nest's seven sobs are several voices) and D1 (the returner's warning is as long as a Grappler's by one shared number).
+
+### References
+
+- `_bmad-output/planning-artifacts/gdds/gdd-3d_game-2026-11-19/epics.md`: Epic 2 (goal, in and out); "what the stories must cover" (FR14, FR19, A5; the stand-ins made by script; each stand-in measured like the sound it stands for and with a listening check of its own; warnings start through the `StartState` until 2.5); "Epic 2: story detail" (R1, R2, R8, R10; stories 2.2 to 2.5 for the boundaries; "Sound is checked twice").
+- `_bmad-output/planning-artifacts/gdds/gdd-3d_game-2026-11-19/gdd.md`: Game Mechanics 1 (the named exception; warnings; during the night; every sound has a visual cue); Game Mechanics 5 (the one who keeps coming back); Asset Requirements. `decision-log.md`: GD-57, GD-65, GD-71, IN-19.
+- `_bmad-output/game-architecture.md`: AD-5, AD-6, AD-7, AD-14, AD-17, AD-45 and Novel Pattern 2; Audio Architecture; Event System; Order inside a tick (AD-34); State Patterns; Game Assets; AD-46; "Built when"; Debug Tools (AD-56, AD-63).
+- `_bmad-output/planning-artifacts/ux-designs/ux-3d_game-2026-11-19/EXPERIENCE.md`: the pointer cues (swaying ropes for the tune).
+- `_bmad-output/project-context.md`: The night is a simulation; Sound; Testing Rules; Platform & Build Rules (imports); "Sound is the game".
+- `_bmad-output/implementation-artifacts/2-2-cry-rules-for-a-walking-listener.md`: D3 (a warning until story 2.4), D7, D9, D13, D14; "Review Findings" (the `_:` arms; the checks that could not fail).
+- `_bmad-output/implementation-artifacts/2-3-cries-from-places-and-distance.md`: D1, D2, D7, D8, D9; the Debug Log's renders.
+- `_bmad-output/implementation-artifacts/deferred-work.md`: DW-62, DW-64, DW-67.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- Ultimate context engine analysis completed - comprehensive developer guide created (gds-create-story, 2026-12-03).
+
+### File List
+
+## Change Log
+
+- 2026-12-03: story created (gds-create-story), with trials of a placed player's defaults, the nest's ticks, the setups' numbers printed from `SpanGeometry` and `CryMix`, and a fresh `--write` of the cries' table compared byte for byte.
