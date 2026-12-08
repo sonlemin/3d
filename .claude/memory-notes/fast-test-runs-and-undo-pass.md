@@ -1,6 +1,6 @@
 ---
 name: fast-test-runs-and-undo-pass
-description: "tools/ci.sh takes about 7 min (measured 2026-11-29; 10 min was measured 2026-11-22); run named test files from a scratch runner copy, and undo rules in copies of game/"
+description: "tools/ci.sh takes about 12 min since story 2.4 (2026-12-08); run named test files from a scratch runner copy, undo rules in copies of game/ from a script; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
 metadata:
   node_type: memory
   type: reference
@@ -21,5 +21,14 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
 - Story 2.3 (2026-12-03), 45 min of agent time before the commit: the baseline CI's 10 minutes were not idle. While it ran on the real tree, the failing tests were written and run in a scratch copy of `game/` (copied once the CI's import step was past), then copied over when the baseline ended; renders for the measured checks also ran from scratch copies beside a test run on the real tree. The undo script gives each change a group (`both`, `fast`, `bot`), so a change to a show-me setup does not wait for the bot tests: 107 changes in 9 min 52 s. After the final CI, touch nothing under `game/` until the commit (whose hook runs CI again) has landed; corrections found meanwhile go into a follow-up commit, never an amend.
 - A wait loop of `while pgrep -f name` never ends when `name` is in the loop's own command line; wait on the background task's notification instead.
 - `pgrep -f "a\|b"` matches nothing (pgrep takes `a|b`); check running engines with `pgrep -fa "ci.sh|run_tests|godot"`.
+- Story 2.4 (2026-12-08): `tools/ci.sh` took 11 min 40 s (4134 tests, 20 show-me setups; the loudness check about 130 s for 15 clips); the test suite alone 8 min 38 s. The undo pass was 243 changes in three rounds. What went wrong, so it does not again:
+  - **The judge must read only the runner's own line** (`FAIL  runner: <file>: does not load`) to call a copy "not loaded". Matching the words "Parse Error" or "does not load" anywhere mislabelled 13 caught changes, because two checks' own names contain "does not load". Keep the full output of every run that is not a plain catch (rounds 1 and 2 kept 200 characters, and a crash could not be read).
+  - **I waited with `until ... ! pgrep -f "undo.py changes2"` and it never ended** (the loop's own command line matches), although the note below already said so; a day was lost. Wait on a result file (`until [ -s result.txt ]`) or on the background task's notification, never on `pgrep -f`.
+  - A change list that is `exec`'d has no `__file__`: hand it in the scope.
+  - `cd dir && ( A ) & ( B ) &` runs the second group in the wrong folder: give each background group absolute paths.
+  - The engine's `--write-movie` sound track is a 32-bit WAV at 48 kHz, stereo (a 16-bit reader fails).
+  - A change that "survives" may be the change's own fault (a fact stated twice in a file, only one taken out): rewrite the change before writing a test.
+  - **An engine crash can end a run with no result** (DW-71: signal 11 on a thread of the engine's own, in `test_cry_audio.gd`, about 1 run in 200 with 5 engines at once, also on the tree before story 2.4). Run the change again; to measure it, run a no-op change (a text replaced by itself) a few hundred times through the same script, and the same on a `git archive` copy of the older tree.
+  - Before the final CI the advisor asked for three things worth doing every time: re-run the changes of any file edited after its round; check the story's undo list item by item, not only the change ids; and remember the final CI is the first whole `ci.sh` on the new tree.
 
 Related: [[tests-must-isolate-the-real-cue]].
