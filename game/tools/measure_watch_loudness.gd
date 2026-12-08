@@ -1,22 +1,36 @@
 extends SceneTree
-## The game's loudness tool (AD-39; story 2.1 AC 4). It measures how loud every cry clip of the
-## game comes out through the game's own buses, and writes the gain that evens them out:
+## The game's loudness tool (AD-39; story 2.1 AC 4; story 2.4 D12). It measures how loud every cry
+## clip of the game, and every clip of its other sounds, comes out through the game's own buses,
+## and writes the gain that evens them out:
 ##
 ##     godot --headless --path game -s res://tools/measure_watch_loudness.gd              (measure only)
-##     godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write   (save the table)
-##     godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify  (check it)
+##     godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write   (save the tables)
+##     godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify  (check them)
 ##
-## Each clip is played from straight ahead at 0 m (story 2.1 D3), before the rear shadow: through
+## Each cry clip is played from straight ahead at 0 m (story 2.1 D3), before the rear shadow: through
 ## CrySlot1 with its shelf and low-pass at rest, into its own level's bus, on a player set up as
 ## every cry player is (SoundSetup.configure_cry_player(), route_slot()). The Master output is
 ## recorded for the clip's length and MEASURE_TAIL_S more and measured as ITU-R BS.1770 integrated
 ## loudness (K-weighted, gated, both ears summed, LUFS).
 ##
-## --write saves SoundConstants.LOUDNESS_TABLE_PATH: one gain per clip (story 2.1 D4), the gain
-## that brings it to the mean of all measurements. --verify plays every clip at its gain and
-## fails (exit 1) if the loudest and the quietest are more than VERIFY_SPREAD_LU apart (D5; GDD
-## Technical Metrics, the 1 LU rule). tools/ci.sh runs --verify. Run --write, then --verify, after
-## changing a clip, a slot or level effect, or a sound setting.
+## The other sounds (WatchSoundLibrary: the tune, the straining rope) are played as the game plays
+## them, from the same place: a sound whose row's bus is a level's bus goes through CrySlot1 into
+## that bus, as a cry does (the tune, through Below); any other straight through its row's bus on
+## the same player (the rope, through Bridge).
+##
+## The order matters. The capture is on Master, and a clip measured after a Below clip has the
+## cave's echo in its window. So the sounds that are not on a level's bus are measured first,
+## before any cry; then the cries (above, inside, below); then the sounds on a level's bus, which
+## follow the below cries as those follow one another (story 2.1 measured that this moves no number).
+##
+## --write saves SoundConstants.LOUDNESS_TABLE_PATH: one gain per cry clip (story 2.1 D4), the gain
+## that brings it to the mean of all the cries' measurements: the target. The other sounds do not
+## move that target. It also saves each other folder's `loudness.json`: the gain that brings each
+## of its clips to the target plus its sound's SoundConstants.SOUND_LEVEL_LU.
+## --verify plays every clip at its gain and fails (exit 1) if the loudest and the quietest cry are
+## more than VERIFY_SPREAD_LU apart (D5; GDD Technical Metrics, the 1 LU rule), or if they are with
+## the other sounds counted in, each less its SOUND_LEVEL_LU. tools/ci.sh runs --verify. Run
+## --write, then --verify, after changing a clip, a slot or level effect, or a sound setting.
 ##
 ## For a trial: `-- --slot=4` measures through CrySlot4 instead, and `-- --only=<text>` measures
 ## only the clips whose path holds <text>. Neither goes with --write or --verify.
@@ -46,12 +60,17 @@ const RELEASE_S: float = 0.1
 const PATIENCE: float = 4.0
 const UNPLAYABLE: String = "a gain is above the cry player's ceiling of %.0f dB, or is not a number; it would be capped in silence"
 const ABOUT: String = "One gain per cry clip of the game, written by tools/measure_watch_loudness.gd -- --write. gains_db: the gain in dB that brings each clip to target_lufs, played straight ahead through a cry slot and its own level's bus. measured_lufs: its loudness there at 0 dB gain."
-## The library's problems that a fresh --write puts right: they do not stop it.
+## The `about` of a table of sounds that are not cries (story 2.4 D12).
+const SOUND_ABOUT: String = "One gain per clip of this folder, written by tools/measure_watch_loudness.gd -- --write. target_lufs: the game's cries' target. gains_db: the gain in dB that brings each clip to target_lufs plus its sound's level (SoundConstants.SOUND_LEVEL_LU), played straight ahead as the game plays it. measured_lufs: its loudness there at 0 dB gain."
+## The libraries' problems that a fresh --write puts right: they do not stop it.
 const TABLE_CODES: PackedStringArray = ["sound.no_loudness_table", "sound.no_loudness", "sound.stale_loudness"]
 ## The tool's switches, by name. They go after `--`; before it the engine takes them and says nothing.
 const SWITCHES: PackedStringArray = ["--write", "--verify", "--slot", "--only"]
+## A cry in the measuring order: it has no sound id of the other library's.
+const A_CRY: StringName = &""
 
 var _library: WatchCryLibrary
+var _sounds: WatchSoundLibrary
 var _player: AudioStreamPlayer3D
 var _capture: AudioEffectCapture
 
@@ -76,63 +95,117 @@ func _run() -> void:
 		return
 	_library = WatchCryLibrary.new()
 	_library.discover()
-	var stopping: PackedStringArray = blocking(_library.problems, not verify)
+	_sounds = WatchSoundLibrary.new()
+	_sounds.discover()
+	var stopping: PackedStringArray = blocking(_library.problems + _sounds.problems, not verify)
 	if not stopping.is_empty():
 		_fail(stopping)
 		return
-	var clips: PackedStringArray = []
-	for clip_path: String in _library.all_clips():
-		if (options["only"] as String).is_empty() or clip_path.contains(options["only"]):
-			clips.append(clip_path)
-	if clips.is_empty():
-		_fail(["no cry clip to measure under %s" % SoundConstants.CRY_ROOT])
+	# clip path -> its sound, for the clips that are not cries.
+	var sound_of: Dictionary[String, StringName] = {}
+	for sound: StringName in _sounds.sounds():
+		for clip_path: String in _sounds.clips_of(sound):
+			sound_of[clip_path] = sound
+	var no_level: PackedStringArray = unlevelled(_sounds.sounds())
+	if not no_level.is_empty():
+		_fail(["no SoundConstants.SOUND_LEVEL_LU for %s: how loud it is against a cry is not decided" % ", ".join(no_level)])
+		return
+	var plan: Array[Array] = []
+	for entry: Array in measuring_order(_library.all_clips(), sound_of):
+		if (options["only"] as String).is_empty() or (entry[0] as String).contains(options["only"]):
+			plan.append(entry)
+	if plan.is_empty():
+		_fail(["no clip to measure under %s" % SoundConstants.SOUND_ROOT])
 		return
 	if verify:
 		# A gain above the player's ceiling plays capped, and could still land inside the spread.
 		var table_gains: Dictionary = {}
-		for clip_path: String in clips:
-			table_gains[clip_path] = _library.gain_db(clip_path)
+		for entry: Array in plan:
+			table_gains[entry[0]] = _gain_of(entry[0], entry[1])
 		if not gains_playable(table_gains):
 			_fail([UNPLAYABLE % SoundConstants.CRY_PLAYER_MAX_DB])
 			return
 	_build()
-	print("%s %d clips through %s (about %d s)..." % ["Verifying" if verify else "Measuring", clips.size(),
-			options["slot"], roundi(clips.size() * (SETTLE_S + SoundConstants.CRY_CLIP_S + MEASURE_TAIL_S))])
+	var seconds: float = 0.0
+	for entry: Array in plan:
+		seconds += SETTLE_S + _stream_of(entry[0], entry[1]).get_length() + MEASURE_TAIL_S
+	print("%s %d clips through %s (about %d s)..." % ["Verifying" if verify else "Measuring", plan.size(),
+			options["slot"], roundi(seconds)])
 	var measured: Dictionary = {}
-	for clip_path: String in clips:
-		var gain: float = _library.gain_db(clip_path) if verify else 0.0
-		var lufs: float = await _measure(clip_path, options["slot"], gain)
+	var sounds_measured: Dictionary = {}
+	for entry: Array in plan:
+		var clip_path: String = entry[0]
+		var sound: StringName = entry[1]
+		var gain: float = _gain_of(clip_path, sound) if verify else 0.0
+		var route: Array = [options["slot"], _library.level_of(clip_path)] if sound == A_CRY else route_for(sound, options["slot"])
+		var lufs: float = await _measure(_stream_of(clip_path, sound), route, gain)
 		# NAN: it could not be measured whole. -INF: it recorded as silence, and would make the
 		# target and every gain infinite.
 		if not is_finite(lufs):
 			_fail(["%s was not measured%s" % [clip_path, "" if is_nan(lufs) else " (it recorded as silence)"]])
 			return
-		measured[clip_path] = lufs
-		print("  %-44s %-7s %7.2f LUFS%s" % [clip_path.trim_prefix(SoundConstants.CRY_ROOT + "/"),
-				NightTypes.level_id(_library.level_of(clip_path)), lufs, ("  (gain %+.1f dB)" % gain) if verify else ""])
+		if sound == A_CRY:
+			measured[clip_path] = lufs
+		else:
+			sounds_measured[clip_path] = lufs
+		print("  %-44s %-7s %7.2f LUFS%s" % [clip_path.trim_prefix(SoundConstants.CRY_ROOT + "/").trim_prefix(SoundConstants.SOUND_ROOT + "/"),
+				NightTypes.level_id(_library.level_of(clip_path)) if sound == A_CRY else sound, lufs,
+				("  (gain %+.1f dB)" % gain) if verify else ""])
 	var values: PackedFloat64Array = PackedFloat64Array(measured.values())
 	print("spread: %.2f LU" % spread_lu(values))
+	var levels: Dictionary = {}
+	for clip_path: String in sounds_measured:
+		levels[clip_path] = SoundConstants.SOUND_LEVEL_LU[sound_of[clip_path]]
 	if verify:
 		var ok: bool = verify_ok(values)
 		print("The loudest and the quietest clip are %.2f LU apart at their gains (limit %.1f): %s"
 				% [spread_lu(values), VERIFY_SPREAD_LU, "OK" if ok else "FAIL"])
-		await _leave(0 if ok else 1)
+		var together: PackedFloat64Array = levelled(values, sounds_measured, levels)
+		var all_ok: bool = verify_ok(together)
+		print("With the other sounds (%d clips, each less its level against a cry): %.2f LU apart (limit %.1f): %s"
+				% [sounds_measured.size(), spread_lu(together), VERIFY_SPREAD_LU, "OK" if all_ok else "FAIL"])
+		await _leave(0 if ok and all_ok else 1)
 		return
-	var table: Dictionary = table_for(measured)
+	if measured.is_empty():
+		# A trial that measured no cry (--only): there is no target to bring a sound to.
+		await _leave(0)
+		return
+	# clip path -> the path of its folder's table, for the clips that are not cries.
+	var table_of: Dictionary = {}
+	for clip_path: String in sounds_measured:
+		table_of[clip_path] = _sounds.table_path_of(WatchSoundLibrary.folder_of(SoundCues.row(sound_of[clip_path])[SoundCues.CLIPS]))
+	var tables: Dictionary[String, Dictionary] = tables_for(measured, sounds_measured, levels, table_of)
+	var table: Dictionary = tables[SoundConstants.LOUDNESS_TABLE_PATH]
 	var gains: Array = (table["gains_db"] as Dictionary).values()
 	print("Target (the mean of all) %.1f LUFS; gains from %+.1f to %+.1f dB." % [table["target_lufs"], gains.min(), gains.max()])
-	if not gains_playable(table["gains_db"]):
-		_fail([UNPLAYABLE % SoundConstants.CRY_PLAYER_MAX_DB])
-		return
-	if options["write"]:
-		var file: FileAccess = FileAccess.open(SoundConstants.LOUDNESS_TABLE_PATH, FileAccess.WRITE)
-		if file == null:
-			_fail(["could not write %s" % SoundConstants.LOUDNESS_TABLE_PATH])
+	for table_path: String in tables:
+		var table_gains: Dictionary = tables[table_path]["gains_db"]
+		if table_path != SoundConstants.LOUDNESS_TABLE_PATH:
+			for clip_path: String in table_gains:
+				print("  %-44s gain %+.1f dB" % [clip_path.trim_prefix(SoundConstants.SOUND_ROOT + "/"), table_gains[clip_path]])
+		if not gains_playable(table_gains):
+			_fail([UNPLAYABLE % SoundConstants.CRY_PLAYER_MAX_DB])
 			return
-		file.store_string(JSON.stringify(table, "\t", true) + "\n")
-		file.close()
-		print("Wrote %s" % SoundConstants.LOUDNESS_TABLE_PATH)
+	if options["write"]:
+		for table_path: String in tables:
+			var file: FileAccess = FileAccess.open(table_path, FileAccess.WRITE)
+			if file == null:
+				_fail(["could not write %s" % table_path])
+				return
+			file.store_string(JSON.stringify(tables[table_path], "\t", true) + "\n")
+			file.close()
+			print("Wrote %s" % table_path)
 	await _leave(0)
+
+
+## The stream of `clip_path`: a cry's from the cry library, any other sound's from its own.
+func _stream_of(clip_path: String, sound: StringName) -> AudioStream:
+	return _library.stream_for(clip_path) if sound == A_CRY else _sounds.stream_for(clip_path)
+
+
+## The gain `clip_path` has in its table: a cry's from the cry library, any other sound's from its own.
+func _gain_of(clip_path: String, sound: StringName) -> float:
+	return _library.gain_db(clip_path) if sound == A_CRY else _sounds.gain_db(clip_path)
 
 
 ## The listener, one cry player straight ahead of it, and a capture on Master, added after the
@@ -152,17 +225,18 @@ func _build() -> void:
 	AudioServer.add_bus_effect(0, _capture)
 
 
-## Plays `clip_path` through `slot` and its level's bus at `gain_db` and returns its loudness in
-## LUFS, or NAN when it could not be measured whole.
-func _measure(clip_path: String, slot: StringName, gain_db: float) -> float:
-	var stream: AudioStream = _library.stream_for(clip_path)
+## Plays `stream` at `gain_db` through `route` ([the player's bus, the level whose room bus that
+## bus is sent into, or -1 when it is not a cry slot]: a cry's slot and level, or route_for() of
+## another sound) and returns its loudness in LUFS, or NAN when it could not be measured whole.
+func _measure(stream: AudioStream, route: Array, gain_db: float) -> float:
 	var rate: float = AudioServer.get_mix_rate()
 	_player.stop()
-	_player.bus = slot
-	var problem: String = SoundSetup.route_slot(slot, _library.level_of(clip_path))
-	if not problem.is_empty():
-		printerr("measure_watch_loudness: " + problem)
-		return NAN
+	_player.bus = route[0]
+	if route[1] >= 0:
+		var problem: String = SoundSetup.route_slot(route[0], route[1])
+		if not problem.is_empty():
+			printerr("measure_watch_loudness: " + problem)
+			return NAN
 	_player.stream = stream
 	_player.volume_db = gain_db
 	_capture.clear_buffer()
@@ -179,7 +253,7 @@ func _measure(clip_path: String, slot: StringName, gain_db: float) -> float:
 	await _frames_arrive(ceili(RELEASE_S * rate), rate)
 	var lufs: float = measured_lufs(frames, stream.get_length(), rate)
 	if is_nan(lufs):
-		printerr("measure_watch_loudness: only %d of %d frames were recorded for %s" % [frames.size(), window, clip_path])
+		printerr("measure_watch_loudness: only %d of %d frames were recorded for %s" % [frames.size(), window, stream.resource_path])
 	return lufs
 
 
@@ -252,7 +326,8 @@ static func misplaced(engine_args: PackedStringArray) -> PackedStringArray:
 	return found
 
 
-## The library's problems that stop a run. --verify stops on any. A run that measures afresh
+## The libraries' problems that stop a run (the cries' and, since story 2.4, the other sounds',
+## handed in together). --verify stops on any. A run that measures afresh
 ## (--write, or no switch) is not stopped by what is wrong with the table it replaces.
 static func blocking(problems: PackedStringArray, measuring_afresh: bool) -> PackedStringArray:
 	var stopping: PackedStringArray = []
@@ -260,6 +335,93 @@ static func blocking(problems: PackedStringArray, measuring_afresh: bool) -> Pac
 		if not (measuring_afresh and TABLE_CODES.has(problem.get_slice(":", 0))):
 			stopping.append(problem)
 	return stopping
+
+
+## Story 2.4 D12: the level whose room bus `sound`'s row plays through (a NightTypes.Level), or -1
+## when its bus is not a level's (or it has no row).
+static func bus_level(sound: StringName) -> int:
+	var row: Array = SoundCues.row(sound)
+	if row.is_empty():
+		return -1
+	for level: NightTypes.Level in SoundConstants.LEVEL_BUSES:
+		if SoundConstants.LEVEL_BUSES[level] == row[SoundCues.BUS]:
+			return level
+	return -1
+
+
+## Story 2.4 D12: how a sound that is not a level's cry is played for its measurement, as the game
+## plays it: [the player's bus, the level that bus is sent into or -1]. A sound on a level's bus
+## goes through the cry slot `slot` into that bus, as a cry does (the tune: through Below); any
+## other straight through its row's bus (the rope: Bridge).
+static func route_for(sound: StringName, slot: StringName) -> Array:
+	var level: int = bus_level(sound)
+	if level >= 0:
+		return [slot, level]
+	return [SoundCues.row(sound)[SoundCues.BUS], -1]
+
+
+## Story 2.4 D12: every clip in the order it is measured, each [clip path, its sound id, or A_CRY
+## for a cry]. `sound_of` is clip path -> sound id for the clips that are not cries. First the
+## sounds that are not on a level's bus (dry: nothing may follow the cave's echo into their
+## window), then the cries as the library lists them (the below ones last), then the sounds on a
+## level's bus.
+static func measuring_order(cry_clips: PackedStringArray, sound_of: Dictionary) -> Array[Array]:
+	var order: Array[Array] = []
+	for clip_path: String in sound_of:
+		if bus_level(sound_of[clip_path]) < 0:
+			order.append([clip_path, sound_of[clip_path]])
+	for clip_path: String in cry_clips:
+		order.append([clip_path, A_CRY])
+	for clip_path: String in sound_of:
+		if bus_level(sound_of[clip_path]) >= 0:
+			order.append([clip_path, sound_of[clip_path]])
+	return order
+
+
+## Story 2.4 D11: the sounds among `sounds` with no SoundConstants.SOUND_LEVEL_LU: how loud each is
+## against a cry has not been decided, so it cannot be measured to anything.
+static func unlevelled(sounds: Array[StringName]) -> PackedStringArray:
+	var missing: PackedStringArray = []
+	for sound: StringName in sounds:
+		if not SoundConstants.SOUND_LEVEL_LU.has(sound):
+			missing.append(sound)
+	return missing
+
+
+## Story 2.4 D12: the gain of a clip that is not a cry: what brings it to the cries' target plus its
+## sound's level, rounded to 0.1 dB.
+static func sound_gain(target_lufs: float, level_lu: float, measured: float) -> float:
+	return snappedf(target_lufs + level_lu - measured, 0.1)
+
+
+## Story 2.4 D12: every table --write saves, by its path: the cries' own (table_for() of the cries'
+## measurements and of nothing else: the other sounds do not move the target or any cry's gain),
+## and one per folder of sounds that are not cries. `cry_measured` and `sounds_measured` are clip
+## path -> LUFS at 0 dB, `levels` clip path -> its sound's level in LU, and `table_of` clip path ->
+## the path of its folder's table, for the clips that are not cries. Each of those tables holds the
+## cries' target and, per clip, the gain that brings it to that target plus its level.
+static func tables_for(cry_measured: Dictionary, sounds_measured: Dictionary, levels: Dictionary,
+		table_of: Dictionary) -> Dictionary[String, Dictionary]:
+	var tables: Dictionary[String, Dictionary] = {SoundConstants.LOUDNESS_TABLE_PATH: table_for(cry_measured)}
+	var target: float = target_for(cry_measured)
+	for key: Variant in sounds_measured:
+		var table_path: String = table_of[key]
+		if not tables.has(table_path):
+			tables[table_path] = {"about": SOUND_ABOUT, "target_lufs": snappedf(target, 0.1), "gains_db": {},
+					"measured_lufs": {}}
+		tables[table_path]["gains_db"][key] = sound_gain(target, levels[key] as float, sounds_measured[key] as float)
+		tables[table_path]["measured_lufs"][key] = snappedf(sounds_measured[key] as float, 0.1)
+	return tables
+
+
+## Story 2.4 D12: the values --verify's second judgement is made over: the cries' loudness, then
+## each other clip's loudness less its sound's level (`levels`: clip path -> LU), so a sound meant
+## to sit 3 LU under a cry counts as a cry when it does.
+static func levelled(cry_values: PackedFloat64Array, sounds_measured: Dictionary, levels: Dictionary) -> PackedFloat64Array:
+	var values: PackedFloat64Array = cry_values.duplicate()
+	for key: Variant in sounds_measured:
+		values.append((sounds_measured[key] as float) - (levels[key] as float))
+	return values
 
 
 ## D4: the target is the mean of all measurements (0 when there is none).

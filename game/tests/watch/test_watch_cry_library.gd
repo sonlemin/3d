@@ -299,7 +299,8 @@ func _test_real_folder() -> void:
 func _test_real_clip_lengths() -> void:
 	# AC 1: every cry clip is 4.3 s, 258 ticks give or take 1 (GDD: the warnings' ticks assume it).
 	var cries: WatchCryLibrary = _real()
-	# GD-71: a playing is one 4.3 s clip. Nothing reads the constant until story 2.4's warnings.
+	# GD-71: a playing is one 4.3 s clip. Since story 2.4 the warnings' timing rests on it: the sim
+	# has its own copy (DeadConstants.CRY_CLIP_S), and test_dead.gd holds the two equal.
 	_check("real: the constant for a clip's length is 4.3 s", SoundConstants.CRY_CLIP_S == 4.3, str(SoundConstants.CRY_CLIP_S))
 	_check("real: there are clips to measure", not cries.all_clips().is_empty())
 	for clip_path: String in cries.all_clips():

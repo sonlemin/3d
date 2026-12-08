@@ -1,6 +1,8 @@
 ## The game's loudness tool (story 2.1 AC 4, AD-39): its pure parts, tested without playback. The
 ## judgement `--verify` makes in tools/ci.sh is verify_ok(), the function fed numbers here. Spec
 ## values are written out: 1 LU (GDD Technical Metrics), 0.1 dB steps and the mean as target (D4).
+## Story 2.4 (D11, D12): the tool also measures the sounds that are not a level's cry (the tune,
+## the straining rope), each to the cries' target plus its level, without moving that target.
 extends TestCase
 
 const Tool := preload("res://tools/measure_watch_loudness.gd")
@@ -10,10 +12,12 @@ const EarTestTool := preload("res://tools/measure_loudness.gd")
 
 func _before_all() -> void:
 	FakeCries.clear()
+	FakeSounds.clear()
 
 
 func _after_all() -> void:
 	FakeCries.clear()
+	FakeSounds.clear()
 
 
 func _test_gains() -> void:
@@ -231,3 +235,141 @@ func _test_k_weighting_is_the_ear_tests() -> void:
 		var ours_cry: float = Tool.k_weighted_lufs(cry, rate)
 		_check("lufs: on a cry-like buffer at %d Hz the copy gives the ear test tool's value" % rate,
 				ours_cry == EarTestTool.k_weighted_lufs(cry, rate) and ours_cry > -40.0 and ours_cry < -10.0, str(ours_cry))
+
+
+# --- Story 2.4 (D11, D12): the sounds that are not a level's cry ---------------------------------
+
+func _test_how_a_sound_is_played_for_its_measurement() -> void:
+	# D12: a sound whose row's bus is a level's bus goes through a cry slot into that bus, as a cry
+	# does (the tune, through Below); any other straight through its row's bus (the rope, Bridge).
+	_check("route: the tune's bus is the level below's", Tool.bus_level(&"tune") == NightTypes.Level.BELOW)
+	_check("route: the rope's bus is no level's", Tool.bus_level(&"rope_strained") == -1)
+	_check("route: a cry's bus is its level's; a made-up sound has none", Tool.bus_level(&"cry_above") == NightTypes.Level.ABOVE
+			and Tool.bus_level(&"cry_inside") == NightTypes.Level.INSIDE and Tool.bus_level(&"nothing") == -1)
+	_check("route: the tune plays on CrySlot1, sent into Below", Tool.route_for(&"tune", &"CrySlot1") == [&"CrySlot1",
+			NightTypes.Level.BELOW], str(Tool.route_for(&"tune", &"CrySlot1")))
+	_check("route: through the slot it is given", Tool.route_for(&"tune", &"CrySlot4") == [&"CrySlot4", NightTypes.Level.BELOW])
+	_check("route: the rope plays on Bridge, and no slot is sent anywhere", Tool.route_for(&"rope_strained", &"CrySlot1")
+			== [&"Bridge", -1], str(Tool.route_for(&"rope_strained", &"CrySlot1")))
+
+
+func _test_the_order_clips_are_measured_in() -> void:
+	# D12: the capture is on Master, and a clip measured after a Below clip has the cave's echo in its
+	# window: the dry sounds first, then the cries (below last), then the sounds on a level's bus.
+	var sound_of: Dictionary = {"res://t/phrase_1.wav": &"tune", "res://b/strain_1.wav": &"rope_strained",
+			"res://b/strain_2.wav": &"rope_strained"}
+	var order: Array[Array] = Tool.measuring_order(PackedStringArray(["res://c/above_1.wav", "res://c/below_1.wav"]), sound_of)
+	_check("order: the rope's clips, the cries as listed, then the tune", order == [["res://b/strain_1.wav", &"rope_strained"],
+			["res://b/strain_2.wav", &"rope_strained"], ["res://c/above_1.wav", &""], ["res://c/below_1.wav", &""],
+			["res://t/phrase_1.wav", &"tune"]], str(order))
+	_check("order: a cry carries no sound id of the other library", Tool.A_CRY == &"")
+	_check("order: with no other sound it is the cries alone", Tool.measuring_order(PackedStringArray(["a", "b"]), {})
+			== [["a", &""], ["b", &""]])
+
+
+func _test_a_sound_needs_its_level() -> void:
+	# D11 (Sonlm, 2026-12-03): the straining rope is as loud as a cry at the same distance; the tune
+	# is a cry. Both sit 0 LU from a cry's loudness.
+	_check("level: the tune and the rope sit 0 LU from a cry", SoundConstants.SOUND_LEVEL_LU == {&"tune": 0.0, &"rope_strained": 0.0},
+			str(SoundConstants.SOUND_LEVEL_LU))
+	_check("level: both have their number", Tool.unlevelled([&"tune", &"rope_strained"]).is_empty())
+	_check("level: a sound with none is named", Tool.unlevelled([&"tune", &"bell_tolled", &"rope_strained", &"wind"])
+			== PackedStringArray(["bell_tolled", "wind"]), str(Tool.unlevelled([&"tune", &"bell_tolled"])))
+	_check("level: every sound the library reads from the game's rows has one", Tool.unlevelled(FakeSounds.good().sounds()).is_empty())
+
+
+func _test_sound_gains_and_tables() -> void:
+	# D12: a sound's gain brings it to the cries' target plus its level, to 0.1 dB.
+	_check("sounds: at level 0, a clip at -7.58 against a target of -19.4 gets -11.8 dB",
+			is_equal_approx(Tool.sound_gain(-19.4, 0.0, -7.58), -11.8), str(Tool.sound_gain(-19.4, 0.0, -7.58)))
+	_check("sounds: a level of -3 LU is added to the target (-19.4 - 3 + 18.5 = -3.9)",
+			is_equal_approx(Tool.sound_gain(-19.4, -3.0, -18.5), -3.9), str(Tool.sound_gain(-19.4, -3.0, -18.5)))
+	_check("sounds: a level of +2 LU raises it (-19.4 + 2 + 18.5 = 1.1)", is_equal_approx(Tool.sound_gain(-19.4, 2.0, -18.5), 1.1))
+	# The tables: the cries' own is table_for() of the cries alone, whatever the other sounds read.
+	var cries: Dictionary = {"res://c/a.wav": -20.0, "res://c/b.wav": -22.0, "res://c/c.wav": -18.0}
+	var sounds: Dictionary = {"res://t/phrase_1.wav": -8.04, "res://b/strain_1.wav": -18.52, "res://b/hook_1.wav": -30.0}
+	var levels: Dictionary = {"res://t/phrase_1.wav": 0.0, "res://b/strain_1.wav": 0.0, "res://b/hook_1.wav": -6.0}
+	var table_of: Dictionary = {"res://t/phrase_1.wav": "res://t/loudness.json", "res://b/strain_1.wav": "res://b/loudness.json",
+			"res://b/hook_1.wav": "res://b/loudness.json"}
+	var tables: Dictionary[String, Dictionary] = Tool.tables_for(cries, sounds, levels, table_of)
+	_check("tables: the cries' table, and one per folder of the other sounds", tables.keys() == ["res://audio/watch/cries/loudness.json",
+			"res://t/loudness.json", "res://b/loudness.json"], str(tables.keys()))
+	_check("tables: the cries' own is what table_for() makes of the cries alone",
+			JSON.stringify(tables["res://audio/watch/cries/loudness.json"]) == JSON.stringify(Tool.table_for(cries)))
+	# The cries' target is -20; a far louder tune and a far quieter hook do not move it.
+	_check("tables: the cries' target is -20 and their gains 0, +2, -2, whatever the other sounds read",
+			tables["res://audio/watch/cries/loudness.json"]["target_lufs"] == -20.0
+			and tables["res://audio/watch/cries/loudness.json"]["gains_db"] == {"res://c/a.wav": 0.0, "res://c/b.wav": 2.0, "res://c/c.wav": -2.0},
+			str(tables["res://audio/watch/cries/loudness.json"]["gains_db"]))
+	var tune: Dictionary = tables.get("res://t/loudness.json", {})
+	var keys: Array = tune.keys()
+	keys.sort()
+	_check("tables: a sound table has about, gains_db, measured_lufs and target_lufs", keys == ["about", "gains_db", "measured_lufs",
+			"target_lufs"], str(keys))
+	_check("tables: its target is the cries' (-20.0), its measurement to 0.1 (-8.0), its gain -20 + 8.04 to 0.1 (-12.0)",
+			tune["target_lufs"] == -20.0 and is_equal_approx(tune["measured_lufs"]["res://t/phrase_1.wav"], -8.0)
+			and is_equal_approx(tune["gains_db"]["res://t/phrase_1.wav"], -12.0) and (tune["gains_db"] as Dictionary).size() == 1,
+			str(tune))
+	var bridge: Dictionary = tables.get("res://b/loudness.json", {})
+	_check("tables: two sounds of one folder share its table: the rope -1.5 dB, the hook at -6 LU +4.0 dB",
+			(bridge["gains_db"] as Dictionary).size() == 2 and is_equal_approx(bridge["gains_db"]["res://b/strain_1.wav"], -1.5)
+			and is_equal_approx(bridge["gains_db"]["res://b/hook_1.wav"], 4.0) and bridge["target_lufs"] == -20.0, str(bridge))
+	_check("tables: a sound table's about says what wrote it and that the target is the cries'",
+			(tune["about"] as String).contains("measure_watch_loudness.gd") and (tune["about"] as String).contains("cries"))
+	_check("tables: with no other sound, only the cries' table", Tool.tables_for(cries, {}, {}, {}).keys()
+			== ["res://audio/watch/cries/loudness.json"])
+	# The game's library reads a table of this shape.
+	var listed: Dictionary = FakeSounds.good_listing()
+	var real_keys: Dictionary = {FakeSounds.TUNE_CLIP: -8.04}
+	var made: Dictionary[String, Dictionary] = Tool.tables_for(cries, real_keys, {FakeSounds.TUNE_CLIP: 0.0}, {FakeSounds.TUNE_CLIP: "t"})
+	var library: WatchSoundLibrary = FakeSounds.library(listed, {"tune": made["t"], "bridge": FakeSounds.table_for(listed, "bridge")})
+	library.discover()
+	_check("tables: the sound library reads the gain the tool wrote", library.problems.is_empty()
+			and is_equal_approx(library.gain_db(FakeSounds.TUNE_CLIP), -12.0), str(library.problems))
+
+
+func _test_verify_with_the_other_sounds() -> void:
+	# D12: --verify's second judgement: the cries together with the other sounds, each sound's
+	# loudness taken less its level; over 1.0 LU fails.
+	var cries: PackedFloat64Array = PackedFloat64Array([-19.5, -20.0, -19.6])
+	var levels: Dictionary = {"tune": 0.0, "rope": 0.0}
+	_check("verify: a tune 1.1 LU over the quietest cry fails", not Tool.verify_ok(Tool.levelled(cries, {"tune": -18.9}, levels)))
+	_check("verify: a tune exactly 1.0 LU over the quietest cry passes", Tool.verify_ok(Tool.levelled(cries, {"tune": -19.0}, levels)))
+	_check("verify: a rope 1.1 LU under the loudest cry fails", not Tool.verify_ok(Tool.levelled(cries, {"rope": -20.6}, levels)))
+	_check("verify: a rope exactly 1.0 LU under the loudest cry passes", Tool.verify_ok(Tool.levelled(cries, {"rope": -20.5}, levels)))
+	_check("verify: the values are the cries', then each sound's", Tool.levelled(cries, {"tune": -19.0, "rope": -20.5}, levels)
+			== PackedFloat64Array([-19.5, -20.0, -19.6, -19.0, -20.5]))
+	# A level other than 0 is taken off first: a sound meant to sit 3 LU under a cry, and doing so.
+	_check("verify: a sound at -3 LU that reads 3 LU under the cries passes", Tool.verify_ok(Tool.levelled(cries, {"hook": -22.7},
+			{"hook": -3.0})) and Tool.levelled(cries, {"hook": -22.7}, {"hook": -3.0})[3] == -19.7)
+	_check("verify: the same reading at level 0 fails", not Tool.verify_ok(Tool.levelled(cries, {"hook": -22.7}, {"hook": 0.0})))
+	_check("verify: a sound at -3 LU that reads as loud as a cry fails", not Tool.verify_ok(Tool.levelled(cries, {"hook": -19.7},
+			{"hook": -3.0})))
+	_check("verify: with no other sound it is the cries' own judgement", Tool.levelled(cries, {}, {}) == cries)
+	# The cries' own values are not changed by the call.
+	Tool.levelled(cries, {"tune": -10.0}, levels)
+	_check("verify: the cries' own values are left as they were", cries == PackedFloat64Array([-19.5, -20.0, -19.6]))
+
+
+func _test_what_stops_a_run_with_two_libraries() -> void:
+	# D12: the two libraries' problems are judged together. A fresh --write puts a table right, so a
+	# table problem of either stops only --verify; anything else stops both.
+	var listed: Dictionary = FakeSounds.good_listing()
+	var cry_listed: Dictionary = FakeCries.good_listing()
+	var cries: WatchCryLibrary = FakeCries.library(cry_listed, FakeCries.table_for(cry_listed))
+	cries.discover()
+	var sounds: WatchSoundLibrary = FakeSounds.library(listed, {})
+	sounds.discover()
+	_check("tool: the sounds' folders with no table: two problems", sounds.problems.size() == 2, str(sounds.problems))
+	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 2)
+	_check("tool: and do not stop --write", Tool.blocking(cries.problems + sounds.problems, true).is_empty())
+	sounds = FakeSounds.library({"tune": [], "bridge": ["placeholder_strain_1.wav"]}, {"bridge": FakeSounds.table_for(listed, "bridge")})
+	sounds.discover()
+	_check("tool: a sound with no clip stops both", Tool.blocking(cries.problems + sounds.problems, false).size() == 1
+			and Tool.blocking(cries.problems + sounds.problems, true).size() == 1, str(sounds.problems))
+	var mixed: Dictionary = {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav", "strain_2.wav"]}
+	sounds = FakeSounds.library(mixed, {"tune": FakeSounds.table_for(mixed, "tune"), "bridge": FakeSounds.table_for(mixed, "bridge")})
+	sounds.discover()
+	_check("tool: a stand-in beside a real clip stops both", Tool.blocking(cries.problems + sounds.problems, true).size() == 1
+			and Tool.blocking(cries.problems + sounds.problems, true)[0].begins_with("sound.placeholder_mixed"), str(sounds.problems))
+	_check("tool: two good libraries stop nothing", Tool.blocking(cries.problems + FakeSounds.good().problems, false).is_empty())

@@ -4,7 +4,7 @@
 ## title, the night (`--start=night`), planning (`--start=planning`) or a show-me setup
 ## (`--show=<name>`), which opens the night, planning or the debug tools' cry gallery as the
 ## setup says. At start it also puts the game's audio buses in place and discovers the cry
-## library (story 2.1), before any screen.
+## library (story 2.1) and the library of the game's other sounds (story 2.4), before any screen.
 ## It holds no rule of play and draws nothing; screens report back to it with signals.
 ##
 ## Main also owns leaving (story 2.2 D1, DW-63): leave() frees every screen, and every sounding
@@ -73,7 +73,8 @@ func _ready() -> void:
 	var problems: PackedStringArray = options.problems.duplicate()
 	problems.append_array(InputActions.register())
 	var cries: WatchCryLibrary = WatchCryLibrary.new()
-	problems.append_array(start_sound(cries))
+	var sounds: WatchSoundLibrary = WatchSoundLibrary.new()
+	problems.append_array(start_sound(cries, sounds))
 	var debug_allowed: bool = OS.has_feature("playtest") or OS.has_feature("editor")
 	if debug_allowed:
 		# A build that left watch/debug/ out has no file to load: a setup problem, not a crash.
@@ -87,7 +88,7 @@ func _ready() -> void:
 	if choice.open == OPEN_LIST:
 		_debug.call(&"print_show_list")
 
-	_session = WatchSession.new(options, problems, cries)
+	_session = WatchSession.new(options, problems, cries, sounds)
 	# Each setup problem is reported once, here; smoke runs fail on any warning (AD-28).
 	for problem: String in problems:
 		push_warning(problem)
@@ -195,13 +196,17 @@ func _open(choice: Choice, options: LaunchOptions) -> void:
 
 
 ## The sound's setup at start (story 2.1 D8, D10): the game's buses are put in place with every
-## constant on them, then `cries` finds and loads its clips, before any screen (AD-25). Returns
-## what either found wrong, the buses' problems first; Main adds them to the start page's list and
-## the game still starts. `layout` is the game's own unless a test hands in another.
-static func start_sound(cries: WatchCryLibrary, layout: AudioBusLayout = EngineGlobals.BUS_LAYOUT) -> PackedStringArray:
+## constant on them, then `cries` finds and loads its clips, and `sounds` the clips of every other
+## sound (story 2.4 D8), before any screen (AD-25). Returns what any of them found wrong, the
+## buses' problems first, then the cries', then the other sounds'; Main adds them to the start
+## page's list and the game still starts. `layout` is the game's own unless a test hands in another.
+static func start_sound(cries: WatchCryLibrary, sounds: WatchSoundLibrary,
+		layout: AudioBusLayout = EngineGlobals.BUS_LAYOUT) -> PackedStringArray:
 	var problems: PackedStringArray = EngineGlobals.apply(layout)
 	cries.discover()
 	problems.append_array(cries.problems)
+	sounds.discover()
+	problems.append_array(sounds.problems)
 	return problems
 
 

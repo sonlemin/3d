@@ -199,6 +199,10 @@ func _test_event_fields_match_comments() -> void:
 	_check("sim: WARNING_ENDED names those and slot",
 			named.get("WARNING_ENDED", PackedStringArray()) == of_the_dead + PackedStringArray(["slot"]),
 			str(named.get("WARNING_ENDED")))
+	# Story 2.4 D5: a warning's sound that is not a cry carries the dead's facts and the sound, no slot.
+	_check("sim: SOUNDED names those and sound, and no slot",
+			named.get("SOUNDED", PackedStringArray()) == of_the_dead + PackedStringArray(["sound"]),
+			str(named.get("SOUNDED")))
 	# The class's own fields, so one added to NightEvent cannot be missed below.
 	var fields: PackedStringArray = _event_fields()
 	_check("sim: NightEvent has exactly the fields of AD-30 and the seed", fields == FIELDS, str(fields))
@@ -228,7 +232,9 @@ func _test_event_fields_match_comments() -> void:
 	# Story 1.6: the gaps and beams bots' nights emit the edging and crossing kinds.
 	# Story 2.2: the cries bot's night emits the warning and cry kinds (a Grappler at a right rail and
 	# a nest in the town pier among them, so side, section and along are not all at their defaults).
-	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries]:
+	# Story 2.4: the warnings bot's night emits SOUNDED (a rope from a right rail and one from a left)
+	# and the fourth kind's events.
+	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries, NightBot.warnings]:
 		var path_faults: WatchFaults = WatchFaults.new()
 		path.call(NightDefs.one_night(), 1, path_faults,
 				func(events: Array[NightEvent], _sim: NightSim) -> void: all.append_array(events))
@@ -435,3 +441,18 @@ func _test_checksum_covers_the_dead_and_the_slots() -> void:
 	a.advance()
 	_check("checksum: the slot table is among the values it hashes", a.voices.values() == [1, 0, 0, 0]
 			and a.checksum_values().has(a.voices.values()), str(a.checksum_values()))
+	# Story 2.4 D6: whether a warning sounds its first cry only is a base fact, of the entry still
+	# to come and of the dead once started. Two nights that differ in that alone.
+	a = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 500)])
+	b = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 500).with_first_cry_only()])
+	a.advance()
+	b.advance()
+	_check("checksum: an entry's first_cry_only is in it while the entry waits", a.pending_warnings.size() == 1
+			and b.pending_warnings.size() == 1 and a.checksum() != b.checksum())
+	a = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 0)])
+	b = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 0).with_first_cry_only()])
+	_advance(a, 2)
+	_advance(b, 2)
+	_check("checksum: the dead's first_cry_only is in it on the tick after the warning starts",
+			a.pending_warnings.is_empty() and b.pending_warnings.is_empty() and a.dead.size() == 1 and b.dead.size() == 1
+			and a.checksum() != b.checksum())

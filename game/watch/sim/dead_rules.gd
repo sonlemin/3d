@@ -1,51 +1,105 @@
-## The rules of the dead (AD-32). In story 2.2: a warning starts on its tick with its first cry,
-## holds a cry slot for its whole length, and ends; nothing arrives (epic 3). One file for all
-## three kinds: until story 2.4 a warning is one countdown, and the per-kind rule scripts of the
-## architecture arrive with the sequences that differ (story 2.2, T4).
+## The rules of the dead (AD-32). A warning starts on its tick with its first cry (story 2.2), holds
+## a cry slot for its whole length, sounds the rest of its score on its ticks (story 2.4), and ends;
+## nothing arrives (epic 3). One file for all four kinds: a warning's later sounds turned out to be
+## one table (warning_sounds()), not rule code per kind, so the per-kind rule scripts of the
+## architecture arrive in epic 3 with the phases after the warning (story 2.4 D2).
 ##
-## One kind of cry per level (FR13): the level is the kind's own and the sound is the level's own,
-## so nothing can start a kind at another level.
+## One kind of cry per level (FR13): the level is the kind's own and so is the cry's sound, so
+## nothing can start a kind at another level or sounding another kind's cry. The level below has two
+## voices: a Grappler's whisper and the tune of the one who keeps coming back (story 2.4 D4).
+##
+## Every `match` on a kind names all four kinds, with no `_:` arm (story 2.4 D2). The parser asks a
+## function that returns a value for a return after such a match; each of those returns is a value
+## no kind has (an empty sound, 0 ticks, no later sounds), and test_dead.gd walks every DeadKind
+## and fails on any of them, so a fifth kind cannot go unseen.
 class_name DeadRules
 extends RefCounted
 
+## The sound of the straining rope, a row of content/sound_cues.gd (AD-45, Novel Pattern 2): what a
+## Grappler's and the returner's warning sound when the first cry's clip ends. Not a cry: it is a
+## SOUNDED event and holds no slot (FR21).
+const ROPE_SOUND: StringName = &"rope_strained"
+
 
 ## Pure: where a kind's cry comes from: a Grappler below (whispers at a rail), a Diver above
-## (shrieks over a deck), a nest inside (sobs in a pier). GDD Game Mechanics 1; IN-6.
+## (shrieks over a deck), a nest inside (sobs in a pier), the one who keeps coming back below (the
+## tune, from a rail). GDD Game Mechanics 1 and 5; IN-6.
 static func level_of(kind: NightTypes.DeadKind) -> NightTypes.Level:
 	match kind:
 		NightTypes.DeadKind.GRAPPLER:
 			return NightTypes.Level.BELOW
 		NightTypes.DeadKind.DIVER:
 			return NightTypes.Level.ABOVE
-		_:
+		NightTypes.DeadKind.NEST:
 			return NightTypes.Level.INSIDE
+		NightTypes.DeadKind.RETURNER:
+			return NightTypes.Level.BELOW
+	return NightTypes.Level.BELOW
 
 
-## Pure: the sound id of a level's cry, a row of content/sound_cues.gd (AD-45). Plain names: the
-## sim cannot name the table, and a test ties each to its row.
-static func cry_sound(level: NightTypes.Level) -> StringName:
-	match level:
-		NightTypes.Level.BELOW:
+## Pure: the sound id of a kind's cry, a row of content/sound_cues.gd (AD-45). By kind, not by
+## level (story 2.4 D4): below, a Grappler whispers and the returner sings the tune. Plain names:
+## the sim cannot name the table, and a test ties each to its row.
+static func cry_sound(kind: NightTypes.DeadKind) -> StringName:
+	match kind:
+		NightTypes.DeadKind.GRAPPLER:
 			return &"cry_below"
-		NightTypes.Level.ABOVE:
+		NightTypes.DeadKind.DIVER:
 			return &"cry_above"
-		_:
+		NightTypes.DeadKind.NEST:
 			return &"cry_inside"
+		NightTypes.DeadKind.RETURNER:
+			return &"tune"
+	return &""
 
 
-## Pure: how long a kind's warning lasts, in ticks.
+## Pure: how long a kind's warning lasts, in ticks. The returner's is the Grappler's own number
+## (story 2.4 D1): tuning the Grappler's 6 s moves both.
 static func warning_ticks(kind: NightTypes.DeadKind, ticks: NightTicks) -> int:
 	match kind:
 		NightTypes.DeadKind.GRAPPLER:
 			return ticks.grappler_warning
 		NightTypes.DeadKind.DIVER:
 			return ticks.diver_warning
-		_:
+		NightTypes.DeadKind.NEST:
 			return ticks.nest_warning
+		NightTypes.DeadKind.RETURNER:
+			return ticks.grappler_warning
+	return 0
+
+
+## Pure: what a kind's warning sounds after its first cry, in order, each `[ticks after the
+## warning's start, sound id]` (story 2.4 D2; GDD Game Mechanics 1, warnings):
+## - a Grappler and the returner: the straining rope when the first cry's clip ends;
+## - a Diver: its second shriek;
+## - a nest: its second to seventh sob. A sob starts one clip and one gap after the sob before it,
+##   and the gap after sob i is the first gap times (6 - i) / 5, rounded to a tick (D3): 198, 158,
+##   119, 79, 40 and 0 ticks, so the sobs start 456, 872, 1249, 1586, 1884 and 2142 ticks in and the
+##   seventh ends with the warning.
+## An entry whose sound is the kind's own cry is a CRY_STARTED in the warning's slot; any other is
+## a SOUNDED (tick()). Every entry lies after the first tick and before the warning's end.
+static func warning_sounds(kind: NightTypes.DeadKind, ticks: NightTicks) -> Array[Array]:
+	match kind:
+		NightTypes.DeadKind.GRAPPLER:
+			return [[ticks.cry_clip, ROPE_SOUND]]
+		NightTypes.DeadKind.DIVER:
+			return [[ticks.diver_second_shriek, cry_sound(kind)]]
+		NightTypes.DeadKind.NEST:
+			var sobs: Array[Array] = []
+			var gaps: int = DeadConstants.NEST_SOB_COUNT - 1
+			var at: int = 0
+			for i: int in range(1, DeadConstants.NEST_SOB_COUNT):
+				at += ticks.cry_clip + roundi(ticks.nest_first_gap * (gaps - i) / float(gaps - 1))
+				sobs.append([at, cry_sound(kind)])
+			return sobs
+		NightTypes.DeadKind.RETURNER:
+			return [[ticks.cry_clip, ROPE_SOUND]]
+	return []
 
 
 ## Pure: what is wrong with a StartState entry on a span of `section_count` sections; empty when
-## it is good (story 2.2 D7). Only the fields its kind uses are looked at.
+## it is good (story 2.2 D7). Only the fields its kind uses are looked at: a pier for a nest; a
+## section for the three others, and a side for a Grappler and the returner (story 2.4 D1).
 static func start_problem(entry: WarningStart, section_count: int) -> String:
 	if entry == null:
 		return "a null warning"
@@ -59,28 +113,34 @@ static func start_problem(entry: WarningStart, section_count: int) -> String:
 		return ""
 	if entry.section < 1 or entry.section > section_count:
 		return "a %s at section %d (1 to %d)" % [NightTypes.dead_kind_id(entry.kind), entry.section, section_count]
-	if entry.kind == NightTypes.DeadKind.GRAPPLER and not NightTypes.Side.values().has(entry.side):
-		return "a grappler at side %d, which is no side" % entry.side
+	if entry.kind != NightTypes.DeadKind.DIVER and not NightTypes.Side.values().has(entry.side):
+		return "a %s at side %d, which is no side" % [NightTypes.dead_kind_id(entry.kind), entry.side]
 	return ""
 
 
 ## Pure: a good entry as the sim keeps it: a copy, with every field its kind does not use at rest
-## (section 0 for a nest, side LEFT for a Diver and a nest, pier FAR for a Grappler and a Diver).
+## (section 0 for a nest, side LEFT for a Diver and a nest, pier FAR for all but a nest). What the
+## entry asks of its warning (first_cry_only, story 2.4 D6) is kept.
 static func at_rest(entry: WarningStart) -> WarningStart:
+	var kept: WarningStart = null
 	match entry.kind:
 		NightTypes.DeadKind.GRAPPLER:
-			return WarningStart.grappler(entry.section, entry.side, entry.tick)
+			kept = WarningStart.grappler(entry.section, entry.side, entry.tick)
 		NightTypes.DeadKind.DIVER:
-			return WarningStart.diver(entry.section, entry.tick)
-		_:
-			return WarningStart.nest(entry.pier, entry.tick)
+			kept = WarningStart.diver(entry.section, entry.tick)
+		NightTypes.DeadKind.NEST:
+			kept = WarningStart.nest(entry.pier, entry.tick)
+		NightTypes.DeadKind.RETURNER:
+			kept = WarningStart.returner(entry.section, entry.side, entry.tick)
+	kept.first_cry_only = entry.first_cry_only
+	return kept
 
 
 ## Step 5 (AD-34): each pending warning due on this tick starts, in list order. It takes the
 ## lowest free slot, joins the dead with the next id, and emits WARNING_STARTED then CRY_STARTED
-## (its first cry; the rest of each warning is story 2.4's). With all four slots held it is
-## `voice.no_slot` and is dropped: it never sounds late or without a slot (story 2.2 D9; story 2.5
-## replaces the fault with the waiting).
+## (its first cry; the rest of its score is tick()'s, from the next tick on). With all four slots
+## held it is `voice.no_slot` and is dropped: it never sounds late or without a slot (story 2.2 D9;
+## story 2.5 replaces the fault with the waiting).
 static func start_due(sim: NightSim) -> void:
 	if sim.pending_warnings.is_empty():
 		return
@@ -105,18 +165,19 @@ static func start_due(sim: NightSim) -> void:
 		dead.side = entry.side
 		dead.pier = entry.pier
 		dead.slot = slot
+		dead.first_cry_only = entry.first_cry_only
 		sim.dead.append(dead)
 		sim.emit(_event(NightEvent.Kind.WARNING_STARTED, dead, sim))
-		var cry: NightEvent = _event(NightEvent.Kind.CRY_STARTED, dead, sim)
-		cry.slot = slot
-		cry.sound = cry_sound(level_of(dead.kind))
-		sim.emit(cry)
+		_emit_sound(cry_sound(dead.kind), dead, sim)
 	sim.pending_warnings = waiting
 
 
-## Step 6 (AD-34): each warning counts down. One begun on tick T of N ticks ends on tick T + N
-## exactly (AD-33): it is not counted on the tick it began. Then it emits WARNING_ENDED, frees its
-## slot and leaves the dead: nothing arrives (epic 3).
+## Step 6 (AD-34): each warning counts down, in the order the dead started. One begun on tick T of
+## N ticks ends on tick T + N exactly (AD-33): it is not counted on the tick it began. After the
+## count, what its score has for this tick is emitted (story 2.4 D2: the ticks run are its length
+## less the ticks left, so nothing is compared with the clock, and no fact is stored for it); a
+## warning that asked for its first cry only (D6) sounds nothing more. On its last tick it emits
+## WARNING_ENDED, frees its slot and leaves the dead: nothing arrives (epic 3).
 static func tick(sim: NightSim) -> void:
 	if sim.dead.is_empty():
 		return
@@ -124,6 +185,8 @@ static func tick(sim: NightSim) -> void:
 	for dead: DeadState in sim.dead:
 		if dead.began != sim.tick:
 			dead.ticks_left -= 1
+			if not dead.first_cry_only:
+				_sound_due(dead, sim)
 		if dead.ticks_left > 0 or dead.began == sim.tick:
 			staying.append(dead)
 			continue
@@ -134,7 +197,27 @@ static func tick(sim: NightSim) -> void:
 	sim.dead = staying
 
 
-## An event of `kind` about `dead`, with who and where: the fields all three warning kinds share.
+## Emits what `dead`'s warning sounds on this tick, if anything: the entries of its kind's score
+## whose ticks after the start are the ticks its warning has run.
+static func _sound_due(dead: DeadState, sim: NightSim) -> void:
+	var run: int = warning_ticks(dead.kind, sim.ticks) - dead.ticks_left
+	for entry: Array in warning_sounds(dead.kind, sim.ticks):
+		if entry[0] == run:
+			_emit_sound(entry[1], dead, sim)
+
+
+## Emits one sound of `dead`'s warning: its kind's own cry is a CRY_STARTED in the slot the warning
+## holds; any other sound (the straining rope) is a SOUNDED, with no slot (story 2.4 D2, D5).
+static func _emit_sound(sound: StringName, dead: DeadState, sim: NightSim) -> void:
+	var is_cry: bool = sound == cry_sound(dead.kind)
+	var event: NightEvent = _event(NightEvent.Kind.CRY_STARTED if is_cry else NightEvent.Kind.SOUNDED, dead, sim)
+	if is_cry:
+		event.slot = dead.slot
+	event.sound = sound
+	sim.emit(event)
+
+
+## An event of `kind` about `dead`, with who and where: the fields every event of a warning shares.
 static func _event(kind: NightEvent.Kind, dead: DeadState, sim: NightSim) -> NightEvent:
 	var level: NightTypes.Level = level_of(dead.kind)
 	var event: NightEvent = NightEvent.make(kind)

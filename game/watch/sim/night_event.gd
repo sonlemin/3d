@@ -26,8 +26,9 @@ enum Kind {
 	CROSSING_STARTED,  ## Step 1 (pushed into, chained, turned back): the warden crosses the gap of that fallen section hand over hand. Fields: t, section.
 	CROSSING_ENDED,  ## Step 1: the crossing of that gap is done; the next section decides what follows. Fields: t, section.
 	WARNING_STARTED,  ## Step 5: one of the dead began its warning at its place; `section` 0 and `along` 0 or the span's length for a pier, `side` set for a Grappler. Fields: t, dead_id, dead_kind, level, section, side, along.
-	CRY_STARTED,  ## Step 5: a cry of that warning begins in the slot the warning holds; `sound` is a row of content/sound_cues.gd. Fields: t, dead_id, dead_kind, level, section, side, along, slot, sound.
+	CRY_STARTED,  ## Step 5 (a warning's first cry) or step 6 (a later one: a Diver's second shriek, a nest's later sobs; story 2.4): a cry of that warning begins in the slot the warning holds; `sound` is a row of content/sound_cues.gd. Fields: t, dead_id, dead_kind, level, section, side, along, slot, sound.
 	WARNING_ENDED,  ## Step 6: its warning ran its full length; its slot is free and nothing arrives (epic 3). Fields: t, dead_id, dead_kind, level, section, side, along, slot.
+	SOUNDED,  ## Step 6 (story 2.4 D5): a sound of that warning that is not a cry (the straining rope), from the warning's own place; it holds no slot; `sound` is a row of content/sound_cues.gd. Fields: t, dead_id, dead_kind, level, section, side, along, sound.
 }
 
 var kind: Kind = Kind.NIGHT_STARTED

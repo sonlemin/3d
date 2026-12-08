@@ -4,7 +4,10 @@
 ## gallery, a debug page that is not a night: such a row has no builder and no NightDef (story 2.1
 ## D1; AD-56's "a setup is a small NightDef" does not hold for it). Since story 2.2 a night's
 ## StartState can place warnings with their start ticks (cry_turn, cry_rooms; cry_distance since
-## story 2.3).
+## story 2.3). Since story 2.4 a warning plays its whole score, and four setups play one kind of
+## warning each (warning_grappler, warning_diver, warning_nest, warning_tune); the three older cry
+## setups ask for each warning's first cry only (WarningStart.with_first_cry_only(), D6), because
+## they were timed around single cries and the numbers measured for them rest on that.
 ##     godot --path game -- --show=span_counts
 ##     godot --path game -- --show=list
 class_name ShowSetups
@@ -53,6 +56,28 @@ const DISTANCE_ROUNDS: int = 6
 ## (9.5, 19.5 and 29.5 m along from its centre), and the section of the shriek and the last whisper.
 const DISTANCE_SECTIONS: Array[int] = [5, 3, 1]
 const DISTANCE_PAIR_SECTION: int = 3
+## Story 2.4 D16, the four warning setups: where the warden stands (mid-span on six sections,
+## facing the far pier), the first warning's tick, and the section the rail warnings and the Diver
+## come from (7.5 m along from the warden; its left rail is 18.4 degrees to the left, where a rail
+## of section 3 would be 45). Debug values, not rules of play.
+const WARNING_ALONG: float = 15.0
+const WARNING_FIRST_TICK: int = 30
+const WARNING_SECTION: int = 2
+## warning_grappler: a round's ticks (10 s: the 6 s warning, then 4 s for the cave's echo) and the
+## rounds (4 min 10 s; then silence).
+const GRAPPLER_ROUND_TICKS: int = 600
+const GRAPPLER_ROUNDS: int = 25
+## warning_diver: a round's ticks (12 s: the 8 s warning, then 4 s) and the rounds (4 min).
+const DIVER_ROUND_TICKS: int = 720
+const DIVER_ROUNDS: int = 20
+## warning_nest: a round's ticks (45 s: the 40 s warning, then 5 s) and the rounds (4.5 min).
+const NEST_ROUND_TICKS: int = 2700
+const NEST_ROUNDS: int = 6
+## warning_tune: the returner's warning this long after the Grappler's start (10 s), a round's
+## ticks (20 s) and the rounds (4 min).
+const TUNE_AFTER_TICKS: int = 600
+const TUNE_ROUND_TICKS: int = 1200
+const TUNE_ROUNDS: int = 12
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
@@ -87,6 +112,14 @@ static func _table() -> Dictionary[StringName, Array]:
 				ShowSetups.cry_rooms, NIGHT],
 		CRY_DISTANCE: ["from the landing: one whisper from under the rail of section 5, then 3, then 1; then a shriek over section 3 and a whisper under its rail (M1 and M2 of story 2.3)",
 				ShowSetups.cry_distance, NIGHT],
+		&"warning_grappler": ["from mid-span: a Grappler's whole warning from under the left rail of section 2, a whisper and then the straining rope, every 10 s (M1 of story 2.4)",
+				ShowSetups.warning_grappler, NIGHT],
+		&"warning_diver": ["from mid-span: a Diver's whole warning over section 2, two shrieks, every 12 s (M2 of story 2.4)",
+				ShowSetups.warning_diver, NIGHT],
+		&"warning_nest": ["from mid-span: a nest's whole warning from the far pier, seven sobs that quicken over 40 s, every 45 s (M3 of story 2.4)",
+				ShowSetups.warning_nest, NIGHT],
+		&"warning_tune": ["from mid-span: a Grappler's warning, then the warning of the one who keeps coming back (the tune, then the rope), both from under the left rail of section 2 (M4 of story 2.4)",
+				ShowSetups.warning_tune, NIGHT],
 	}
 
 
@@ -262,12 +295,14 @@ static func readout_start(section_count: int) -> StartState:
 ## TURN_FIRST_TICK, then every TURN_EVERY_TICKS, TURN_COUNT times. The debug tools pin its whisper
 ## to one clip (DebugTools.prepare_night()), so "duller behind" is judged on one voice. Since story
 ## 2.3 (D9) the whisper plays a steady 3.0 dB down: it is 5 m along the span from the warden.
+## Since story 2.4 (D6) each warning sounds its first cry only: no rope between the whispers.
 static func cry_turn() -> NightDef:
 	var def: NightDef = NightDefs.one_night()
 	def.start = StartState.new()
 	def.start.warden_along = 17.5
 	for i: int in TURN_COUNT:
-		def.start.warnings.append(WarningStart.grappler(3, NightTypes.Side.LEFT, TURN_FIRST_TICK + TURN_EVERY_TICKS * i))
+		def.start.warnings.append(WarningStart.grappler(3, NightTypes.Side.LEFT, TURN_FIRST_TICK + TURN_EVERY_TICKS * i)
+				.with_first_cry_only())
 	return def
 
 
@@ -279,6 +314,8 @@ static func cry_turn() -> NightDef:
 ## deck are 5 m on along the span and the pier's edge 7.5 m: not one distance, as the epics word it.
 ## Since story 2.3 (D9) the distance loss applies here as in every night: the whisper and the
 ## shriek play 3.0 dB down and the sob 4.5 dB down. At most three slots are held at once.
+## Since story 2.4 (D6) each warning sounds its first cry only: with whole warnings the sob would
+## start inside the Diver's second shriek, and a nest's later sobs would sound over the next rounds.
 static func cry_rooms() -> NightDef:
 	var def: NightDef = NightDefs.one_night()
 	def.start = StartState.new()
@@ -286,9 +323,9 @@ static func cry_rooms() -> NightDef:
 	for i: int in ROOMS_ROUNDS:
 		var whisper: int = ROOMS_FIRST_TICK + ROOMS_ROUND_TICKS * i
 		var shriek: int = whisper + ROOMS_SHRIEK_AFTER_TICKS
-		def.start.warnings.append(WarningStart.grappler(1, NightTypes.Side.LEFT, whisper))
-		def.start.warnings.append(WarningStart.diver(1, shriek))
-		def.start.warnings.append(WarningStart.nest(NightTypes.Pier.FAR, shriek + ROOMS_SOB_AFTER_TICKS))
+		def.start.warnings.append(WarningStart.grappler(1, NightTypes.Side.LEFT, whisper).with_first_cry_only())
+		def.start.warnings.append(WarningStart.diver(1, shriek).with_first_cry_only())
+		def.start.warnings.append(WarningStart.nest(NightTypes.Pier.FAR, shriek + ROOMS_SOB_AFTER_TICKS).with_first_cry_only())
 	return def
 
 
@@ -299,17 +336,77 @@ static func cry_rooms() -> NightDef:
 ## Diver's over DISTANCE_PAIR_SECTION and a Grappler's under its left rail, both 19.5 m along (the
 ## same 11.7 dB down). The debug tools pin the whisper and the shriek to one clip each
 ## (DebugTools.prepare_night()): near, middle and far cannot be judged across four voices. At most
-## two slots are held at once (the Diver's 8 s and the last whisper).
+## two slots are held at once (the Diver's 8 s and the last whisper). Since story 2.4 (D6) each
+## warning sounds its first cry only: the last whisper starts 420 ticks after the Diver, inside what
+## would be its second shriek (ticks 222 to 480), which M2 of story 2.3 must not have.
 static func cry_distance() -> NightDef:
 	var def: NightDef = NightDefs.one_night()
 	def.start = StartState.new()
 	for i: int in DISTANCE_ROUNDS:
 		var tick: int = DISTANCE_FIRST_TICK + DISTANCE_ROUND_TICKS * i
 		for section: int in DISTANCE_SECTIONS:
-			def.start.warnings.append(WarningStart.grappler(section, NightTypes.Side.LEFT, tick))
+			def.start.warnings.append(WarningStart.grappler(section, NightTypes.Side.LEFT, tick).with_first_cry_only())
 			tick += DISTANCE_WHISPER_EVERY_TICKS
 		var shriek: int = tick - DISTANCE_WHISPER_EVERY_TICKS + DISTANCE_SHRIEK_AFTER_TICKS
-		def.start.warnings.append(WarningStart.diver(DISTANCE_PAIR_SECTION, shriek))
+		def.start.warnings.append(WarningStart.diver(DISTANCE_PAIR_SECTION, shriek).with_first_cry_only())
 		def.start.warnings.append(WarningStart.grappler(DISTANCE_PAIR_SECTION, NightTypes.Side.LEFT,
-				shriek + DISTANCE_LAST_AFTER_TICKS))
+				shriek + DISTANCE_LAST_AFTER_TICKS).with_first_cry_only())
+	return def
+
+
+## The start of the four warning setups (story 2.4 D16): a full span, the warden mid-span
+## (WARNING_ALONG) facing the far pier. No clip is pinned in them: they play what the game plays.
+static func _warning_start() -> StartState:
+	var start: StartState = StartState.new()
+	start.warden_along = WARNING_ALONG
+	return start
+
+
+## M1 of story 2.4: a Grappler's whole warning from under the left rail of WARNING_SECTION, first on
+## WARNING_FIRST_TICK, then every GRAPPLER_ROUND_TICKS, GRAPPLER_ROUNDS times: a whisper, the
+## straining rope 4.3 s later from the same place, 6 s in all. The rail is 7.5 m along (the whisper
+## 4.55 dB down with its small shadow, the rope 4.50). The whisper's cave echo is still sounding
+## when the dry rope starts: every below warning sounds so. One slot is held at a time.
+static func warning_grappler() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	for i: int in GRAPPLER_ROUNDS:
+		def.start.warnings.append(WarningStart.grappler(WARNING_SECTION, NightTypes.Side.LEFT,
+				WARNING_FIRST_TICK + GRAPPLER_ROUND_TICKS * i))
+	return def
+
+
+## M2 of story 2.4: a Diver's whole warning over WARNING_SECTION (straight ahead, 7.5 m along, 4.5 dB
+## down), every DIVER_ROUND_TICKS, DIVER_ROUNDS times: two shrieks, the second 3.7 s after the first
+## and before it has ended, 8 s in all.
+static func warning_diver() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	for i: int in DIVER_ROUNDS:
+		def.start.warnings.append(WarningStart.diver(WARNING_SECTION, WARNING_FIRST_TICK + DIVER_ROUND_TICKS * i))
+	return def
+
+
+## M3 of story 2.4: a nest's whole warning from the far pier (straight ahead, 15 m along, 9.0 dB
+## down), every NEST_ROUND_TICKS, NEST_ROUNDS times: seven sobs over 40 s, the quiet between them
+## closing from 3.3 s to none.
+static func warning_nest() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	for i: int in NEST_ROUNDS:
+		def.start.warnings.append(WarningStart.nest(NightTypes.Pier.FAR, WARNING_FIRST_TICK + NEST_ROUND_TICKS * i))
+	return def
+
+
+## M4 of story 2.4: each round, a Grappler's warning from under the left rail of WARNING_SECTION and,
+## TUNE_AFTER_TICKS later, the warning of the one who keeps coming back from under the same rail (a
+## phrase of the tune, then the rope): so the tune is judged against a whisper with everything
+## else equal. Every TUNE_ROUND_TICKS, TUNE_ROUNDS times.
+static func warning_tune() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	for i: int in TUNE_ROUNDS:
+		var whisper: int = WARNING_FIRST_TICK + TUNE_ROUND_TICKS * i
+		def.start.warnings.append(WarningStart.grappler(WARNING_SECTION, NightTypes.Side.LEFT, whisper))
+		def.start.warnings.append(WarningStart.returner(WARNING_SECTION, NightTypes.Side.LEFT, whisper + TUNE_AFTER_TICKS))
 	return def

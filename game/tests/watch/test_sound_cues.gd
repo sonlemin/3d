@@ -1,6 +1,8 @@
 ## The sound-and-cue table (story 2.2 AC 5; D14; AD-45): every sound the game can play is a row,
 ## and every row names its visual cue. The suite fails if a row has an empty cue id, or if the
-## sim can emit a sound id that has no row. The rows are written out here.
+## sim can emit a sound id that has no row. The rows are written out here. Story 2.4 (D7) added the
+## tune and the straining rope, and what the clips column means for a sound that is not a level's
+## cry: `<folder>/<what>`.
 extends TestCase
 
 ## D14: [sound id, clips, bus, cue id, cue class].
@@ -8,13 +10,18 @@ const ROWS: Array[Array] = [
 	[&"cry_below", "cries/below", &"Below", &"ropes_shake", NightTypes.Cue.POINTER],
 	[&"cry_above", "cries/above", &"Above", &"fog_swirls", NightTypes.Cue.POINTER],
 	[&"cry_inside", "cries/inside", &"Inside", &"dust_falls", NightTypes.Cue.POINTER],
+	# Story 2.4 D7: the tune through the level below's bus, its rail's ropes swaying; the straining
+	# rope dry on Bridge, the architecture's own example row.
+	[&"tune", "tune/phrase", &"Below", &"ropes_sway", NightTypes.Cue.POINTER],
+	[&"rope_strained", "bridge/strain", &"Bridge", &"ropes_shake", NightTypes.Cue.POINTER],
 ]
 
 
 func _test_the_rows() -> void:
 	var ids: Array[StringName] = SoundCues.ids()
-	_check("cues: the table has cry_below, cry_above and cry_inside", ids == [&"cry_below", &"cry_above", &"cry_inside"],
-			str(ids))
+	_check("cues: the table has cry_below, cry_above, cry_inside, tune and rope_strained",
+			ids == [&"cry_below", &"cry_above", &"cry_inside", &"tune", &"rope_strained"], str(ids))
+	_check("cues: the table has five rows", SoundCues.ROWS.size() == 5, str(SoundCues.ROWS.size()))
 	for want: Array in ROWS:
 		var id: StringName = want[0]
 		_check("cues: %s has a row" % id, SoundCues.has(id))
@@ -48,19 +55,64 @@ func _test_no_row_is_incomplete() -> void:
 
 func _test_every_cry_the_sim_can_emit_has_a_row() -> void:
 	# AC 5: the sim's sound ids are plain StringNames (it cannot name this table), so each is tied
-	# to its row here; and each cry row agrees with where the library and the buses put that level.
-	var folders: Dictionary[NightTypes.Level, String] = {NightTypes.Level.BELOW: "cries/below",
-			NightTypes.Level.ABOVE: "cries/above", NightTypes.Level.INSIDE: "cries/inside"}
-	_check("cues: every level is covered here", folders.size() == NightTypes.Level.size())
-	for level: NightTypes.Level in folders:
-		var id: StringName = DeadRules.cry_sound(level)
-		_check("cues: %s's cry, %s, has a row" % [NightTypes.Level.find_key(level), id], SoundCues.has(id))
+	# to its row here; and each level's cry row agrees with where the library and the buses put that
+	# level. Since story 2.4 a cry's sound is its kind's (D4): the three level cries, written out by
+	# kind, and the returner's tune.
+	var level_cries: Dictionary[NightTypes.DeadKind, Array] = {
+		NightTypes.DeadKind.GRAPPLER: [NightTypes.Level.BELOW, &"cry_below", "cries/below"],
+		NightTypes.DeadKind.DIVER: [NightTypes.Level.ABOVE, &"cry_above", "cries/above"],
+		NightTypes.DeadKind.NEST: [NightTypes.Level.INSIDE, &"cry_inside", "cries/inside"],
+	}
+	var levels: Dictionary[NightTypes.Level, bool] = {}
+	for kind: NightTypes.DeadKind in level_cries:
+		var level: NightTypes.Level = level_cries[kind][0]
+		levels[level] = true
+		var id: StringName = DeadRules.cry_sound(kind)
+		_check("cues: %s's cry is %s, and it has a row" % [NightTypes.DeadKind.find_key(kind), level_cries[kind][1]],
+				id == level_cries[kind][1] and SoundCues.has(id), str(id))
 		if not SoundCues.has(id):
 			continue
 		var row: Array = SoundCues.row(id)
-		_check("cues: %s's clips are %s" % [id, folders[level]], row[1] == folders[level]
+		_check("cues: %s's clips are %s" % [id, level_cries[kind][2]], row[1] == level_cries[kind][2]
 				and row[1] == "cries/%s" % NightTypes.level_id(level), str(row[1]))
 		_check("cues: %s's clips folder is the library's for that level" % id,
 				SoundConstants.CRY_ROOT.get_base_dir().path_join(row[1]) + "/" == WatchCryLibrary.new().folder_for(level),
 				WatchCryLibrary.new().folder_for(level))
 		_check("cues: %s's bus is that level's" % id, row[2] == SoundConstants.LEVEL_BUSES[level], str(row[2]))
+		_check("cues: %s is a level's cry" % id, SoundCues.is_level_cry(id))
+	_check("cues: every level is covered here", levels.size() == NightTypes.Level.size())
+
+
+func _test_every_sound_of_a_warning_has_a_row() -> void:
+	# Story 2.4 D2, D7: every kind's cry and every later sound of its warning is a row; the tune goes
+	# through the bus of the returner's own level (below, as a whisper goes; AD-17).
+	var ticks: NightTicks = NightTicks.new()
+	var named: Dictionary[StringName, bool] = {}
+	for kind: NightTypes.DeadKind in NightTypes.DeadKind.values():
+		var label: String = NightTypes.DeadKind.find_key(kind)
+		_check("cues: %s's cry has a row" % label, SoundCues.has(DeadRules.cry_sound(kind)), str(DeadRules.cry_sound(kind)))
+		named[DeadRules.cry_sound(kind)] = true
+		for entry: Array in DeadRules.warning_sounds(kind, ticks):
+			_check("cues: %s's later sound %s has a row" % [label, entry[1]], SoundCues.has(entry[1]))
+			named[entry[1]] = true
+	# The three cries, the tune and the rope: every row is a sound some warning names (until other
+	# sounds join the table with their stories).
+	_check("cues: the warnings name five sounds, the table's five", named.size() == 5 and SoundCues.ids().all(
+			func(id: StringName) -> bool: return named.has(id)), str(named.keys()))
+	_check("cues: the returner's cry is the tune, through the level below's bus",
+			DeadRules.cry_sound(NightTypes.DeadKind.RETURNER) == &"tune"
+			and DeadRules.level_of(NightTypes.DeadKind.RETURNER) == NightTypes.Level.BELOW
+			and SoundCues.row(&"tune")[SoundCues.BUS] == SoundConstants.LEVEL_BUSES[NightTypes.Level.BELOW]
+			and SoundCues.row(&"tune")[SoundCues.BUS] == &"Below")
+	_check("cues: the rope's name is the sim's own", DeadRules.ROPE_SOUND == &"rope_strained")
+	_check("cues: the rope is not on a level's bus", not SoundConstants.LEVEL_BUSES.values().has(SoundCues.row(&"rope_strained")[SoundCues.BUS])
+			and SoundCues.row(&"rope_strained")[SoundCues.BUS] == SoundConstants.BRIDGE)
+	# D7: which rows are a level's cry (a folder of the cry library), and which name their clips.
+	_check("cues: the tune and the rope are not a level's cry; a made-up id is not one either",
+			not SoundCues.is_level_cry(&"tune") and not SoundCues.is_level_cry(&"rope_strained")
+			and not SoundCues.is_level_cry(&"cry_nowhere") and not SoundCues.is_level_cry(&""))
+	for id: StringName in [&"tune", &"rope_strained"]:
+		var clips: String = SoundCues.row(id)[SoundCues.CLIPS]
+		_check("cues: %s's clips are <folder>/<what>, outside the cry folders" % id, clips.get_slice_count("/") == 2
+				and not clips.begins_with("cries/") and not clips.get_slice("/", 0).is_empty()
+				and not clips.get_slice("/", 1).is_empty(), clips)

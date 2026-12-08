@@ -1,0 +1,499 @@
+## SfxAudio (story 2.4 AC 1, 4; D10; AD-6, AD-17, AD-45): the node that carries out SOUNDED, the
+## straining rope of a Grappler's and the returner's warning. It is fed events here and what it set
+## is checked: the player, its bus, its place, its clip and its volume. What a rope sounds like is
+## M1 and M4: nothing here hears it.
+##
+## Written out from the story and the GDD: a rope comes from its warning's own place (under the
+## rail's middle, 2 m under the deck's top), dry on the Bridge bus, 258 ticks after its warning
+## starts; it is 0.6 dB quieter for each metre between the listener and it along the span, up to
+## 15 dB, as a cry is (R2), whatever the facing (no rear shadow); its panning narrows within 2 m
+## (flat) of the point over it. Each case opens the node in a SubViewport of its own, on a library
+## of fakes whose rope clip has a gain of 1.7 dB.
+extends WatchTest
+
+const NightScene := preload("res://watch/night/night.tscn")
+const LEFT: NightTypes.Side = NightTypes.Side.LEFT
+const RIGHT: NightTypes.Side = NightTypes.Side.RIGHT
+const ROPE: StringName = &"rope_strained"
+const ROPE_CLIP: String = "res://audio/watch/bridge/placeholder_strain_1.wav"
+## The fake rope clip's gain (FakeSounds.good()), written out.
+const ROPE_GAIN_DB: float = 1.7
+## Under section 3's right rail on six sections: x 2.5, 2 m down, along 12.5 (z -17.5).
+const S3_RIGHT_BELOW: Vector3 = Vector3(2.5, -2.0, -17.5)
+const TOL: float = 0.001
+
+var _port: SubViewport
+var _sounds: WatchSoundLibrary
+## The faults SfxAudio reports to (the night's own WatchFaults in the game).
+var _audio_faults: WatchFaults
+
+
+func _before_all() -> void:
+	FakeCries.clear()
+	FakeSounds.clear()
+	EngineGlobals.apply()
+	# A night that ticks reads the move keys (Main registers the actions at start).
+	InputActions.register()
+
+
+func _after_all() -> void:
+	# CryAudio (opened beside SfxAudio in two cases) writes on the installed layout's own effects:
+	# the constants go back on them before the ear test's layout is put back.
+	EngineGlobals.apply()
+	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
+	FakeCries.clear()
+	FakeSounds.clear()
+
+
+func _open(sounds: WatchSoundLibrary = null) -> SfxAudio:
+	EngineGlobals.apply()
+	_port = SubViewport.new()
+	_port.size = Vector2i(1280, 720)
+	root.add_child(_port)
+	_audio_faults = WatchFaults.new()
+	_sounds = sounds if sounds != null else FakeSounds.good()
+	var sfx: SfxAudio = SfxAudio.new()
+	sfx.setup(_sounds, _audio_faults)
+	_port.add_child(sfx)
+	return sfx
+
+
+func _close() -> void:
+	root.remove_child(_port)
+	_port.free()
+	_port = null
+
+
+func _night(entries: Array[WarningStart], night_seed: int = 1) -> NightSim:
+	var start: StartState = StartState.new()
+	start.warnings = entries
+	return _sim_with(_def_with(start), night_seed)
+
+
+func _feed(sfx: SfxAudio, sim: NightSim, ticks: int) -> void:
+	for i: int in ticks:
+		sfx.on_tick(sim.advance(), sim)
+
+
+func _playing(sfx: SfxAudio) -> Array[AudioStreamPlayer3D]:
+	var out: Array[AudioStreamPlayer3D] = []
+	for player: AudioStreamPlayer3D in sfx.players():
+		if player.playing:
+			out.append(player)
+	return out
+
+
+## A listener at `origin` turned by `yaw` (0 faces the far pier, -Z; positive turns left).
+func _listener(origin: Vector3, yaw: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, yaw), origin)
+
+
+## A SOUNDED made by hand, as the sim would emit it for `dead_id`, from `along` metres from the far pier.
+func _sounded(dead_id: int, sound: StringName = ROPE, along: float = 12.5) -> NightEvent:
+	var event: NightEvent = NightEvent.make(NightEvent.Kind.SOUNDED)
+	event.dead_id = dead_id
+	event.sound = sound
+	event.along = along
+	return event
+
+
+func _events(list: Array) -> Array[NightEvent]:
+	var out: Array[NightEvent] = []
+	out.assign(list)
+	return out
+
+
+func _test_eight_players_set_up_as_cry_players() -> void:
+	# D10: eight players, each set up as every cry player is (story 2.1 D2: no attenuation, distance
+	# filter 0 dB, no doppler, 24 dB, panning 1). A fresh player is not: the engine's own distance
+	# loss and its 5 kHz distance filter are on, and would stack on the game's rule (AD-6).
+	var fresh: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	_check("sfx: a fresh AudioStreamPlayer3D has the engine's own distance loss and distance filter on",
+			fresh.attenuation_model != AudioStreamPlayer3D.ATTENUATION_DISABLED and fresh.attenuation_filter_db < 0.0
+			and fresh.max_db < 24.0, "%d %f %f" % [fresh.attenuation_model, fresh.attenuation_filter_db, fresh.max_db])
+	fresh.free()
+	var sfx: SfxAudio = _open()
+	var players: Array[AudioStreamPlayer3D] = sfx.players()
+	_check("sfx: eight players", players.size() == 8 and SoundConstants.SFX_PLAYER_COUNT == 8, str(players.size()))
+	var seen: Dictionary[AudioStreamPlayer3D, bool] = {}
+	for player: AudioStreamPlayer3D in players:
+		seen[player] = true
+		_check("sfx: %s is a child of the node, set up as a cry player, silent at first" % player.name,
+				player.get_parent() == sfx and player.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED
+				and player.attenuation_filter_db == 0.0 and player.doppler_tracking == AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+				and player.max_db == 24.0 and player.panning_strength == 1.0 and not player.playing and player.stream == null
+				and player.max_polyphony == 1,
+				"%d %f %f" % [player.attenuation_model, player.attenuation_filter_db, player.max_db])
+	_check("sfx: eight different players", seen.size() == 8)
+	_check("sfx: the node is at the origin, unturned, so a player's position is a world place", sfx.transform == Transform3D.IDENTITY)
+	_check("sfx: a player that never played has no clip", sfx.clip_of(players[0]) == "")
+	_close()
+
+
+func _test_a_grapplers_rope() -> void:
+	# AC 1: a Grappler's warning starts on tick 0 under section 3's right rail; its rope is a
+	# SOUNDED on tick 258, from the same rail, on the Bridge bus.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0)])
+	_check("sfx: the test's own viewport has no camera", _port.get_camera_3d() == null)
+	_feed(sfx, sim, 258)
+	_check("sfx: nothing plays through tick 257 (the whisper is CryAudio's)", _playing(sfx).is_empty() and sim.tick == 258)
+	_feed(sfx, sim, 1)
+	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+	_check("sfx: on tick 258 one player plays", playing.size() == 1, str(playing.size()))
+	if playing.size() == 1:
+		_check("sfx: on the Bridge bus, not a cry slot's", playing[0].bus == &"Bridge", str(playing[0].bus))
+		_check("sfx: under section 3's right rail, 2 m under the deck: the whisper's own place",
+				playing[0].position.is_equal_approx(S3_RIGHT_BELOW) and playing[0].position.is_equal_approx(
+				sim.geometry.cry_place(NightTypes.Level.BELOW, 3, RIGHT, NightTypes.Pier.FAR)), str(playing[0].position))
+		_check("sfx: its clip is the rope's stand-in, bridge/placeholder_strain_1.wav, and its stream the library's",
+				sfx.clip_of(playing[0]) == ROPE_CLIP and playing[0].stream == _sounds.stream_for(ROPE_CLIP)
+				and playing[0].stream != null, sfx.clip_of(playing[0]))
+	# AC 1, D10: WARNING_ENDED (tick 360) does not stop it. No sound time passes here, so a player
+	# that was not stopped still reads as playing.
+	_feed(sfx, sim, 102)
+	_check("sfx: the warning has ended (tick 360) and the rope's player was not stopped", sim.dead.is_empty() and sim.tick == 361
+			and _playing(sfx).size() == 1)
+	_check("sfx: no fault", _audio_faults.total() == 0 and _faults.total() == 0, str(_audio_faults.codes()))
+	_close()
+	# AC 4: the returner's rope, from its own rail (section 2's left: x -2.5, z -22.5).
+	sfx = _open()
+	sim = _night([WarningStart.returner(2, LEFT, 0)])
+	_feed(sfx, sim, 259)
+	playing = _playing(sfx)
+	_check("sfx: the returner's rope plays on tick 258 too, on Bridge, under section 2's left rail", playing.size() == 1
+			and playing[0].bus == &"Bridge" and playing[0].position.is_equal_approx(Vector3(-2.5, -2.0, -22.5))
+			and sfx.clip_of(playing[0]) == ROPE_CLIP, str(playing[0].position) if playing.size() == 1 else "none")
+	_close()
+	# A Diver and a nest have no rope: nothing of theirs is SfxAudio's.
+	sfx = _open()
+	sim = _night([WarningStart.diver(3, 0), WarningStart.nest(NightTypes.Pier.FAR, 0)])
+	_feed(sfx, sim, 2401)
+	_check("sfx: a Diver's and a nest's whole warnings play nothing here", _playing(sfx).is_empty() and sim.dead.is_empty()
+			and _audio_faults.total() == 0)
+	_close()
+
+
+func _test_the_bus_is_the_rows() -> void:
+	# D10: the player's bus is its sound's row's bus. No warning sounds the tune as a SOUNDED (it is
+	# a cry); fed by hand, it shows the bus comes from the row: Below for the tune, Bridge for the rope.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0)])
+	sim.advance()
+	sfx.on_tick(_events([_sounded(1, &"tune"), _sounded(1, ROPE)]), sim)
+	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+	_check("sfx: two sounds fed: the first on its row's bus, Below, the second on its own, Bridge", playing.size() == 2
+			and playing[0].bus == &"Below" and playing[1].bus == &"Bridge" and sfx.clip_of(playing[0]) == FakeSounds.TUNE_CLIP,
+			"%s %s" % [playing[0].bus, playing[1].bus] if playing.size() == 2 else str(playing.size()))
+	_check("sfx: each at its own clip's gain (-2.6 and 1.7 dB) less the distance from the origin (17.5 m: 10.5 dB)",
+			playing.size() == 2 and absf(playing[0].volume_db - (-2.6 - 10.5)) < TOL and absf(playing[1].volume_db - (1.7 - 10.5)) < TOL)
+	_close()
+
+
+func _test_the_distance_rule() -> void:
+	# AC 1 (R2): the rope's volume is its clip's gain less 0.6 dB per metre between the listener and
+	# it along the span, up to 15 dB (GDD Game Mechanics 1): 0, 5, 12.5, 25 and 30 m give 0, -3.0,
+	# -7.5, -15.0 and -15.0 dB. Whatever the facing: the rope has no rear shadow. Height and sideways
+	# offset do not count.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0)])
+	_feed(sfx, sim, 259)
+	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+	if playing.size() != 1:
+		_check("distance: the rope plays", false)
+		_close()
+		return
+	var rope: AudioStreamPlayer3D = playing[0]
+	var cases: Array[Array] = [[0.0, 0.0], [5.0, -3.0], [12.5, -7.5], [25.0, -15.0], [30.0, -15.0]]
+	for case: Array in cases:
+		var metres: float = case[0]
+		for yaw: float in [0.0, PI / 2.0, PI, -PI / 2.0]:
+			# Toward the town from the rope, and then toward the far pier: the same loss either way.
+			for way: float in [1.0, -1.0]:
+				sfx.mix_now(_listener(Vector3(2.5, 1.6, -17.5 + way * metres), yaw))
+				if absf(rope.volume_db - (ROPE_GAIN_DB + (case[1] as float))) > TOL:
+					_check("distance: %.1f m along, yaw %.2f: the rope is its gain %+.1f dB" % [metres, yaw, case[1]], false,
+							str(rope.volume_db))
+		_check("distance: at %.1f m along the rope is %.1f dB under its gain, whichever way it is faced" % [metres, -(case[1] as float)],
+				absf(rope.volume_db - (ROPE_GAIN_DB + (case[1] as float))) < TOL, str(rope.volume_db))
+	# Only the distance along the span counts.
+	sfx.mix_now(_listener(Vector3(-2.0, 9.0, -7.5), 0.0))
+	_check("distance: 10 m along, 4.5 m to the side and 11 m above: still 6.0 dB down", absf(rope.volume_db - (ROPE_GAIN_DB - 6.0)) < TOL,
+			str(rope.volume_db))
+	# It follows the listener with no step: a walk of 25 m toward the town in steps of 0.05 m.
+	var last: float = INF
+	var greatest_step: float = 0.0
+	var off: int = 0
+	for i: int in 501:
+		var z: float = -17.5 + 0.05 * i
+		sfx.mix_now(_listener(Vector3(0.0, 1.6, z), 0.0))
+		if absf(rope.volume_db - (ROPE_GAIN_DB + maxf(-0.6 * 0.05 * i, -15.0))) > TOL:
+			off += 1
+		if last != INF:
+			greatest_step = maxf(greatest_step, absf(rope.volume_db - last))
+		last = rope.volume_db
+	_check("distance: over a 25 m walk in 0.05 m steps every volume is the rule's, and no step is over 0.03 dB",
+			off == 0 and greatest_step < 0.0301 and greatest_step > 0.0299, "%d %f" % [off, greatest_step])
+	# mix_now() writes nothing on a player that is not playing.
+	var idle: AudioStreamPlayer3D = sfx.players()[7]
+	idle.volume_db = 11.0
+	sfx.mix_now(_listener(Vector3(0.0, 1.6, 0.0), 0.0))
+	_check("distance: a mix leaves a silent player alone", idle.volume_db == 11.0 and not idle.playing)
+	# Nor on one that played and has stopped: its last volume stays as it was left.
+	rope.stop()
+	rope.volume_db = 7.0
+	sfx.mix_now(_listener(Vector3(0.0, 1.6, -5.0), 0.0))
+	_check("distance: a mix leaves a player that has stopped alone too", rope.volume_db == 7.0 and not rope.playing)
+	_close()
+
+
+func _test_a_rope_is_never_louder_or_quieter_than_its_whisper_for_its_distance() -> void:
+	# AC 1 (R2): one listener on the centre line, 10 m along from the rail's place and facing the far
+	# pier; a Grappler's whole warning through a real CryAudio and a real SfxAudio. The whisper reads
+	# its clip's gain less 6.0 dB less its small shadow (the rail is 2.5 m to the side: (1 - cos) / 2
+	# of the flat angle is 0.01493, times 2 dB: 0.0299 dB); the rope reads its own gain less 6.0 dB
+	# exactly: the same distance rule, to the same place along the span.
+	var sfx: SfxAudio = _open()
+	var listed: Dictionary = {"above": ["11_ann_1.wav"], "inside": ["22_bo_1.wav"], "below": ["33_cy_1.wav"]}
+	var table: Dictionary = FakeCries.table_for(listed, -4.2)
+	var cries: WatchCryLibrary = FakeCries.library(listed, table)
+	cries.discover()
+	var cry_audio: CryAudio = CryAudio.new()
+	cry_audio.setup(cries, _sounds, 1, _audio_faults)
+	_port.add_child(cry_audio)
+	var ear: Transform3D = _listener(Vector3(0.0, 1.6, -7.5), 0.0)
+	cry_audio.mix_now(ear)
+	sfx.mix_now(ear)
+	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0)])
+	for i: int in 259:
+		var events: Array[NightEvent] = sim.advance()
+		cry_audio.on_tick(events, sim)
+		sfx.on_tick(events, sim)
+	var whisper: Array[AudioStreamPlayer3D] = []
+	for player: AudioStreamPlayer3D in cry_audio.players_of(1):
+		if player.playing:
+			whisper.append(player)
+	var rope: Array[AudioStreamPlayer3D] = _playing(sfx)
+	_check("R2: the whisper plays in slot 1 and the rope on its own player", whisper.size() == 1 and rope.size() == 1)
+	if whisper.size() == 1 and rope.size() == 1:
+		_check("R2: both come from one place, under section 3's left rail", whisper[0].position.is_equal_approx(Vector3(-2.5, -2.0, -17.5))
+				and rope[0].position.is_equal_approx(whisper[0].position), "%s %s" % [whisper[0].position, rope[0].position])
+		_check("R2: the whisper reads its clip's gain (-4.2) less 6.0 dB less 0.0299 dB of shadow",
+				absf(whisper[0].volume_db - (-4.2 - 6.0 - 0.0299)) < TOL, str(whisper[0].volume_db))
+		_check("R2: the rope reads its own clip's gain (1.7) less 6.0 dB exactly, straight after its SOUNDED, before any mix",
+				absf(rope[0].volume_db - (1.7 - 6.0)) < TOL, str(rope[0].volume_db))
+		# The listener walks 5 m toward them: both gain 3.0 dB of distance.
+		var whisper_before: float = whisper[0].volume_db
+		var nearer: Transform3D = _listener(Vector3(0.0, 1.6, -12.5), 0.0)
+		cry_audio.mix_now(nearer)
+		sfx.mix_now(nearer)
+		_check("R2: 5 m nearer along the span the rope is 3.0 dB up, and the whisper 3.0 dB up but for its shadow",
+				absf(rope[0].volume_db - (1.7 - 3.0)) < TOL and absf(whisper[0].volume_db - whisper_before - 3.0) < 0.1
+				and whisper[0].volume_db < whisper_before + 3.0, "%f %f" % [rope[0].volume_db, whisper[0].volume_db - whisper_before])
+	_check("R2: no fault", _audio_faults.total() == 0 and _faults.total() == 0, str(_audio_faults.codes()))
+	_close()
+
+
+func _test_the_panning_narrows_over_the_rope() -> void:
+	# D10: the panning strength is 1 at 2 m of flat distance and beyond, 0.5 at 1 m, 0 over the
+	# point: a rope right under the warden does not jump from ear to ear. The volume is not changed.
+	var cases: Array[Array] = [[0.0, 0.0], [0.5, 0.25], [1.0, 0.5], [2.0, 1.0], [3.0, 1.0]]
+	for case: Array in cases:
+		var sfx: SfxAudio = _open()
+		var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0)])
+		# Beside the point over the rope, `case[0]` metres along x: written before the rope plays.
+		sfx.mix_now(_listener(S3_RIGHT_BELOW + Vector3(case[0], 3.6, 0.0), 0.0))
+		_feed(sfx, sim, 259)
+		var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+		_check("pan: %.1f m beside the point over the rope it starts with panning %.2f, at its gain" % [case[0], case[1]],
+				playing.size() == 1 and absf(playing[0].panning_strength - (case[1] as float)) < TOL
+				and absf(playing[0].volume_db - ROPE_GAIN_DB) < TOL,
+				"%f %f" % [playing[0].panning_strength, playing[0].volume_db] if playing.size() == 1 else "no player")
+		if playing.size() == 1:
+			# And as the listener moves: 1 m along the span from the point is half too.
+			sfx.mix_now(_listener(S3_RIGHT_BELOW + Vector3(0.0, 3.6, 1.0), 0.0))
+			_check("pan: moved to 1 m along from the point: half, whatever it started with",
+					absf(playing[0].panning_strength - 0.5) < TOL, str(playing[0].panning_strength))
+		_close()
+
+
+func _test_a_rope_is_mixed_as_it_starts() -> void:
+	# D10: a player never starts a clip at the last sound's distance: the volume is right straight
+	# after on_tick(), before any mix_now(), for the last listener known.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0), WarningStart.grappler(6, LEFT, 0)])
+	_feed(sfx, sim, 258)
+	sfx.mix_now(_listener(Vector3(0.0, 1.6, -7.5), 0.0))
+	_feed(sfx, sim, 1)
+	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+	# Section 3's rail is 10 m along from z -7.5 (6.0 dB), section 6's (z -2.5) 5 m (3.0 dB).
+	_check("start: two ropes start on tick 258, each already at its own distance: 6.0 and 3.0 dB under its gain",
+			playing.size() == 2 and absf(playing[0].volume_db - (ROPE_GAIN_DB - 6.0)) < TOL
+			and absf(playing[1].volume_db - (ROPE_GAIN_DB - 3.0)) < TOL and playing[1].position.is_equal_approx(Vector3(-2.5, -2.0, -2.5)),
+			"%f %f" % [playing[0].volume_db, playing[1].volume_db] if playing.size() == 2 else str(playing.size()))
+	_close()
+	# Before any mix_now() the listener is at the origin: a rope under section 3 (17.5 m) is 10.5 dB down.
+	sfx = _open()
+	sim = _night([WarningStart.grappler(3, RIGHT, 0)])
+	_feed(sfx, sim, 259)
+	_check("start: with no listener known yet, the origin: 17.5 m along, 10.5 dB down", _playing(sfx).size() == 1
+			and absf(_playing(sfx)[0].volume_db - (ROPE_GAIN_DB - 10.5)) < TOL)
+	_close()
+
+
+func _test_faults_and_what_plays_nothing() -> void:
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0)])
+	sim.advance()
+	_expect_begin()
+	sfx.on_tick(_events([_sounded(1, &"creak_nowhere"), _sounded(1, &"")]), sim)
+	_expect_end("sfx: a sound that is not a row of the table is sound.no_row", [["ERROR", "sound.no_row", 1]])
+	_check("sfx: counted for both; nothing plays", _audio_faults.count(&"sound.no_row") == 2 and _playing(sfx).is_empty(),
+			str(_audio_faults.codes()))
+	_expect_begin()
+	sfx.on_tick(_events([_sounded(99)]), sim)
+	_expect_end("sfx: a SOUNDED whose dead is not in the night is sound.unknown_dead", [["ERROR", "sound.unknown_dead", 1]])
+	_check("sfx: counted once; nothing plays", _audio_faults.count(&"sound.unknown_dead") == 1 and _playing(sfx).is_empty()
+			and _audio_faults.total() == 3, str(_audio_faults.codes()))
+	# Events of other kinds are not SfxAudio's: a cry, a warning's start and its end.
+	var cry: NightEvent = NightEvent.make(NightEvent.Kind.CRY_STARTED)
+	cry.dead_id = 1
+	cry.slot = 1
+	cry.sound = ROPE
+	sfx.on_tick(_events([cry, NightEvent.make(NightEvent.Kind.WARNING_STARTED), NightEvent.make(NightEvent.Kind.WARNING_ENDED)]), sim)
+	_check("sfx: other kinds play nothing and report nothing", _playing(sfx).is_empty() and _audio_faults.total() == 3)
+	# The good event plays after all that.
+	sfx.on_tick(_events([_sounded(1)]), sim)
+	_check("sfx: the good event plays, with no new fault", _playing(sfx).size() == 1 and _audio_faults.total() == 3)
+	_close()
+	# A sound with no clip in the library plays nothing and reports nothing (a setup problem at start).
+	sfx = _open(WatchSoundLibrary.new())
+	sim = _night([WarningStart.grappler(3, RIGHT, 0)])
+	_feed(sfx, sim, 259)
+	_check("sfx: a rope with no clip plays nothing and reports nothing; no player was placed", _playing(sfx).is_empty()
+			and _audio_faults.total() == 0 and sfx.players()[0].stream == null and sfx.players()[0].position == Vector3.ZERO,
+			str(_audio_faults.codes()))
+	_close()
+
+
+func _test_a_ninth_sound_takes_the_player_that_started_first() -> void:
+	# D10: with every player sounding, the one that started first is reused (its play() starts it
+	# over: a player plays one sound at a time). Four cry
+	# slots mean at most four ropes at once, so only events fed by hand reach it. Each sound is fed
+	# from its own place along the span, so its player is known by its volume: the listener at the
+	# origin (z 0), six sections (30 m), a sound from `along` is 0.6 x (30 - along) dB down.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0)])
+	sim.advance()
+	for i: int in 8:
+		sfx.on_tick(_events([_sounded(1, ROPE, 29.0 - i)]), sim)
+	var players: Array[AudioStreamPlayer3D] = sfx.players()
+	var in_order: bool = _playing(sfx).size() == 8
+	for i: int in 8:
+		in_order = in_order and absf(players[i].volume_db - (ROPE_GAIN_DB - 0.6 * (1.0 + i))) < TOL
+	_check("ninth: eight sounds take the eight players in order, each at its own distance", in_order)
+	sfx.on_tick(_events([_sounded(1, ROPE, 20.0)]), sim)
+	_check("ninth: a ninth takes the first player (now 10 m: 6.0 dB down); eight still play, the others untouched",
+			_playing(sfx).size() == 8 and absf(players[0].volume_db - (ROPE_GAIN_DB - 6.0)) < TOL
+			and absf(players[1].volume_db - (ROPE_GAIN_DB - 1.2)) < TOL and absf(players[7].volume_db - (ROPE_GAIN_DB - 4.8)) < TOL,
+			str(players[0].volume_db))
+	sfx.on_tick(_events([_sounded(1, ROPE, 15.0)]), sim)
+	_check("ninth: a tenth takes the second player (15 m: 9.0 dB down), not the one just reused",
+			absf(players[1].volume_db - (ROPE_GAIN_DB - 9.0)) < TOL and absf(players[0].volume_db - (ROPE_GAIN_DB - 6.0)) < TOL,
+			"%f %f" % [players[0].volume_db, players[1].volume_db])
+	# A player that was stopped is free again, before any that is sounding is taken.
+	players[5].stop()
+	sfx.on_tick(_events([_sounded(1, ROPE, 25.0)]), sim)
+	_check("ninth: a stopped player is taken first (25 m along: 3.0 dB down)", absf(players[5].volume_db - (ROPE_GAIN_DB - 3.0)) < TOL
+			and players[5].playing and absf(players[2].volume_db - (ROPE_GAIN_DB - 1.8)) < TOL, str(players[5].volume_db))
+	_check("ninth: no fault", _audio_faults.total() == 0, str(_audio_faults.codes()))
+	_close()
+
+
+func _test_the_night_has_it_after_the_warden_and_the_cries() -> void:
+	# D10: the night makes SfxAudio after CryAudio and feeds it each tick. It reads the viewport's
+	# camera each drawn frame, as CryAudio does, so the warden's node comes before it among the
+	# night's children and at no later process priority (DW-67).
+	var listed: Dictionary = FakeCries.good_listing()
+	var cries: WatchCryLibrary = FakeCries.library(listed, FakeCries.table_for(listed))
+	cries.discover()
+	var sounds: WatchSoundLibrary = FakeSounds.good()
+	var start: StartState = StartState.new()
+	start.warden_along = 22.5
+	start.warnings = [WarningStart.grappler(3, RIGHT, 0), WarningStart.returner(2, LEFT, 0)]
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), cries, sounds)
+	EngineGlobals.apply()
+	_port = SubViewport.new()
+	_port.size = Vector2i(1280, 720)
+	root.add_child(_port)
+	var night: Node = NightScene.instantiate()
+	_check("night: before setup() it has no SfxAudio", night.call(&"sfx_audio") == null)
+	night.call(&"setup", session, _def_with(start), 5)
+	_port.add_child(night)
+	var sfx: SfxAudio = night.call(&"sfx_audio") as SfxAudio
+	var cry_audio: CryAudio = night.call(&"cry_audio") as CryAudio
+	var warden: Warden = night.get_node_or_null("Warden") as Warden
+	var camera: Camera3D = night.get_node_or_null("Warden/Camera3D") as Camera3D
+	_check("night: it has an SfxAudio, a child named SfxAudio at the night's origin", sfx != null and sfx.get_parent() == night
+			and sfx.name == &"SfxAudio" and sfx.transform == Transform3D.IDENTITY)
+	_check("night: the warden's node comes before SfxAudio among the night's children", warden != null and sfx != null
+			and warden.get_parent() == night and warden.get_index() < sfx.get_index(),
+			"%d %d" % [warden.get_index() if warden != null else -1, sfx.get_index() if sfx != null else -1])
+	_check("night: and its process priority is not after SfxAudio's", warden != null and sfx != null
+			and warden.process_priority <= sfx.process_priority)
+	_check("night: SfxAudio comes after CryAudio", cry_audio != null and sfx != null and cry_audio.get_index() < sfx.get_index())
+	if sfx == null or warden == null or camera == null or cry_audio == null:
+		_close()
+		return
+	# Tick 0: the night's CryAudio has the session's other sounds too (story 2.4 D9): the returner,
+	# in slot 2, sings the session's tune clip.
+	night.call(&"_physics_process", 1.0 / 60.0)
+	var singing: Array[AudioStreamPlayer3D] = []
+	for player: AudioStreamPlayer3D in cry_audio.players_of(2):
+		if player.playing:
+			singing.append(player)
+	_check("night: the night's CryAudio plays the session's tune clip for the returner", singing.size() == 1
+			and cry_audio.clip_of(singing[0]) == FakeSounds.TUNE_CLIP and singing[0].stream == sounds.stream_for(FakeSounds.TUNE_CLIP),
+			str(singing.size()))
+	# 259 ticks in all: both ropes start (tick 258), the Grappler's under section 3's right rail
+	# (z -17.5) first; the warden stands mid section 5 (z -7.5): 10 m along. The night's own faults
+	# are its SfxAudio's.
+	for i: int in 258:
+		night.call(&"_physics_process", 1.0 / 60.0)
+	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+	_check("night: fed by the night, both ropes play on tick 258 with the session's clip, on Bridge; the first is the Grappler's",
+			playing.size() == 2 and sfx.clip_of(playing[0]) == ROPE_CLIP and playing[0].bus == &"Bridge"
+			and playing[0].stream == sounds.stream_for(ROPE_CLIP) and playing[0].position.is_equal_approx(S3_RIGHT_BELOW)
+			and playing[1].position.is_equal_approx(Vector3(-2.5, -2.0, -22.5)), str(playing.size()))
+	if playing.size() == 2:
+		_check("night: 10 m along from the camera: its gain -6.0 dB", absf(camera.global_position.z + 7.5) < TOL
+				and absf(playing[0].volume_db - (ROPE_GAIN_DB - 6.0)) < TOL, "%f %f" % [camera.global_position.z, playing[0].volume_db])
+		# Two ticks of walking toward it with no frame drawn: the sim's feet have moved, the camera
+		# has not. A frame's mix reads the camera, not the sim.
+		Input.action_press(&"watch_move_forward")
+		night.call(&"_physics_process", 1.0 / 60.0)
+		night.call(&"_physics_process", 1.0 / 60.0)
+		Input.action_release(&"watch_move_forward")
+		var feet_z: float = (night.get(&"_sim") as NightSim).warden.position.z
+		_check("night: after two ticks' walk the feet are 0.1167 m on and the camera, not yet drawn, is where it was",
+				absf(feet_z + 7.6167) < TOL and absf(camera.global_position.z + 7.5) < TOL, "%f %f" % [feet_z, camera.global_position.z])
+		sfx._process(0.016)
+		_check("night: a mix before the node is drawn is the camera's: still -6.0 dB (the feet's would be -5.93)",
+				absf(playing[0].volume_db - (ROPE_GAIN_DB - 6.0)) < TOL, str(playing[0].volume_db))
+		warden._process(0.016)
+		sfx._process(0.016)
+		_check("night: after the warden's frame the mix is the one for the camera's new place",
+				absf(camera.global_position.z + 7.5) > 0.05
+				and absf(playing[0].volume_db - (ROPE_GAIN_DB - 0.6 * absf(camera.global_position.z + 17.5))) < TOL,
+				"%f %f" % [camera.global_position.z, playing[0].volume_db])
+	var night_faults: WatchFaults = night.get(&"_faults") as WatchFaults
+	_check("night: no fault", night_faults != null and night_faults.total() == 0)
+	# The faults the night's SfxAudio reports to are the night's own: a SOUNDED with no row, fed to
+	# it by hand, is counted there.
+	_expect_begin()
+	sfx.on_tick(_events([_sounded(1, &"creak_nowhere")]), night.get(&"_sim") as NightSim)
+	_expect_end("night: a sound with no row, fed to the night's SfxAudio, is sound.no_row", [["ERROR", "sound.no_row", 1]])
+	_check("night: and it is counted in the night's own faults", night_faults != null and night_faults.count(&"sound.no_row") == 1
+			and night_faults.total() == 1, str(night_faults.codes()) if night_faults != null else "none")
+	_close()
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)

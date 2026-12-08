@@ -223,6 +223,96 @@ func _credit_problems(clips: PackedStringArray, credits: String) -> PackedString
 	return problems
 
 
+## Story 2.4 AC 5: what is wrong with one folder of the game's sounds that are not cries. `names`
+## are the folder's file names and `credits` its CREDITS.md's text. Wrong: a `.wav` with no table
+## row of its own (a line that starts with the clip's name); a `placeholder_*` whose row does not
+## say it is a stand-in until story 5.9, or does not say that no AI made it; a stand-in beside a
+## real clip in the one folder.
+func _sound_folder_problems(names: PackedStringArray, credits: String) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	var stand_ins: PackedStringArray = []
+	var real: PackedStringArray = []
+	for file_name: String in names:
+		if file_name.get_extension().to_lower() != "wav":
+			continue
+		var is_stand_in: bool = file_name.to_lower().begins_with("placeholder_")
+		if is_stand_in:
+			stand_ins.append(file_name)
+		else:
+			real.append(file_name)
+		var row: String = ""
+		for line: String in credits.split("\n"):
+			if line.begins_with("| `%s` |" % file_name):
+				row = line
+		if row.is_empty():
+			problems.append("not credited: " + file_name)
+			continue
+		if is_stand_in and not row.contains("a stand-in until story 5.9"):
+			problems.append("not called a stand-in until story 5.9: " + file_name)
+		if is_stand_in and not row.contains("no AI"):
+			problems.append("does not say no AI: " + file_name)
+	if not stand_ins.is_empty() and not real.is_empty():
+		problems.append("a stand-in beside a real clip: %s beside %s" % [", ".join(stand_ins), ", ".join(real)])
+	return problems
+
+
+func _test_game_sound_credits() -> void:
+	# Story 2.4 AC 5: every `.wav` under audio/watch/ outside cries/ has a row of its own in its
+	# folder's CREDITS.md; a stand-in's row says it is one until story 5.9 and that no AI made it;
+	# no folder holds a stand-in beside a real clip. The four folders and their one clip each are
+	# written out.
+	var root_dir: String = "res://audio/watch"
+	var want: Dictionary[String, PackedStringArray] = {
+		"ambience": PackedStringArray(["placeholder_wind_1.wav"]),
+		"bridge": PackedStringArray(["placeholder_strain_1.wav"]),
+		"town": PackedStringArray(["placeholder_bell_1.wav"]),
+		"tune": PackedStringArray(["placeholder_phrase_1.wav"]),
+	}
+	var folders: PackedStringArray = []
+	for folder: String in DirAccess.get_directories_at(root_dir):
+		if folder != "cries":
+			folders.append(folder)
+	folders.sort()
+	_check("game sounds: beside cries/ the folders are ambience, bridge, town and tune", folders == PackedStringArray(want.keys()),
+			str(folders))
+	for folder: String in folders:
+		var dir: String = root_dir.path_join(folder)
+		var names: PackedStringArray = DirAccess.get_files_at(dir)
+		var clips: PackedStringArray = []
+		for file_name: String in names:
+			if file_name.get_extension().to_lower() == "wav":
+				clips.append(file_name)
+		_check("game sounds: %s holds %s" % [folder, want.get(folder, PackedStringArray())], clips == want.get(folder, PackedStringArray()),
+				str(clips))
+		var credits_path: String = dir.path_join("CREDITS.md")
+		_check("game sounds: %s/CREDITS.md exists" % folder, FileAccess.file_exists(credits_path))
+		var credits: String = FileAccess.get_file_as_string(credits_path) if FileAccess.file_exists(credits_path) else ""
+		var problems: PackedStringArray = _sound_folder_problems(names, credits)
+		_check("game sounds: every clip of %s has its row, each stand-in says so and says no AI, and none sits beside a real clip" % folder,
+				problems.is_empty(), str(problems))
+		_check("game sounds: %s's credits name the script that made its stand-in" % folder,
+				credits.contains("tools/make_watch_stand_ins.py"))
+	# The check can fail.
+	var row: String = "| `placeholder_strain_1.wav` | a rope | synthesised | made for this project; no AI, no recording | a stand-in until story 5.9 |"
+	var one: PackedStringArray = ["placeholder_strain_1.wav", "placeholder_strain_1.wav.import", "CREDITS.md", "loudness.json"]
+	_check("game sounds: a stand-in with its full row is no problem", _sound_folder_problems(one, "# Credits\n\n| Clip |\n|---|\n" + row + "\n").is_empty(),
+			str(_sound_folder_problems(one, row)))
+	_check("game sounds: a clip the credits do not name is found", _sound_folder_problems(one, "| `placeholder_hook_1.wav` | x |")
+			== PackedStringArray(["not credited: placeholder_strain_1.wav"]))
+	_check("game sounds: a clip named only inside another row is not credited", _sound_folder_problems(one,
+			"| `other.wav` | made from `placeholder_strain_1.wav` | no AI | a stand-in until story 5.9 |")
+			== PackedStringArray(["not credited: placeholder_strain_1.wav"]))
+	_check("game sounds: a stand-in whose row does not say until story 5.9 is found", _sound_folder_problems(one,
+			row.replace("a stand-in until story 5.9", "a stand-in")) == PackedStringArray(["not called a stand-in until story 5.9: placeholder_strain_1.wav"]))
+	_check("game sounds: a stand-in whose row does not say no AI is found", _sound_folder_problems(one,
+			row.replace("no AI, ", "")) == PackedStringArray(["does not say no AI: placeholder_strain_1.wav"]))
+	var mixed: PackedStringArray = ["placeholder_strain_1.wav", "strain_2.wav"]
+	_check("game sounds: a stand-in beside a real clip is found", _sound_folder_problems(mixed, row + "\n| `strain_2.wav` | a rope, recorded |")
+			== PackedStringArray(["a stand-in beside a real clip: placeholder_strain_1.wav beside strain_2.wav"]))
+	_check("game sounds: real clips alone, each with a row, are no problem", _sound_folder_problems(PackedStringArray(["strain_1.wav",
+			"strain_2.wav"]), "| `strain_1.wav` | a rope |\n| `strain_2.wav` | a rope |").is_empty())
+
+
 func _test_game_cry_credits() -> void:
 	# NFR21, story 2.1 D13: every clip the game can play is named in its folder's CREDITS.md, and
 	# no stand-in sits beside the real clips.

@@ -118,41 +118,54 @@ func _discover_level(level: NightTypes.Level) -> void:
 ## whose entry is missing or not a finite number plays at 0 dB and is a problem, because it would
 ## be louder or quieter than the rest (a level giveaway).
 func _read_table() -> void:
-	if not FileAccess.file_exists(table_path):
-		problems.append("sound.no_loudness_table: no loudness table at %s; run  %s" % [table_path, MEASURE_COMMAND])
-		return
+	problems.append_array(read_gains(table_path, all_clips(), _unloadable, _gains))
+
+
+## Reads the loudness table at `at_path` for `clips` (the clips that loaded), writing each one's
+## gain into `into`, and returns what is wrong, each line starting with its code: no file, a file
+## that is not a table (`sound.no_loudness_table`), a clip with no finite number
+## (`sound.no_loudness`), an entry for a path that is neither among `clips` nor in `unloadable`
+## (`sound.stale_loudness`). The one way a table is read: this library and WatchSoundLibrary (story
+## 2.4 D8) both call it, so a table of either is judged the same way. Nothing is pushed.
+static func read_gains(at_path: String, clips: PackedStringArray, unloadable: Dictionary[String, bool],
+		into: Dictionary[String, float]) -> PackedStringArray:
+	var found: PackedStringArray = []
+	if not FileAccess.file_exists(at_path):
+		found.append("sound.no_loudness_table: no loudness table at %s; run  %s" % [at_path, MEASURE_COMMAND])
+		return found
 	# JSON.parse_string() logs an engine error on text that does not parse; nothing is pushed here
 	# (AD-28), so the file is parsed by an instance, which only answers.
 	var json: JSON = JSON.new()
-	if json.parse(FileAccess.get_file_as_string(table_path)) != OK:
-		problems.append("sound.no_loudness_table: %s is not valid JSON (line %d: %s); run  %s"
-				% [table_path, json.get_error_line() + 1, json.get_error_message(), MEASURE_COMMAND])
-		return
+	if json.parse(FileAccess.get_file_as_string(at_path)) != OK:
+		found.append("sound.no_loudness_table: %s is not valid JSON (line %d: %s); run  %s"
+				% [at_path, json.get_error_line() + 1, json.get_error_message(), MEASURE_COMMAND])
+		return found
 	var table: Variant = json.data
 	if not table is Dictionary or not (table as Dictionary).get("gains_db") is Dictionary:
-		problems.append("sound.no_loudness_table: %s holds no table of gains (gains_db); run  %s" % [table_path, MEASURE_COMMAND])
-		return
+		found.append("sound.no_loudness_table: %s holds no table of gains (gains_db); run  %s" % [at_path, MEASURE_COMMAND])
+		return found
 	var gains: Dictionary = (table as Dictionary)["gains_db"]
 	var missing: PackedStringArray = []
-	for clip_path: String in all_clips():
+	for clip_path: String in clips:
 		var gain: Variant = gains.get(clip_path)
 		# 1e999 is a number to JSON and infinite here: no gain at all.
 		if (gain is float or gain is int) and is_finite(float(gain)):
-			_gains[clip_path] = float(gain)
+			into[clip_path] = float(gain)
 		else:
 			missing.append(clip_path.get_file())
 	var stale: PackedStringArray = []
 	for key: Variant in gains:
-		# An entry for a clip that is gone, or a key from outside the game's cry folder. A clip that
-		# is there and did not load is not gone: it is a sound.unloadable problem already.
-		if not key is String or not (_streams.has(key) or _unloadable.has(key)):
+		# An entry for a clip that is gone, or a key from outside the folder. A clip that is there
+		# and did not load is not gone: it is a sound.unloadable problem already.
+		if not key is String or not (clips.has(key) or unloadable.has(key)):
 			stale.append(str(key))
 	if not missing.is_empty():
-		problems.append("sound.no_loudness: no measured gain for %s in %s; run  %s"
-				% [", ".join(missing), table_path, MEASURE_COMMAND])
+		found.append("sound.no_loudness: no measured gain for %s in %s; run  %s"
+				% [", ".join(missing), at_path, MEASURE_COMMAND])
 	if not stale.is_empty():
-		problems.append("sound.stale_loudness: %s has an entry with no clip: %s; run  %s"
-				% [table_path, ", ".join(stale), MEASURE_COMMAND])
+		found.append("sound.stale_loudness: %s has an entry with no clip: %s; run  %s"
+				% [at_path, ", ".join(stale), MEASURE_COMMAND])
+	return found
 
 
 ## The gain in dB that brings `clip_path` to the common loudness; 0 for a path with no number (a

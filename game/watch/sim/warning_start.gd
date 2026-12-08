@@ -3,9 +3,10 @@
 ## warning starts; a show-me setup and a test build theirs from these.
 ##
 ## A place has three facts and each kind uses its own: a Grappler a section and a side (its rail),
-## a Diver a section (over its deck), a nest a pier. A field its kind does not use is ignored,
-## whatever it holds. The level is never given: it is the kind's own (DeadRules.level_of()), so no
-## entry can ask for a kind at another level (FR13).
+## a Diver a section (over its deck), a nest a pier, the one who keeps coming back a section and a
+## side as a Grappler (story 2.4 D1). A field its kind does not use is ignored, whatever it holds.
+## The level is never given: it is the kind's own (DeadRules.level_of()), so no entry can ask for a
+## kind at another level (FR13).
 class_name WarningStart
 extends RefCounted
 
@@ -19,6 +20,10 @@ var side: NightTypes.Side = NightTypes.Side.LEFT
 var pier: NightTypes.Pier = NightTypes.Pier.FAR
 ## The tick the warning starts on, 0 or later.
 var tick: int = 0
+## Story 2.4 D6: the warning sounds its first cry and nothing after it, as stories 2.2 and 2.3 built
+## one; its length and its slot are unchanged. For tests and for the show-me setups that were timed
+## around single cries (cry_turn, cry_rooms, cry_distance). The timetable (story 2.5) never sets it.
+var first_cry_only: bool = false
 
 
 ## A Grappler under the `side` rail of `section`, due on `tick`.
@@ -40,6 +45,16 @@ static func diver(at_section: int, on_tick: int) -> WarningStart:
 	return entry
 
 
+## The one who keeps coming back under the `side` rail of `section`, due on `tick` (story 2.4 D1).
+static func returner(at_section: int, at_side: NightTypes.Side, on_tick: int) -> WarningStart:
+	var entry: WarningStart = WarningStart.new()
+	entry.kind = NightTypes.DeadKind.RETURNER
+	entry.section = at_section
+	entry.side = at_side
+	entry.tick = on_tick
+	return entry
+
+
 ## A nest in `pier`, due on `tick`.
 static func nest(in_pier: NightTypes.Pier, on_tick: int) -> WarningStart:
 	var entry: WarningStart = WarningStart.new()
@@ -49,6 +64,13 @@ static func nest(in_pier: NightTypes.Pier, on_tick: int) -> WarningStart:
 	return entry
 
 
+## Sets first_cry_only and hands this same entry back, so a setup can write
+## `WarningStart.diver(1, tick).with_first_cry_only()` (story 2.4 D6).
+func with_first_cry_only() -> WarningStart:
+	first_cry_only = true
+	return self
+
+
 ## For NightSim.checksum(): every fact, in a fixed order.
 func values() -> Array:
-	return [kind, section, side, pier, tick]
+	return [kind, section, side, pier, tick, first_cry_only]

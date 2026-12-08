@@ -22,10 +22,11 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_compare, cry_turn, cry_rooms, cry_distance",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_compare, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
 			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_compare", "cry_turn",
-			"cry_rooms", "cry_distance"]) and tools.show_names().size() == 16,
+			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune"])
+			and tools.show_names().size() == 20,
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -369,6 +370,26 @@ func _entries(def: NightDef) -> Array[Array]:
 	return out
 
 
+## How many of `def`'s entries ask for their warning's first cry only (story 2.4 D6).
+func _first_cry_only_count(def: NightDef) -> int:
+	var count: int = 0
+	for entry: WarningStart in def.start.warnings:
+		if entry.first_cry_only:
+			count += 1
+	return count
+
+
+## Runs `def` for `ticks` ticks and returns the tick and the sound of each SOUNDED: [[tick, sound], ...].
+func _run_sounded(def: NightDef, ticks: int) -> Array[Array]:
+	var sim: NightSim = _sim_with(def, 1)
+	var out: Array[Array] = []
+	for i: int in ticks:
+		for event: NightEvent in sim.advance():
+			if event.kind == NightEvent.Kind.SOUNDED:
+				out.append([i, event.sound])
+	return out
+
+
 ## Runs `def` for `ticks` ticks and returns [the CRY_STARTED count, the most slots held at once,
 ## the tick of each CRY_STARTED].
 func _run_cries(def: NightDef, ticks: int) -> Array:
@@ -417,6 +438,10 @@ func _test_cry_turn_setup() -> void:
 	var run: Array = _run_cries(def, 40 * 390 + 600)
 	_check("show: cry_turn plays 40 whispers, never two warnings at once, the last on tick 15240", run[0] == 40 and run[1] == 1
 			and (run[2] as Array)[39] == 15240, "%d %d" % [run[0], run[1]])
+	# Story 2.4 D6: each of its warnings sounds its first cry only, so no rope sounds between whispers.
+	_check("show: every one of cry_turn's 40 entries asks for its first cry only", _first_cry_only_count(def) == 40,
+			str(_first_cry_only_count(def)))
+	_check("show: cry_turn sounds no rope", _run_sounded(def, 40 * 390 + 600).is_empty())
 	_check("show: building and running cry_turn reports no fault", _faults.total() == 0, str(_faults.codes()))
 
 
@@ -455,6 +480,10 @@ func _test_cry_rooms_setup() -> void:
 			NightTypes.Pier.FAR).z < z and g.cry_place(NightTypes.Level.ABOVE, 1, NightTypes.Side.LEFT, NightTypes.Pier.FAR).z < z
 			and g.cry_place(NightTypes.Level.INSIDE, 0, NightTypes.Side.LEFT, NightTypes.Pier.FAR).z < z)
 	var run: Array = _run_cries(def, 12 * 1350 + 3000)
+	# Story 2.4 D6: first cries only: no second shriek, no later sob, no rope.
+	_check("show: every one of cry_rooms' 36 entries asks for its first cry only", _first_cry_only_count(def) == 36
+			and def.start.warnings.size() == 36, str(_first_cry_only_count(def)))
+	_check("show: cry_rooms sounds no rope", _run_sounded(def, 12 * 1350 + 3000).is_empty())
 	_check("show: cry_rooms plays 36 cries with at most three warnings at once", run[0] == 36 and run[1] == 3,
 			"%d %d" % [run[0], run[1]])
 	_check("show: its first four cries are on ticks 30, 540, 960 and 1380", (run[2] as Array).slice(0, 4) == [30, 540, 960, 1380],
@@ -537,6 +566,150 @@ func _test_cry_distance_setup() -> void:
 	var run: Array = _run_cries(def, 6 * 2580 + 600)
 	_check("show: cry_distance plays 30 cries with at most two warnings at once, the last on tick 15000", run[0] == 30
 			and run[1] == 2 and (run[2] as Array)[29] == 15000, "%d %d" % [run[0], run[1]])
+	# Story 2.4 D6: first cries only: no second shriek inside the last whisper, no rope.
+	_check("show: every one of cry_distance's 30 entries asks for its first cry only", _first_cry_only_count(def) == 30,
+			str(_first_cry_only_count(def)))
+	_check("show: cry_distance sounds no rope", _run_sounded(def, 6 * 2580 + 600).is_empty())
 	_check("show: its first six cries are on ticks 30, 600, 1170, 1680, 2100 and 2610",
 			(run[2] as Array).slice(0, 6) == [30, 600, 1170, 1680, 2100, 2610], str((run[2] as Array).slice(0, 6)))
 	_check("show: building and running cry_distance reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+# --- Story 2.4 D16: the four warning setups ---------------------------------------------------------
+
+## What the four warning setups share: a night, named in the list with its check, the warden
+## mid-span on six sections (along 15: z -15) facing the far pier, nothing else of the span changed,
+## and no entry asking for its first cry only (they play whole warnings).
+func _check_warning_setup(show_name: StringName, check: String) -> NightDef:
+	var def: NightDef = ShowSetups.def_of(show_name)
+	_check("show: %s is a show-me setup that opens the night" % show_name, def != null and ShowSetups.screen_of(show_name) == &"night")
+	if def == null:
+		return null
+	_check("show: %s's line names its check, %s" % [show_name, check], ShowSetups.list_line(show_name).contains(check),
+			ShowSetups.list_line(show_name))
+	_check("show: %s changes nothing else of the span" % show_name, def.start.planks.is_empty() and def.start.fallen.is_empty()
+			and def.start.weights.is_empty() and def.start.stripped_rails.is_empty() and def.section_count == 6)
+	var sim: NightSim = _sim_with(def, 1)
+	_check("show: %s starts mid-span (along 15), facing the far pier" % show_name,
+			sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, -15.0)) and sim.yaw == 0.0 and sim.pitch == 0.0,
+			str(sim.warden.position))
+	_check("show: none of %s's entries asks for its first cry only" % show_name, _first_cry_only_count(def) == 0,
+			str(_first_cry_only_count(def)))
+	return def
+
+
+func _test_warning_grappler_setup() -> void:
+	# M1 of story 2.4: a Grappler under the left rail of section 2, on tick 30 and every 600 ticks
+	# (10 s), 25 times. Each: a whisper, the rope 258 ticks later, ended after 360.
+	var def: NightDef = _check_warning_setup(&"warning_grappler", "M1 of story 2.4")
+	if def == null:
+		return
+	var want: Array[Array] = []
+	for i: int in 25:
+		want.append([NightTypes.DeadKind.GRAPPLER, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 30 + 600 * i])
+	_check("show: warning_grappler's first two entries are a Grappler at section 2's left rail on ticks 30 and 630",
+			_entries(def).slice(0, 2) == [[NightTypes.DeadKind.GRAPPLER, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 30],
+			[NightTypes.DeadKind.GRAPPLER, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 630]], str(_entries(def).slice(0, 2)))
+	_check("show: warning_grappler has 25 of them, 600 ticks apart", _entries(def) == want, str(_entries(def).size()))
+	# From the warden its rail is 7.5 m along and 2.5 m to the left: 0.6 dB a metre is 4.5 dB down.
+	var sim: NightSim = _sim_with(def, 1)
+	var place: Vector3 = sim.geometry.cry_place(NightTypes.Level.BELOW, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR)
+	_check("show: its rail is 7.5 m ahead of the warden along the span and 2.5 m to the left, under the deck",
+			is_equal_approx(place.z - sim.warden.position.z, -7.5) and is_equal_approx(place.x, -2.5) and place.y < 0.0
+			and absf(CryMix.distance_db(7.5) + 4.5) < 0.0001, str(place))
+	var run: Array = _run_cries(def, 25 * 600 + 600)
+	_check("show: warning_grappler plays 25 whispers, one warning at a time, the first two on ticks 30 and 630",
+			run[0] == 25 and run[1] == 1 and (run[2] as Array).slice(0, 2) == [30, 630], "%d %d" % [run[0], run[1]])
+	var ropes: Array[Array] = _run_sounded(def, 25 * 600 + 600)
+	_check("show: and 25 ropes, each 258 ticks after its whisper (the first two on 288 and 888)", ropes.size() == 25
+			and ropes.slice(0, 2) == [[288, &"rope_strained"], [888, &"rope_strained"]], str(ropes.slice(0, 2)))
+	_check("show: building and running warning_grappler reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_warning_diver_setup() -> void:
+	# M2 of story 2.4: a Diver over section 2, on tick 30 and every 720 ticks (12 s), 20 times. Each:
+	# two shrieks 222 ticks apart, ended after 480.
+	var def: NightDef = _check_warning_setup(&"warning_diver", "M2 of story 2.4")
+	if def == null:
+		return
+	var want: Array[Array] = []
+	for i: int in 20:
+		want.append([NightTypes.DeadKind.DIVER, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 30 + 720 * i])
+	_check("show: warning_diver's first two entries are a Diver over section 2 on ticks 30 and 750",
+			_entries(def).slice(0, 2) == [[NightTypes.DeadKind.DIVER, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 30],
+			[NightTypes.DeadKind.DIVER, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 750]], str(_entries(def).slice(0, 2)))
+	_check("show: warning_diver has 20 of them, 720 ticks apart", _entries(def) == want, str(_entries(def).size()))
+	var sim: NightSim = _sim_with(def, 1)
+	var place: Vector3 = sim.geometry.cry_place(NightTypes.Level.ABOVE, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR)
+	_check("show: it is straight ahead of the warden, 7.5 m along, over the deck", is_equal_approx(place.z - sim.warden.position.z, -7.5)
+			and is_equal_approx(place.x, 0.0) and place.y > 0.0, str(place))
+	var run: Array = _run_cries(def, 20 * 720 + 600)
+	_check("show: warning_diver plays 40 shrieks, one warning at a time, the first four on ticks 30, 252, 750 and 972",
+			run[0] == 40 and run[1] == 1 and (run[2] as Array).slice(0, 4) == [30, 252, 750, 972], "%d %d %s" % [run[0], run[1],
+			(run[2] as Array).slice(0, 4)])
+	_check("show: warning_diver sounds no rope", _run_sounded(def, 20 * 720 + 600).is_empty())
+	_check("show: building and running warning_diver reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_warning_nest_setup() -> void:
+	# M3 of story 2.4: a nest in the far pier, on tick 30 and every 2700 ticks (45 s), 6 times. Each:
+	# seven sobs, 0, 456, 872, 1249, 1586, 1884 and 2142 ticks in, ended after 2400.
+	var def: NightDef = _check_warning_setup(&"warning_nest", "M3 of story 2.4")
+	if def == null:
+		return
+	var want: Array[Array] = []
+	for i: int in 6:
+		want.append([NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 30 + 2700 * i])
+	_check("show: warning_nest's first two entries are a nest in the far pier on ticks 30 and 2730",
+			_entries(def).slice(0, 2) == [[NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 30],
+			[NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 2730]], str(_entries(def).slice(0, 2)))
+	_check("show: warning_nest has 6 of them, 2700 ticks apart", _entries(def) == want, str(_entries(def).size()))
+	# The far pier's end of the span is 15 m along from the warden: 9.0 dB down, straight ahead.
+	var sim: NightSim = _sim_with(def, 1)
+	var place: Vector3 = sim.geometry.cry_place(NightTypes.Level.INSIDE, 0, NightTypes.Side.LEFT, NightTypes.Pier.FAR)
+	_check("show: the far pier is straight ahead, its end of the span 15 m along: 9.0 dB down", is_equal_approx(place.x, 0.0)
+			and place.z < sim.warden.position.z and is_equal_approx(sim.warden.position.z + 30.0, 15.0)
+			and sim.geometry.cry_along(NightTypes.Level.INSIDE, 0, NightTypes.Pier.FAR) == 0.0
+			and absf(CryMix.distance_db(15.0) + 9.0) < 0.0001, str(place))
+	var run: Array = _run_cries(def, 6 * 2700 + 600)
+	_check("show: warning_nest plays 42 sobs, one warning at a time", run[0] == 42 and run[1] == 1, "%d %d" % [run[0], run[1]])
+	_check("show: its first round's sobs are on ticks 30, 486, 902, 1279, 1616, 1914 and 2172, the next round's first on 2730",
+			(run[2] as Array).slice(0, 8) == [30, 486, 902, 1279, 1616, 1914, 2172, 2730], str((run[2] as Array).slice(0, 8)))
+	_check("show: warning_nest sounds no rope", _run_sounded(def, 6 * 2700 + 600).is_empty())
+	_check("show: building and running warning_nest reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_warning_tune_setup() -> void:
+	# M4 of story 2.4: each round a Grappler under the left rail of section 2 (tick 30) and, 600 ticks
+	# later, the one who keeps coming back under the same rail; rounds of 1200 ticks (20 s), 12 times.
+	var def: NightDef = _check_warning_setup(&"warning_tune", "M4 of story 2.4")
+	if def == null:
+		return
+	var grappler: int = NightTypes.DeadKind.GRAPPLER
+	var returner: int = NightTypes.DeadKind.RETURNER
+	var left: int = NightTypes.Side.LEFT
+	var far: int = NightTypes.Pier.FAR
+	_check("show: warning_tune's first two rounds: a Grappler (30), the returner (630), a Grappler (1230), the returner (1830), all at section 2's left rail",
+			_entries(def).slice(0, 4) == [[grappler, 2, left, far, 30], [returner, 2, left, far, 630], [grappler, 2, left, far, 1230],
+			[returner, 2, left, far, 1830]], str(_entries(def).slice(0, 4)))
+	var want: Array[Array] = []
+	for i: int in 12:
+		want.append([grappler, 2, left, far, 30 + 1200 * i])
+		want.append([returner, 2, left, far, 630 + 1200 * i])
+	_check("show: warning_tune has 12 rounds of 1200 ticks, 24 entries", _entries(def) == want and _entries(def).size() == 24,
+			str(_entries(def).size()))
+	# What it sounds: a whisper, its rope, the tune, its rope, one warning at a time.
+	var sim: NightSim = _sim_with(def, 1)
+	var sounds: Array[Array] = []
+	var most: int = 0
+	for i: int in 12 * 1200 + 600:
+		for event: NightEvent in sim.advance():
+			if event.kind == NightEvent.Kind.CRY_STARTED or event.kind == NightEvent.Kind.SOUNDED:
+				sounds.append([i, event.sound, event.section, event.side])
+		most = maxi(most, sim.dead.size())
+	_check("show: its first round sounds a whisper (30), the rope (288), the tune (630) and the rope (888), all from section 2's left rail",
+			sounds.slice(0, 4) == [[30, &"cry_below", 2, left], [288, &"rope_strained", 2, left], [630, &"tune", 2, left],
+			[888, &"rope_strained", 2, left]], str(sounds.slice(0, 4)))
+	_check("show: warning_tune sounds 48 times in all, one warning at a time", sounds.size() == 48 and most == 1,
+			"%d %d" % [sounds.size(), most])
+	_check("show: building and running warning_tune reports no fault", _faults.total() == 0, str(_faults.codes()))

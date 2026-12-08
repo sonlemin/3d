@@ -3,9 +3,15 @@
 ## played: the audio nodes check before they play. Cues are drawn from sim state by CueRules
 ## (story 2.7), never from whether audio is playing; nothing draws one until then.
 ##
-## Story 2.2 brings the first rows, the three cries. Every other sound joins with its story.
-## Bus names are written out: content/ names nothing in sound/, and a test checks each is a bus
-## of the game's layout and that each cry row agrees with its level's folder and bus.
+## Story 2.2 brought the first rows, the three cries; story 2.4 the tune and the straining rope.
+## Every other sound joins with its story. Bus names are written out: content/ names nothing in
+## sound/, and a test checks each is a bus of the game's layout and that each cry row agrees with
+## its level's folder and bus.
+##
+## What the clips column means (story 2.4 D7): for a level's cry it is the level's folder under
+## audio/watch/ (`cries/below`: every clip in it, read by WatchCryLibrary). For every other sound
+## it is `<folder>/<what>`: its clips are `audio/watch/<folder>/<what>_<n>.wav`, or
+## `placeholder_<what>_<n>.wav` while they are stand-ins (read by WatchSoundLibrary).
 class_name SoundCues
 extends RefCounted
 
@@ -16,14 +22,28 @@ const BUS: int = 2
 const CUE: int = 3
 const CUE_CLASS: int = 4
 
-## [sound id, clips (a folder under audio/watch/), bus, cue id, cue class]. The cries' cues are
-## UX's pointers: the ropes of that rail shake (below), the fog over that deck swirls (above), dust
-## falls from that pier (inside).
+## The start of a row's clips column when the row is a level's cry.
+const CRY_CLIPS_PREFIX: String = "cries/"
+
+## [sound id, clips, bus, cue id, cue class]. The cries' cues are UX's pointers: the ropes of that
+## rail shake (below), the fog over that deck swirls (above), dust falls from that pier (inside).
+## The tune: its rail's ropes sway in time with it (GDD; EXPERIENCE.md), through the level below's
+## bus as a whisper goes (AD-17). The straining rope is the architecture's own example row (Novel
+## Pattern 2): dry, on the Bridge bus.
 const ROWS: Array[Array] = [
 	[&"cry_below", "cries/below", &"Below", &"ropes_shake", NightTypes.Cue.POINTER],
 	[&"cry_above", "cries/above", &"Above", &"fog_swirls", NightTypes.Cue.POINTER],
 	[&"cry_inside", "cries/inside", &"Inside", &"dust_falls", NightTypes.Cue.POINTER],
+	[&"tune", "tune/phrase", &"Below", &"ropes_sway", NightTypes.Cue.POINTER],
+	[&"rope_strained", "bridge/strain", &"Bridge", &"ropes_shake", NightTypes.Cue.POINTER],
 ]
+
+
+## True when `id`'s row is a level's cry: its clips are a folder of the cry library. False for any
+## other row, and for an id with no row.
+static func is_level_cry(id: StringName) -> bool:
+	var found: Array = row(id)
+	return not found.is_empty() and (found[CLIPS] as String).begins_with(CRY_CLIPS_PREFIX)
 
 
 ## True when `id` is a sound the game can play.

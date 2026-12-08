@@ -1,5 +1,6 @@
 ## The night's shared enums (AD-47). No value is added here before a rule needs it: `DeadKind`,
-## `Pier` and `Cue` arrived with story 2.2, each with only the values that story uses.
+## `Pier` and `Cue` arrived with story 2.2, each with only the values that story uses; story 2.4
+## added the fourth kind of the dead.
 class_name NightTypes
 extends RefCounted
 
@@ -10,8 +11,11 @@ extends RefCounted
 enum Level { BELOW, ABOVE, INSIDE }
 
 ## The kinds of the dead (story 2.2 D7): a Grappler climbs a rail from below, a Diver dives from
-## above, a nest bursts from inside a pier. The one who keeps coming back joins in story 2.4.
-enum DeadKind { GRAPPLER, DIVER, NEST }
+## above, a nest bursts from inside a pier. RETURNER (story 2.4 D1) is the one who keeps coming
+## back: it behaves as a Grappler but sings the tune (GDD Game Mechanics 5; the timetable's R).
+## What it does after its warning is epics 3 and 5. Every `match` on a kind names all four: no kind
+## may fall into another's arm.
+enum DeadKind { GRAPPLER, DIVER, NEST, RETURNER }
 
 ## The two piers a nest can be in (story 2.2 D7): the far one, at along 0, and the town's, at the
 ## span's length.
@@ -67,12 +71,17 @@ static func level_id(level: Level) -> StringName:
 			return &"inside"
 
 
-## A kind's lower-case id: what a trace line and the playtest log call it.
+## A kind's lower-case id: what a trace line and the playtest log call it. All four kinds are named
+## and there is no `_:` arm; the parser asks for the return after the match, and its empty id is
+## one no kind has (test_dead.gd walks every DeadKind and fails on it).
 static func dead_kind_id(kind: DeadKind) -> StringName:
 	match kind:
 		DeadKind.GRAPPLER:
 			return &"grappler"
 		DeadKind.DIVER:
 			return &"diver"
-		_:
+		DeadKind.NEST:
 			return &"nest"
+		DeadKind.RETURNER:
+			return &"returner"
+	return &""

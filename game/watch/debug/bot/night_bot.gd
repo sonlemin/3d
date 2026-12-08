@@ -63,7 +63,7 @@ const CRIES_NOD: float = 0.6
 ## (the one night or a shorter test def), runs it and returns the sim.
 static func paths() -> Array[Callable]:
 	return [NightBot.span_counts, NightBot.walk, NightBot.strip, NightBot.overload, NightBot.gaps, NightBot.beams,
-			NightBot.cries]
+			NightBot.cries, NightBot.warnings]
 
 
 ## Story 1.2: the span_counts show's StartState, then 600 ticks with a changing move wish,
@@ -482,6 +482,32 @@ static func cries(def: NightDef, night_seed: int, faults: WatchFaults, each_tick
 	var sim: NightSim = NightSim.new(def, night_seed, faults)
 	for i: int in CRIES_TICKS:
 		sim.set_move(Vector2(0.0, -CRIES_WALK if i < CRIES_TICKS / 2 else CRIES_WALK))
+		sim.set_view(wrapf(i * CRIES_TURN, -PI, PI), sin(i * 0.013) * CRIES_NOD)
+		each_tick.call(sim.advance(), sim)
+	sim.set_move(Vector2.ZERO)
+	return sim
+
+
+## Story 2.4 (AD-63): whole warnings, with the fourth kind. Section numbers as cries': `a` is section
+## 2 and `b` the last section but one. Its StartState places three warnings: the one who keeps coming
+## back under `a`'s right rail (tick 30, to 390: the tune, then the rope on 288), a Grappler under
+## `b`'s left rail (60, to 420: its rope on 318) and a Diver over `a` (90, to 570: its second shriek
+## on 312). So it produces SOUNDED, the fourth kind and a second cry in a slot; the nests' seven sobs
+## are the cries path's. Meanwhile the bot walks toward the far pier and back and turns its view on
+## every tick, as on the cries path. It runs PATH_TICKS, past the Diver's end.
+static func warnings(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
+	var a: int = 2
+	var b: int = def.section_count - 1
+	var start: StartState = StartState.new()
+	start.warnings = [
+		WarningStart.returner(a, NightTypes.Side.RIGHT, 30),
+		WarningStart.grappler(b, NightTypes.Side.LEFT, 60),
+		WarningStart.diver(a, 90),
+	]
+	def.start = start
+	var sim: NightSim = NightSim.new(def, night_seed, faults)
+	for i: int in PATH_TICKS:
+		sim.set_move(Vector2(0.0, -CRIES_WALK if i < PATH_TICKS / 2 else CRIES_WALK))
 		sim.set_view(wrapf(i * CRIES_TURN, -PI, PI), sin(i * 0.013) * CRIES_NOD)
 		each_tick.call(sim.advance(), sim)
 	sim.set_move(Vector2.ZERO)

@@ -126,7 +126,16 @@ func _test_warning_lines() -> void:
 	var grappler: NightTypes.DeadKind = NightTypes.DeadKind.GRAPPLER
 	var diver: NightTypes.DeadKind = NightTypes.DeadKind.DIVER
 	var nest: NightTypes.DeadKind = NightTypes.DeadKind.NEST
+	var returner: NightTypes.DeadKind = NightTypes.DeadKind.RETURNER
 	var right: NightTypes.Side = NightTypes.Side.RIGHT
+	# Story 2.4 D1, D5: the returner prints its rail as a Grappler does; SOUNDED prints the sound,
+	# then where it comes from (the architecture's example: `SOUNDED rope_strained s3 L`).
+	var tune: NightEvent = _dead_event(NightEvent.Kind.CRY_STARTED, 0.5, 4, returner, 2, NightTypes.Side.LEFT, 7.5, 2)
+	tune.sound = &"tune"
+	var rope: NightEvent = _dead_event(NightEvent.Kind.SOUNDED, 4.8, 1, grappler, 3, NightTypes.Side.LEFT, 12.5)
+	rope.sound = &"rope_strained"
+	var rope_right: NightEvent = _dead_event(NightEvent.Kind.SOUNDED, 9.3, 4, returner, 2, right, 7.5)
+	rope_right.sound = &"rope_strained"
 	var cry: NightEvent = _dead_event(NightEvent.Kind.CRY_STARTED, 0.5, 1, grappler, 3, NightTypes.Side.LEFT, 12.5, 1)
 	cry.sound = &"cry_below"
 	var nest_cry: NightEvent = _dead_event(NightEvent.Kind.CRY_STARTED, 2.5, 3, nest, 0, NightTypes.Side.LEFT, 30.0, 4)
@@ -150,6 +159,15 @@ func _test_warning_lines() -> void:
 				"  9.500 WARNING_ENDED     diver#2 s4"],
 		[_dead_event(NightEvent.Kind.WARNING_ENDED, 42.5, 4, nest, 0, NightTypes.Side.LEFT, 20.0, 3),
 				" 42.500 WARNING_ENDED     nest#4 town pier"],
+		[_dead_event(NightEvent.Kind.WARNING_STARTED, 0.5, 4, returner, 2, NightTypes.Side.LEFT, 7.5),
+				"  0.500 WARNING_STARTED   returner#4 s2 L"],
+		[_dead_event(NightEvent.Kind.WARNING_STARTED, 0.5, 4, returner, 2, right, 7.5),
+				"  0.500 WARNING_STARTED   returner#4 s2 R"],
+		[tune, "  0.500 CRY_STARTED       returner#4 slot2"],
+		[_dead_event(NightEvent.Kind.WARNING_ENDED, 6.5, 4, returner, 2, right, 7.5, 2),
+				"  6.500 WARNING_ENDED     returner#4 s2 R"],
+		[rope, "  4.800 SOUNDED           rope_strained s3 L"],
+		[rope_right, "  9.300 SOUNDED           rope_strained s2 R"],
 	]
 	for case: Array in cases:
 		var got: String = NightTrace.line(case[0])
@@ -158,7 +176,8 @@ func _test_warning_lines() -> void:
 
 func _test_traced_warning() -> void:
 	# A real warning through the sim, traced: a Grappler under section 3's right rail and a nest in
-	# the town pier, both due on tick 30 (GDD: a Grappler's warning lasts 6 s).
+	# the town pier, both due on tick 30 (GDD: a Grappler's warning lasts 6 s; its rope sounds 4.3 s
+	# in, story 2.4).
 	var start: StartState = StartState.new()
 	start.warnings = [WarningStart.grappler(3, NightTypes.Side.RIGHT, 30), WarningStart.nest(NightTypes.Pier.TOWN, 30)]
 	var sim: NightSim = _sim_with(_def_with(start), 1)
@@ -169,6 +188,7 @@ func _test_traced_warning() -> void:
 			"  0.000 NIGHT_STARTED     test_night seed=1",
 			"  0.500 WARNING_STARTED   grappler#1 s3 R", "  0.500 CRY_STARTED       grappler#1 slot1",
 			"  0.500 WARNING_STARTED   nest#2 town pier", "  0.500 CRY_STARTED       nest#2 slot2",
+			"  4.800 SOUNDED           rope_strained s3 R",
 			"  6.500 WARNING_ENDED     grappler#1 s3 R"]), str(lines))
 
 

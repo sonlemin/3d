@@ -229,8 +229,8 @@ func _step_consequences_of_actions() -> void:
 ## 5. The wave clock and the timetable (AD-34): warnings that are due start, or wait (AD-7).
 ## Tick 0 is the night's first toll (AD-33): NIGHT_STARTED. Since story 2.2 the StartState's
 ## warnings due on this tick start here, after it, in list order (DeadRules.start_due()): each takes
-## a cry slot and emits WARNING_STARTED, then CRY_STARTED. The timetable and the waiting are story
-## 2.5's.
+## a cry slot and emits WARNING_STARTED, then CRY_STARTED (its first cry). The timetable and the
+## waiting are story 2.5's.
 func _step_clock() -> void:
 	if tick == 0:
 		var started: NightEvent = NightEvent.make(NightEvent.Kind.NIGHT_STARTED)
@@ -243,8 +243,10 @@ func _step_clock() -> void:
 ## 6. The dead, including one reaching the warden (AD-34). The lifts of story 1.5's D1, which stand
 ## in for one of them walking off a section, run here; then, since story 2.2, each warning counts
 ## down and ends on its tick (DeadRules.tick(): WARNING_ENDED, its slot freed). So a warning due on
-## the very tick another ends finds that slot still held (step 5 ran first). Nothing arrives when a
-## warning ends, and nobody walks the deck, until epic 3.
+## the very tick another ends finds that slot still held (step 5 ran first). Since story 2.4 a
+## warning also sounds the rest of its score here, each part on its tick after the count: a later
+## cry (CRY_STARTED: a Diver's second shriek, a nest's later sobs) or the straining rope (SOUNDED).
+## Nothing arrives when a warning ends, and nobody walks the deck, until epic 3.
 func _step_dead() -> void:
 	SpanRules.take_lifts(self)
 	DeadRules.tick(self)
@@ -279,8 +281,9 @@ func _step_wounds_and_name() -> void:
 
 
 ## 12. Voices, the ally, and the scoring marks for the log (AD-34). No rule yet: a warning's slot
-## is taken in step 5 and freed in step 6 (story 2.2); the voices of the dead on the deck are epic
-## 3's, the ally story 2.6's.
+## is taken in step 5 and freed in step 6 (story 2.2), and its later cries are emitted in step 6
+## with its countdown (story 2.4); the limit and the spacing are story 2.5's, the voices of the dead
+## on the deck epic 3's, the ally story 2.6's.
 func _step_voices_and_ally() -> void:
 	pass
 

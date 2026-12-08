@@ -46,9 +46,11 @@ func _test_the_lowest_free_slot() -> void:
 	# A warning due on 361 finds 1 and 4 free and gets 1; one due on 481 finds 2 and 4 and gets 2.
 	var sim: NightSim = _night([WarningStart.grappler(1, LEFT, 0), WarningStart.diver(2, 0), WarningStart.nest(FAR, 0),
 			WarningStart.grappler(3, LEFT, 361), WarningStart.grappler(4, LEFT, 481)])
+	# Story 2.4: a warning's later cries come in its own slot: the Diver's second shriek on 222 in
+	# slot 2, the nest's second sob on 456 in slot 3. (A Grappler's rope is not a cry.)
 	var slots: Dictionary[int, Array] = _slots_by_tick(sim, 500)
 	_check("voices: the lowest free slot is given, and a freed slot is given again",
-			slots == {0: [1, 2, 3], 361: [1], 481: [2]}, str(slots))
+			slots == {0: [1, 2, 3], 222: [2], 361: [1], 456: [3], 481: [2]}, str(slots))
 	_check("voices: the table names each holder (the fourth of the dead in 1, the fifth in 2, the nest in 3)",
 			sim.voices.values() == [4, 5, 3, 0], str(sim.voices.values()))
 	_check("voices: no fault", _faults.total() == 0, str(_faults.codes()))
@@ -96,9 +98,12 @@ func _test_a_fifth_is_a_fault() -> void:
 	_check("voices: it emits nothing, and nothing changes", events.is_empty() and sim.dead.size() == 4
 			and sim.voices.values() == [1, 2, 3, 4] and sim.next_dead_id == 5 and _faults.count(&"voice.no_slot") == 1)
 	# The Grappler's slot is free after tick 390, the Diver's after 500: the dropped one never starts.
+	# Story 2.4: meanwhile the held warnings cry on in their own slots: the Diver's second shriek on
+	# 242 (slot 3), the nests' second sobs on 456 (slot 1) and 466 (slot 2).
 	var later: Dictionary[int, Array] = _slots_by_tick(sim, 700)
 	_check("voices: the dropped warning never starts later; the next one due gets id 5 and the lowest free slot",
-			later == {600: [3]} and sim.dead_by_id(5) != null and sim.dead_by_id(5).section == 5, str(later))
+			later == {242: [3], 456: [1], 466: [2], 600: [3]} and sim.dead_by_id(5) != null and sim.dead_by_id(5).section == 5,
+			str(later))
 	_check("voices: one fault in all", _faults.total() == 1, str(_faults.codes()))
 
 

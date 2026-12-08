@@ -152,6 +152,7 @@ func _after_all() -> void:
 	# start_sound() installs the game's buses; the test process is shared with the ear test's.
 	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
 	FakeCries.clear()
+	FakeSounds.clear()
 
 
 func _test_show_cry_gallery() -> void:
@@ -192,12 +193,18 @@ func _test_show_cry_gallery() -> void:
 
 
 func _test_start_sound_on_the_real_files() -> void:
-	# D8, D10: at start Main installs the game's buses and discovers the cry library, before any
-	# screen. On the project's own files neither finds a problem.
+	# D8, D10: at start Main installs the game's buses and discovers the cry library and, since
+	# story 2.4 (D8), the library of the game's other sounds, before any screen. On the project's
+	# own files none finds a problem.
 	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
 	var cries: WatchCryLibrary = WatchCryLibrary.new()
-	var problems: PackedStringArray = MainScript.start_sound(cries)
+	var sounds: WatchSoundLibrary = WatchSoundLibrary.new()
+	var problems: PackedStringArray = MainScript.start_sound(cries, sounds)
 	_check("main: the sound's setup finds no problem", problems.is_empty(), str(problems))
+	_check("main: the other sounds were discovered (the tune's one clip, the rope's one)",
+			sounds.clips_of(&"tune") == PackedStringArray(["res://audio/watch/tune/placeholder_phrase_1.wav"])
+			and sounds.clips_of(&"rope_strained") == PackedStringArray(["res://audio/watch/bridge/placeholder_strain_1.wav"]),
+			"%s %s" % [sounds.clips_of(&"tune"), sounds.clips_of(&"rope_strained")])
 	_check("main: the game's buses are installed (19, CrySlot4 among them)", AudioServer.bus_count == 19
 			and AudioServer.get_bus_index(&"CrySlot4") == 14, str(AudioServer.bus_count))
 	_check("main: the library was discovered (13 clips)", cries.all_clips().size() == 13, str(cries.all_clips().size()))
@@ -209,20 +216,31 @@ func _test_start_sound_problems_reach_the_title() -> void:
 	var listed: Dictionary = FakeCries.good_listing()
 	listed["below"] = []
 	var cries: WatchCryLibrary = FakeCries.library(listed, FakeCries.table_for(listed))
-	var problems: PackedStringArray = MainScript.start_sound(cries)
+	var problems: PackedStringArray = MainScript.start_sound(cries, FakeSounds.good())
 	_check("main: a library problem is returned (a level with no clip)", problems.size() == 1
 			and problems[0].begins_with("sound.no_clips: "), str(problems))
+	# Story 2.4 D8: the other sounds' problems too, after the cries' (the rope's folder has no table).
+	var sound_listed: Dictionary = FakeSounds.good_listing()
+	var sounds: WatchSoundLibrary = FakeSounds.library(sound_listed, {"tune": FakeSounds.table_for(sound_listed, "tune")})
+	problems = MainScript.start_sound(cries, sounds)
+	_check("main: a problem of the other sounds is returned after the cries'", problems.size() == 2
+			and problems[0].begins_with("sound.no_clips: ") and problems[1].begins_with("sound.no_loudness_table: ")
+			and problems[1].contains("bridge"), str(problems))
 	var broken: AudioBusLayout = AudioServer.generate_bus_layout().duplicate(true) as AudioBusLayout
 	broken.set("bus/14/name", &"Spare")
-	problems = MainScript.start_sound(cries, broken)
-	_check("main: a bus problem is returned too, before the library's", problems.size() == 3
-			and problems[0].begins_with("sound.bus_missing: ") and problems[2].begins_with("sound.no_clips: "), str(problems))
-	# The session carries the library to the screens (D10); one made without it has an empty one.
-	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), problems, cries)
-	_check("main: the session hands the library on", session.cries == cries and session.setup_problems == problems)
+	problems = MainScript.start_sound(cries, sounds, broken)
+	_check("main: a bus problem is returned too, before the libraries'", problems.size() == 4
+			and problems[0].begins_with("sound.bus_missing: ") and problems[2].begins_with("sound.no_clips: ")
+			and problems[3].begins_with("sound.no_loudness_table: "), str(problems))
+	# The session carries the libraries to the screens (D10); one made without them has empty ones.
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), problems, cries, sounds)
+	_check("main: the session hands the libraries on", session.cries == cries and session.sounds == sounds
+			and session.setup_problems == problems)
 	session = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray())
 	_check("main: a session made without one has an empty library, never null", session.cries != null
 			and session.cries.all_clips().is_empty())
+	_check("main: and an empty library of the other sounds, never null", session.sounds != null
+			and session.sounds.sounds().is_empty() and session.sounds.clips_of(&"tune").is_empty())
 
 
 ## The real main scene, in the tree: its _ready() has run. It chooses the title (the test run has
@@ -250,6 +268,8 @@ func _test_main_sets_the_sound_up_at_start() -> void:
 				str(session.setup_problems))
 		_check("main: the session's library holds the 13 clips", session.cries.all_clips().size() == 13,
 				str(session.cries.all_clips().size()))
+		_check("main: the session's other sounds hold the tune's clip and the rope's", session.sounds.clips_of(&"tune").size() == 1
+				and session.sounds.clips_of(&"rope_strained").size() == 1, str(session.sounds.sounds()))
 	_check("main: the game's 19 buses are installed", AudioServer.bus_count == 19, str(AudioServer.bus_count))
 	_close_main(main)
 	# AC 2: a sound problem reaches the start page's list and is reported once; the game still

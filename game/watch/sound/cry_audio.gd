@@ -1,11 +1,18 @@
 ## The cries' audio node (AD-5, AD-6, AD-32, AD-45; story 2.2 D13): a consumer of the night. It
-## carries out CRY_STARTED and WARNING_ENDED and decides nothing but which clip of a level plays
+## carries out CRY_STARTED and WARNING_ENDED and decides nothing but which clip of a sound plays
 ## (R1). The sim says when a cry starts and in which slot; CryMix says how it is mixed.
 ##
+## Which clips a cry can play comes from its event's sound, not from its level (story 2.4 D9): the
+## level below has two voices. A row that is a level's cry plays a clip of that level from the cry
+## library; any other row (the tune of the one who keeps coming back) plays a clip of that sound
+## from WatchSoundLibrary, at that library's gain. Everything else is the same for both: the slot
+## is sent to the dead's level bus (Below for the tune), and CryMix mixes the tune as any cry
+## (AD-17 names the tune beside the cries).
+##
 ## Two players per cry slot, eight in all, each set up as every cry player is and playing on its
-## slot's bus: so a second cry of the same warning (the Diver's second shriek, story 2.4) does not
-## cut the first. Two players and not `max_polyphony`: each clip has its own measured gain, and a
-## player has one volume_db.
+## slot's bus: so a second cry of the same warning (the Diver's second shriek, a nest's seventh sob
+## starting on the tick its sixth ends) does not cut the first. Two players and not
+## `max_polyphony`: each clip has its own measured gain, and a player has one volume_db.
 ##
 ## On CRY_STARTED the slot's send is switched to the cry's level bus, a free player of the slot is
 ## put at the dead's place (SpanGeometry.cry_place()), the slot's place along the span is noted
@@ -37,6 +44,7 @@ const LOW_PASS_EFFECT: int = 1
 const NO_WOUNDS: Array[NightTypes.Side] = []
 
 var _cries: WatchCryLibrary
+var _sounds: WatchSoundLibrary
 var _faults: WatchFaults
 ## The clip choice's own generator, seeded from the night's seed (a consumer never rolls the sim's).
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -52,18 +60,20 @@ var _gains: Dictionary[AudioStreamPlayer3D, float] = {}
 ## A count that grows with every clip started: the order the players started in.
 var _starts: Dictionary[AudioStreamPlayer3D, int] = {}
 var _started: int = 0
-## The clip last played on each level: the next one of that level is another.
-var _last_clip: Dictionary[NightTypes.Level, String] = {}
+## The clip last played of each sound (a row's id): the next one of that sound is another. For the
+## three level cries a sound is its level, as it was keyed before story 2.4.
+var _last_clip: Dictionary[StringName, String] = {}
 ## Levels pinned to their first clip by the debug tools (pin_first_clip()).
 var _pinned: Dictionary[NightTypes.Level, bool] = {}
 ## The last listener mix_now() was given: at the origin facing -Z before any.
 var _listener: Transform3D = Transform3D.IDENTITY
 
 
-## Called by the night screen before it is in the tree: the session's cry library, the night's seed
-## and the night's faults. Builds the eight players.
-func setup(cries: WatchCryLibrary, night_seed: int, faults: WatchFaults) -> void:
+## Called by the night screen before it is in the tree: the session's cry library and its library
+## of the other sounds (the tune), the night's seed and the night's faults. Builds the eight players.
+func setup(cries: WatchCryLibrary, sounds: WatchSoundLibrary, night_seed: int, faults: WatchFaults) -> void:
 	_cries = cries
+	_sounds = sounds
 	_faults = faults
 	_rng.seed = night_seed
 	for slot_bus: StringName in SoundConstants.CRY_SLOTS:
@@ -105,7 +115,8 @@ func mix_now(listener: Transform3D) -> void:
 
 
 ## For the debug tools (`--show=cry_turn`, story 2.2 D15; `--show=cry_distance`, story 2.3 D7):
-## `level` plays its first clip, in file-name order, every time. R1 holds everywhere else.
+## `level`'s own cry plays its first clip, in file-name order, every time. R1 holds everywhere else
+## (the tune is not a level's cry, and no pin reaches it).
 func pin_first_clip(level: NightTypes.Level) -> void:
 	_pinned[level] = true
 
@@ -142,16 +153,17 @@ func _start(event: NightEvent, sim: NightSim) -> void:
 	if not problem.is_empty():
 		_faults.report(&"sound.bad_slot", problem)
 		return
-	var clip: String = _choose(level)
+	var of_level: bool = SoundCues.is_level_cry(event.sound)
+	var clip: String = _choose(event.sound, level)
 	if clip.is_empty():
-		# A level with no clip was a setup problem at start; nothing can play.
+		# A sound with no clip was a setup problem at start; nothing can play.
 		return
 	var player: AudioStreamPlayer3D = _free_player(event.slot)
 	player.position = sim.geometry.cry_place(level, dead.section, dead.side, dead.pier)
 	_along_z[event.slot - 1] = sim.geometry.world_z(sim.geometry.cry_along(level, dead.section, dead.pier))
-	player.stream = _cries.stream_for(clip)
+	player.stream = _cries.stream_for(clip) if of_level else _sounds.stream_for(clip)
 	_clips[player] = clip
-	_gains[player] = _cries.gain_db(clip)
+	_gains[player] = _cries.gain_db(clip) if of_level else _sounds.gain_db(clip)
 	_started += 1
 	_starts[player] = _started
 	# Mixed before it plays, so a slot never starts a clip on the last cry's shelf or distance: with
@@ -173,20 +185,24 @@ func _end(event: NightEvent) -> void:
 		player.stop()
 
 
-## Which clip of `level` plays (R1): never the same clip twice running on a level. A level with
-## one clip repeats it; a level with none gives an empty path; a pinned level gives its first.
-func _choose(level: NightTypes.Level) -> String:
-	var clips: PackedStringArray = _cries.clips_for(level)
+## Which clip of `sound` plays, for one of the dead at `level` (R1): never the same clip twice
+## running of one sound. A level's cry chooses among its level's clips in the cry library, any
+## other sound among its own in the sound library (story 2.4 D9). A sound with one clip repeats
+## it; one with none gives an empty path; a pinned level's cry gives its first. The generator is
+## drawn once for a choice among several clips and not at all otherwise.
+func _choose(sound: StringName, level: NightTypes.Level) -> String:
+	var of_level: bool = SoundCues.is_level_cry(sound)
+	var clips: PackedStringArray = _cries.clips_for(level) if of_level else _sounds.clips_of(sound)
 	if clips.is_empty():
 		return ""
 	var clip: String = clips[0]
-	if not _pinned.has(level) and clips.size() > 1:
+	if not (of_level and _pinned.has(level)) and clips.size() > 1:
 		var others: PackedStringArray = []
 		for one: String in clips:
-			if one != _last_clip.get(level, ""):
+			if one != _last_clip.get(sound, ""):
 				others.append(one)
 		clip = others[_rng.randi_range(0, others.size() - 1)]
-	_last_clip[level] = clip
+	_last_clip[sound] = clip
 	return clip
 
 

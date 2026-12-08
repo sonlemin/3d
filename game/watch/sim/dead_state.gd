@@ -1,9 +1,11 @@
-## One of the dead: its base facts (AD-35). In story 2.2 the dead exist only in their warning
+## One of the dead: its base facts (AD-35). Since story 2.2 the dead exist only in their warning
 ## phase: a kind, a place, a countdown and the cry slot the warning holds. Nothing arrives when a
 ## warning ends (epic 3 brings the phases after it). Only DeadRules makes and changes one.
 ##
-## Never stored, always worked out: its level (DeadRules.level_of()), its cry's sound id, and its
-## place in the world and along the span (SpanGeometry.cry_place(), cry_along()).
+## Never stored, always worked out: its level (DeadRules.level_of()), its cry's sound id, its
+## place in the world and along the span (SpanGeometry.cry_place(), cry_along()), and how far its
+## warning's score has run (story 2.4 D2: its length less ticks_left, so a warning that is made to
+## wait keeps its whole sequence).
 class_name DeadState
 extends RefCounted
 
@@ -25,8 +27,10 @@ var side: NightTypes.Side = NightTypes.Side.LEFT
 var pier: NightTypes.Pier = NightTypes.Pier.FAR
 ## The cry slot its warning holds, 1 to 4, until WARNING_ENDED.
 var slot: int = 0
+## Story 2.4 D6: its warning sounds its first cry and nothing after it (its WarningStart asked).
+var first_cry_only: bool = false
 
 
 ## For NightSim.checksum(): every base fact, in a fixed order.
 func values() -> Array:
-	return [id, kind, phase, ticks_left, began, section, side, pier, slot]
+	return [id, kind, phase, ticks_left, began, section, side, pier, slot, first_cry_only]

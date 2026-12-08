@@ -44,14 +44,29 @@ const CROSS_HANG: float = 2.4
 const STEP: float = 3.5 / 60.0
 const TOL: float = 0.001
 ## GDD Game Mechanics 1 (warnings): 6 s, 8 s and 40 s, in ticks, by NightTypes.DeadKind.
+## Story 2.4: the one who keeps coming back "behaves as a Grappler" (Game Mechanics 5): 6 s.
 const WARNING_TICKS: Dictionary[int, int] = {NightTypes.DeadKind.GRAPPLER: 360, NightTypes.DeadKind.DIVER: 480,
-		NightTypes.DeadKind.NEST: 2400}
+		NightTypes.DeadKind.NEST: 2400, NightTypes.DeadKind.RETURNER: 360}
 ## FR13, written out: each kind's level and the sound of its cry (a Grappler whispers below, a
 ## Diver shrieks above, a nest sobs inside).
 const CRY_OF_KIND: Dictionary[int, Array] = {
 	NightTypes.DeadKind.GRAPPLER: [NightTypes.Level.BELOW, &"cry_below"],
 	NightTypes.DeadKind.DIVER: [NightTypes.Level.ABOVE, &"cry_above"],
 	NightTypes.DeadKind.NEST: [NightTypes.Level.INSIDE, &"cry_inside"],
+	NightTypes.DeadKind.RETURNER: [NightTypes.Level.BELOW, &"tune"],
+}
+## Story 2.4 AC 1 to 4, written out (GDD Game Mechanics 1, warnings): everything each kind's warning
+## sounds, in order, each [ticks after its WARNING_STARTED, the event's kind, its sound]. A cry clip
+## is 4.3 s (258 ticks): the rope follows the whisper or the tune then; a Diver's second shriek comes
+## 3.7 s in (222); a nest's seven sobs with gaps of 198, 158, 119, 79, 40 and 0 ticks between clips.
+const SCORE: Dictionary[int, Array] = {
+	NightTypes.DeadKind.GRAPPLER: [[0, NightEvent.Kind.CRY_STARTED, &"cry_below"], [258, NightEvent.Kind.SOUNDED, &"rope_strained"]],
+	NightTypes.DeadKind.DIVER: [[0, NightEvent.Kind.CRY_STARTED, &"cry_above"], [222, NightEvent.Kind.CRY_STARTED, &"cry_above"]],
+	NightTypes.DeadKind.NEST: [[0, NightEvent.Kind.CRY_STARTED, &"cry_inside"], [456, NightEvent.Kind.CRY_STARTED, &"cry_inside"],
+			[872, NightEvent.Kind.CRY_STARTED, &"cry_inside"], [1249, NightEvent.Kind.CRY_STARTED, &"cry_inside"],
+			[1586, NightEvent.Kind.CRY_STARTED, &"cry_inside"], [1884, NightEvent.Kind.CRY_STARTED, &"cry_inside"],
+			[2142, NightEvent.Kind.CRY_STARTED, &"cry_inside"]],
+	NightTypes.DeadKind.RETURNER: [[0, NightEvent.Kind.CRY_STARTED, &"tune"], [258, NightEvent.Kind.SOUNDED, &"rope_strained"]],
 }
 
 ## AD-17: the warden's wounds. Empty until epic 4.
@@ -89,6 +104,11 @@ var _move_last: Vector3 = Vector3.ZERO
 ## Story 2.2: dead id -> [the tick its warning started, its kind], until its WARNING_ENDED. Reset
 ## per run.
 var _warned: Dictionary[int, Array] = {}
+## Story 2.4: dead id -> [the tick its warning started, its kind, whether it asked for its first cry
+## only, how many of its score's sounds have come], until its WARNING_ENDED. Reset per run.
+var _scored: Dictionary[int, Array] = {}
+## Story 2.4: how many CRY_STARTED and SOUNDED the per-tick score check has looked at in this run.
+var _score_checked: int = 0
 ## Story 2.3: what the per-tick distance check saw in this run: how many distance losses it looked
 ## at (two for each of the dead on each tick: the rule's and the mix's), and the least and the
 ## greatest of them, in dB. Reset per run. The cries path's reach checks read them.
@@ -101,6 +121,8 @@ func _reset_run() -> void:
 	_caught_at = -1
 	_fell_from = 0
 	_warned = {}
+	_scored = {}
+	_score_checked = 0
 	_distance_checked = 0
 	_distance_least = INF
 	_distance_greatest = -INF
@@ -176,6 +198,11 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	problems.append_array(_warning_problems(events, tick, _warned))
 	problems.append_array(_cry_problems(events, sim.dead))
 	problems.append_array(_slot_problems(sim.dead, sim.voices.values()))
+	# Story 2.4 AC 1 to 4: every sound of every warning on its own tick, and once.
+	problems.append_array(_score_problems(events, tick, _scored, sim.dead))
+	for event: NightEvent in events:
+		if event.kind == NightEvent.Kind.CRY_STARTED or event.kind == NightEvent.Kind.SOUNDED:
+			_score_checked += 1
 	# Story 2.3 AC 4: the distance loss of every warning that is sounding, as the rule gives it and
 	# as the mix gives it.
 	for row: Array in _distance_gains(sim):
@@ -224,12 +251,67 @@ func _warning_problems(events: Array[NightEvent], tick: int, warned: Dictionary[
 	return problems
 
 
+## Story 2.4 AC 1 to 4 (D17), the events of one tick against each kind's score, written out in
+## SCORE. `scored` is this run's record (dead id -> [start tick, kind, first cry only, sounds come])
+## and is kept up here; `dead` is sim.dead at the end of that tick, handed in so a test can hand in
+## a wrong one: a warning's first_cry_only is read from its own DeadState when it starts. Wrong: a
+## warning that starts and is not among the dead; a CRY_STARTED or a SOUNDED of a dead whose warning
+## is not running; one that is not the next of its warning's score (not on that entry's tick after
+## the start, not that entry's kind of event, or not its sound: so a sound that comes early, late,
+## twice or out of order); one more than the score holds (for a warning that asked for its first cry
+## only: any after the first); a SOUNDED that carries a slot; a WARNING_ENDED before every sound of
+## its score has come.
+func _score_problems(events: Array[NightEvent], tick: int, scored: Dictionary[int, Array], dead: Array[DeadState]) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for event: NightEvent in events:
+		match event.kind:
+			NightEvent.Kind.WARNING_STARTED:
+				var starter: DeadState = null
+				for one: DeadState in dead:
+					if one.id == event.dead_id:
+						starter = one
+				if starter == null:
+					problems.append("dead %d's warning started, and it is not among the dead" % event.dead_id)
+					continue
+				scored[event.dead_id] = [tick, event.dead_kind, starter.first_cry_only, 0]
+			NightEvent.Kind.CRY_STARTED, NightEvent.Kind.SOUNDED:
+				var kind_name: String = NightEvent.Kind.find_key(event.kind)
+				if event.kind == NightEvent.Kind.SOUNDED and event.slot != 0:
+					problems.append("a SOUNDED of dead %d carries slot %d" % [event.dead_id, event.slot])
+				if not scored.has(event.dead_id):
+					problems.append("%s '%s' of dead %d, whose warning is not running" % [kind_name, event.sound, event.dead_id])
+					continue
+				var record: Array = scored[event.dead_id]
+				var score: Array = SCORE.get(record[1], [])
+				var wanted: int = 1 if record[2] else score.size()
+				var come: int = record[3]
+				record[3] = come + 1
+				if come >= wanted:
+					problems.append("dead %d sounds %s '%s' %d ticks in, after all %d of its warning's sounds"
+							% [event.dead_id, kind_name, event.sound, tick - (record[0] as int), wanted])
+					continue
+				var want: Array = score[come]
+				if tick - (record[0] as int) != want[0] or event.kind != want[1] or event.sound != want[2]:
+					problems.append("dead %d sounds %s '%s' %d ticks in, wanted %s '%s' %d ticks in" % [event.dead_id, kind_name,
+							event.sound, tick - (record[0] as int), NightEvent.Kind.find_key(want[1]), want[2], want[0]])
+			NightEvent.Kind.WARNING_ENDED:
+				if not scored.has(event.dead_id):
+					continue
+				var record: Array = scored[event.dead_id]
+				var wanted: int = 1 if record[2] else (SCORE.get(record[1], []) as Array).size()
+				if record[3] != wanted:
+					problems.append("dead %d's warning ended with %d of its %d sounds" % [event.dead_id, record[3], wanted])
+				scored.erase(event.dead_id)
+	return problems
+
+
 ## Code review of story 2.2: each CRY_STARTED of one tick against its own dead (`dead` is sim.dead at
 ## the end of that tick, handed in so a test can hand in a wrong one). CryAudio takes the slot from
 ## the event and the room from the dead's kind, so the two must agree. Wrong: a cry whose dead is
 ## not among the dead; whose slot is not the one its dead holds; whose kind is not its dead's; whose
 ## level or sound is not its kind's (FR13, written out here: a Grappler whispers below, a Diver
-## shrieks above, a nest sobs inside).
+## shrieks above, a nest sobs inside; since story 2.4 the one who keeps coming back sings the tune,
+## below).
 func _cry_problems(events: Array[NightEvent], dead: Array[DeadState]) -> PackedStringArray:
 	var problems: PackedStringArray = []
 	for event: NightEvent in events:
@@ -1388,3 +1470,303 @@ func _test_every_tick_is_checked_for_distance() -> void:
 	_reset_run()
 	_check("checks: a run's reset forgets what the distance check saw", _distance_checked == 0 and _distance_least == INF
 			and _distance_greatest == -INF)
+
+
+# --- Story 2.4: whole warnings (AC 1 to 4, 6; D17) --------------------------------------------------
+
+func _test_warnings_reaches_its_cases() -> void:
+	# The warnings path, on both nights and three seeds. Three warnings, with `a` = section 2 and `b`
+	# = the last section but one (5 of 6, 3 of 4): the one who keeps coming back under a's right rail
+	# (tick 30), a Grappler under b's left rail (60), a Diver over a (90). Every sound it must
+	# produce is written out here: [tick, the event's kind, dead id, its kind, section, side, slot, sound].
+	for sections: int in [6, 4]:
+		var b: int = sections - 1
+		var returner: int = NightTypes.DeadKind.RETURNER
+		var grappler: int = NightTypes.DeadKind.GRAPPLER
+		var diver: int = NightTypes.DeadKind.DIVER
+		var left: int = NightTypes.Side.LEFT
+		var right: int = NightTypes.Side.RIGHT
+		var started: int = NightEvent.Kind.WARNING_STARTED
+		var cry: int = NightEvent.Kind.CRY_STARTED
+		var sounded: int = NightEvent.Kind.SOUNDED
+		var ended: int = NightEvent.Kind.WARNING_ENDED
+		var want: Array[Array] = [
+			[30, started, 1, returner, 2, right, 0, &""], [30, cry, 1, returner, 2, right, 1, &"tune"],
+			[60, started, 2, grappler, b, left, 0, &""], [60, cry, 2, grappler, b, left, 2, &"cry_below"],
+			[90, started, 3, diver, 2, left, 0, &""], [90, cry, 3, diver, 2, left, 3, &"cry_above"],
+			[288, sounded, 1, returner, 2, right, 0, &"rope_strained"],
+			[312, cry, 3, diver, 2, left, 3, &"cry_above"],
+			[318, sounded, 2, grappler, b, left, 0, &"rope_strained"],
+			[390, ended, 1, returner, 2, right, 1, &""],
+			[420, ended, 2, grappler, b, left, 2, &""],
+			[570, ended, 3, diver, 2, left, 3, &""],
+		]
+		for night_seed: int in [1, 2, 3]:
+			var got: Array[Array] = []
+			var levels: Dictionary[int, bool] = {}
+			var alongs: Array[float] = []
+			var most: Array[int] = [0]
+			var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4)
+			var faults: WatchFaults = WatchFaults.new()
+			_reset_run()
+			_broken = []
+			_want_planks = sections * 8
+			_want_ropes = sections * 2
+			_length = sections * 5.0
+			var sim: NightSim = NightBot.warnings(def, night_seed, faults,
+					func(events: Array[NightEvent], night: NightSim) -> void:
+						_each_tick(events, night)
+						for event: NightEvent in events:
+							if event.kind != NightEvent.Kind.NIGHT_STARTED:
+								got.append([night.tick - 1, event.kind, event.dead_id, event.dead_kind, event.section, event.side,
+										event.slot, event.sound])
+								levels[event.level] = true
+						most[0] = maxi(most[0], night.dead.size())
+						alongs.append(night.warden.position.z + sections * 5.0))
+			var label: String = "bot: warnings, %d sections, seed %d" % [sections, night_seed]
+			_check("%s: its twelve events come on their ticks: the tune, a whisper and a shriek, two ropes, a second shriek, three ends" % label,
+					got == want, str(got))
+			_check("%s: the returner and the Grappler are below, the Diver above" % label, levels.keys() == [NightTypes.Level.BELOW,
+					NightTypes.Level.ABOVE], str(levels.keys()))
+			_check("%s: three warnings are held at once, and it runs 600 ticks, past the last end" % label, most[0] == 3
+					and sim.tick == 600 and sim.dead.is_empty() and sim.voices.values() == [0, 0, 0, 0], "%d %d" % [most[0], sim.tick])
+			# 0.4 of 3.5 m/s for 300 ticks is 7 m toward the far pier, and back.
+			_check("%s: the bot walks 7 m toward the far pier and back" % label, absf(alongs.min() - (alongs[0] - 7.0)) < 0.2
+					and absf(alongs[alongs.size() - 1] - alongs[0]) < 0.2, "%f %f" % [alongs[0], alongs.min()])
+			_check("%s: every tick's checks found nothing" % label, _broken.is_empty(), " | ".join(_broken))
+			# Three first cries, a second shriek and two ropes: six sounds through the score check; and
+			# the distance check twice for each warning on each of its ticks (360 + 360 + 480).
+			_check("%s: the score check looked at six sounds, and the distance check 2400 times" % label, _score_checked == 6
+					and _distance_checked == 2400, "%d %d" % [_score_checked, _distance_checked])
+			_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
+	# The path is among those every bot test runs (the per-tick checks over 20 seeds, the same seed
+	# twice, every kind produced).
+	_check("bot: warnings is one of the eight paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 8,
+			str(NightBot.paths().size()))
+	# The cries path's two nests go through the same check: 2 Grapplers (a cry and a rope each), 2
+	# Divers (two cries each), 2 nests (seven sobs each): 22 sounds.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	NightBot.cries(NightDefs.one_night(), 1, WatchFaults.new(), _each_tick)
+	_check("bot: cries: the score check looked at its 22 sounds and found nothing", _score_checked == 22 and _broken.is_empty(),
+			"%d %s" % [_score_checked, _broken])
+
+
+## A DeadState as the score check reads it: an id, a kind, and whether it asked for its first cry only.
+func _a_dead(id: int, kind: NightTypes.DeadKind, first_cry_only: bool = false) -> DeadState:
+	var one: DeadState = DeadState.new()
+	one.id = id
+	one.kind = kind
+	one.first_cry_only = first_cry_only
+	return one
+
+
+## An event of a warning as the score check reads it.
+func _a_sound(kind: NightEvent.Kind, dead_id: int, dead_kind: int, sound: StringName = &"", slot: int = 0) -> NightEvent:
+	var event: NightEvent = NightEvent.make(kind)
+	event.dead_id = dead_id
+	event.dead_kind = dead_kind
+	event.sound = sound
+	event.slot = slot
+	return event
+
+
+## Feeds one event of tick `tick` to the score check and returns what it found.
+func _scored_one(event: NightEvent, tick: int, scored: Dictionary[int, Array], dead: Array[DeadState]) -> PackedStringArray:
+	var events: Array[NightEvent] = [event]
+	return _score_problems(events, tick, scored, dead)
+
+
+func _test_the_score_is_written_out_for_every_kind() -> void:
+	# The check's own table: every kind has its score, and each is what the GDD says, counted here.
+	_check("score: every DeadKind has a score, a length and a cry here", SCORE.size() == NightTypes.DeadKind.size()
+			and WARNING_TICKS.size() == NightTypes.DeadKind.size() and CRY_OF_KIND.size() == NightTypes.DeadKind.size())
+	_check("score: a Grappler and the returner sound twice, a Diver twice, a nest seven times",
+			(SCORE[NightTypes.DeadKind.GRAPPLER] as Array).size() == 2 and (SCORE[NightTypes.DeadKind.RETURNER] as Array).size() == 2
+			and (SCORE[NightTypes.DeadKind.DIVER] as Array).size() == 2 and (SCORE[NightTypes.DeadKind.NEST] as Array).size() == 7)
+	for kind: int in SCORE:
+		var first: Array = (SCORE[kind] as Array)[0]
+		_check("score: %s's first sound is its own cry, on its first tick" % NightTypes.DeadKind.find_key(kind), first[0] == 0
+				and first[1] == NightEvent.Kind.CRY_STARTED and first[2] == CRY_OF_KIND[kind][1])
+		var last: Array = (SCORE[kind] as Array)[(SCORE[kind] as Array).size() - 1]
+		_check("score: %s's last sound starts before its warning ends" % NightTypes.DeadKind.find_key(kind),
+				(last[0] as int) < WARNING_TICKS[kind])
+
+
+func _test_the_score_checks_can_fail() -> void:
+	# Story 2.4 D17: each line of the per-tick score check, handed a wrong value by hand: it must say so.
+	var grappler: NightTypes.DeadKind = NightTypes.DeadKind.GRAPPLER
+	var diver: NightTypes.DeadKind = NightTypes.DeadKind.DIVER
+	var nest: NightTypes.DeadKind = NightTypes.DeadKind.NEST
+	var returner: NightTypes.DeadKind = NightTypes.DeadKind.RETURNER
+	var started: NightEvent.Kind = NightEvent.Kind.WARNING_STARTED
+	var cry: NightEvent.Kind = NightEvent.Kind.CRY_STARTED
+	var sounded: NightEvent.Kind = NightEvent.Kind.SOUNDED
+	var ended: NightEvent.Kind = NightEvent.Kind.WARNING_ENDED
+	# A whole good warning of each kind, begun on tick 100: no problem, and the record is cleared.
+	var good: Dictionary[int, Array] = {
+		grappler: [[100, cry, &"cry_below", 1], [358, sounded, &"rope_strained", 0]],
+		returner: [[100, cry, &"tune", 1], [358, sounded, &"rope_strained", 0]],
+		diver: [[100, cry, &"cry_above", 1], [322, cry, &"cry_above", 1]],
+		nest: [[100, cry, &"cry_inside", 1], [556, cry, &"cry_inside", 1], [972, cry, &"cry_inside", 1], [1349, cry, &"cry_inside", 1],
+				[1686, cry, &"cry_inside", 1], [1984, cry, &"cry_inside", 1], [2242, cry, &"cry_inside", 1]],
+	}
+	var lengths: Dictionary[int, int] = {grappler: 360, returner: 360, diver: 480, nest: 2400}
+	for kind: NightTypes.DeadKind in good:
+		var label: String = NightTypes.DeadKind.find_key(kind)
+		var scored: Dictionary[int, Array] = {}
+		var dead: Array[DeadState] = [_a_dead(1, kind)]
+		var found: PackedStringArray = _scored_one(_a_sound(started, 1, kind), 100, scored, dead)
+		for row: Array in good[kind]:
+			found.append_array(_scored_one(_a_sound(row[1], 1, kind, row[2], row[3]), row[0], scored, dead))
+		_check("score: a good %s warning: no problem, every sound counted" % label, found.is_empty() and scored.has(1)
+				and scored[1][3] == (good[kind] as Array).size(), str(found))
+		found = _scored_one(_a_sound(ended, 1, kind, &"", 1), 100 + lengths[kind], scored, dead)
+		_check("score: its end is no problem, and the record is cleared", found.is_empty() and scored.is_empty(), str(found))
+		# Each later sound a tick early and a tick late.
+		for index: int in range(1, (good[kind] as Array).size()):
+			for shift: int in [-1, 1]:
+				scored = {}
+				_scored_one(_a_sound(started, 1, kind), 100, scored, dead)
+				found = []
+				for i: int in index + 1:
+					var row: Array = good[kind][i]
+					found.append_array(_scored_one(_a_sound(row[1], 1, kind, row[2], row[3]), (row[0] as int) + (shift if i == index else 0),
+							scored, dead))
+				_check("score: %s's sound %d a tick %s is a problem" % [label, index + 1, "early" if shift < 0 else "late"],
+						found.size() == 1 and found[0].contains("wanted"), str(found))
+		# Its last sound missing at the end.
+		scored = {}
+		_scored_one(_a_sound(started, 1, kind), 100, scored, dead)
+		for i: int in (good[kind] as Array).size() - 1:
+			var row: Array = good[kind][i]
+			_scored_one(_a_sound(row[1], 1, kind, row[2], row[3]), row[0], scored, dead)
+		found = _scored_one(_a_sound(ended, 1, kind, &"", 1), 100 + lengths[kind], scored, dead)
+		_check("score: %s's warning ended with its last sound missing is a problem" % label, found.size() == 1
+				and found[0].contains("ended with %d of its %d sounds" % [(good[kind] as Array).size() - 1, (good[kind] as Array).size()]),
+				str(found))
+		# One sound more than its score, after its last.
+		scored = {}
+		_scored_one(_a_sound(started, 1, kind), 100, scored, dead)
+		for row: Array in good[kind]:
+			_scored_one(_a_sound(row[1], 1, kind, row[2], row[3]), row[0], scored, dead)
+		found = _scored_one(_a_sound(cry, 1, kind, CRY_OF_KIND[kind][1], 1), 100 + lengths[kind] - 1, scored, dead)
+		_check("score: one more cry than %s's score holds is a problem" % label, found.size() == 1
+				and found[0].contains("after all %d" % (good[kind] as Array).size()), str(found))
+	# The kind of event and the sound: a rope sent as a cry, a later sob as a SOUNDED, a Diver's
+	# second shriek with another sound, a returner's first cry as a whisper.
+	var wrong: Array[Array] = [
+		[grappler, [[100, cry, &"cry_below", 1], [358, cry, &"rope_strained", 1]], "a Grappler's rope as a CRY_STARTED"],
+		[returner, [[100, cry, &"tune", 1], [358, cry, &"tune", 1]], "a second tune where the returner's rope belongs"],
+		[nest, [[100, cry, &"cry_inside", 1], [556, sounded, &"cry_inside", 0]], "a nest's second sob as a SOUNDED"],
+		[diver, [[100, cry, &"cry_above", 1], [322, cry, &"cry_below", 1]], "a Diver's second shriek as a whisper"],
+		[returner, [[100, cry, &"cry_below", 1]], "the returner's first cry as a whisper"],
+		[grappler, [[101, cry, &"cry_below", 1]], "a first cry a tick after the start"],
+		[grappler, [[100, cry, &"cry_below", 1], [100, sounded, &"rope_strained", 0]], "a rope on the warning's first tick"],
+		[diver, [[100, cry, &"cry_above", 1], [100, cry, &"cry_above", 1]], "a first cry twice"],
+	]
+	for case: Array in wrong:
+		var scored: Dictionary[int, Array] = {}
+		var dead: Array[DeadState] = [_a_dead(1, case[0])]
+		_scored_one(_a_sound(started, 1, case[0]), 100, scored, dead)
+		var found: PackedStringArray = []
+		for row: Array in case[1]:
+			found.append_array(_scored_one(_a_sound(row[1], 1, case[0], row[2], row[3]), row[0], scored, dead))
+		_check("score: %s is a problem" % case[2], found.size() == 1 and found[0].contains("wanted"), str(found))
+	# A SOUNDED that carries a slot.
+	var scored: Dictionary[int, Array] = {}
+	var dead: Array[DeadState] = [_a_dead(1, grappler)]
+	_scored_one(_a_sound(started, 1, grappler), 100, scored, dead)
+	_scored_one(_a_sound(cry, 1, grappler, &"cry_below", 1), 100, scored, dead)
+	var found: PackedStringArray = _scored_one(_a_sound(sounded, 1, grappler, &"rope_strained", 1), 358, scored, dead)
+	_check("score: a SOUNDED that carries a slot is a problem", found.size() == 1 and found[0].contains("carries slot 1"), str(found))
+	# A sound of a warning that is not running: before any start, and after its end.
+	scored = {}
+	found = _scored_one(_a_sound(sounded, 1, grappler, &"rope_strained"), 358, scored, dead)
+	_check("score: a SOUNDED of a dead whose warning is not running is a problem", found.size() == 1
+			and found[0].contains("not running"), str(found))
+	found = _scored_one(_a_sound(cry, 7, nest, &"cry_inside", 1), 556, scored, dead)
+	_check("score: so is a later cry of one", found.size() == 1 and found[0].contains("not running"), str(found))
+	scored = {}
+	_scored_one(_a_sound(started, 1, grappler), 100, scored, dead)
+	_scored_one(_a_sound(cry, 1, grappler, &"cry_below", 1), 100, scored, dead)
+	_scored_one(_a_sound(sounded, 1, grappler, &"rope_strained"), 358, scored, dead)
+	_scored_one(_a_sound(ended, 1, grappler, &"", 1), 460, scored, dead)
+	found = _scored_one(_a_sound(sounded, 1, grappler, &"rope_strained"), 461, scored, dead)
+	_check("score: a rope after its warning's end is a problem", found.size() == 1 and found[0].contains("not running"), str(found))
+	# A warning that starts and is not among the dead.
+	scored = {}
+	var nobody: Array[DeadState] = []
+	found = _scored_one(_a_sound(started, 1, grappler), 100, scored, nobody)
+	_check("score: a warning that starts and is not among the dead is a problem", found.size() == 1
+			and found[0].contains("not among the dead") and scored.is_empty(), str(found))
+	# first_cry_only: its first cry and its end are no problem; anything after the first cry is one;
+	# and its end is not "missing sounds".
+	for kind: NightTypes.DeadKind in good:
+		var label: String = NightTypes.DeadKind.find_key(kind)
+		var only: Array[DeadState] = [_a_dead(1, kind, true)]
+		scored = {}
+		found = _scored_one(_a_sound(started, 1, kind), 100, scored, only)
+		found.append_array(_scored_one(_a_sound(cry, 1, kind, CRY_OF_KIND[kind][1], 1), 100, scored, only))
+		var later: Array = good[kind][1]
+		var extra: PackedStringArray = _scored_one(_a_sound(later[1], 1, kind, later[2], later[3]), later[0], scored, only)
+		_check("score: a first-cry-only %s: its first cry is no problem, its score's next sound is one" % label, found.is_empty()
+				and extra.size() == 1 and extra[0].contains("after all 1"), "%s %s" % [found, extra])
+		scored = {}
+		_scored_one(_a_sound(started, 1, kind), 100, scored, only)
+		_scored_one(_a_sound(cry, 1, kind, CRY_OF_KIND[kind][1], 1), 100, scored, only)
+		found = _scored_one(_a_sound(ended, 1, kind, &"", 1), 100 + lengths[kind], scored, only)
+		_check("score: a first-cry-only %s's end after its one cry is no problem" % label, found.is_empty() and scored.is_empty(),
+				str(found))
+	# The length check knows the returner's 360 ticks (criterion 6): 359 and 361 are problems.
+	var end_only: Array[NightEvent] = [_a_sound(ended, 1, returner, &"", 1)]
+	for ticks: int in [359, 361]:
+		var warned: Dictionary[int, Array] = {1: [30, returner]}
+		found = _warning_problems(end_only, 30 + ticks, warned)
+		_check("checks: a returner's warning of %d ticks is a problem" % ticks, found.size() == 1
+				and found[0].contains("lasted %d ticks" % ticks), str(found))
+	var warned: Dictionary[int, Array] = {1: [30, returner]}
+	_check("checks: a returner's warning of 360 ticks is none", _warning_problems(end_only, 390, warned).is_empty())
+	# The cry check knows the returner's voice: the tune, below; a whisper from it is a problem.
+	var singer: Array[DeadState] = [_a_dead(1, returner)]
+	singer[0].slot = 1
+	var tune: NightEvent = _a_sound(cry, 1, returner, &"tune", 1)
+	tune.level = NightTypes.Level.BELOW
+	var tune_only: Array[NightEvent] = [tune]
+	_check("checks: the returner's tune, below, is no problem", _cry_problems(tune_only, singer).is_empty(),
+			str(_cry_problems(tune_only, singer)))
+	tune.sound = &"cry_below"
+	found = _cry_problems(tune_only, singer)
+	_check("checks: a whisper from the returner is a problem", found.size() == 1 and found[0].contains("wanted 'tune'"), str(found))
+
+
+func _test_every_tick_is_checked_for_the_score() -> void:
+	# The score check really runs on every tick of a bot night: _each_tick() given a tick with a
+	# sound that is not its warning's next, notes it; a good night's ticks note nothing.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0)]
+	var sim: NightSim = _sim_with(_def_with(start), 1)
+	for i: int in 258:
+		_each_tick(sim.advance(), sim)
+	_check("checks: 258 good ticks of a Grappler's warning note nothing, and one sound was looked at", _broken.is_empty()
+			and _score_checked == 1, "%s %d" % [_broken, _score_checked])
+	# The rope's own tick (258), with the rope taken out and a rope a tick late put in on 259.
+	var real: Array[NightEvent] = sim.advance()
+	_check("checks: the sim's own tick 258 holds the rope", real.size() == 1 and real[0].kind == NightEvent.Kind.SOUNDED)
+	var none: Array[NightEvent] = []
+	_each_tick(none, sim)
+	sim.advance()
+	_each_tick(real, sim)
+	_check("checks: a rope a tick late is noted on its tick", _broken.size() == 1 and _broken[0].begins_with("tick 259:")
+			and _broken[0].contains("259 ticks in, wanted SOUNDED") and _broken[0].contains("258 ticks in"),
+			str(_broken))
+	_broken = []
+	_reset_run()

@@ -200,8 +200,28 @@ const CRY_ROOT: String = "res://audio/watch/cries"
 ## One gain per clip, written by tools/measure_watch_loudness.gd (story 2.1 D4).
 const LOUDNESS_TABLE_PATH: String = "res://audio/watch/cries/loudness.json"
 ## Every cry clip's length (GD-71: a playing is one 4.3 s clip; 258 ticks). The warnings' timing
-## in story 2.4 assumes it, and a test reads each clip.
+## assumes it (the sim's own copy is DeadConstants.CRY_CLIP_S; a test holds the two equal), and a
+## test reads each clip.
 const CRY_CLIP_S: float = 4.3
+
+## Every sound of the game lives in a folder under this (project-context, Assets): the cries in
+## `cries/<level>/`, and each other sound as `<folder>/<what>_<n>.wav`, where `<folder>/<what>` is
+## its row's clips column in content/sound_cues.gd (story 2.4 D7). WatchSoundLibrary reads the
+## folders that are not the cries'.
+const SOUND_ROOT: String = "res://audio/watch"
+## The name of a folder's loudness table (story 2.4 D8, D12): one gain per clip of that folder,
+## the same shape as the cries' table, written by tools/measure_watch_loudness.gd.
+const SOUND_TABLE_FILE: String = "loudness.json"
+## Story 2.4 D11, D12: how far from a cry's loudness each sound that is not a level's cry sits, in
+## LU: the loudness tool brings each of its clips to the cries' target plus this. The tune is a cry
+## (FR21; GDD Technical Metrics, the 1 LU rule): 0. The straining rope is as loud as a cry at the
+## same distance (Sonlm, 2026-12-03: it is part of a warning, and a warning must be heard for its
+## whole length): 0. A sound the tool measures must have its number here.
+const SOUND_LEVEL_LU: Dictionary[StringName, float] = {&"tune": 0.0, &"rope_strained": 0.0}
+## Story 2.4 D10: how many placed players SfxAudio has for the sounds that are not cries. Four cry
+## slots mean at most four ropes at once (one per warning); eight leaves room for the placed
+## sounds of later stories. When all are sounding, the one that started first is reused.
+const SFX_PLAYER_COUNT: int = 8
 
 # --- What each bus holds ------------------------------------------------------------------------------
 

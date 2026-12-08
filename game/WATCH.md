@@ -301,10 +301,102 @@ printed: the first 16 s of `cry_rooms`. The last line is printed when the game l
 because that run draws its frames faster than the clock and the shriek's clip had not ended;
 played at the clock's pace only the sob would be sounding then.)
 
-In these three nights nothing arrives when a warning ends, and each warning has only its first
-cry (the rope, the second shriek and the later sobs are story 2.4's). You can walk and use the
-hands as in any night, and a cry gets louder as you walk toward it along the span and quieter as
-you walk away (story 2.3), in these three nights as in any other.
+In these three nights nothing arrives when a warning ends, and **each warning still plays only
+its first cry**, also now that story 2.4 has given every warning its whole sequence: the three
+setups were timed around single cries, and the listens of stories 2.2 and 2.3 are judged on them.
+(With whole warnings the last whisper of `cry_distance` would start inside the Diver's second
+shriek, and a nest's later sobs in `cry_rooms` would sound over the next rounds.) Their entries
+ask for it (`WarningStart.with_first_cry_only()`), and what was measured for them stays true.
+Whole warnings are heard in the four setups of the next part. You can walk and use the hands as in
+any night, and a cry gets louder as you walk toward it along the span and quieter as you walk
+away (story 2.3), in these three nights as in any other.
+
+**Hearing a whole warning (story 2.4).** Each kind of threat now announces itself with its whole
+warning: a Grappler's whisper and then a straining rope, a Diver's two shrieks, a nest's seven
+sobs that quicken, and, for the one who keeps coming back, a phrase of the tune and then the
+rope. In the editor, open *Debug > Customize Run Instances*, put one of these in *Main Run Args*,
+and press **F5**. In all four you stand mid-span facing the far pier and do not need to move;
+each runs about 4 minutes and then falls silent. No clip is pinned: they play what the game
+plays, so a warning's cries are several voices.
+
+```
+-- --show=warning_grappler
+```
+
+M1 of story 2.4. Every 10 s, 25 times: a whisper from ahead and a little to the left (under the
+left rail of section 2, 7.5 m along the span, 18° to the left), then, 4.3 s after it began, a
+straining rope from the same place; 6 s in all. Listen for: does the rope read as a rope under
+strain, and not as a second cry? Does it seem to come from where the whisper came from, neither
+nearer nor farther?
+
+```
+-- --show=warning_diver
+```
+
+M2 of story 2.4. Every 12 s, 20 times: two shrieks from straight ahead and above (over section 2,
+7.5 m along), the second starting 3.7 s after the first and before the first has ended; 8 s in
+all. Listen for: does it read as one threat overhead?
+
+```
+-- --show=warning_nest
+```
+
+M3 of story 2.4. Every 45 s, 6 times: seven sobs from the far pier, straight ahead (15 m along),
+over 40 s. The quiet between two sobs closes from 3.3 s to none: the seventh starts as the sixth
+ends. Listen for: are they heard to quicken? Do they stay as loud as they began?
+
+```
+-- --show=warning_tune
+```
+
+M4 of story 2.4. Every 20 s, 12 times: a Grappler's warning (a whisper, then the rope) and, 10 s
+after it began, the warning of the one who keeps coming back from under the same rail (a phrase
+of the tune, then the rope). Listen for: does the tune read as a different voice from the
+whispers? Does it read as coming from below?
+
+M5: do all four once on headphones and once on the laptop's speakers.
+
+What is built, so you know what you are listening to:
+
+- **The tune and the rope are stand-ins**, made by a script (no AI, no recording), until the real
+  sounds arrive with story 5.9. The tune's phrase is a low hummed melody of five notes, 4.3 s
+  long; the rope is 1.7 s of creaks that come faster. They are meant to be told apart from a
+  whisper (the tune has pitch, a whisper has none) and from a cry (the rope has no voice in it):
+  whether they are is M1 and M4.
+- The rope is built **as loud as a cry at the same distance** (Sonlm, 2026-12-03), and it follows
+  the same distance rule as the whisper before it: 0.6 dB for each metre along the span. It is
+  dry (no room sound), where the whisper before it has the cave's long echo, which is still
+  ringing when the rope starts: every warning from below will sound so.
+- The rope is not made duller behind you, as a cry is: turned away from it, the whisper is 2 dB
+  quieter and duller, and the rope is not.
+- The seven sobs are mixed alike: nothing makes a later sob louder. Each clip has its own
+  measured gain, so that all are equally loud; they are different recordings.
+- In `warning_grappler` and `warning_tune` the whisper plays 4.55 dB down and the rope 4.50; in
+  `warning_diver` the shrieks 4.50 dB down; in `warning_nest` the sobs 9.00 dB down (the far
+  pier's end of the span is 15 m from you).
+
+Measured on renders of one round of each (60 frames a second, `--seed=1`), not heard:
+
+- **The Grappler's warning.** The rope starts 4.303 s after the whisper begins and ends 5.999 s
+  after it (4.3 s and 6.0 s by the rule). Its level over its 1.7 s is -26.4 dBFS (RMS), the
+  whisper's over its 4.3 s -26.7 dBFS (RMS is not loudness; the loudness tool is what makes them
+  equal). The cave's echo of the whisper under the rope is 8.5 dB under the rope.
+- **The Diver's warning.** The second shriek starts 3.701 s after the first, and it is another
+  clip. The second clip ends by itself 5 ms before the warning's end stops the slot.
+- **The nest's warning.** The seven sobs start 0, 7.605, 14.539, 20.821, 26.443, 31.403 and
+  35.701 s after the first (by the rule: 7.600, 14.533, 20.817, 26.433, 31.400, 35.700), and no
+  two running are the same clip. Nothing is said here about how loud each is: they are different
+  recordings, each brought to the same loudness by its own gain.
+- **The tune.** It begins on its tick (to 0.05 s), and its rope starts 4.30 s after it.
+  **After the tune, what is left of the tune in the cave is as loud as the rope that follows it**:
+  over the rope's 1.7 s, the tune's echo is 1.0 dB louder than the rope (2.6 dB louder in the left
+  ear), where a whisper's echo is 8.5 dB under its rope. The stand-in hums its last note almost
+  to the end of the clip, and a held low note fills the cave. Whether the rope after the tune
+  still reads as a rope is part of M4; if it does not, the choices are in DW-70.
+- In every render the sound track is about 0.04 s behind the tick's own time, the whisper as much
+  as the rope; the times above are counted from where the first sound begins in the track.
+
+Empty *Main Run Args* again afterwards.
 
 **Closing the window** now takes a third of a second: the game stops every sound, waits 0.3 s
 and then quits, so that the engine does not print its two leak lines when a window is closed
@@ -325,7 +417,7 @@ the cry along the span, up to 15 dB (`SoundConstants.DISTANCE_LOSS_DB_PER_METRE`
 counted to the cry's place along the span (`SpanGeometry.cry_along()`, which `CryAudio` notes
 for each slot when its cry starts): for a nest that is its pier's end of the span, not the
 pier's centre 2 m beyond it. It is never a bus volume, and the engine's own attenuation stays
-off. The warning's other sounds will use the same function (the rope, story 2.4). The engine only
+off. The warning's other sounds use the same function (the rope, below). The engine only
 pans, and it pans by the flat direction alone, which turns right round within a step at the point
 straight over or under a cry: so within 2 m (flat) of that point `CryMix` fades the side (the
 player's `panning_strength`) and the shadow together, in a straight line, to none at the point
@@ -333,6 +425,22 @@ itself (`SoundConstants.CRY_NEAR_FADE`; Sonlm, code review of story 2.2); the di
 part of that fade. Measured walking past
 0.1 m beside the point under a shriek: 80 dB between the channels without the fade, 0.5 dB at
 most with it. On `WARNING_ENDED` the slot's players stop.
+
+**A whole warning (story 2.4, for an agent).** The sim emits every part of a warning on its tick
+(`DeadRules.warning_sounds()`, step 6): a later cry is another `CRY_STARTED` in the warning's own
+slot (a Diver's second shriek 222 ticks in; a nest's sobs 456, 872, 1249, 1586, 1884 and 2142
+ticks in), and the straining rope is a `SOUNDED` event with no slot (258 ticks into a Grappler's
+or the returner's warning). `CryAudio` chooses its clip by the event's sound, not by the level:
+the returner's cry is `tune`, which plays a clip of `audio/watch/tune/` through the level below's
+bus and is mixed as any cry (distance, rear shadow, near fade); a level's own cry plays a clip of
+that level, as before. A slot has two players, so a second cry never cuts the first. A new node,
+`SfxAudio` (`watch/sound/sfx_audio.gd`), plays each `SOUNDED`: one of its eight players, set up as
+a cry player (the engine's own distance loss off), on the row's bus (`Bridge` for the rope), at
+the warning's own place. Every frame its volume is the clip's gain plus `CryMix.distance_db()`,
+counted along the span as a cry's is, and its panning narrows within 2 m of the point over it
+(`CryMix.near_amount()`). It has no rear shadow, holds no slot, and `WARNING_ENDED` does not stop
+it. With `--trace` the rope prints as `  4.800 SOUNDED           rope_strained s2 L`, and the
+returner as `returner#2 s2 L`.
 
 **Hearing them (the cry gallery).** In the editor, open *Debug > Customize Run Instances*, put
 this in *Main Run Args*, and press **F5**:
@@ -384,6 +492,16 @@ listens of story 2.1 and is taken out once they are answered (DW-65).
   import again, or a test fails. This is for the cry clips only; other sounds of the game
   choose when they arrive (DW-64).
 - `game/audio/watch/cries/loudness.json`: one gain per clip.
+- `game/audio/watch/tune/`, `bridge/`, `town/`, `ambience/` (story 2.4): the game's sounds that
+  are not cries, each folder with its own `CREDITS.md`. A sound's clips are named
+  `<what>_<n>.wav`, where `<folder>/<what>` is the sound's row in the sound-and-cue table
+  (`tune/phrase`, `bridge/strain`); a stand-in is `placeholder_<what>_<n>.wav`. Today all four
+  are stand-ins, written by `game/tools/make_watch_stand_ins.py`: `tune/placeholder_phrase_1.wav`
+  (4.3 s), `bridge/placeholder_strain_1.wav` (1.7 s), `town/placeholder_bell_1.wav` (4.0 s) and
+  `ambience/placeholder_wind_1.wav` (20 s). The bell and the wind are played by nothing yet
+  (stories 2.8 and 2.5). All four are imported uncompressed, as the cries are (Sonlm, 2026-12-03).
+  A stand-in never sits beside a real clip in one folder. `tune/` and `bridge/` each hold a
+  `loudness.json` of their own: one gain per clip, measured against the cries' loudness.
 - `game/watch/sound/watch_bus_layout.tres`: the game's audio buses. `Above`, `Inside` and `Below`
   carry the room sound; `CrySlot1` to `CrySlot4` are the four cries that can sound at once (each
   with its own rear-shadow shelf, which a cry moves as the warden turns, and wound low-pass, at
@@ -398,9 +516,10 @@ listens of story 2.1 and is taken out once they are answered (DW-65).
   which compares it with the ear test's constants.
 - `source_audio/cries/<level>/`: the uncut recordings (outside the Godot project).
 
-**A setup problem** (a level with no clip, a clip that is not imported or has no loudness entry,
-an entry with no clip, a bus that is missing or out of order) is listed on the start page with a
-code starting `sound.`; the game still starts.
+**A setup problem** (a level or a sound with no clip, a clip that is not imported or has no
+loudness entry, an entry with no clip, a stand-in beside a real clip in one of the other sounds'
+folders, a bus that is missing or out of order) is listed on the start page with a code starting
+`sound.`; the game still starts. A folder that holds only stand-ins is no problem.
 
 **The tools (for an agent; Sonlm never needs them).** After a clip, a slot or level effect, or a
 sound setting changes, the table is measured again, and CI checks it:
@@ -408,6 +527,8 @@ sound setting changes, the table is measured again, and CI checks it:
 ```
 uv run game/tools/cut_cries.py                 # cut source_audio/cries/ into the game's clips
 uv run game/tools/cut_cries.py --self-test     # check its WAV reader; touches no clip
+uv run game/tools/make_watch_stand_ins.py      # write the four stand-in sounds and their CREDITS.md
+uv run game/tools/make_watch_stand_ins.py --check   # are the files on disk what it makes? writes nothing
 godot --headless --path game --import
 godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write
 godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify
@@ -423,6 +544,25 @@ own level's bus, records the output and measures it (ITU-R BS.1770, LUFS). `--wr
 that brings each clip to the mean of all; `--verify` plays each at its gain and fails when the
 loudest and the quietest are more than 1 LU apart. It takes about 8 s per clip, because each is
 really played. Loudness is never balanced with a bus volume.
+
+Since story 2.4 the same tool measures the sounds that are not cries, played as the game plays
+them: the tune through a cry slot into `Below`, the rope straight through `Bridge`. The rope is
+measured first and the tune last, because a clip measured straight after a below clip has the
+cave's echo in its window. `--write` also saves `tune/loudness.json` and `bridge/loudness.json`:
+the gain that brings each clip to the cries' target plus its sound's
+`SoundConstants.SOUND_LEVEL_LU` (0 for both: as loud as a cry). The cries' own table is not moved
+by them: on 2026-12-07 a fresh `--write` gave `cries/loudness.json` byte for byte as it was.
+`--verify` prints one more line, the spread of the cries together with the other sounds, and
+fails when that is over 1 LU too. Measured on 2026-12-07: the rope reads -18.52 LUFS and the tune
+-7.58 LUFS at 0 dB, alone and in the full run alike (gains -0.8 and -11.8 dB); at their gains
+the 13 cries are 0.11 LU apart, and 0.12 LU with the two.
+
+`make_watch_stand_ins.py` (story 2.4) synthesises the four stand-ins from one fixed seed (two
+runs write the same bytes), with a `CREDITS.md` for each folder. It refuses to write when one of
+its folders holds a `.wav` that is not a stand-in, and never touches the cry folders. A clip
+written again keeps its `.import`. After it: import, check each new clip's `.import` says
+`compress/mode=0` (a new one is written with Godot's lossy default: set it and import again),
+then `--write` and `--verify`.
 
 `measure_watch_stereo.gd` (story 2.2) measures the stereo effect on `Master`: it plays a sound
 that is hard left, and one that is hard right, in each of the three modes (normal, swapped,
@@ -461,11 +601,12 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
 - `tools/ci.sh`: import, the purity check on `watch/sim/` (banned names, and any base type but
   `RefCounted` or a class of that folder; with a self-check of the greps), the check for any
   kind of `print` on `watch/` outside `watch/debug/`, the tests, the loudness check of the game's
-  cries (`measure_watch_loudness.gd -- --verify`: about 100 s, it prints the spread in LU), the
+  cries and, since story 2.4, of the tune and the rope (`measure_watch_loudness.gd -- --verify`:
+  about 130 s, it prints the cries' spread in LU), the
   stereo check (`measure_watch_stereo.gd`: about 33 s, swap and mono), and 120-frame smoke runs
   of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
-  each show-me setup that `--show=list` prints (the cry gallery and the three cry nights among
-  them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
+  each show-me setup that `--show=list` prints (the cry gallery, the three cry nights and the
+  four warning nights among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
   that leaves while a cry sounds (the engine's `--fixed-fps 60`, so that a frame is a tick, then
   `-- --frames=90 --show=cry_turn --trace --seed=1`): its output must hold the `CRY_STARTED` line
   and a `GAME_LEFT` line with at least one player sounding. The two sound checks run under a

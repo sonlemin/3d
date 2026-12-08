@@ -1,0 +1,10 @@
+{
+	"about": "One gain per clip of this folder, written by tools/measure_watch_loudness.gd -- --write. target_lufs: the game's cries' target. gains_db: the gain in dB that brings each clip to target_lufs plus its sound's level (SoundConstants.SOUND_LEVEL_LU), played straight ahead as the game plays it. measured_lufs: its loudness there at 0 dB gain.",
+	"gains_db": {
+		"res://audio/watch/tune/placeholder_phrase_1.wav": -11.8
+	},
+	"measured_lufs": {
+		"res://audio/watch/tune/placeholder_phrase_1.wav": -7.6
+	},
+	"target_lufs": -19.4
+}

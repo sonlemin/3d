@@ -16,9 +16,11 @@ const WARDEN_KINDS: Array[NightEvent.Kind] = [
 const SIDE_KINDS: Array[NightEvent.Kind] = [
 	NightEvent.Kind.RAIL_STRIPPED, NightEvent.Kind.EDGING_STARTED, NightEvent.Kind.EDGING_ENDED,
 ]
-## The kinds about one of the dead (story 2.2 D11): their "who" is `<kind id>#<dead id>`.
+## The kinds about one of the dead (story 2.2 D11): their "who" is `<kind id>#<dead id>`, but for
+## SOUNDED (story 2.4), whose "who" is the sound.
 const DEAD_KINDS: Array[NightEvent.Kind] = [
 	NightEvent.Kind.WARNING_STARTED, NightEvent.Kind.CRY_STARTED, NightEvent.Kind.WARNING_ENDED,
+	NightEvent.Kind.SOUNDED,
 ]
 
 
@@ -39,7 +41,10 @@ func on_tick(events: Array[NightEvent], _sim: NightSim) -> void:
 ## it.
 ## One of the dead (story 2.2 D11): who is its kind and id, `grappler#1`; where is its section, with
 ## the rail for a Grappler (`s3 L`), or its pier for a nest (`far pier`, `town pier`: an event
-## carries no pier, so along 0.0 is the far one); a cry names its slot instead (`slot1`).
+## carries no pier, so along 0.0 is the far one); a cry names its slot instead (`slot1`). The one
+## who keeps coming back prints its rail as a Grappler does (`returner#4 s2 L`). SOUNDED (story 2.4
+## D5) prints the sound, then where it comes from, as the architecture's example does:
+## `rope_strained s3 L`.
 static func line(event: NightEvent) -> String:
 	var kind_name: String = NightEvent.Kind.find_key(event.kind)
 	var parts: PackedStringArray = []
@@ -80,9 +85,11 @@ static func _dead_line(event: NightEvent) -> String:
 	var who: String = "%s#%d" % [NightTypes.dead_kind_id(event.dead_kind as NightTypes.DeadKind), event.dead_id]
 	if event.kind == NightEvent.Kind.CRY_STARTED:
 		return "%s slot%d" % [who, event.slot]
+	if event.kind == NightEvent.Kind.SOUNDED:
+		who = String(event.sound)
 	if event.section == 0:
 		return "%s %s pier" % [who, "far" if event.along == 0.0 else "town"]
 	var where: String = "s%d" % event.section
-	if event.dead_kind == NightTypes.DeadKind.GRAPPLER:
+	if event.dead_kind == NightTypes.DeadKind.GRAPPLER or event.dead_kind == NightTypes.DeadKind.RETURNER:
 		where += " L" if event.side == NightTypes.Side.LEFT else " R"
 	return "%s %s" % [who, where]
