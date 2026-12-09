@@ -11,10 +11,10 @@ class_name WarningStart
 extends RefCounted
 
 var kind: NightTypes.DeadKind = NightTypes.DeadKind.GRAPPLER
-## 1 to n, for a Grappler and a Diver. Any section, the last too: "every section but the last" is
+## 1 to n, for a Grappler, a Diver and the returner. Any section, the last too: "every section but the last" is
 ## a rule for the lesson, the round and the night's dead, not for a setup.
 var section: int = 0
-## The rail, for a Grappler.
+## The rail, for a Grappler and the returner.
 var side: NightTypes.Side = NightTypes.Side.LEFT
 ## For a nest.
 var pier: NightTypes.Pier = NightTypes.Pier.FAR

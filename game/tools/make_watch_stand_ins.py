@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy"]
+# dependencies = ["numpy==2.5.5"]
 # ///
 """Make the game's stand-in sounds: the tune's phrase, the straining rope, the town bell, the wind.
 
@@ -39,7 +39,7 @@ What each is made of, so that it can be told from what it is not:
              pitched and sung, where a whisper is noise with no pitch;
   the rope   creaks, each a run of short slips (noise bursts) through four resonances between 300
              and 1200 Hz that are not multiples of one another; the creaks come faster and the
-             resonances rise a little as the strain builds: no steady pitch, nothing voice-like;
+             resonances rise a little as the strain builds: no steady pitch and no formants;
              the slips' sharpest peaks are rounded off;
   the bell   partials that are not harmonic (hum, prime, tierce, quint, nominal and three above),
              each a close pair that beats, each dying away at its own rate, after a short strike;
@@ -64,7 +64,7 @@ import wave
 import numpy as np
 
 RATE = 44100
-SEED = 20261203  # the one seed: every clip draws from its own generator made from it and its name
+SEED = 20261203  # the one seed: every clip draws from its own generator made from it and its row's number
 TARGET_RMS_DBFS = -18.0
 PEAK_LIMIT_DBFS = -1.0
 ACTIVE_BELOW_PEAK_DB = 30.0  # a frame counts as sounding when within this much of the loudest
@@ -194,8 +194,9 @@ def make_phrase(rng):
 
 # ------------------------------------------------------------------------------------------ the rope
 
-# The rope's four resonances at rest, in Hz: none is a multiple of another, so they give no chord
-# and no voice. Each creak detunes them a little, and they rise by STRAIN_RISE over the clip.
+# The rope's four resonances at rest, in Hz: none is a multiple of another (no harmonic series, as
+# a sung note has; whether it then reads as a thing and not a voice is a listen's to say, M1 of
+# story 2.4). Each creak detunes them a little, and they rise by STRAIN_RISE over the clip.
 STRAIN_RESONANCES_HZ = [320.0, 470.0, 730.0, 1030.0]
 STRAIN_RESONANCE_Q = 9.0
 STRAIN_RISE = 0.10
@@ -343,16 +344,20 @@ def make_wind(rng):
 
 # ------------------------------------------------------------------------------------------ the files
 
-# [folder under audio/watch/, file name, maker, samples, the folder's heading, what the clip is].
+# [folder under audio/watch/, file name, maker, samples, the folder's heading, what the clip is,
+# the clip's own number for its generator]. The number is kept in the row and is never the row's
+# place in this list (code review of story 2.4: it was), so taking a row out when its real sound
+# arrives (story 5.9), or adding or moving one, changes the bytes of no other clip. A new row gets
+# a number no row has had; a number is never used again.
 STAND_INS = [
     ["tune", "placeholder_phrase_1.wav", make_phrase, PHRASE_SAMPLES, "Tune credits",
-     "one phrase of the tune: a low hummed melody, five notes of A minor (4.3 s)"],
+     "one phrase of the tune: a low hummed melody, five notes of A minor (4.3 s)", 0],
     ["bridge", "placeholder_strain_1.wav", make_strain, STRAIN_SAMPLES, "Bridge sound credits",
-     "a rope under strain: stick-slip creaks that come faster (1.7 s)"],
+     "a rope under strain: stick-slip creaks that come faster (1.7 s)", 1],
     ["town", "placeholder_bell_1.wav", make_bell, BELL_SAMPLES, "Town sound credits",
-     "one stroke of a large bell, with its ring (4.0 s)"],
+     "one stroke of a large bell, with its ring (4.0 s)", 2],
     ["ambience", "placeholder_wind_1.wav", make_wind, WIND_SAMPLES, "Ambience credits",
-     "a bed of wind that swells and falls, made to loop (20 s)"],
+     "a bed of wind that swells and falls, made to loop (20 s)", 3],
 ]
 
 
@@ -369,11 +374,14 @@ def wav_bytes(x):
 
 def make_all():
     """Every stand-in, made in memory: [[folder, file name, the WAV file's bytes], ...]. Each clip
-    has a generator of its own, from the one seed and the clip's place in the list, so changing
-    one clip never changes another."""
+    has a generator of its own, from the one seed and the number kept in the clip's row, so
+    changing, adding or taking out one clip never changes another."""
     made = []
-    for index, (folder, name, maker, samples, _heading, _what) in enumerate(STAND_INS):
-        clip = maker(np.random.Generator(np.random.PCG64([SEED, index])))
+    numbers = [row[6] for row in STAND_INS]
+    if len(set(numbers)) != len(numbers):
+        sys.exit("nothing made: two rows of STAND_INS share a generator number: %s" % numbers)
+    for folder, name, maker, samples, _heading, _what, number in STAND_INS:
+        clip = maker(np.random.Generator(np.random.PCG64([SEED, number])))
         if len(clip) != samples:
             sys.exit("%s/%s came out %d samples long, wanted %d" % (folder, name, len(clip), samples))
         made.append([folder, name, wav_bytes(clip)])
@@ -396,7 +404,7 @@ def credits_text(folder):
         "| Clip | Sound | Made by | Source | Status |",
         "|---|---|---|---|---|",
     ]
-    for row_folder, name, _maker, _samples, _heading, what in STAND_INS:
+    for row_folder, name, _maker, _samples, _heading, what, _number in STAND_INS:
         if row_folder == folder:
             lines.append("| `%s` | %s | synthesised by `tools/make_watch_stand_ins.py` | made for this project; "
                          "no AI, no recording | a stand-in until story 5.9 |" % (name, what))

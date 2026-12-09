@@ -370,7 +370,8 @@ What is built, so you know what you are listening to:
 - The rope is not made duller behind you, as a cry is: turned away from it, the whisper is 2 dB
   quieter and duller, and the rope is not.
 - The seven sobs are mixed alike: nothing makes a later sob louder. Each clip has its own
-  measured gain, so that all are equally loud; they are different recordings.
+  measured gain, which brings all of them within 1 LU of one another by the loudness tool's
+  measure; they are different recordings, and whether they are heard to stay as loud is M3.
 - In `warning_grappler` and `warning_tune` the whisper plays 4.55 dB down and the rope 4.50; in
   `warning_diver` the shrieks 4.50 dB down; in `warning_nest` the sobs 9.00 dB down (the far
   pier's end of the span is 15 m from you).
@@ -516,10 +517,15 @@ listens of story 2.1 and is taken out once they are answered (DW-65).
   which compares it with the ear test's constants.
 - `source_audio/cries/<level>/`: the uncut recordings (outside the Godot project).
 
-**A setup problem** (a level or a sound with no clip, a clip that is not imported or has no
-loudness entry, an entry with no clip, a stand-in beside a real clip in one of the other sounds'
-folders, a bus that is missing or out of order) is listed on the start page with a code starting
-`sound.`; the game still starts. A folder that holds only stand-ins is no problem.
+**A setup problem** (a level or a sound with no clip, a cry clip that is not imported, a clip
+with no loudness entry, an entry with no clip, a stand-in beside a real clip in `tune/` or
+`bridge/`, a bus that is missing or out of order) is listed on the start page with a code starting
+`sound.`; the game still starts. A folder that holds only stand-ins is no problem. The start page
+sees less of the other sounds' folders than of the cries' (code review of story 2.4; DW-69): only
+the folders a row of the sound table names, so not yet `town/` or `ambience/`, and only imported
+files. What holds all four folders is a test that reads them from the disk with each `.wav`
+written out (`test_project_setup.gd`), and the stand-in script's refusal to write beside a real
+clip.
 
 **The tools (for an agent; Sonlm never needs them).** After a clip, a slot or level effect, or a
 sound setting changes, the table is measured again, and CI checks it:
@@ -558,7 +564,8 @@ fails when that is over 1 LU too. Measured on 2026-12-07: the rope reads -18.52 
 the 13 cries are 0.11 LU apart, and 0.12 LU with the two.
 
 `make_watch_stand_ins.py` (story 2.4) synthesises the four stand-ins from one fixed seed (two
-runs write the same bytes), with a `CREDITS.md` for each folder. It refuses to write when one of
+runs write the same bytes; its header pins the numpy version, and each clip has a number of its
+own in the script's list, so taking one clip out changes no other), with a `CREDITS.md` for each folder. It refuses to write when one of
 its folders holds a `.wav` that is not a stand-in, and never touches the cry folders. A clip
 written again keeps its `.import`. After it: import, check each new clip's `.import` says
 `compress/mode=0` (a new one is written with Godot's lossy default: set it and import again),

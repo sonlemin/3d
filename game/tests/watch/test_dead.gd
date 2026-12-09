@@ -126,11 +126,14 @@ func _test_one_kind_per_level() -> void:
 	_check("dead: the ids are grappler, diver, nest and returner", NightTypes.dead_kind_id(GRAPPLER) == &"grappler"
 			and NightTypes.dead_kind_id(DIVER) == &"diver" and NightTypes.dead_kind_id(NEST) == &"nest"
 			and NightTypes.dead_kind_id(RETURNER) == &"returner")
-	# No two kinds share a cry, and every kind's warning has a length (a kind added later with no
-	# arm of its own would read 0 ticks or another kind's sound).
+	# No two kinds share a cry, and every kind's warning has a length and a level (a kind added later
+	# with no arm of its own, or a kind whose arm is taken out, would read 0 ticks, no sound or no
+	# level: level_of()'s return after its match is -1, which is none of the three levels).
 	var cries: Dictionary[StringName, bool] = {}
 	for kind: NightTypes.DeadKind in NightTypes.DeadKind.values():
 		cries[DeadRules.cry_sound(kind)] = true
+		_check("dead: %s's level is one of the three levels" % NightTypes.DeadKind.find_key(kind),
+				NightTypes.Level.values().has(DeadRules.level_of(kind)), str(DeadRules.level_of(kind)))
 		_check("dead: %s's warning has a length and its cry a name" % NightTypes.DeadKind.find_key(kind),
 				DeadRules.warning_ticks(kind, ticks) > 0 and DeadRules.cry_sound(kind) != &"")
 	_check("dead: every kind has a cry of its own", cries.size() == NightTypes.DeadKind.size(), str(cries.keys()))
@@ -493,7 +496,8 @@ func _test_the_score_of_each_warning() -> void:
 	_check("score: the sim's cry clip length is the sound side's", DeadConstants.CRY_CLIP_S == SoundConstants.CRY_CLIP_S)
 	# The rope starts one clip in, and what is left of a Grappler's warning is 102 ticks (1.7 s).
 	_check("score: 258 ticks of whisper and 102 of rope are the Grappler's 360", ticks.cry_clip == 258
-			and ticks.grappler_warning - ticks.cry_clip == 102 and 258 + 102 == 360)
+			and ticks.grappler_warning - ticks.cry_clip == 102 and ticks.grappler_warning == 360,
+			"%d %d" % [ticks.cry_clip, ticks.grappler_warning])
 	# The nest's gaps between one sob's clip and the next sob: 3.3 s closing by a fifth each time.
 	var starts: Array[int] = [0]
 	for entry: Array in DeadRules.warning_sounds(NEST, ticks):

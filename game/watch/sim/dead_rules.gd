@@ -10,8 +10,9 @@
 ##
 ## Every `match` on a kind names all four kinds, with no `_:` arm (story 2.4 D2). The parser asks a
 ## function that returns a value for a return after such a match; each of those returns is a value
-## no kind has (an empty sound, 0 ticks, no later sounds), and test_dead.gd walks every DeadKind
-## and fails on any of them, so a fifth kind cannot go unseen.
+## no kind has (no level, an empty sound, 0 ticks, no later sounds), and test_dead.gd walks every
+## DeadKind and fails on any of them, so a fifth kind cannot go unseen, and neither can an arm that
+## is taken out (code review of story 2.4: level_of() returned BELOW there, the level of two kinds).
 class_name DeadRules
 extends RefCounted
 
@@ -34,7 +35,9 @@ static func level_of(kind: NightTypes.DeadKind) -> NightTypes.Level:
 			return NightTypes.Level.INSIDE
 		NightTypes.DeadKind.RETURNER:
 			return NightTypes.Level.BELOW
-	return NightTypes.Level.BELOW
+	# No level: the engine warns about a cast to an enum that has no such value, which is the point here.
+	@warning_ignore("int_as_enum_without_match")
+	return -1 as NightTypes.Level
 
 
 ## Pure: the sound id of a kind's cry, a row of content/sound_cues.gd (AD-45). By kind, not by
@@ -113,7 +116,8 @@ static func start_problem(entry: WarningStart, section_count: int) -> String:
 		return ""
 	if entry.section < 1 or entry.section > section_count:
 		return "a %s at section %d (1 to %d)" % [NightTypes.dead_kind_id(entry.kind), entry.section, section_count]
-	if entry.kind != NightTypes.DeadKind.DIVER and not NightTypes.Side.values().has(entry.side):
+	var at_a_rail: bool = entry.kind == NightTypes.DeadKind.GRAPPLER or entry.kind == NightTypes.DeadKind.RETURNER
+	if at_a_rail and not NightTypes.Side.values().has(entry.side):
 		return "a %s at side %d, which is no side" % [NightTypes.dead_kind_id(entry.kind), entry.side]
 	return ""
 

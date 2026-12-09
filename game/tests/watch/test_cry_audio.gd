@@ -1097,7 +1097,13 @@ func _test_a_nests_seven_sobs() -> void:
 			and Array(clips).all(func(clip: String) -> bool: return cries.clips_for(INSIDE).has(clip)), str(clips))
 	_check("nest: at most its slot's two players ever sound, and none after its end", most == 2 and _playing(audio, 1).is_empty()
 			and sim.dead.is_empty(), str(most))
-	_check("nest: slots 2 to 4 never sounded", _playing(audio, 2).is_empty() and audio.clip_of(audio.players_of(2)[0]) == "")
+	var others: PackedStringArray = []
+	for slot: int in [2, 3, 4]:
+		for player: AudioStreamPlayer3D in audio.players_of(slot):
+			if player.playing or audio.clip_of(player) != "":
+				others.append("slot %d: %s" % [slot, audio.clip_of(player)])
+	_check("nest: slots 2 to 4 never sounded, on either player of each", others.is_empty()
+			and audio.players_of(2).size() == 2 and audio.players_of(3).size() == 2 and audio.players_of(4).size() == 2, str(others))
 	_check("nest: no fault", _audio_faults.total() == 0 and _faults.total() == 0, str(_audio_faults.codes()))
 	_close()
 

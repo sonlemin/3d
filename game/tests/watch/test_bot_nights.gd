@@ -107,7 +107,9 @@ var _warned: Dictionary[int, Array] = {}
 ## Story 2.4: dead id -> [the tick its warning started, its kind, whether it asked for its first cry
 ## only, how many of its score's sounds have come], until its WARNING_ENDED. Reset per run.
 var _scored: Dictionary[int, Array] = {}
-## Story 2.4: how many CRY_STARTED and SOUNDED the per-tick score check has looked at in this run.
+## Story 2.4: how many CRY_STARTED and SOUNDED the per-tick score check has held against an entry of
+## a score in this run. Raised inside _score_problems(), on the line before the comparison (code
+## review of story 2.4: it was counted beside the call, from the sim's events).
 var _score_checked: int = 0
 ## Story 2.3: what the per-tick distance check saw in this run: how many distance losses it looked
 ## at (two for each of the dead on each tick: the rule's and the mix's), and the least and the
@@ -200,9 +202,8 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	problems.append_array(_slot_problems(sim.dead, sim.voices.values()))
 	# Story 2.4 AC 1 to 4: every sound of every warning on its own tick, and once.
 	problems.append_array(_score_problems(events, tick, _scored, sim.dead))
-	for event: NightEvent in events:
-		if event.kind == NightEvent.Kind.CRY_STARTED or event.kind == NightEvent.Kind.SOUNDED:
-			_score_checked += 1
+	# No bot path asks for a warning's first cry only (D6: a facility of setups and tests).
+	problems.append_array(_first_cry_only_problems(sim.dead))
 	# Story 2.3 AC 4: the distance loss of every warning that is sounding, as the rule gives it and
 	# as the mix gives it.
 	for row: Array in _distance_gains(sim):
@@ -221,7 +222,7 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 ## kind]) and is kept up here. Wrong: a CRY_STARTED whose slot is not one of the audio node's four;
 ## an event whose sound is not a row of the table; a cry of a dead whose warning is not running; a
 ## warning started twice; a WARNING_ENDED with no start, or not exactly its length after it (GDD:
-## 360, 480 and 2400 ticks, written out here).
+## 360, 480 and 2400 ticks, and the returner's 360, the Grappler's own; written out here).
 func _warning_problems(events: Array[NightEvent], tick: int, warned: Dictionary[int, Array]) -> PackedStringArray:
 	var problems: PackedStringArray = []
 	for event: NightEvent in events:
@@ -291,6 +292,7 @@ func _score_problems(events: Array[NightEvent], tick: int, scored: Dictionary[in
 							% [event.dead_id, kind_name, event.sound, tick - (record[0] as int), wanted])
 					continue
 				var want: Array = score[come]
+				_score_checked += 1
 				if tick - (record[0] as int) != want[0] or event.kind != want[1] or event.sound != want[2]:
 					problems.append("dead %d sounds %s '%s' %d ticks in, wanted %s '%s' %d ticks in" % [event.dead_id, kind_name,
 							event.sound, tick - (record[0] as int), NightEvent.Kind.find_key(want[1]), want[2], want[0]])
@@ -302,6 +304,18 @@ func _score_problems(events: Array[NightEvent], tick: int, scored: Dictionary[in
 				if record[3] != wanted:
 					problems.append("dead %d's warning ended with %d of its %d sounds" % [event.dead_id, record[3], wanted])
 				scored.erase(event.dead_id)
+	return problems
+
+
+## Code review of story 2.4: _score_problems() reads a warning's first_cry_only from the sim's own
+## DeadState, which is right for a setup that asks for it and blind on a bot path, where a sim that
+## set it on the wrong dead would be agreed with. No bot path asks for it (D6), so on a bot path any
+## of the dead that has it is a problem. `dead` is handed in so a test can hand in a wrong one.
+func _first_cry_only_problems(dead: Array[DeadState]) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for one: DeadState in dead:
+		if one.first_cry_only:
+			problems.append("dead %d's warning sounds its first cry only, and no bot path asks for that" % one.id)
 	return problems
 
 
@@ -1587,13 +1601,24 @@ func _test_the_score_is_written_out_for_every_kind() -> void:
 	_check("score: a Grappler and the returner sound twice, a Diver twice, a nest seven times",
 			(SCORE[NightTypes.DeadKind.GRAPPLER] as Array).size() == 2 and (SCORE[NightTypes.DeadKind.RETURNER] as Array).size() == 2
 			and (SCORE[NightTypes.DeadKind.DIVER] as Array).size() == 2 and (SCORE[NightTypes.DeadKind.NEST] as Array).size() == 7)
-	for kind: int in SCORE:
-		var first: Array = (SCORE[kind] as Array)[0]
-		_check("score: %s's first sound is its own cry, on its first tick" % NightTypes.DeadKind.find_key(kind), first[0] == 0
-				and first[1] == NightEvent.Kind.CRY_STARTED and first[2] == CRY_OF_KIND[kind][1])
-		var last: Array = (SCORE[kind] as Array)[(SCORE[kind] as Array).size() - 1]
-		_check("score: %s's last sound starts before its warning ends" % NightTypes.DeadKind.find_key(kind),
-				(last[0] as int) < WARNING_TICKS[kind])
+	# Each table against the rule it writes out (code review of story 2.4: these checks compared the
+	# test's own tables with each other, so no change to the game could fail them). The first entry
+	# of a score is the kind's own cry on its first tick; the rest is DeadRules.warning_sounds(), an
+	# own cry there being a CRY_STARTED and anything else a SOUNDED.
+	var ticks: NightTicks = NightTicks.new()
+	for kind: NightTypes.DeadKind in NightTypes.DeadKind.values():
+		var label: String = NightTypes.DeadKind.find_key(kind)
+		var score: Array = SCORE.get(kind, [])
+		var cry: Array = CRY_OF_KIND.get(kind, [-1, &""])
+		_check("score: %s's level and cry here are the rules'" % label, DeadRules.level_of(kind) == cry[0]
+				and DeadRules.cry_sound(kind) == cry[1], "%d %s" % [DeadRules.level_of(kind), DeadRules.cry_sound(kind)])
+		_check("score: %s's warning length here is the rules'" % label, DeadRules.warning_ticks(kind, ticks) == WARNING_TICKS.get(kind, -1),
+				str(DeadRules.warning_ticks(kind, ticks)))
+		var by_rule: Array = [[0, NightEvent.Kind.CRY_STARTED, DeadRules.cry_sound(kind)]]
+		for entry: Array in DeadRules.warning_sounds(kind, ticks):
+			by_rule.append([entry[0], NightEvent.Kind.CRY_STARTED if entry[1] == DeadRules.cry_sound(kind) else NightEvent.Kind.SOUNDED,
+					entry[1]])
+		_check("score: %s's score here is its first cry and then the rules' later sounds" % label, score == by_rule, str(by_rule))
 
 
 func _test_the_score_checks_can_fail() -> void:
@@ -1767,6 +1792,24 @@ func _test_every_tick_is_checked_for_the_score() -> void:
 	_each_tick(real, sim)
 	_check("checks: a rope a tick late is noted on its tick", _broken.size() == 1 and _broken[0].begins_with("tick 259:")
 			and _broken[0].contains("259 ticks in, wanted SOUNDED") and _broken[0].contains("258 ticks in"),
+			str(_broken))
+	_broken = []
+	_reset_run()
+	# Code review of story 2.4: no bot path asks for a warning's first cry only, so one that has it
+	# is a problem on every tick it is among the dead; handed by hand, then from a real night.
+	var asked: Array[DeadState] = [_a_dead(1, NightTypes.DeadKind.GRAPPLER), _a_dead(2, NightTypes.DeadKind.DIVER, true)]
+	var plain: Array[DeadState] = [_a_dead(1, NightTypes.DeadKind.NEST)]
+	var found: PackedStringArray = _first_cry_only_problems(asked)
+	_check("checks: one of the dead with first_cry_only is a problem on a bot path, and one without is none", found.size() == 1
+			and found[0].contains("dead 2") and found[0].contains("first cry only") and _first_cry_only_problems(plain).is_empty(),
+			str(found))
+	var only_start: StartState = StartState.new()
+	only_start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0).with_first_cry_only()]
+	var only_sim: NightSim = _sim_with(_def_with(only_start), 1)
+	for i: int in 2:
+		_each_tick(only_sim.advance(), only_sim)
+	_check("checks: a night whose warning asks for its first cry only is noted on each of its ticks", _broken.size() == 2
+			and _broken[0].begins_with("tick 0:") and _broken[0].contains("first cry only") and _broken[1].begins_with("tick 1:"),
 			str(_broken))
 	_broken = []
 	_reset_run()

@@ -247,12 +247,15 @@ func _test_the_distance_rule() -> void:
 	_close()
 
 
-func _test_a_rope_is_never_louder_or_quieter_than_its_whisper_for_its_distance() -> void:
-	# AC 1 (R2): one listener on the centre line, 10 m along from the rail's place and facing the far
-	# pier; a Grappler's whole warning through a real CryAudio and a real SfxAudio. The whisper reads
-	# its clip's gain less 6.0 dB less its small shadow (the rail is 2.5 m to the side: (1 - cos) / 2
-	# of the flat angle is 0.01493, times 2 dB: 0.0299 dB); the rope reads its own gain less 6.0 dB
-	# exactly: the same distance rule, to the same place along the span.
+func _test_a_rope_and_its_whisper_share_the_distance_rule_and_not_the_rear_shadow() -> void:
+	# AC 1 (R2), as D10 reads it: one listener on the centre line, 10 m along from the rail's place
+	# and facing the far pier; a Grappler's whole warning through a real CryAudio and a real SfxAudio.
+	# The whisper reads its clip's gain less 6.0 dB less its small shadow (the rail is 2.5 m to the
+	# side: (1 - cos) / 2 of the flat angle is 0.01493, times 2 dB: 0.0299 dB); the rope reads its own
+	# gain less 6.0 dB exactly: the same distance rule, to the same place along the span. Turned away
+	# they part (Sonlm, code review of story 2.4, 2026-12-10: D10 is kept and pinned): the whisper
+	# takes the rear shadow and the rope does not, so with the rail behind the rope is up to 2 dB
+	# louder against its whisper than with the rail ahead.
 	var sfx: SfxAudio = _open()
 	var listed: Dictionary = {"above": ["11_ann_1.wav"], "inside": ["22_bo_1.wav"], "below": ["33_cy_1.wav"]}
 	var table: Dictionary = FakeCries.table_for(listed, -4.2)
@@ -282,6 +285,18 @@ func _test_a_rope_is_never_louder_or_quieter_than_its_whisper_for_its_distance()
 				absf(whisper[0].volume_db - (-4.2 - 6.0 - 0.0299)) < TOL, str(whisper[0].volume_db))
 		_check("R2: the rope reads its own clip's gain (1.7) less 6.0 dB exactly, straight after its SOUNDED, before any mix",
 				absf(rope[0].volume_db - (1.7 - 6.0)) < TOL, str(rope[0].volume_db))
+		# The same listener turned right round, the rail now behind (yaw PI, facing the town): the flat
+		# angle to the rail is 180 degrees less the 14.04 it was, so the shadow is (1 + 0.97014) / 2 =
+		# 0.98507 of 2 dB: the whisper reads 1.9701 dB under its distance, and the rope reads as before.
+		var away: Transform3D = _listener(Vector3(0.0, 1.6, -7.5), PI)
+		cry_audio.mix_now(away)
+		sfx.mix_now(away)
+		_check("D10: turned away, the whisper is its gain (-4.2) less 6.0 dB less 1.9701 dB of rear shadow",
+				absf(whisper[0].volume_db - (-4.2 - 6.0 - 1.9701)) < TOL, str(whisper[0].volume_db))
+		_check("D10: turned away, the rope is still its gain (1.7) less 6.0 dB: no rear shadow, so 1.9701 dB up against its whisper",
+				absf(rope[0].volume_db - (1.7 - 6.0)) < TOL, str(rope[0].volume_db))
+		cry_audio.mix_now(ear)
+		sfx.mix_now(ear)
 		# The listener walks 5 m toward them: both gain 3.0 dB of distance.
 		var whisper_before: float = whisper[0].volume_db
 		var nearer: Transform3D = _listener(Vector3(0.0, 1.6, -12.5), 0.0)
