@@ -22,11 +22,11 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_compare, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
-			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_compare", "cry_turn",
+			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_turn",
 			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune"])
-			and tools.show_names().size() == 20,
+			and tools.show_names().size() == 19,
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -39,9 +39,9 @@ func _test_names() -> void:
 	_check("show: no setup is named list", not ShowSetups.names().has("list"), str(ShowSetups.names()))
 	for show_name: String in ShowSetups.names():
 		var def: NightDef = ShowSetups.def_of(StringName(show_name))
-		if show_name == "cry_gallery" or show_name == "cry_compare":
-			# Story 2.1 D1: the two setups that are not a night (both open the cry gallery).
-			_check("show: %s has no night" % show_name, def == null)
+		if show_name == "cry_gallery":
+			# Story 2.1 D1: the one setup that is not a night.
+			_check("show: cry_gallery has no night", def == null)
 			continue
 		_check("show: %s's night carries the setup's name, not a real night's" % show_name,
 				def != null and def.name == StringName(show_name), str(def.name) if def != null else "null")
@@ -290,7 +290,7 @@ func _test_a_setup_names_its_screen() -> void:
 	var tools: DebugTools = DebugTools.new()
 	for show_name: String in ShowSetups.names():
 		var want: StringName = &"planning" if show_name == "readout" else &"night"
-		if show_name == "cry_gallery" or show_name == "cry_compare":
+		if show_name == "cry_gallery":
 			want = &"gallery"
 		_check("show: %s opens %s" % [show_name, want], ShowSetups.screen_of(StringName(show_name)) == want
 				and tools.show_screen(StringName(show_name)) == want, str(ShowSetups.screen_of(StringName(show_name))))
@@ -325,39 +325,14 @@ func _test_cry_gallery_setup() -> void:
 	var second: Node = tools.make_gallery(session)
 	_check("show: make_gallery() gives a new CryGallery each time", first is CryGallery and second is CryGallery
 			and first != second)
-	_check("show: the plain gallery is handed no before clips, with no name or with its own",
-			(first as CryGallery).before == null and (second as CryGallery).before == null)
+	_check("show: each gallery holds the session it was made for", (first as CryGallery).session == session
+			and (second as CryGallery).session == session)
 	first.free()
 	second.free()
-	var named: Node = tools.make_gallery(session, &"cry_gallery")
-	_check("show: make_gallery(session, cry_gallery) has no before clips either", named is CryGallery
-			and (named as CryGallery).before == null and (named as CryGallery).session == session)
-	named.free()
-
-
-func _test_cry_compare_setup() -> void:
-	# Sonlm, 2026-11-29: M1 heard beside M2 on one commit. A second setup on the gallery screen;
-	# the debug tools hand its gallery the clips from before the re-cut, already loaded.
-	_check("show: cry_compare is a show-me setup, named by ShowSetups.CRY_COMPARE", ShowSetups.names().has("cry_compare")
-			and ShowSetups.CRY_COMPARE == &"cry_compare", str(ShowSetups.names()))
-	_check("show: it has no def and opens the gallery", ShowSetups.def_of(&"cry_compare") == null
-			and ShowSetups.screen_of(&"cry_compare") == &"gallery")
-	_check("show: its list line says what it shows", ShowSetups.list_line(&"cry_compare")
-			== "show: cry_compare  every cry clip twice, as it was before the re-cut and as it is now (M1 beside M2 of story 2.1)",
-			ShowSetups.list_line(&"cry_compare"))
-	var tools: DebugTools = DebugTools.new()
-	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray())
-	var compare: Node = tools.make_gallery(session, &"cry_compare")
-	var gallery: CryGallery = compare as CryGallery
-	_check("show: make_gallery(session, cry_compare) gives a CryGallery holding the session", gallery != null
-			and gallery.session == session)
-	if gallery != null:
-		_check("show: it was handed the before clips, discovered: the ear test's 13, each with a gain",
-				gallery.before != null and gallery.before.root == "res://audio/cries" and gallery.before.all_clips().size() == 13
-				and gallery.before.problems.is_empty()
-				and gallery.before.has_gain("res://audio/cries/below/832739_evamusik_1.wav"),
-				str(gallery.before.problems) if gallery.before != null else "null")
-	compare.free()
+	# The compare page of story 2.1 is gone (DW-65, 2026-12-10): no setup of that name, and nothing
+	# of the debug tools reads the ear test's folder.
+	_check("show: there is no cry_compare setup any more", not ShowSetups.names().has("cry_compare")
+			and ShowSetups.def_of(&"cry_compare") == null and ShowSetups.screen_of(&"cry_compare") == &"", str(ShowSetups.names()))
 
 
 # --- Story 2.2 D15: the two cry setups ------------------------------------------------------------

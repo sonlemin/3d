@@ -1421,8 +1421,8 @@ func _test_show_cry_distance_pins_its_whisper_and_its_shriek() -> void:
 		var pinned: Array = pins.get(StringName(show_name), [false, false])
 		cases.append([StringName(show_name), pinned[0], pinned[1]])
 	# Story 2.4 D16: the four warning setups are among them, and pin nothing.
-	_check("debug: twenty-one names are tried: none, and the twenty the debug tools list, cry_turn and cry_distance among them",
-			cases.size() == 21 and cases.has([&"warning_grappler", false, false]) and cases.has([&"warning_tune", false, false]) and cases.has([&"cry_turn", true, false]) and cases.has([&"cry_distance", true, true]), str(cases.size()))
+	_check("debug: twenty names are tried: none, and the nineteen the debug tools list, cry_turn and cry_distance among them",
+			cases.size() == 20 and cases.has([&"warning_grappler", false, false]) and cases.has([&"warning_tune", false, false]) and cases.has([&"cry_turn", true, false]) and cases.has([&"cry_distance", true, true]), str(cases.size()))
 	# [the setup's name, is below pinned, is above pinned].
 	for case: Array in cases:
 		EngineGlobals.apply()
