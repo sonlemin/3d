@@ -1,6 +1,6 @@
 ---
 name: fast-test-runs-and-undo-pass
-description: "tools/ci.sh takes about 12 min since story 2.4 (2026-12-08); run named test files from a scratch runner copy, undo rules in copies of game/ from a script; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
+description: "tools/ci.sh takes about 19 min since story 2.5 (2026-12-10); build a story in a scratch copy of game/ and rsync it over; run named test files from a scratch runner copy, undo rules in copies from a script; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
 metadata:
   node_type: memory
   type: reference
@@ -30,5 +30,13 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
   - A change that "survives" may be the change's own fault (a fact stated twice in a file, only one taken out): rewrite the change before writing a test.
   - **An engine crash can end a run with no result** (DW-71: signal 11 on a thread of the engine's own, in `test_cry_audio.gd`, about 1 run in 200 with 5 engines at once, also on the tree before story 2.4). Run the change again; to measure it, run a no-op change (a text replaced by itself) a few hundred times through the same script, and the same on a `git archive` copy of the older tree.
   - Before the final CI the advisor asked for three things worth doing every time: re-run the changes of any file edited after its round; check the story's undo list item by item, not only the change ids; and remember the final CI is the first whole `ci.sh` on the new tree.
+- Story 2.5 (2026-12-10): `tools/ci.sh` took 18 min 44 s (4462 tests, 21 setups), so a `game/` commit takes that long too. 1 h 52 min of agent time for a large story, because nothing waited on the real tree:
+  - **The whole story was built in a scratch copy of `game/`** (copied once the baseline CI's import was past), with tests run there through the scratch runner (now with `TESTS`, `ONLY` and a parallel wrapper, one `XDG_DATA_HOME` per file), then copied over with `rsync -rc --exclude .godot/` and one import; `git status` must then show only intended files. Keep editing in the copy and rsync again; never edit the copy while an undo round is copying from it.
+  - **To find every test a rule change moves**, make a throwaway copy where the new branch also pushes a warning and run every test file: the runner's logger check fails exactly the files that reached it.
+  - Undo pass: 220 changes, six copies at a time, 21 min for 213. Survivors were of two kinds worth knowing: a check masked by a later check (a bad wave came out as a negative due tick anyway: test which problem is named, or delete the check if it is redundant), and a call that writes engine defaults (cannot be caught: report it as such, do not invent a non-default). After a fix that edits a rule file and its test file, run that file's whole group again.
+  - What only a real run reaches (a tool's `_run()`): undo it by a real run in a scratch copy with numbers chosen so that exactly the line in question fails.
+  - **A trace's `GAME_LEFT sounding=N` line is not a fact of the night in a headless `--fixed-fps` run**: it counts clips not yet over on the wall clock, and varied 4/5 between runs of one tree. Compare event lines.
+  - A plain `AudioStreamPlayer` really starts in the test runner (a placed one does not), so the runner now waits 0.3 s before it quits.
+  - A hand-worked loudness must count 400 ms blocks, not seconds (a 2.04 LU guess was 1.91).
 
 Related: [[tests-must-isolate-the-real-cue]].
