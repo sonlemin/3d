@@ -87,11 +87,12 @@ func _test_the_file_installs_clean() -> void:
 	for i: int in AudioServer.bus_count:
 		names.append(StringName(AudioServer.get_bus_name(i)))
 	_check("layout: 19 buses in D7's order", names == ORDER, str(names))
-	# Story 2.5 AC 6: there is no music. The game's layout has no bus for it: the 19 names written
-	# out above hold none, and none of the buses installed is named for it.
+	# Story 2.5 AC 6: there is no music. The game's layout has no bus for it: the installed names are
+	# the 19 written out (the check above), and none of the buses installed is named for it. (Code
+	# review of story 2.5: this check reads the installed names only, not the test's own list.)
 	var for_music: Array[StringName] = names.filter(func(bus_name: StringName) -> bool:
 		return String(bus_name).to_lower().contains("music"))
-	_check("layout: no bus for music", for_music.is_empty() and not ORDER.has(&"Music") and ORDER.size() == 19, str(for_music))
+	_check("layout: none of the installed buses is named for music", for_music.is_empty(), str(for_music))
 	problems = _install_real()
 	_check("layout: installing again changes nothing and finds nothing", problems.is_empty()
 			and AudioServer.bus_count == 19, str(problems))

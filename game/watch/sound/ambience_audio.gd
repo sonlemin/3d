@@ -56,11 +56,14 @@ func player() -> AudioStreamPlayer:
 
 ## Starts the bed: the first clip of BED at its measured gain. A bed that is playing is not started
 ## over. A sound with no clip plays nothing and reports nothing: it was a setup problem at start.
+## So does a clip no table gives a gain (sound.no_loudness_table or sound.no_loudness at start; an
+## exported build without the table, DW-68): the library's gain for it is 0 dB, about 29 dB over
+## the wind's level and over every cry, so no bed plays (code review of story 2.5).
 func _start() -> void:
 	if _silent or _bed.playing:
 		return
 	var clips: PackedStringArray = _sounds.clips_of(BED)
-	if clips.is_empty():
+	if clips.is_empty() or not _sounds.has_gain(clips[0]):
 		return
 	_bed.stream = _sounds.stream_for(clips[0])
 	_bed.volume_db = _sounds.gain_db(clips[0])

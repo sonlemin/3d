@@ -97,13 +97,13 @@ const FOUR_LULL_FROM_S: float = 5.0
 const FOUR_ROUNDS: int = 5
 const FOUR_AT_S: Array[float] = [0.5, 1.0, 1.5, 2.0, 3.0]
 const FOUR_SECTION_BEHIND: int = 5
-## Story 2.5 D14, ambience: where the warden stands (mid section 1), the section whose left rail
-## the whisper comes from (25 m along behind the warden: the distance cap and nearly the whole rear
-## shadow, the quietest and dullest a cry can be), the first whisper's tick (10 s of wind alone
-## first), the ticks from one whisper to the next (15 s), and how many (4 min 10 s in all). The
-## wind's loop is 20 s, so the whispers fall on its seconds 10, 5, 0 and 15 in turn.
+## Story 2.5 D14, ambience: where the warden stands (mid section 1), the first whisper's tick (10 s
+## of wind alone first), the ticks from one whisper to the next (15 s), and how many (4 min 10 s in
+## all). The whisper comes from under the left rail of the span's last section, which the def names
+## (AD-42; code review of story 2.5): 25 m along behind the warden on the one night's span, the
+## distance cap and nearly the whole rear shadow, the quietest and dullest a cry can be. The wind's
+## loop is 20 s, so the whispers fall on its seconds 10, 5, 0 and 15 in turn.
 const AMBIENCE_ALONG: float = 2.5
-const AMBIENCE_SECTION: int = 6
 const AMBIENCE_FIRST_TICK: int = 600
 const AMBIENCE_EVERY_TICKS: int = 900
 const AMBIENCE_COUNT: int = 16
@@ -468,8 +468,8 @@ static func four_warnings() -> NightDef:
 
 
 ## M2 of story 2.5: a full span, the warden mid section 1 (AMBIENCE_ALONG) facing the far pier. The
-## wind alone until AMBIENCE_FIRST_TICK; then a Grappler's warning under the left rail of
-## AMBIENCE_SECTION every AMBIENCE_EVERY_TICKS, AMBIENCE_COUNT times, its first cry only (no rope: the
+## wind alone until AMBIENCE_FIRST_TICK; then a Grappler's warning under the left rail of the span's
+## last section every AMBIENCE_EVERY_TICKS, AMBIENCE_COUNT times, its first cry only (no rope: the
 ## question is one whisper over the wind). The rail is 25 m along behind the warden: the whisper
 ## plays 17.0 dB down (the 15 dB cap and 2.0 of shadow) and 10.0 dB duller above 2 kHz. No clip is
 ## pinned.
@@ -478,6 +478,6 @@ static func ambience() -> NightDef:
 	def.start = StartState.new()
 	def.start.warden_along = AMBIENCE_ALONG
 	for i: int in AMBIENCE_COUNT:
-		def.start.warnings.append(WarningStart.grappler(AMBIENCE_SECTION, NightTypes.Side.LEFT,
+		def.start.warnings.append(WarningStart.grappler(def.section_count, NightTypes.Side.LEFT,
 				AMBIENCE_FIRST_TICK + AMBIENCE_EVERY_TICKS * i).with_first_cry_only())
 	return def

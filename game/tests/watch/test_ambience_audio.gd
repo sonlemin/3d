@@ -173,6 +173,37 @@ func _test_no_clip() -> void:
 	_close()
 
 
+func _test_no_gain() -> void:
+	# Code review of story 2.5: a wind clip that no table gives a gain (the table is missing: a setup
+	# problem at start, reported there). The library's gain for it is 0 dB, 29 dB over the wind's
+	# level: no bed plays, nothing is logged and nothing fails.
+	var listed: Dictionary = FakeSounds.good_listing()
+	var tables: Dictionary = FakeSounds.tables_for(listed)
+	tables.erase("ambience")
+	var sounds: WatchSoundLibrary = FakeSounds.library(listed, tables)
+	sounds.discover()
+	_check("no gain: the library has the wind's clip, says at start that it has no table, and gives it 0 dB",
+			sounds.clips_of(WIND) == PackedStringArray([WIND_CLIP]) and not sounds.has_gain(WIND_CLIP)
+			and sounds.gain_db(WIND_CLIP) == 0.0 and sounds.problems.size() == 1
+			and sounds.problems[0].begins_with("sound.no_loudness_table"), str(sounds.problems))
+	var ambience: AmbienceAudio = _open(sounds)
+	_expect_begin()
+	ambience.on_tick(_events([NightEvent.Kind.NIGHT_STARTED]), null)
+	_expect_end("no gain: a bed with no gain logs nothing", [])
+	_check("no gain: nothing plays", not ambience.player().playing and ambience.player().stream == null)
+	_close()
+	# A table that names another clip and not the wind's: the same.
+	tables = FakeSounds.tables_for(listed)
+	tables["ambience"] = {"gains_db": {FakeSounds.path("ambience", "placeholder_wind_9.wav"): -28.4}}
+	sounds = FakeSounds.library(listed, tables)
+	sounds.discover()
+	ambience = _open(sounds)
+	ambience.on_tick(_events([NightEvent.Kind.NIGHT_STARTED]), null)
+	_check("no gain: nor with a table that does not name the clip", not sounds.has_gain(WIND_CLIP)
+			and not ambience.player().playing and ambience.player().stream == null, str(sounds.problems))
+	_close()
+
+
 func _test_a_plain_player() -> void:
 	# D12: never a placed player (the same clip is 3 dB quieter there than the tool measured it):
 	# a plain AudioStreamPlayer, set up as SoundSetup.configure_unplaced_player() does.

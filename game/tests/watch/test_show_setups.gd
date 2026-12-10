@@ -814,18 +814,22 @@ func _test_four_warnings_setup() -> void:
 		start_ticks.append(start[0])
 	var want_ticks: Array[int] = []
 	var want_holds: Array[int] = []
-	for round: int in 5:
+	for round_index: int in 5:
 		for after: int in [30, 120, 210, 300, 391]:
-			want_ticks.append(round * 3000 + after)
+			want_ticks.append(round_index * 3000 + after)
 		for after: int in [60, 90, 120, 180]:
-			want_holds.append(round * 3000 + after)
+			want_holds.append(round_index * 3000 + after)
 	_check("show: 25 warnings start in five rounds, each round as the first", start_ticks == want_ticks, str(start_ticks))
 	_check("show: 20 WARNING_HELD, four a round, on the round's ticks 60, 90, 120 and 180", holds == want_holds, str(holds))
 	_check("show: four sound at once and never five; the last of all ends on tick 14610", most == 4 and ends.size() == 25
 			and ends.max() == 14610 and sim.dead.is_empty() and sim.waves.held.is_empty(), "%d %d" % [most, ends.size()])
 	# The fifth comes in 6.02 s after the first (391 - 30 = 361 ticks), 91 ticks after the fourth.
-	_check("show: no two of them start within 90 ticks, and the fifth 91 ticks after the fourth", start_ticks.size() == 25
-			and start_ticks[4] - start_ticks[3] == 91 and start_ticks[1] - start_ticks[0] == 90)
+	# Every start against the one before it, all 24 pairs.
+	var closest: int = 1 << 30
+	for i: int in range(1, start_ticks.size()):
+		closest = mini(closest, start_ticks[i] - start_ticks[i - 1])
+	_check("show: no two of the 25 start within 90 ticks (the closest two are 90 apart), and the fifth 91 ticks after the fourth",
+			start_ticks.size() == 25 and closest == 90 and start_ticks[4] - start_ticks[3] == 91, str(closest))
 	_check("show: building and running four_warnings reports no fault", _faults.total() == 0, str(_faults.codes()))
 
 
@@ -915,7 +919,7 @@ func _test_which_nights_play_the_wind() -> void:
 			str(cases.size()))
 	_check("bed: the seven listening setups play no wind after their first tick", silent == PackedStringArray(["cry_turn", "cry_rooms",
 			"cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune"]), str(silent))
-	_check("bed: the other thirteen play it: a night with no setup, the eleven older nights, four_warnings and ambience",
+	_check("bed: the other thirteen play it: a night with no setup, the ten older nights, four_warnings and ambience",
 			with_bed == PackedStringArray(["", "span_counts", "walk", "walk_close", "strip", "forearm", "overload", "fall_under", "gaps",
 			"last_plank", "readout_walk", "four_warnings", "ambience"]), str(with_bed))
 	_check("bed: nothing plays before a night's first tick, and what plays is the wind on Ambience", wrong.is_empty(), str(wrong))

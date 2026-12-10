@@ -336,6 +336,29 @@ func _test_sound_gains_and_tables() -> void:
 			(tune["about"] as String).contains("measure_watch_loudness.gd") and (tune["about"] as String).contains("cries"))
 	_check("tables: with no other sound, only the cries' table", Tool.tables_for(cries, {}, {}, {}).keys()
 			== ["res://audio/watch/cries/loudness.json"])
+	# Code review of story 2.5: what a table says of itself. A sound with a place is measured straight
+	# ahead; the wind has none and is measured on the plain player, 3 dB louder for the same clip.
+	_check("tables: a sound with a place says 'straight ahead', one without says 'no place on a plain player'",
+			Tool.SOUND_ABOUT.contains("played straight ahead") and not Tool.UNPLACED_ABOUT.contains("played straight ahead")
+			and Tool.UNPLACED_ABOUT.contains("played with no place on a plain player")
+			and Tool.UNPLACED_ABOUT.contains("measure_watch_loudness.gd") and Tool.UNPLACED_ABOUT.contains("cries"))
+	_check("tables: the wind's table gets the text for a sound with no place; the tune's and the rope's the other",
+			Tool.about_for(&"wind") == Tool.UNPLACED_ABOUT and Tool.about_for(&"tune") == Tool.SOUND_ABOUT
+			and Tool.about_for(&"rope_strained") == Tool.SOUND_ABOUT)
+	var told: Dictionary[String, Dictionary] = Tool.tables_for(cries, sounds, levels, table_of,
+			{"res://t/phrase_1.wav": "of the tune", "res://b/strain_1.wav": Tool.SOUND_ABOUT})
+	_check("tables: a table says of itself what its clip is given; one given nothing, the text for a placed sound",
+			told["res://t/loudness.json"]["about"] == "of the tune" and told["res://b/loudness.json"]["about"] == Tool.SOUND_ABOUT
+			and tables["res://t/loudness.json"]["about"] == Tool.SOUND_ABOUT)
+	# The tables in the game's folders say what the tool writes: the wind's the one, the tune's and
+	# the rope's the other.
+	var real_abouts: Array[String] = []
+	for folder: String in ["ambience", "tune", "bridge"]:
+		var json: JSON = JSON.new()
+		json.parse(FileAccess.get_file_as_string("res://audio/watch/%s/loudness.json" % folder))
+		real_abouts.append((json.data as Dictionary).get("about", "") if json.data is Dictionary else "")
+	_check("tables: the game's own tables carry those texts (ambience: no place; tune and bridge: straight ahead)",
+			real_abouts == [Tool.UNPLACED_ABOUT, Tool.SOUND_ABOUT, Tool.SOUND_ABOUT], str(real_abouts))
 	# Story 2.5 D11: the wind's table. At level -26 a wind that reads -16.14 LUFS at 0 dB, against a
 	# target of -19.4, gets -19.4 - 26 + 16.14 = -29.26: -29.3 dB.
 	_check("sounds: at level -26, a wind at -16.14 against a target of -19.4 gets -29.3 dB",
@@ -449,6 +472,19 @@ func _test_the_floor_under_the_cries() -> void:
 	_check("floor: a stretch at -42.9 is 22.9 under the quietest cry, though 23.5 under the loudest: it fails",
 			not Tool.ambience_ok(Tool.ambience_margin_lu(cries, -42.9)))
 	_check("floor: a stretch at -43.1 is 23.1 under the quietest cry: it passes", Tool.ambience_ok(Tool.ambience_margin_lu(cries, -43.1)))
+	# Which cries it is judged against (Sonlm, code review of story 2.5): the level cries and every
+	# other sound that plays in a cry slot, each as loud as it plays. The tune does (the level
+	# below's bus); the rope and the wind do not.
+	var others: Dictionary = {"t": -20.3, "r": -25.0, "w": -45.0}
+	var their_sounds: Dictionary = {"t": &"tune", "r": &"rope_strained", "w": &"wind"}
+	var with_tune: PackedFloat64Array = Tool.floor_cries(cries, others, their_sounds)
+	_check("floor: the tune joins the cries; the rope and the wind do not", with_tune == PackedFloat64Array([-19.5, -20.0, -19.4, -20.3]),
+			str(with_tune))
+	_check("floor: with a tune at -20.3 a stretch at -43.5 is 23.2 under the quietest cry, not 23.5",
+			is_equal_approx(Tool.ambience_margin_lu(with_tune, -43.5), 23.2), str(Tool.ambience_margin_lu(with_tune, -43.5)))
+	_check("floor: a stretch at -43.1 then fails (22.8), though it passes against the level cries alone (23.1)",
+			not Tool.ambience_ok(Tool.ambience_margin_lu(with_tune, -43.1)) and Tool.ambience_ok(Tool.ambience_margin_lu(cries, -43.1)))
+	_check("floor: with no other sound the cries are the level cries", Tool.floor_cries(cries, {}, {}) == cries)
 	# Which sounds it is judged for: those on the Ambience bus.
 	_check("floor: the wind is ambience; the rope, the tune, a cry and a made-up sound are not", Tool.is_ambience(&"wind")
 			and not Tool.is_ambience(&"rope_strained") and not Tool.is_ambience(&"tune") and not Tool.is_ambience(&"cry_below")
@@ -474,6 +510,29 @@ func _test_how_a_looped_clip_is_recorded() -> void:
 	looped.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	_check("loop: a stream that loops forward is looped; one that does not, and no stream, are not", Tool.is_looped(looped)
 			and not Tool.is_looped(FakeCries.clip(0.5)) and not Tool.is_looped(null))
+	# Code review of story 2.5: the one loop the tool can read is a forward loop over the whole clip.
+	# A clip of 0.5 s at 44,100 frames a second has frames 0 to 22049.
+	var whole: AudioStreamWAV = FakeCries.clip(0.5)
+	whole.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	whole.loop_begin = 0
+	whole.loop_end = 22049
+	_check("loop: a forward loop from frame 0 to the last frame is no problem; nor is a clip that does not loop, or no stream",
+			Tool.loop_problem(whole) == "" and Tool.loop_problem(FakeCries.clip(0.5)) == "" and Tool.loop_problem(null) == "",
+			Tool.loop_problem(whole))
+	var partial: Dictionary[String, Array] = {"a loop that begins after frame 0": [AudioStreamWAV.LOOP_FORWARD, 100, 22049, "not the whole clip"],
+			"a loop that ends before the last frame": [AudioStreamWAV.LOOP_FORWARD, 0, 22048, "not the whole clip"],
+			"a ping-pong loop": [AudioStreamWAV.LOOP_PINGPONG, 0, 22049, "not a forward one"],
+			"a backward loop": [AudioStreamWAV.LOOP_BACKWARD, 0, 22049, "not a forward one"]}
+	for label: String in partial:
+		var wav: AudioStreamWAV = FakeCries.clip(0.5)
+		wav.loop_mode = partial[label][0]
+		wav.loop_begin = partial[label][1]
+		wav.loop_end = partial[label][2]
+		_check("loop: %s is a problem (%s)" % [label, partial[label][3]], Tool.loop_problem(wav).contains(partial[label][3]),
+				Tool.loop_problem(wav))
+	_check("loop: the game's wind loops forward over its whole 20 s (frames 0 to 881999): no problem",
+			Tool.loop_problem(load("res://audio/watch/ambience/placeholder_wind_1.wav") as AudioStream) == "",
+			Tool.loop_problem(load("res://audio/watch/ambience/placeholder_wind_1.wav") as AudioStream))
 	_check("loop: the game's wind is looped, its rope is not",
 			Tool.is_looped(load("res://audio/watch/ambience/placeholder_wind_1.wav") as AudioStream)
 			and not Tool.is_looped(load("res://audio/watch/bridge/placeholder_strain_1.wav") as AudioStream))

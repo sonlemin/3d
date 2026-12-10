@@ -717,7 +717,7 @@ func _test_crowded_timetables() -> void:
 				ticks_checked += 1
 				most_in_warning = maxi(most_in_warning, sim.dead.size())
 				for problem: String in check.problems(tick, GateCheck.facts_of(events, STARTED), GateCheck.facts_of(events, HELD),
-						sim.dead.size()):
+						GateCheck.count_in_warning(sim)):
 					problems.append("%s: %s" % [label, problem])
 				for event: NightEvent in events:
 					if event.kind == STARTED:
@@ -733,7 +733,7 @@ func _test_crowded_timetables() -> void:
 			if check.started() != 12 or not sim.dead.is_empty() or not sim.waves.held.is_empty() or _faults.total() != 0:
 				problems.append("%s: %d of 12 started, %d still warning, %d held, faults %s" % [label, check.started(),
 						sim.dead.size(), sim.waves.held.size(), _faults.codes()])
-	_check("crowded: 80 timetables of 12 warnings: no two starts within 90 ticks, never more than 4 sounding, each in due order and not before it is due, each held exactly when it waits, each ending its full length after it starts",
+	_check("crowded: 80 timetables of 12 warnings: no two starts within 90 ticks, never more than 4 sounding, each in due order and not before it is due, none later than it could start, each held exactly when it waits, each ending its full length after it starts",
 			problems.is_empty(), "%d problems; the first: %s" % [problems.size(), problems[0] if not problems.is_empty() else ""])
 	# What the check above looked at, counted where it looked.
 	_check("crowded: 80 runs, 960 starts and 960 ends", runs == 80 and starts == 960 and ends == 960,
@@ -785,6 +785,27 @@ func _test_the_gate_check_can_fail() -> void:
 	found = check.problems(200, [diver], [], 2)
 	_check("gate check: a start that no entry asked for is an order problem", found.size() == 1 and found[0].begins_with("order:"),
 			str(found))
+	# Late (code review of story 2.5): the second, due on 60, may start on 90 (the gap is over and
+	# three slots are free) and does not.
+	check = GateCheck.new([[0] + grappler, [60] + diver])
+	check.problems(0, [grappler], [], 1)
+	check.problems(60, [], [diver], 1)
+	_check("gate check: on tick 89 the second cannot start yet, and that is no problem", check.problems(89, [], [], 1).is_empty())
+	found = check.problems(90, [], [], 1)
+	_check("gate check: the second not starting on tick 90, when it could, is a late problem", found.size() == 1
+			and found[0].begins_with("late:") and found[0].contains("tick 90") and found[0].contains("due on 60"), str(found))
+	# A warning due on tick 0 of a new night that does not start on it.
+	check = GateCheck.new([[0] + grappler])
+	found = check.problems(0, [], [grappler], 0)
+	_check("gate check: a warning due on tick 0 that is held is a late problem", found.size() == 1 and found[0].begins_with("late:"),
+			str(found))
+	# With four in their warning after the tick before, nothing can start: waiting is no problem; on
+	# the tick after one of them ended it is.
+	check = GateCheck.new([[0] + grappler])
+	check.problems(0, [], [], 4)
+	_check("gate check: with four in their warning a waiting warning is not late", check.problems(1, [], [], 3).is_empty())
+	found = check.problems(2, [], [], 3)
+	_check("gate check: on the tick after a slot came free, it is", found.size() == 1 and found[0].begins_with("late:"), str(found))
 	# The same kind at another place is another warning.
 	check = GateCheck.new([[0] + grappler])
 	found = check.problems(0, [[GRAPPLER, 2, RIGHT, 7.5]], [], 1)

@@ -222,12 +222,8 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	# Story 2.5 AC 7: the gate. The due list is worked out from the night's def on the run's first tick.
 	if _gate == null:
 		_gate = GateCheck.new(GateCheck.due_of(sim.def))
-	var in_warning: int = 0
-	for one: DeadState in sim.dead:
-		if one.phase == DeadState.Phase.WARNING:
-			in_warning += 1
 	problems.append_array(_gate_problems(tick, GateCheck.facts_of(events, NightEvent.Kind.WARNING_STARTED),
-			GateCheck.facts_of(events, NightEvent.Kind.WARNING_HELD), in_warning))
+			GateCheck.facts_of(events, NightEvent.Kind.WARNING_HELD), GateCheck.count_in_warning(sim)))
 	# Story 2.3 AC 4: the distance loss of every warning that is sounding, as the rule gives it and
 	# as the mix gives it.
 	for row: Array in _distance_gains(sim):
@@ -582,14 +578,27 @@ func _inside(sim: NightSim) -> bool:
 	return true
 
 
-## Every path over seeds 1 to 20, noting the kinds seen and any broken tick. Checks nothing.
+## The seeds a bot path is run on: 1 to 20, and NightBot.crowd on seed 1 alone (Sonlm, code review
+## of story 2.5, 2026-12-11). Nothing in that path rolls the night's generator, so no seed changes
+## it: 20 seeds were 40 identical nights of 8940 ticks. _test_crowd_is_the_same_on_every_seed holds
+## that; the day it fails, a rule the path reaches has begun to roll, and crowd gets its seeds back.
+## Criterion 7's "many seeds" is test_waves.gd's 80 seeded timetables (story 2.5 D15).
+func _seeds_of(path: Callable) -> Array[int]:
+	if path == NightBot.crowd:
+		return [1]
+	var seeds: Array[int] = []
+	seeds.assign(range(1, 21))
+	return seeds
+
+
+## Every path over its seeds (_seeds_of()), noting the kinds seen and any broken tick. Checks nothing.
 func _run_paths(sections: int, planks: int, ropes: int) -> void:
 	_want_planks = planks
 	_want_ropes = ropes
 	_length = sections * 5.0
 	_broken = []
 	for path: Callable in NightBot.paths():
-		for night_seed: int in range(1, 21):
+		for night_seed: int in _seeds_of(path):
 			_reset_run()
 			var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), sections)
 			path.call(def, night_seed, WatchFaults.new(), _each_tick)
@@ -597,7 +606,7 @@ func _run_paths(sections: int, planks: int, ropes: int) -> void:
 
 func _run_all(sections: int, planks: int, ropes: int) -> void:
 	_run_paths(sections, planks, ropes)
-	_check("bot: every path, seeds 1 to 20, %d sections: %d planks and %d ropes on every tick, no fault"
+	_check("bot: every path, seeds 1 to 20 (crowd: seed 1), %d sections: %d planks and %d ropes on every tick, no fault"
 			% [sections, planks, ropes], _broken.is_empty(), " | ".join(_broken))
 
 
@@ -1936,7 +1945,11 @@ func _test_crowd_reaches_its_cases() -> void:
 					for i: int in events.size():
 						var event: NightEvent = events[i]
 						if event.kind == NightEvent.Kind.WARNING_STARTED:
-							var slot: int = (events[i + 1] as NightEvent).slot if i + 1 < events.size() else 0
+							# Its slot is its own first cry's: the event that follows it.
+							var slot: int = 0
+							if i + 1 < events.size() and (events[i + 1] as NightEvent).kind == NightEvent.Kind.CRY_STARTED \
+									and (events[i + 1] as NightEvent).dead_id == event.dead_id:
+								slot = (events[i + 1] as NightEvent).slot
 							started.append([tick, event.dead_id, event.dead_kind, event.section, event.side, event.along, slot])
 						elif event.kind == NightEvent.Kind.WARNING_HELD:
 							waited.append([tick, event.dead_kind, event.section, event.side])
@@ -1980,6 +1993,29 @@ func _test_crowd_reaches_its_cases() -> void:
 			str(NightBot.paths().size()))
 
 
+func _test_crowd_is_the_same_on_every_seed() -> void:
+	# Why crowd runs on one seed (_seeds_of()): on seeds 1 and 7 it gives the same events, field for
+	# field, but for the seed NIGHT_STARTED carries: 87 events each (17 warnings started and 17
+	# ended, 4 held, and the 49 sounds of their scores). Another path is run on each seed: of its
+	# 20, eight are written out here.
+	var lines: Dictionary[int, PackedStringArray] = {1: PackedStringArray(), 7: PackedStringArray()}
+	var seeds_seen: Array[int] = []
+	for night_seed: int in [1, 7]:
+		NightBot.crowd(NightDefs.one_night(), night_seed, WatchFaults.new(),
+				func(events: Array[NightEvent], _sim: NightSim) -> void:
+					for event: NightEvent in events:
+						if event.kind == NightEvent.Kind.NIGHT_STARTED:
+							seeds_seen.append(event.seed)
+						else:
+							lines[night_seed].append(_event_text(event)))
+	_check("bot: crowd on seeds 1 and 7 gives the same events but for the seed NIGHT_STARTED names", seeds_seen == [1, 7]
+			and lines[1] == lines[7] and lines[1].size() == 87, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
+	_check("bot: so crowd is run on seed 1 alone, and every other path on seeds 1 to 20", _seeds_of(NightBot.crowd) == [1]
+			and _seeds_of(NightBot.cries).size() == 20 and _seeds_of(NightBot.cries).slice(0, 8) == [1, 2, 3, 4, 5, 6, 7, 8]
+			and _seeds_of(NightBot.cries)[19] == 20 and _seeds_of(NightBot.warnings).size() == 20
+			and _seeds_of(NightBot.span_counts).size() == 20)
+
+
 func _test_the_gate_checks_can_fail() -> void:
 	# D15: each line of the gate's check, handed a wrong value by hand through _gate_problems(), the
 	# function _each_tick() calls. A Grappler under section 2's left rail due on tick 0 and a Diver
@@ -2003,7 +2039,8 @@ func _test_the_gate_checks_can_fail() -> void:
 		"the second never said to be held": [[60, [], [], 1], [], "held:"],
 		"the second said to be held a tick late": [[60, [], [], 1], [61, [], [diver], 1], "held:"],
 		"the first said to be held again while it warns": [[30, [], [grappler], 1], [], "held:"],
-		"a warning starting that nobody asked for": [[60, [], [diver], 1], [90, [[NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, 0.0]], [], 2], "order:"],
+		"a warning starting that is not the one next due": [[60, [], [diver], 1], [90, [[NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, 0.0]], [], 2], "order:"],
+		"the second not starting on tick 90, when it could": [[60, [], [diver], 1], [90, [], [], 1], "late:"],
 	}
 	for label: String in cases:
 		_reset_run()
@@ -2022,6 +2059,17 @@ func _test_the_gate_checks_can_fail() -> void:
 			all_of_kind = all_of_kind and problem.begins_with(cases[label][2])
 		_check("gate: %s is a problem, of the kind '%s'" % [label, cases[label][2]], all_of_kind
 				and found.size() == (2 if label.contains("a tick late") else 1), str(found))
+	# A warning starting that no entry asked for (code review of story 2.5: the case above still has
+	# its Diver due, and reaches the line for a wrong entry): a night with the Grappler alone, and a
+	# Diver starting on tick 200.
+	var alone: StartState = StartState.new()
+	alone.warnings = [WarningStart.grappler(2, NightTypes.Side.LEFT, 0)]
+	_reset_run()
+	_gate = GateCheck.new(GateCheck.due_of(_def_with(alone)))
+	_gate_problems(0, [grappler], [], 1)
+	var unasked: PackedStringArray = _gate_problems(200, [diver], [], 2)
+	_check("gate: a warning starting that nobody asked for is an order problem that says so", unasked.size() == 1
+			and unasked[0].begins_with("order:") and unasked[0].contains("no entry asked for"), str(unasked))
 	# A start before its due tick: the Diver, due on 60, starting on 59 (it is also under 90 ticks
 	# after the first: two problems, one of each kind).
 	_reset_run()
@@ -2061,7 +2109,8 @@ func _test_every_tick_is_checked_for_the_gate() -> void:
 	_check("gate: a tick with a WARNING_HELD the night does not owe is noted", _broken.size() == 1 and _broken[0].contains("held:")
 			and _gate_checked == 51, str(_broken))
 	_broken = []
-	# A second warning starting 52 ticks after the first, before its due tick and out of the gate.
+	# A second warning starting on tick 51 (50 good ticks, the tick of the stray hold, then this
+	# one): 51 ticks after the first, before its due tick and out of the gate.
 	var begun: NightEvent = NightEvent.make(NightEvent.Kind.WARNING_STARTED)
 	begun.dead_id = 2
 	begun.dead_kind = NightTypes.DeadKind.GRAPPLER
@@ -2072,8 +2121,9 @@ func _test_every_tick_is_checked_for_the_gate() -> void:
 	var early: Array[NightEvent] = [begun]
 	sim.advance()
 	_each_tick(early, sim)
-	_check("gate: a tick with a start 52 ticks after the one before, and before its due tick, is noted for both",
-			_broken.size() == 1 and _broken[0].contains("gap:") and _broken[0].contains("early:"), str(_broken))
+	_check("gate: a tick with a start 51 ticks after the one before, and before its due tick, is noted for both",
+			_broken.size() == 1 and _broken[0].contains("gap: a warning started on tick 51, 51 ticks after the one before")
+			and _broken[0].contains("early:"), str(_broken))
 	_broken = []
 	_reset_run()
 	_check("gate: a run's reset forgets the gate's check", _gate == null and _gate_checked == 0)

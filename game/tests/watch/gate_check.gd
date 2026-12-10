@@ -4,7 +4,8 @@
 ## One of these follows one night. It is handed the night's warnings in the order they come due,
 ## worked out here with this file's own arithmetic from the def (never by calling WaveRules), and
 ## then, tick by tick, plain values: what started, what was held, how many are in their warning. So
-## a test can hand it wrong values and see each line fail.
+## a test can hand it wrong values and see each line fail. Hand it every tick of the night in turn:
+## the `late:` line reads the count of the tick before (code review of story 2.5).
 ##
 ## Spec values written out (GDD Game Mechanics 1; GD-57; GD-19): two warnings start 1.5 s apart or
 ## more (90 ticks at 60 a second); four cries at most; a section is 5 m long, and a cry's place
@@ -24,6 +25,9 @@ var _due: Array[Array] = []
 var _started: int = 0
 ## The tick of the last start; -1 before the first.
 var _last_start: int = -1
+## How many were in their warning once the last tick handed in had run: with fewer than SLOTS, a
+## slot was free when the gate ran on the tick after it. 0 before the first tick.
+var _in_warning_before: int = 0
 
 
 func _init(due: Array[Array]) -> void:
@@ -75,6 +79,16 @@ static func facts_of(events: Array[NightEvent], kind: NightEvent.Kind) -> Array[
 	return out
 
 
+## How many of `sim`'s dead are in their warning: what problems() takes as `in_warning`, counted the
+## same way by every caller.
+static func count_in_warning(sim: NightSim) -> int:
+	var count: int = 0
+	for one: DeadState in sim.dead:
+		if one.phase == DeadState.Phase.WARNING:
+			count += 1
+	return count
+
+
 ## How many warnings have started so far.
 func started() -> int:
 	return _started
@@ -87,7 +101,7 @@ func due_count() -> int:
 
 ## What is wrong on `tick`, one line each; empty when nothing is. `starts` and `holds` are the
 ## facts of that tick's WARNING_STARTED and WARNING_HELD events, in order; `in_warning` is how many
-## of the dead are in their warning once the tick has run.
+## of the dead are in their warning once the tick has run (count_in_warning()).
 func problems(tick: int, starts: Array[Array], holds: Array[Array], in_warning: int) -> PackedStringArray:
 	var out: PackedStringArray = []
 	# The entries that started on the very tick they were due: they are the ones not held.
@@ -112,6 +126,14 @@ func problems(tick: int, starts: Array[Array], holds: Array[Array], in_warning: 
 		_started += 1
 	if in_warning > SLOTS:
 		out.append("limit: %d of the dead are in their warning on tick %d (%d at most)" % [in_warning, tick, SLOTS])
+	# AC 3: a waiting warning starts as soon as it can. The entry next due is due by now, the gap
+	# since the last start is over and a slot was free when this tick began: it starts on this tick.
+	# (After a start on this tick the gap has only begun, so this never speaks of a tick with one.)
+	if _started < _due.size() and (_due[_started][0] as int) <= tick \
+			and (_last_start < 0 or tick - _last_start >= GAP_TICKS) and _in_warning_before < SLOTS:
+		out.append("late: nothing started on tick %d; the entry due on %d could: the last start was on %d and %d were in their warning"
+				% [tick, _due[_started][0], _last_start, _in_warning_before])
+	_in_warning_before = in_warning
 	var want: Array[Array] = []
 	for i: int in _due.size():
 		if (_due[i][0] as int) == tick and not on_time.has(i):

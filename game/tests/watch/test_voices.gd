@@ -104,6 +104,11 @@ func _test_a_fifth_waits() -> void:
 	_check("voices: with all four held, a slot outside 1 to 4 still has no holder", sim.voices.holder(0) == 0
 			and sim.voices.holder(5) == 0 and sim.voices.holder(-1) == 0 and sim.voices.holder(4) == 4 and sim.voices.holder(1) == 1,
 			"%d %d" % [sim.voices.holder(0), sim.voices.holder(5)])
+	# Code review of story 2.5: the allocator itself, asked with every slot held, gives 0 and changes
+	# nothing. The gate never asks then (it reads free_slot() first); a deck cry without a slot will
+	# (epic 3).
+	_check("voices: take() with all four held gives no slot and the table does not change", VoiceRules.take(9, sim) == 0
+			and sim.voices.values() == [1, 2, 3, 4], str(sim.voices.values()))
 	_check("voices: the fifth has no id, no slot and is not among the dead: it waits", sim.dead.size() == 4
 			and sim.next_dead_id == 5 and sim.waves.held.size() == 1 and sim.waves.held[0].section == 4)
 	# The Grappler of 270 ends on 630, so its slot 4 is taken on 631; the Diver of 180 ended on 660,

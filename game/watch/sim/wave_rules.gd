@@ -114,4 +114,5 @@ static func tick(sim: NightSim) -> void:
 		waves.gap_left = sim.ticks.warning_gap
 	for entry: WarningStart in came_due:
 		if entry != started:
-			sim.emit(DeadRules.event_at(NightEvent.Kind.WARNING_HELD, entry.kind, entry.section, entry.side, entry.pier, sim))
+			sim.emit(DeadRules.event_at(NightEvent.Kind.WARNING_HELD, entry.kind, entry.section, entry.side, entry.pier,
+					sim.geometry))

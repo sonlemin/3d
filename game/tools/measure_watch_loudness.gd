@@ -78,6 +78,10 @@ const UNPLAYABLE: String = "a gain is above the cry player's ceiling of %.0f dB,
 const ABOUT: String = "One gain per cry clip of the game, written by tools/measure_watch_loudness.gd -- --write. gains_db: the gain in dB that brings each clip to target_lufs, played straight ahead through a cry slot and its own level's bus. measured_lufs: its loudness there at 0 dB gain."
 ## The `about` of a table of sounds that are not cries (story 2.4 D12).
 const SOUND_ABOUT: String = "One gain per clip of this folder, written by tools/measure_watch_loudness.gd -- --write. target_lufs: the game's cries' target. gains_db: the gain in dB that brings each clip to target_lufs plus its sound's level (SoundConstants.SOUND_LEVEL_LU), played straight ahead as the game plays it. measured_lufs: its loudness there at 0 dB gain."
+## The `about` of a table of sounds that have no place (story 2.5 D12; code review of story 2.5):
+## they are measured on the plain player, where the same clip reads about 3 dB louder than on a
+## placed one straight ahead, so the table must not say "straight ahead".
+const UNPLACED_ABOUT: String = "One gain per clip of this folder, written by tools/measure_watch_loudness.gd -- --write. target_lufs: the game's cries' target. gains_db: the gain in dB that brings each clip to target_lufs plus its sound's level (SoundConstants.SOUND_LEVEL_LU), played with no place on a plain player, as the game plays it (a placed player straight ahead reads the same clip about 3 dB quieter). measured_lufs: its loudness there at 0 dB gain, over one loop for a clip that loops."
 ## The libraries' problems that a fresh --write puts right: they do not stop it.
 const TABLE_CODES: PackedStringArray = ["sound.no_loudness_table", "sound.no_loudness", "sound.stale_loudness"]
 ## The tool's switches, by name. They go after `--`; before it the engine takes them and says nothing.
@@ -155,6 +159,10 @@ func _run() -> void:
 	var seconds: float = 0.0
 	for entry: Array in plan:
 		var stream: AudioStream = _stream_of(entry[0], entry[1])
+		var loop: String = loop_problem(stream)
+		if not loop.is_empty():
+			_fail(["%s: %s; only a forward loop over the whole clip can be measured" % [entry[0], loop]])
+			return
 		recordings.append(recording_seconds(stream.get_length(), is_looped(stream)))
 		seconds += SETTLE_S + recordings[-1]
 	_build(capture_seconds(recordings))
@@ -204,10 +212,12 @@ func _run() -> void:
 		print("With the other sounds (%d clips, each less its level against a cry): %.2f LU apart (limit %.1f): %s"
 				% [sounds_measured.size(), spread_lu(together), VERIFY_SPREAD_LU, "OK" if all_ok else "FAIL"])
 		# Story 2.5 D12: the floor under the cries. The quietest cry at its gain, less the loudest
-		# stretch of each ambience clip at its gain.
+		# stretch of each ambience clip at its gain. The tune is a cry here (Sonlm, code review of
+		# story 2.5): floor_cries().
 		var floor_holds: bool = true
+		var cries_for_floor: PackedFloat64Array = floor_cries(values, sounds_measured, sound_of)
 		for clip_path: String in ambience_loudest:
-			var margin: float = ambience_margin_lu(values, ambience_loudest[clip_path])
+			var margin: float = ambience_margin_lu(cries_for_floor, ambience_loudest[clip_path])
 			var clip_ok: bool = ambience_ok(margin)
 			floor_holds = floor_holds and clip_ok
 			print("Ambience: the loudest %.0f s of %s are %.2f LU under the quietest cry (at least %.1f): %s"
@@ -222,7 +232,11 @@ func _run() -> void:
 	var table_of: Dictionary = {}
 	for clip_path: String in sounds_measured:
 		table_of[clip_path] = _sounds.table_path_of(WatchSoundLibrary.folder_of(SoundCues.row(sound_of[clip_path])[SoundCues.CLIPS]))
-	var tables: Dictionary[String, Dictionary] = tables_for(measured, sounds_measured, levels, table_of)
+	# clip path -> the `about` its folder's table gets.
+	var abouts: Dictionary = {}
+	for clip_path: String in sounds_measured:
+		abouts[clip_path] = about_for(sound_of[clip_path])
+	var tables: Dictionary[String, Dictionary] = tables_for(measured, sounds_measured, levels, table_of, abouts)
 	var table: Dictionary = tables[SoundConstants.LOUDNESS_TABLE_PATH]
 	var gains: Array = (table["gains_db"] as Dictionary).values()
 	print("Target (the mean of all) %.1f LUFS; gains from %+.1f to %+.1f dB." % [table["target_lufs"], gains.min(), gains.max()])
@@ -432,6 +446,13 @@ static func route_for(sound: StringName, slot: StringName) -> Array:
 	return [bus, -1, not SoundConstants.UNPLACED_BUSES.has(bus)]
 
 
+## Code review of story 2.5: what the table of `sound`'s folder says of itself: UNPLACED_ABOUT for a
+## sound with no place (route_for()'s third part is false: it is measured on the plain player),
+## SOUND_ABOUT for any other.
+static func about_for(sound: StringName) -> String:
+	return SOUND_ABOUT if route_for(sound, SoundConstants.CRY_SLOTS[0])[2] else UNPLACED_ABOUT
+
+
 ## Story 2.5 D12: true when `sound`'s row plays on the Ambience bus: the sounds the floor under the
 ## cries is judged for. False for a sound with no row.
 static func is_ambience(sound: StringName) -> bool:
@@ -442,6 +463,23 @@ static func is_ambience(sound: StringName) -> bool:
 ## Story 2.5 D12: true when `stream` loops by its import setting: it never ends by itself.
 static func is_looped(stream: AudioStream) -> bool:
 	return stream is AudioStreamWAV and (stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED
+
+
+## Code review of story 2.5: what is wrong with `stream`'s loop; empty for a clip that does not
+## loop, and for one that loops forward from frame 0 to its last frame. That is the one loop
+## loop_lufs() and loudest_window_lufs() can read: they take the first clip length of a recording
+## for one loop and what follows it for the seam. A ping-pong or backward loop, or a loop over a
+## part of the clip, would be read at the wrong place: the run stops on it.
+static func loop_problem(stream: AudioStream) -> String:
+	if not is_looped(stream):
+		return ""
+	var wav: AudioStreamWAV = stream as AudioStreamWAV
+	if wav.loop_mode != AudioStreamWAV.LOOP_FORWARD:
+		return "its loop is not a forward one (loop mode %d)" % wav.loop_mode
+	var last: int = roundi(wav.get_length() * wav.mix_rate) - 1
+	if wav.loop_begin != 0 or wav.loop_end < last:
+		return "its loop is frames %d to %d of 0 to %d, not the whole clip" % [wav.loop_begin, wav.loop_end, last]
+	return ""
 
 
 ## Story 2.5 D12: how much is recorded after a clip's own length: MEASURE_TAIL_S for a clip that
@@ -492,12 +530,26 @@ static func loudest_window_lufs(frames: PackedVector2Array, clip_s: float, rate:
 
 
 ## Story 2.5 D12: how far under the quietest cry an ambience clip's loudest stretch sits, in LU:
-## the least of `cry_values` (the cries' loudness, each at its gain) less `loudest_lufs`.
+## the least of `cry_values` (the cries' loudness, each at its gain: floor_cries()) less
+## `loudest_lufs`.
 static func ambience_margin_lu(cry_values: PackedFloat64Array, loudest_lufs: float) -> float:
 	var quietest: float = INF
 	for value: float in cry_values:
 		quietest = minf(quietest, value)
 	return quietest - loudest_lufs
+
+
+## The cries the floor is judged against (Sonlm, code review of story 2.5, 2026-12-11): the level
+## cries' loudness (`cry_values`, each at its gain) and that of every other clip whose sound plays in
+## a cry slot, on a level's bus: the tune, the returner's cry, which counts for the four-cry limit
+## too. Each as loud as it plays (`sounds_measured`: clip path -> LUFS at its gain), not less its
+## level: the floor is under the quietest a cry is. `sound_of` is clip path -> sound id.
+static func floor_cries(cry_values: PackedFloat64Array, sounds_measured: Dictionary, sound_of: Dictionary) -> PackedFloat64Array:
+	var values: PackedFloat64Array = cry_values.duplicate()
+	for key: Variant in sounds_measured:
+		if bus_level(sound_of[key]) >= 0:
+			values.append(sounds_measured[key] as float)
+	return values
 
 
 ## Story 2.5 D12 (AC 6): --verify's judgement of the floor: the margin is at least
@@ -545,15 +597,17 @@ static func sound_gain(target_lufs: float, level_lu: float, measured: float) -> 
 ## and one per folder of sounds that are not cries. `cry_measured` and `sounds_measured` are clip
 ## path -> LUFS at 0 dB, `levels` clip path -> its sound's level in LU, and `table_of` clip path ->
 ## the path of its folder's table, for the clips that are not cries. Each of those tables holds the
-## cries' target and, per clip, the gain that brings it to that target plus its level.
+## cries' target and, per clip, the gain that brings it to that target plus its level. `abouts` is
+## clip path -> the text its table says of itself (about_for() of its sound); SOUND_ABOUT for a
+## clip it does not name.
 static func tables_for(cry_measured: Dictionary, sounds_measured: Dictionary, levels: Dictionary,
-		table_of: Dictionary) -> Dictionary[String, Dictionary]:
+		table_of: Dictionary, abouts: Dictionary = {}) -> Dictionary[String, Dictionary]:
 	var tables: Dictionary[String, Dictionary] = {SoundConstants.LOUDNESS_TABLE_PATH: table_for(cry_measured)}
 	var target: float = target_for(cry_measured)
 	for key: Variant in sounds_measured:
 		var table_path: String = table_of[key]
 		if not tables.has(table_path):
-			tables[table_path] = {"about": SOUND_ABOUT, "target_lufs": snappedf(target, 0.1), "gains_db": {},
+			tables[table_path] = {"about": abouts.get(key, SOUND_ABOUT), "target_lufs": snappedf(target, 0.1), "gains_db": {},
 					"measured_lufs": {}}
 		tables[table_path]["gains_db"][key] = sound_gain(target, levels[key] as float, sounds_measured[key] as float)
 		tables[table_path]["measured_lufs"][key] = snappedf(sounds_measured[key] as float, 0.1)

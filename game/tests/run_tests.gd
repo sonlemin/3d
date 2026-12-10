@@ -44,6 +44,16 @@ func _run() -> void:
 	for path: String in paths:
 		file_lines.append(_run_file(path))
 
+	# Since story 2.5 a test can start a sound for real: the bed plays on a plain player, which hands
+	# its stream to the audio thread at once (a placed player only does so in a frame, and no frame
+	# passes during the tests). The audio thread lets go of a stopped stream on its own clock (DW-63),
+	# so the runner waits as every tool that plays sound does, or the engine logs a leak at exit when
+	# the last test file freed a playing bed. The wait comes before the last look at the log (code
+	# review of story 2.5): what the engine logs in these frames fails the run like any line logged
+	# outside a test file. What it logs at its exit, after the totals line, is CI's to read.
+	var until_ms: int = Time.get_ticks_msec() + roundi(EngineGlobals.QUIET_BEFORE_QUIT_S * 1000.0)
+	while Time.get_ticks_msec() < until_ms:
+		await process_frame
 	var leftover: PackedStringArray = _logger.unexpected().slice(_seen)
 	if not leftover.is_empty():
 		_runner_fail("logged outside any test file: " + " | ".join(leftover))
@@ -53,14 +63,6 @@ func _run() -> void:
 		print(line)
 	print("%d passed, %d failed. Logger: %d unexpected errors/warnings, %d expected (triggered on purpose)."
 			% [_passed, _failed, _logger.unexpected().size(), _expected_total])
-	# Since story 2.5 a test can start a sound for real: the bed plays on a plain player, which hands
-	# its stream to the audio thread at once (a placed player only does so in a frame, and no frame
-	# passes during the tests). The audio thread lets go of a stopped stream on its own clock (DW-63),
-	# so the runner waits as every tool that plays sound does, or the engine logs a leak at exit when
-	# the last test file freed a playing bed.
-	var until_ms: int = Time.get_ticks_msec() + roundi(EngineGlobals.QUIET_BEFORE_QUIT_S * 1000.0)
-	while Time.get_ticks_msec() < until_ms:
-		await process_frame
 	quit(0 if _failed == 0 else 1)
 
 

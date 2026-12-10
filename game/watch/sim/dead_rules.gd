@@ -211,21 +211,22 @@ static func _emit_sound(sound: StringName, dead: DeadState, sim: NightSim) -> vo
 
 ## An event of `kind` about `dead`, with who and where: the fields every event of a warning shares.
 static func _event(kind: NightEvent.Kind, dead: DeadState, sim: NightSim) -> NightEvent:
-	var event: NightEvent = event_at(kind, dead.kind, dead.section, dead.side, dead.pier, sim)
+	var event: NightEvent = event_at(kind, dead.kind, dead.section, dead.side, dead.pier, sim.geometry)
 	event.dead_id = dead.id
 	return event
 
 
 ## An event of `kind` about a warning of `dead_kind` at that place, with no id: its kind, its level,
 ## its section and side, and its place along the span. For a warning that has not started
-## (WARNING_HELD, story 2.5 D4), and the base of every event about one that has.
+## (WARNING_HELD, story 2.5 D4), and the base of every event about one that has. Pure: it takes
+## the geometry it reads, not the sim (AD-67; code review of story 2.5).
 static func event_at(kind: NightEvent.Kind, dead_kind: NightTypes.DeadKind, section: int, side: NightTypes.Side,
-		pier: NightTypes.Pier, sim: NightSim) -> NightEvent:
+		pier: NightTypes.Pier, geometry: SpanGeometry) -> NightEvent:
 	var level: NightTypes.Level = level_of(dead_kind)
 	var event: NightEvent = NightEvent.make(kind)
 	event.dead_kind = dead_kind
 	event.level = level
 	event.section = section
 	event.side = side
-	event.along = sim.geometry.cry_along(level, section, pier)
+	event.along = geometry.cry_along(level, section, pier)
 	return event

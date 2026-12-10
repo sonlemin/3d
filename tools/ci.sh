@@ -165,6 +165,11 @@ step "tests"
 "$GODOT" --headless --path game -s res://tests/run_tests.gd >"$log" 2>&1 || fail
 total="$(grep -E '^[0-9]+ passed, [0-9]+ failed\.' "$log")"
 [[ "$total" =~ ^[0-9]+\ passed,\ 0\ failed\. ]] || fail
+# Code review of story 2.5: the runner's own logger is off once the totals line is printed, and the
+# engine can still log as it exits (a leak line when a test freed a sounding player, DW-63). The
+# tests print bad lines on purpose before that line, so only what follows it is read here.
+after_totals="$(sed -n '/^[0-9][0-9]* passed, [0-9][0-9]* failed\./,$p' "$log")"
+if grep -qE "$BAD_LINES" <<<"$after_totals"; then echo "a bad line after the tests' totals line" >>"$log"; fail; fi
 echo "ok ($(grep -oE '^[0-9]+ passed, 0 failed' <<<"$total"), $(grep -oE '[0-9]+ expected' <<<"$total"))"
 
 # Story 2.1 AC 4 (GDD Technical Metrics, the 1 LU rule): every cry clip of the game is played at

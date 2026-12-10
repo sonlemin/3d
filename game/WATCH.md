@@ -412,8 +412,15 @@ Every 50 s, five times, five warnings come due within 3 s: a whisper ahead to th
 behind and above, a sob far ahead, the tune behind to the right, a whisper ahead to the right.
 They begin 1.5 s apart (0.5, 2.0, 3.5 and 5.0 s into the round), and the last whisper 6.5 s in,
 when the first whisper's warning has ended and its place is free. The wind plays under it. About
-4 minutes; then only the wind. Listen for: can each beginning be heard as its own? Does the last
-whisper come in after the others, not on top of them?
+4 minutes; then only the wind.
+
+Each warning plays whole, as in a night, so two more sounds fall among those five beginnings, and
+neither is a beginning: the first whisper's **rope** strains at 4.8 s, ahead to the left, 0.2 s
+before the tune begins; and the **shriek comes a second time** at 5.7 s, behind and above, between
+the tune and the last whisper. (Later come the other two ropes, at 9.3 and 10.8 s, and the far sob
+again from 11.1 s.) The 1.5 s rule spaces beginnings only; these follow from each warning's own
+score. Listen for: can each of the five beginnings be heard as its own, with the rope and the
+second shriek among them? Does the last whisper come in after the others, not on top of them?
 
 ```
 -- --show=ambience
@@ -441,6 +448,9 @@ What is built, so you know what you are listening to:
 - **Seven older setups play no wind:** `cry_turn`, `cry_rooms`, `cry_distance` and the four
   `warning_*` setups. You heard them on headphones without it, and their speaker listens are
   still owed; they get the wind after that sitting. Every other night plays it.
+- **With no measured gain the wind does not play** (code review of story 2.5). If its loudness
+  table is missing (the start page says so), a night has no wind: at the 0 dB it would otherwise
+  get, the wind would be about 29 dB too loud, over every cry.
 - A warning that has to wait is not shortened: it plays its whole length from when it starts.
 - The limit is four warnings at once, the tune among them. A Diver's two shrieks overlap for
   0.6 s in its one place, so for that long five clips can sound. A rope is not a cry and is not
@@ -454,7 +464,8 @@ Measured on renders (60 frames a second, `--seed=1`), not heard:
 - **One round of `four_warnings`.** The five warnings start 0.500, 2.000, 3.500, 5.000 and 6.517 s
   into the round, and the four that wait say so 1.000, 1.500, 2.000 and 3.000 s in, when each was
   due. They end 6.5, 10.0, 43.5, 11.0 and 12.517 s in: each its full length after it started. The
-  next round's first whisper starts at 50.5 s.
+  next round's first whisper starts at 50.5 s. Among the five starts (traced 2026-12-11): the
+  first whisper's rope at 4.800 s and the shriek's second call at 5.700 s.
 - **40 s of `ambience`**, rendered twice: as it is, and from a copy whose wind is switched off, so
   that the difference of the two sound tracks is the wind alone.
   - For the first 10 s the track without the wind is silence, and the wind is at -48.3 dBFS (RMS)
@@ -666,6 +677,15 @@ run alike, and its loudest 3 s are 1.78 LU over that; its gain is -29.2 dB. The 
 tables came out byte for byte. At their gains the cries and the three other sounds are 0.12 LU
 apart. A run takes about 2 min 45 s for the 16 clips.
 
+Since the code review of story 2.5 (2026-12-11): "the quietest cry" in that line counts the tune
+too, the voice of the one who keeps coming back, which holds a cry's place (with the stand-ins
+the line still reads 24.12: the tune is not the quietest). The tool stops when a looped clip's
+loop is not a forward one over the whole clip, because it reads the first 20 s of its recording
+as one loop. And `ambience/loudness.json` now says how the wind was measured: with no place, on
+a plain player, not "straight ahead". Still as built: the 3 s window moves a second at a time.
+Moved a tenth of a second at a time it finds the wind's loudest 3 s 0.08 LU louder (24.04 LU
+under the quietest cry), and the run takes 58 s longer; that waits for the real wind (DW-69).
+
 `make_watch_stand_ins.py` (story 2.4) synthesises the four stand-ins from one fixed seed (two
 runs write the same bytes; its header pins the numpy version, and each clip has a number of its
 own in the script's list, so taking one clip out changes no other), with a `CREDITS.md` for each folder. It refuses to write when one of
@@ -705,7 +725,9 @@ and fails on any failed check or any error or warning a test did not ask for. A 
 to its end in one go: one that uses `await`, or stops on a script error inside an expect
 window, fails. A file with `_test_` functions that is not named `test_*.gd` fails the run too.
 Since story 2.5 the runner waits 0.3 s before it quits: a test that opens a night really starts
-the wind, and the engine logs a leak when a run quits straight after a sound was stopped.
+the wind, and the engine logs a leak when a run quits straight after a sound was stopped. What
+the engine logs during that wait fails the run, and `tools/ci.sh` fails its test step on an
+error or warning line printed after the totals line (code review of story 2.5).
 The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 expected).
 
 ## CI
@@ -735,9 +757,12 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
   `app_userdata/Ear Test`, not to the game's folder. That start uses a scratch data folder, so
   your real user folders are not touched. Only the Linux build is started; the Windows build
   is built and not run.
-- The whole run took 18 min 44 s on the tree of story 2.5 (12 min 1 s before it; the bot's crowded
-  nights, the crowded timetables of `test_waves.gd` and the wind's 26 s in the loudness check are
-  the difference). An agent runs it, and any commit that touches `game/`, in the background.
+- The whole run took 18 min 44 s on the tree story 2.5 was built on (12 min 1 s before it; the bot's
+  crowded nights, the crowded timetables of `test_waves.gd` and the wind's 35 s in the loudness
+  check were the difference). Since that story's code review the bot's crowded night runs on one
+  seed for each span, not twenty (no seed changes it); the time measured since is in
+  `_bmad-output/project-context.md`, under CI. An agent runs it, and any commit that touches
+  `game/`, in the background.
 - Any other argument stops `tools/ci.sh` at once with an error.
 - The pre-commit hook runs `tools/ci.sh` for commits that touch `game/` or `tools/ci.sh`. Enable it once per clone:
   `git config core.hooksPath .githooks`. Never commit with `--no-verify`.
