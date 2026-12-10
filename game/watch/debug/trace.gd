@@ -17,10 +17,11 @@ const SIDE_KINDS: Array[NightEvent.Kind] = [
 	NightEvent.Kind.RAIL_STRIPPED, NightEvent.Kind.EDGING_STARTED, NightEvent.Kind.EDGING_ENDED,
 ]
 ## The kinds about one of the dead (story 2.2 D11): their "who" is `<kind id>#<dead id>`, but for
-## SOUNDED (story 2.4), whose "who" is the sound.
+## SOUNDED (story 2.4), whose "who" is the sound, and for WARNING_HELD (story 2.5), whose "who" is
+## the kind alone: the one it warns of has no id until the warning starts.
 const DEAD_KINDS: Array[NightEvent.Kind] = [
 	NightEvent.Kind.WARNING_STARTED, NightEvent.Kind.CRY_STARTED, NightEvent.Kind.WARNING_ENDED,
-	NightEvent.Kind.SOUNDED,
+	NightEvent.Kind.SOUNDED, NightEvent.Kind.WARNING_HELD,
 ]
 
 
@@ -44,7 +45,8 @@ func on_tick(events: Array[NightEvent], _sim: NightSim) -> void:
 ## carries no pier, so along 0.0 is the far one); a cry names its slot instead (`slot1`). The one
 ## who keeps coming back prints its rail as a Grappler does (`returner#4 s2 L`). SOUNDED (story 2.4
 ## D5) prints the sound, then where it comes from, as the architecture's example does:
-## `rope_strained s3 L`.
+## `rope_strained s3 L`. WARNING_HELD (story 2.5 D4) prints who without an id, then where:
+## `diver s5`, `grappler s2 R`, `nest far pier`.
 static func line(event: NightEvent) -> String:
 	var kind_name: String = NightEvent.Kind.find_key(event.kind)
 	var parts: PackedStringArray = []
@@ -87,6 +89,8 @@ static func _dead_line(event: NightEvent) -> String:
 		return "%s slot%d" % [who, event.slot]
 	if event.kind == NightEvent.Kind.SOUNDED:
 		who = String(event.sound)
+	if event.kind == NightEvent.Kind.WARNING_HELD:
+		who = String(NightTypes.dead_kind_id(event.dead_kind as NightTypes.DeadKind))
 	if event.section == 0:
 		return "%s %s pier" % [who, "far" if event.along == 0.0 else "town"]
 	var where: String = "s%d" % event.section

@@ -57,13 +57,22 @@ const CRIES_WALK: float = 0.4
 ## about 2 s), and nods by CRIES_NOD around level.
 const CRIES_TURN: float = 0.05
 const CRIES_NOD: float = 0.6
+## Story 2.4's warnings path: how long it runs, in ticks. Since story 2.5 its three warnings, due
+## 30 ticks apart, start 90 apart (30, 120, 210), and the last, the Diver, ends on tick 690.
+const WARNINGS_TICKS: int = 720
+## Story 2.5's crowd path: its timetable's wave length and the start of its lull, in seconds (waves
+## of 4560 ticks; nothing new is due from tick 3900 of each), and how long it runs, in ticks: past
+## the end of wave 2's last Diver (4560 + 3840 + 480 = 8880).
+const CROWD_WAVE_S: float = 76.0
+const CROWD_LULL_FROM_S: float = 65.0
+const CROWD_TICKS: int = 8940
 
 
 ## Every path, each `(def, seed, faults, each_tick) -> NightSim`: it builds its night on `def`
 ## (the one night or a shorter test def), runs it and returns the sim.
 static func paths() -> Array[Callable]:
 	return [NightBot.span_counts, NightBot.walk, NightBot.strip, NightBot.overload, NightBot.gaps, NightBot.beams,
-			NightBot.cries, NightBot.warnings]
+			NightBot.cries, NightBot.warnings, NightBot.crowd]
 
 
 ## Story 1.2: the span_counts show's StartState, then 600 ticks with a changing move wish,
@@ -463,9 +472,12 @@ static func beams_script(def: NightDef, night_seed: int, faults: WatchFaults, ea
 ## section 2 and `b` the last section but one (5 of 6, 3 of 4). Its StartState places six warnings,
 ## in this order: a Grappler at `a`'s left rail (tick 30, to 390), a Diver over `b` (90, to 570), a
 ## nest in the far pier (150, to 2550), a Grappler at `b`'s right rail (420, to 780), a nest in the
-## town pier (600, to 3000) and a Diver over `a` (700, to 1180). Four are held at once from tick 700
-## to 780 and never five, so no warning is ever dropped. Meanwhile the bot walks from the landing
-## toward the far pier and back, turning its view on every tick, through every cry.
+## town pier (600, to 3000) and a Diver over `a` (700, to 1180). Those are the ticks they are due
+## on. Since story 2.5 no two warnings start within 90 ticks of each other: the Diver, due on 90,
+## is held and starts on 120 (to 600), and the far pier's nest, due on 150, on 210 (to 2610); the
+## other four start on their ticks. Four are held at once from tick 700 to 780 and never five.
+## Meanwhile the bot walks from the landing toward the far pier and back, turning its view on every
+## tick, through every cry.
 static func cries(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
 	var a: int = 2
 	var b: int = def.section_count - 1
@@ -490,11 +502,13 @@ static func cries(def: NightDef, night_seed: int, faults: WatchFaults, each_tick
 
 ## Story 2.4 (AD-63): whole warnings, with the fourth kind. Section numbers as cries': `a` is section
 ## 2 and `b` the last section but one. Its StartState places three warnings: the one who keeps coming
-## back under `a`'s right rail (tick 30, to 390: the tune, then the rope on 288), a Grappler under
-## `b`'s left rail (60, to 420: its rope on 318) and a Diver over `a` (90, to 570: its second shriek
-## on 312). So it produces SOUNDED, the fourth kind and a second cry in a slot; the nests' seven sobs
-## are the cries path's. Meanwhile the bot walks toward the far pier and back and turns its view on
-## every tick, as on the cries path. It runs PATH_TICKS, past the Diver's end.
+## back under `a`'s right rail (due on tick 30), a Grappler under `b`'s left rail (due on 60) and a
+## Diver over `a` (due on 90). Since story 2.5 they start 90 ticks apart: the returner on 30 (to 390:
+## the tune, then the rope on 288), the Grappler on 120 (to 480: its rope on 378) and the Diver on
+## 210 (to 690: its second shriek on 432); the two that wait emit WARNING_HELD on 60 and 90. So it
+## produces SOUNDED, the fourth kind and a second cry in a slot; the nests' seven sobs are the cries
+## path's. Meanwhile the bot walks toward the far pier and back and turns its view on every tick, as
+## on the cries path. It runs WARNINGS_TICKS, past the Diver's end.
 static func warnings(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
 	var a: int = 2
 	var b: int = def.section_count - 1
@@ -506,8 +520,57 @@ static func warnings(def: NightDef, night_seed: int, faults: WatchFaults, each_t
 	]
 	def.start = start
 	var sim: NightSim = NightSim.new(def, night_seed, faults)
-	for i: int in PATH_TICKS:
-		sim.set_move(Vector2(0.0, -CRIES_WALK if i < PATH_TICKS / 2 else CRIES_WALK))
+	for i: int in WARNINGS_TICKS:
+		sim.set_move(Vector2(0.0, -CRIES_WALK if i < WARNINGS_TICKS / 2 else CRIES_WALK))
+		sim.set_view(wrapf(i * CRIES_TURN, -PI, PI), sin(i * 0.013) * CRIES_NOD)
+		each_tick.call(sim.advance(), sim)
+	sim.set_move(Vector2.ZERO)
+	return sim
+
+
+## Story 2.5 (AD-63): warnings that crowd, through the timetable. Section numbers as cries': `a` is
+## section 2 and `b` the last section but one. Waves of CROWD_WAVE_S, the lull from
+## CROWD_LULL_FROM_S.
+## Wave 1 is the made-up wave of the story (five warnings due inside 3 s): a Grappler under `a`'s
+## left rail (0.5 s), a Diver over `b` (1.0), a nest in the far pier (1.5), the one who keeps coming
+## back under `b`'s right rail (2.0), a Grappler under `a`'s right rail (3.0). They start on ticks
+## 30, 120, 210, 300 and 391: four WARNING_HELD, four slots held with the fifth waiting, and a start
+## on the tick after a slot comes free.
+## Wave 2 is the GDD's wave 6 as written (Enemy Wave Design: N far pier 0; R 4; G 8, 10; D 18; N
+## town pier 20; G 28, 30; D 40; G 52, 54; D 64), with places from `a` and `b`. None of its twelve
+## warnings waits: the GDD's densest wave passes the gate untouched.
+## Meanwhile the bot walks toward the far pier and back and turns its view on every tick, as on the
+## cries path. It runs CROWD_TICKS, past the last Diver's end.
+static func crowd(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
+	var a: int = 2
+	var b: int = def.section_count - 1
+	var left: NightTypes.Side = NightTypes.Side.LEFT
+	var right: NightTypes.Side = NightTypes.Side.RIGHT
+	def.start = StartState.new()
+	def.wave_s = CROWD_WAVE_S
+	def.lull_from_s = CROWD_LULL_FROM_S
+	def.timetable = [
+		TimetableEntry.grappler(1, 0.5, a, left),
+		TimetableEntry.diver(1, 1.0, b),
+		TimetableEntry.nest(1, 1.5, NightTypes.Pier.FAR),
+		TimetableEntry.returner(1, 2.0, b, right),
+		TimetableEntry.grappler(1, 3.0, a, right),
+		TimetableEntry.nest(2, 0.0, NightTypes.Pier.FAR),
+		TimetableEntry.returner(2, 4.0, a, left),
+		TimetableEntry.grappler(2, 8.0, a, right),
+		TimetableEntry.grappler(2, 10.0, b, left),
+		TimetableEntry.diver(2, 18.0, b),
+		TimetableEntry.nest(2, 20.0, NightTypes.Pier.TOWN),
+		TimetableEntry.grappler(2, 28.0, b, right),
+		TimetableEntry.grappler(2, 30.0, a, left),
+		TimetableEntry.diver(2, 40.0, a),
+		TimetableEntry.grappler(2, 52.0, a, right),
+		TimetableEntry.grappler(2, 54.0, b, left),
+		TimetableEntry.diver(2, 64.0, b),
+	]
+	var sim: NightSim = NightSim.new(def, night_seed, faults)
+	for i: int in CROWD_TICKS:
+		sim.set_move(Vector2(0.0, -CRIES_WALK if i < CROWD_TICKS / 2 else CRIES_WALK))
 		sim.set_view(wrapf(i * CRIES_TURN, -PI, PI), sin(i * 0.013) * CRIES_NOD)
 		each_tick.call(sim.advance(), sim)
 	sim.set_move(Vector2.ZERO)

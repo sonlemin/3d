@@ -3,6 +3,8 @@
 ## values are written out: 1 LU (GDD Technical Metrics), 0.1 dB steps and the mean as target (D4).
 ## Story 2.4 (D11, D12): the tool also measures the sounds that are not a level's cry (the tune,
 ## the straining rope), each to the cries' target plus its level, without moving that target.
+## Story 2.5 (D11, D12): the wind, on a plain player, over one loop; its loudest 3 s; and the floor
+## it must stay under: 6 dB under the quietest a cry can be (far by 15, behind by 2), so 23 LU.
 extends TestCase
 
 const Tool := preload("res://tools/measure_watch_loudness.gd")
@@ -246,11 +248,18 @@ func _test_how_a_sound_is_played_for_its_measurement() -> void:
 	_check("route: the rope's bus is no level's", Tool.bus_level(&"rope_strained") == -1)
 	_check("route: a cry's bus is its level's; a made-up sound has none", Tool.bus_level(&"cry_above") == NightTypes.Level.ABOVE
 			and Tool.bus_level(&"cry_inside") == NightTypes.Level.INSIDE and Tool.bus_level(&"nothing") == -1)
-	_check("route: the tune plays on CrySlot1, sent into Below", Tool.route_for(&"tune", &"CrySlot1") == [&"CrySlot1",
-			NightTypes.Level.BELOW], str(Tool.route_for(&"tune", &"CrySlot1")))
-	_check("route: through the slot it is given", Tool.route_for(&"tune", &"CrySlot4") == [&"CrySlot4", NightTypes.Level.BELOW])
-	_check("route: the rope plays on Bridge, and no slot is sent anywhere", Tool.route_for(&"rope_strained", &"CrySlot1")
-			== [&"Bridge", -1], str(Tool.route_for(&"rope_strained", &"CrySlot1")))
+	# Story 2.5 D12: the third part says which player: true the placed one, false the plain one.
+	_check("route: the tune plays on CrySlot1, sent into Below, on the placed player", Tool.route_for(&"tune", &"CrySlot1")
+			== [&"CrySlot1", NightTypes.Level.BELOW, true], str(Tool.route_for(&"tune", &"CrySlot1")))
+	_check("route: through the slot it is given", Tool.route_for(&"tune", &"CrySlot4") == [&"CrySlot4", NightTypes.Level.BELOW, true])
+	_check("route: the rope plays on Bridge, on the placed player, and no slot is sent anywhere",
+			Tool.route_for(&"rope_strained", &"CrySlot1") == [&"Bridge", -1, true], str(Tool.route_for(&"rope_strained", &"CrySlot1")))
+	_check("route: the wind plays on Ambience, on the plain player, whatever the slot", Tool.route_for(&"wind", &"CrySlot1")
+			== [&"Ambience", -1, false] and Tool.route_for(&"wind", &"CrySlot3") == [&"Ambience", -1, false],
+			str(Tool.route_for(&"wind", &"CrySlot1")))
+	_check("route: a route's parts are the bus, the level and the player", Tool.ROUTE_BUS == 0 and Tool.ROUTE_LEVEL == 1
+			and Tool.ROUTE_PLACED == 2)
+	_check("route: the wind's bus is no level's", Tool.bus_level(&"wind") == -1)
 
 
 func _test_the_order_clips_are_measured_in() -> void:
@@ -263,6 +272,13 @@ func _test_the_order_clips_are_measured_in() -> void:
 			["res://b/strain_2.wav", &"rope_strained"], ["res://c/above_1.wav", &""], ["res://c/below_1.wav", &""],
 			["res://t/phrase_1.wav", &"tune"]], str(order))
 	_check("order: a cry carries no sound id of the other library", Tool.A_CRY == &"")
+	# Story 2.5 D12: the wind is dry (Ambience holds no effect) and is measured with the rope, before
+	# any cry.
+	sound_of = {"res://t/phrase_1.wav": &"tune", "res://a/wind_1.wav": &"wind", "res://b/strain_1.wav": &"rope_strained"}
+	order = Tool.measuring_order(PackedStringArray(["res://c/above_1.wav", "res://c/below_1.wav"]), sound_of)
+	_check("order: the wind and the rope before any cry, the tune after the cries", order == [["res://a/wind_1.wav", &"wind"],
+			["res://b/strain_1.wav", &"rope_strained"], ["res://c/above_1.wav", &""], ["res://c/below_1.wav", &""],
+			["res://t/phrase_1.wav", &"tune"]], str(order))
 	_check("order: with no other sound it is the cries alone", Tool.measuring_order(PackedStringArray(["a", "b"]), {})
 			== [["a", &""], ["b", &""]])
 
@@ -270,11 +286,13 @@ func _test_the_order_clips_are_measured_in() -> void:
 func _test_a_sound_needs_its_level() -> void:
 	# D11 (Sonlm, 2026-12-03): the straining rope is as loud as a cry at the same distance; the tune
 	# is a cry. Both sit 0 LU from a cry's loudness.
-	_check("level: the tune and the rope sit 0 LU from a cry", SoundConstants.SOUND_LEVEL_LU == {&"tune": 0.0, &"rope_strained": 0.0},
-			str(SoundConstants.SOUND_LEVEL_LU))
-	_check("level: both have their number", Tool.unlevelled([&"tune", &"rope_strained"]).is_empty())
-	_check("level: a sound with none is named", Tool.unlevelled([&"tune", &"bell_tolled", &"rope_strained", &"wind"])
-			== PackedStringArray(["bell_tolled", "wind"]), str(Tool.unlevelled([&"tune", &"bell_tolled"])))
+	# Story 2.5 D11 (Sonlm, 2026-12-10): the wind sits 26 LU under a cry over its loop, so that its
+	# loudest 3 s stay clear of the floor of 23.
+	_check("level: the tune and the rope sit 0 LU from a cry, the wind 26 under", SoundConstants.SOUND_LEVEL_LU
+			== {&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0}, str(SoundConstants.SOUND_LEVEL_LU))
+	_check("level: all three have their number", Tool.unlevelled([&"tune", &"rope_strained", &"wind"]).is_empty())
+	_check("level: a sound with none is named", Tool.unlevelled([&"tune", &"bell_tolled", &"rope_strained", &"hum"])
+			== PackedStringArray(["bell_tolled", "hum"]), str(Tool.unlevelled([&"tune", &"bell_tolled"])))
 	_check("level: every sound the library reads from the game's rows has one", Tool.unlevelled(FakeSounds.good().sounds()).is_empty())
 
 
@@ -318,11 +336,25 @@ func _test_sound_gains_and_tables() -> void:
 			(tune["about"] as String).contains("measure_watch_loudness.gd") and (tune["about"] as String).contains("cries"))
 	_check("tables: with no other sound, only the cries' table", Tool.tables_for(cries, {}, {}, {}).keys()
 			== ["res://audio/watch/cries/loudness.json"])
+	# Story 2.5 D11: the wind's table. At level -26 a wind that reads -16.14 LUFS at 0 dB, against a
+	# target of -19.4, gets -19.4 - 26 + 16.14 = -29.26: -29.3 dB.
+	_check("sounds: at level -26, a wind at -16.14 against a target of -19.4 gets -29.3 dB",
+			is_equal_approx(Tool.sound_gain(-19.4, -26.0, -16.14), -29.3), str(Tool.sound_gain(-19.4, -26.0, -16.14)))
+	var with_wind: Dictionary[String, Dictionary] = Tool.tables_for(cries, {"res://a/wind_1.wav": -16.14},
+			{"res://a/wind_1.wav": -26.0}, {"res://a/wind_1.wav": "res://a/loudness.json"})
+	# The cries' target here is -20: -20 - 26 + 16.14 = -29.86: -29.9 dB.
+	_check("tables: the wind's table holds its gain for a level of -26 (-29.9 against a target of -20) and its reading (-16.1)",
+			with_wind.has("res://a/loudness.json") and is_equal_approx(with_wind["res://a/loudness.json"]["gains_db"]["res://a/wind_1.wav"], -29.9)
+			and is_equal_approx(with_wind["res://a/loudness.json"]["measured_lufs"]["res://a/wind_1.wav"], -16.1)
+			and with_wind["res://a/loudness.json"]["target_lufs"] == -20.0, str(with_wind.get("res://a/loudness.json")))
+	_check("tables: the wind moves neither the cries' target nor a cry's gain",
+			JSON.stringify(with_wind["res://audio/watch/cries/loudness.json"]) == JSON.stringify(Tool.table_for(cries)))
 	# The game's library reads a table of this shape.
 	var listed: Dictionary = FakeSounds.good_listing()
 	var real_keys: Dictionary = {FakeSounds.TUNE_CLIP: -8.04}
 	var made: Dictionary[String, Dictionary] = Tool.tables_for(cries, real_keys, {FakeSounds.TUNE_CLIP: 0.0}, {FakeSounds.TUNE_CLIP: "t"})
-	var library: WatchSoundLibrary = FakeSounds.library(listed, {"tune": made["t"], "bridge": FakeSounds.table_for(listed, "bridge")})
+	var library: WatchSoundLibrary = FakeSounds.library(listed, {"tune": made["t"], "bridge": FakeSounds.table_for(listed, "bridge"),
+			"ambience": FakeSounds.table_for(listed, "ambience")})
 	library.discover()
 	_check("tables: the sound library reads the gain the tool wrote", library.problems.is_empty()
 			and is_equal_approx(library.gain_db(FakeSounds.TUNE_CLIP), -12.0), str(library.problems))
@@ -360,16 +392,142 @@ func _test_what_stops_a_run_with_two_libraries() -> void:
 	cries.discover()
 	var sounds: WatchSoundLibrary = FakeSounds.library(listed, {})
 	sounds.discover()
-	_check("tool: the sounds' folders with no table: two problems", sounds.problems.size() == 2, str(sounds.problems))
-	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 2)
+	_check("tool: the sounds' folders with no table: three problems", sounds.problems.size() == 3, str(sounds.problems))
+	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 3)
 	_check("tool: and do not stop --write", Tool.blocking(cries.problems + sounds.problems, true).is_empty())
-	sounds = FakeSounds.library({"tune": [], "bridge": ["placeholder_strain_1.wav"]}, {"bridge": FakeSounds.table_for(listed, "bridge")})
+	sounds = FakeSounds.library({"tune": [], "bridge": ["placeholder_strain_1.wav"], "ambience": ["placeholder_wind_1.wav"]},
+			{"bridge": FakeSounds.table_for(listed, "bridge"), "ambience": FakeSounds.table_for(listed, "ambience")})
 	sounds.discover()
 	_check("tool: a sound with no clip stops both", Tool.blocking(cries.problems + sounds.problems, false).size() == 1
 			and Tool.blocking(cries.problems + sounds.problems, true).size() == 1, str(sounds.problems))
-	var mixed: Dictionary = {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav", "strain_2.wav"]}
-	sounds = FakeSounds.library(mixed, {"tune": FakeSounds.table_for(mixed, "tune"), "bridge": FakeSounds.table_for(mixed, "bridge")})
+	var mixed: Dictionary = {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav", "strain_2.wav"],
+			"ambience": ["placeholder_wind_1.wav"]}
+	sounds = FakeSounds.library(mixed, FakeSounds.tables_for(mixed))
 	sounds.discover()
 	_check("tool: a stand-in beside a real clip stops both", Tool.blocking(cries.problems + sounds.problems, true).size() == 1
 			and Tool.blocking(cries.problems + sounds.problems, true)[0].begins_with("sound.placeholder_mixed"), str(sounds.problems))
 	_check("tool: two good libraries stop nothing", Tool.blocking(cries.problems + FakeSounds.good().problems, false).is_empty())
+
+
+# --- Story 2.5 (D11, D12): the wind --------------------------------------------------------------
+
+## A stereo recording at `rate` frames a second, `seconds` long: a 500 Hz tone on both ears at
+## `quiet`, and at `loud` over each [from, to) of `loud_spans` (in seconds).
+func _tone(seconds: float, rate: float, quiet: float, loud: float, loud_spans: Array[Array]) -> PackedVector2Array:
+	var frames: PackedVector2Array = PackedVector2Array()
+	frames.resize(roundi(seconds * rate))
+	for i: int in frames.size():
+		var t: float = i / rate
+		var level: float = quiet
+		for span: Array in loud_spans:
+			if t >= (span[0] as float) and t < (span[1] as float):
+				level = loud
+		var sample: float = level * sin(TAU * 500.0 * t)
+		frames[i] = Vector2(sample, sample)
+	return frames
+
+
+func _test_the_floor_under_the_cries() -> void:
+	# AC 6 (GDD Game Mechanics 1): ambience sits at least 6 dB under the quietest a cry can be. A cry
+	# is at its quietest at the distance cap (15 dB down) and straight behind (2 dB down): 17 dB under
+	# what the loudness table measures, so ambience must stay 6 + 15 + 2 = 23 LU under that.
+	_check("floor: ambience is 6 dB under the quietest cry", SoundConstants.AMBIENCE_UNDER_QUIETEST_CRY_DB == 6.0)
+	_check("floor: a cry loses 15 dB to distance at most, and 2 dB straight behind", SoundConstants.DISTANCE_LOSS_MAX_DB == -15.0
+			and SoundConstants.REAR_SHADOW_VOLUME_DB == -2.0)
+	_check("floor: so the floor is 23 LU under a cry straight ahead at 0 m", SoundConstants.ambience_floor_lu() == 23.0,
+			str(SoundConstants.ambience_floor_lu()))
+	# --verify's judgement: 22.9 fails, 23.0 passes.
+	_check("floor: a margin of 22.9 LU fails", not Tool.ambience_ok(22.9))
+	_check("floor: a margin of 23.0 LU passes", Tool.ambience_ok(23.0))
+	_check("floor: a margin of 24.2 LU passes, one of 0 fails, and one that is no number fails", Tool.ambience_ok(24.2)
+			and not Tool.ambience_ok(0.0) and not Tool.ambience_ok(NAN) and not Tool.ambience_ok(-30.0))
+	# The margin is counted from the quietest cry (neither first nor last here), not the loudest: a
+	# stretch of wind at -43.5 LUFS is 23.5 under the quietest (-20.0) and 24.1 under the loudest (-19.4).
+	var cries: PackedFloat64Array = PackedFloat64Array([-19.5, -20.0, -19.4])
+	_check("floor: the margin is the quietest cry less the wind's loudest stretch (23.5)",
+			is_equal_approx(Tool.ambience_margin_lu(cries, -43.5), 23.5), str(Tool.ambience_margin_lu(cries, -43.5)))
+	_check("floor: a stretch at -42.9 is 22.9 under the quietest cry, though 23.5 under the loudest: it fails",
+			not Tool.ambience_ok(Tool.ambience_margin_lu(cries, -42.9)))
+	_check("floor: a stretch at -43.1 is 23.1 under the quietest cry: it passes", Tool.ambience_ok(Tool.ambience_margin_lu(cries, -43.1)))
+	# Which sounds it is judged for: those on the Ambience bus.
+	_check("floor: the wind is ambience; the rope, the tune, a cry and a made-up sound are not", Tool.is_ambience(&"wind")
+			and not Tool.is_ambience(&"rope_strained") and not Tool.is_ambience(&"tune") and not Tool.is_ambience(&"cry_below")
+			and not Tool.is_ambience(&"nothing"))
+
+
+func _test_how_a_looped_clip_is_recorded() -> void:
+	# D12: a clip that ends is recorded for its length and 1 s; a looped one for one loop and 3 s.
+	_check("loop: a 4.3 s clip that ends is recorded for 5.3 s", is_equal_approx(Tool.recording_seconds(4.3, false), 5.3)
+			and Tool.recording_tail_s(false) == 1.0)
+	_check("loop: a 20 s loop is recorded for 23 s", Tool.recording_seconds(20.0, true) == 23.0 and Tool.recording_tail_s(true) == 3.0)
+	_check("loop: the window is 3 s and slides in steps of 1 s", Tool.AMBIENCE_WINDOW_S == 3.0 and Tool.AMBIENCE_STEP_S == 1.0)
+	# 23 s at 44100 frames a second.
+	_check("loop: that is 1014300 frames, and one frame fewer is no whole recording", Tool.window_frames(20.0, 44100.0, 3.0) == 1014300
+			and Tool.window_complete(1014300, 20.0, 44100.0, 3.0) and not Tool.window_complete(1014299, 20.0, 44100.0, 3.0))
+	# The capture must hold the longest recording of the run: a run with the 20 s wind needs 24 s,
+	# where 8 s were enough for the cries (a capture too short records a part, and the run stops).
+	_check("loop: the capture for recordings of 5.3, 23 and 2.7 s is 24 s", Tool.capture_seconds(PackedFloat64Array([5.3, 23.0, 2.7])) == 24.0,
+			str(Tool.capture_seconds(PackedFloat64Array([5.3, 23.0, 2.7]))))
+	_check("loop: with the cries alone it is 6.3 s", is_equal_approx(Tool.capture_seconds(PackedFloat64Array([5.3, 5.3])), 6.3))
+	# Whether a clip loops is its import setting, read from the stream.
+	var looped: AudioStreamWAV = FakeCries.clip(0.5)
+	looped.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_check("loop: a stream that loops forward is looped; one that does not, and no stream, are not", Tool.is_looped(looped)
+			and not Tool.is_looped(FakeCries.clip(0.5)) and not Tool.is_looped(null))
+	_check("loop: the game's wind is looped, its rope is not",
+			Tool.is_looped(load("res://audio/watch/ambience/placeholder_wind_1.wav") as AudioStream)
+			and not Tool.is_looped(load("res://audio/watch/bridge/placeholder_strain_1.wav") as AudioStream))
+
+
+func _test_a_loops_loudness_and_its_loudest_window() -> void:
+	# D12. A loop of 6 s at 8000 frames a second, recorded for 9 s: a tone at half level (6 dB down),
+	# and at full level over seconds 2 to 5. The loop's loudness is read over its first 6 s exactly;
+	# its loudest 3 s are the window that starts on second 2.
+	var rate: float = 8000.0
+	var middle: PackedVector2Array = _tone(9.0, rate, 0.05, 0.1, [[2.0, 5.0], [8.0, 9.0]])
+	var loop: float = Tool.loop_lufs(middle, 6.0, rate)
+	_check("loop: its loudness is that of its first loop alone (48000 frames), not of the whole recording",
+			loop == Tool.k_weighted_lufs(middle.slice(0, 48000), rate) and loop != Tool.k_weighted_lufs(middle, rate), str(loop))
+	var loudest: float = Tool.loudest_window_lufs(middle, 6.0, rate)
+	_check("loop: its loudest 3 s are the window from second 2 to second 5",
+			loudest == Tool.k_weighted_lufs(middle.slice(16000, 40000), rate), str(loudest))
+	# A window at full level throughout is as loud as the tone itself.
+	_check("loop: the loudest window is as loud as 3 s of the tone at full level", absf(loudest
+			- Tool.k_weighted_lufs(_tone(3.0, rate, 0.1, 0.1, []), rate)) < 0.01, str(loudest))
+	# The loop against it. Loudness is the mean power of 400 ms blocks, a tenth of a second apart: a
+	# 6 s loop has 57. At full level: the 27 that start on seconds 2.0 to 4.6, and half of each of the
+	# 6 that straddle an edge: 30. At a quarter of the power (6 dB down): the other 27. The mean is
+	# (30 + 27 / 4) / 57 = 0.645 of the full level's power: 1.91 dB under it.
+	_check("loop: the loudest window is 1.91 LU over the whole loop, within 0.05", absf(loudest - loop - 1.91) < 0.05,
+			str(loudest - loop))
+	# Across the seam: full level over the loop's last second and its first two. No window inside the
+	# first loop is at full level throughout; the one that starts on second 5 is (seconds 5 to 8 of the
+	# recording: the loop's last second, then the first two of the loop played again).
+	var seam: PackedVector2Array = _tone(9.0, rate, 0.05, 0.1, [[0.0, 2.0], [5.0, 8.0]])
+	var across: float = Tool.loudest_window_lufs(seam, 6.0, rate)
+	_check("loop: a loud stretch across the seam is found: the window from second 5 to second 8",
+			across == Tool.k_weighted_lufs(seam.slice(40000, 64000), rate), str(across))
+	var best_inside: float = -INF
+	for start: int in [0, 8000, 16000, 24000]:
+		best_inside = maxf(best_inside, Tool.k_weighted_lufs(seam.slice(start, start + 24000), rate))
+	# The best window inside the first loop is the first: 2 s at full level, then 1 s at a quarter of
+	# the power. Of its 27 blocks, 17 are at full level and half of each of the 3 that straddle the
+	# edge: 18.5; the other 8.5 at a quarter: (18.5 + 8.5 / 4) / 27 = 0.764 of the power, 1.17 dB under.
+	_check("loop: it is 1.17 LU louder than any window that stays inside the first loop, within 0.05",
+			absf(across - best_inside - 1.17) < 0.05, str(across - best_inside))
+	_check("loop: this loop's loudness too is its first 6 s alone", Tool.loop_lufs(seam, 6.0, rate)
+			== Tool.k_weighted_lufs(seam.slice(0, 48000), rate))
+	# A window that starts on the loop's last step is looked at too, and none beyond it: full level
+	# from second 5.5 on. The window from second 5 holds 2.5 s of it; one from second 6 would hold 3.
+	var late: PackedVector2Array = _tone(9.0, rate, 0.05, 0.1, [[5.5, 9.0]])
+	_check("loop: the last window starts on the loop's last step (second 5), not after the loop's end",
+			Tool.loudest_window_lufs(late, 6.0, rate) == Tool.k_weighted_lufs(late.slice(40000, 64000), rate)
+			and Tool.loudest_window_lufs(late, 6.0, rate) < Tool.k_weighted_lufs(late.slice(48000, 72000), rate))
+	# A short recording is no measurement.
+	_check("loop: one frame short of a loop and 3 s, neither is a number", is_nan(Tool.loop_lufs(middle.slice(0, 71999), 6.0, rate))
+			and is_nan(Tool.loudest_window_lufs(middle.slice(0, 71999), 6.0, rate)))
+	_check("loop: a recording of one loop and 1 s (a clip that ends) is no whole recording of a loop",
+			is_nan(Tool.loop_lufs(middle.slice(0, 56000), 6.0, rate)))
+	var silence: PackedVector2Array = PackedVector2Array()
+	silence.resize(72000)
+	_check("loop: a silent loop measures -INF, which a run refuses", Tool.loop_lufs(silence, 6.0, rate) == -INF)

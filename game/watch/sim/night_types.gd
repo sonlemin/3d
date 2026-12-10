@@ -1,6 +1,6 @@
 ## The night's shared enums (AD-47). No value is added here before a rule needs it: `DeadKind`,
 ## `Pier` and `Cue` arrived with story 2.2, each with only the values that story uses; story 2.4
-## added the fourth kind of the dead.
+## added the fourth kind of the dead, story 2.5 the cue class of the wind's row.
 class_name NightTypes
 extends RefCounted
 
@@ -22,9 +22,10 @@ enum DeadKind { GRAPPLER, DIVER, NEST, RETURNER }
 enum Pier { FAR, TOWN }
 
 ## A visual cue's class, the last column of content/sound_cues.gd (AD-45, AD-16). POINTER: it
-## points at where a cry comes from. The other classes of the architecture arrive with their
-## first rows; nothing draws a cue until story 2.7.
-enum Cue { POINTER }
+## points at where a cry comes from. PHYSICAL (story 2.5 D8): the event itself, seen where light
+## falls (the wind's row: the fog's own drift). The other classes of the architecture arrive with
+## their first rows; nothing draws a cue until story 2.7.
+enum Cue { POINTER, PHYSICAL }
 
 ## The warden's left and right when facing the far pier; LEFT is -X (architecture, "The span's
 ## numbers"), in planning too.

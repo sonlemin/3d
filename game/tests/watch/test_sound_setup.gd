@@ -87,6 +87,11 @@ func _test_the_file_installs_clean() -> void:
 	for i: int in AudioServer.bus_count:
 		names.append(StringName(AudioServer.get_bus_name(i)))
 	_check("layout: 19 buses in D7's order", names == ORDER, str(names))
+	# Story 2.5 AC 6: there is no music. The game's layout has no bus for it: the 19 names written
+	# out above hold none, and none of the buses installed is named for it.
+	var for_music: Array[StringName] = names.filter(func(bus_name: StringName) -> bool:
+		return String(bus_name).to_lower().contains("music"))
+	_check("layout: no bus for music", for_music.is_empty() and not ORDER.has(&"Music") and ORDER.size() == 19, str(for_music))
 	problems = _install_real()
 	_check("layout: installing again changes nothing and finds nothing", problems.is_empty()
 			and AudioServer.bus_count == 19, str(problems))
@@ -480,6 +485,25 @@ func _test_configure_cry_player() -> void:
 	_check("player: max_db is 24", player.max_db == 24.0, str(player.max_db))
 	_check("player: panning strength is 1", player.panning_strength == 1.0, str(player.panning_strength))
 	player.free()
+
+
+func _test_configure_unplaced_player() -> void:
+	# Story 2.5 D12: a sound with no place (the wind) plays on a plain player, on both ears alike, one
+	# stream at a time. What the loudness tool measures on such a player is what the game plays.
+	var player: AudioStreamPlayer = AudioStreamPlayer.new()
+	player.mix_target = AudioStreamPlayer.MIX_TARGET_CENTER
+	player.max_polyphony = 4
+	player.volume_db = -7.0
+	player.bus = &"Ambience"
+	SoundSetup.configure_unplaced_player(player)
+	_check("unplaced: the mix target is stereo", player.mix_target == AudioStreamPlayer.MIX_TARGET_STEREO, str(player.mix_target))
+	_check("unplaced: one stream at a time", player.max_polyphony == 1 and SoundConstants.UNPLACED_PLAYER_POLYPHONY == 1,
+			str(player.max_polyphony))
+	_check("unplaced: its volume and its bus are its caller's and are left alone", player.volume_db == -7.0
+			and player.bus == &"Ambience")
+	player.free()
+	_check("unplaced: the buses whose sounds have no place are Ambience alone", SoundConstants.UNPLACED_BUSES == [&"Ambience"],
+			str(SoundConstants.UNPLACED_BUSES))
 
 
 # --- Story 2.2: the one stereo effect on Master (AD-18) -------------------------------------------

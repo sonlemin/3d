@@ -3,7 +3,8 @@
 ## return to a menu, never during a night. It also owns the one way a cry is played outside a
 ## night (story 2.1 D2): how a cry player is set up and how a slot is sent to its level, shared by
 ## the loudness tool, the cry gallery and, from story 2.2, CryAudio. So what is measured is what
-## is played. Since story 2.2 it also sets the stereo mode (set_stereo(): normal, mono, swapped).
+## is played. Since story 2.2 it also sets the stereo mode (set_stereo(): normal, mono, swapped),
+## and since story 2.5 it sets up the player of a sound with no place (configure_unplaced_player()).
 ##
 ## Static only. Nothing here pushes a warning: a setup problem is returned as a line starting
 ## with its code, and Main reports each once (AD-28).
@@ -112,6 +113,15 @@ static func configure_cry_player(player: AudioStreamPlayer3D) -> void:
 	player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	player.max_db = SoundConstants.CRY_PLAYER_MAX_DB
 	player.panning_strength = SoundConstants.CRY_PLAYER_PANNING_STRENGTH
+
+
+## Sets `player` up as every sound with no place is played (story 2.5 D12; today the wind bed): on
+## both ears alike, one stream at a time. The engine's defaults, written out so nothing depends on
+## the engine keeping them. AmbienceAudio and the loudness tool both call it, so what is measured is
+## what is played. The player's bus and volume are its caller's.
+static func configure_unplaced_player(player: AudioStreamPlayer) -> void:
+	player.mix_target = AudioStreamPlayer.MIX_TARGET_STEREO
+	player.max_polyphony = SoundConstants.UNPLACED_PLAYER_POLYPHONY
 
 
 ## Sends cry slot `slot` into `level`'s room bus, as a cry taking the slot does (AD-5). Returns

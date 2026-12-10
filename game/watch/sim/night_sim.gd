@@ -47,9 +47,14 @@ var holds: NightTypes.Holds = NightTypes.Holds.HOLD
 var dead: Array[DeadState] = []
 ## Which of the dead holds each cry slot (AD-5, AD-7). Only VoiceRules changes it.
 var voices: VoiceState = VoiceState.new()
-## The StartState's warnings still to start (story 2.2 D7), in list order, each checked and with
-## the fields its kind does not use at rest. DeadRules.start_due() takes them as their tick comes.
+## The warnings that are not due yet (story 2.2 D7; story 2.5 D2): the StartState's good entries in
+## list order, then the timetable's good entries in timetable order, each with the tick it is due on
+## and the fields its kind does not use at rest. One list and one way to start: WaveRules.tick()
+## takes each as its tick comes, and from then on it is held or started.
 var pending_warnings: Array[WarningStart] = []
+## The gate's base facts (story 2.5 D3): the warnings that are due and wait, and the countdown to
+## the next start. Only WaveRules changes them.
+var waves: WaveState = WaveState.new()
 ## The id the next of the dead gets: from 1, never reused in a night.
 var next_dead_id: int = 1
 
@@ -81,6 +86,7 @@ func _init(night: NightDef, from_seed: int, night_faults: WatchFaults) -> void:
 	geometry = SpanGeometry.new(def, faults)
 	span = SpanState.new(def.section_count, def.planks_per_section, faults)
 	_apply_start(def.start)
+	_apply_timetable()
 	walk_step = WardenConstants.WALK_SPEED / NightTicks.TICKS_PER_SECOND
 	ticks = NightTicks.new()
 	_place_warden(def.start)
@@ -163,16 +169,16 @@ func refuse(reason: NightTypes.Reason, target: LookTarget, action: NightTypes.Ha
 ## A hash of the tick, every part count, the warden's base facts (the feet, the timed move and,
 ## since story 1.6, its section, way, ends and length, and the push),
 ## the view, the hands (the hold and the forearm), the Holds option, the span's load facts (weights,
-## lifts to come, fallen, creak and groan, story 1.5), the dead, the cry slots, the warnings still
-## to start and the next dead id (story 2.2), and the generator's state (AD-37): the determinism
-## test now, the replay check in epic 6.
+## lifts to come, fallen, creak and groan, story 1.5), the dead, the cry slots, the warnings not yet
+## due and the next dead id (story 2.2), the gate's facts (the warnings held and the gap left, story
+## 2.5), and the generator's state (AD-37): the determinism test now, the replay check in epic 6.
 func checksum() -> int:
 	return hash(checksum_values())
 
 
 ## Every value the checksum hashes, in a fixed order. Apart from checksum(), only a test reads it,
 ## for a base fact that no two nights reachable through ticks differ in alone (the slot table,
-## which follows from the dead until story 2.5).
+## which follows from the dead; the gap left, which follows from the warning that started last).
 func checksum_values() -> Array:
 	var values: Array = [tick, rng.state, yaw, pitch, holds]
 	values.append_array(warden.values())
@@ -184,6 +190,7 @@ func checksum_values() -> Array:
 	values.append(voices.values())
 	for entry: WarningStart in pending_warnings:
 		values.append(entry.values())
+	values.append(waves.values())
 	values.append(next_dead_id)
 	return values
 
@@ -227,23 +234,25 @@ func _step_consequences_of_actions() -> void:
 
 
 ## 5. The wave clock and the timetable (AD-34): warnings that are due start, or wait (AD-7).
-## Tick 0 is the night's first toll (AD-33): NIGHT_STARTED. Since story 2.2 the StartState's
-## warnings due on this tick start here, after it, in list order (DeadRules.start_due()): each takes
-## a cry slot and emits WARNING_STARTED, then CRY_STARTED (its first cry). The timetable and the
-## waiting are story 2.5's.
+## Tick 0 is the night's first toll (AD-33): NIGHT_STARTED. Then the gate (WaveRules.tick(), story
+## 2.5): every warning due on this tick, a StartState's or the timetable's, joins those held; the
+## first held starts if 1.5 s have passed since the last start and a cry slot is free (it takes the
+## slot and emits WARNING_STARTED, then CRY_STARTED, its first cry); each one that came due on this
+## tick and did not start on it emits WARNING_HELD.
 func _step_clock() -> void:
 	if tick == 0:
 		var started: NightEvent = NightEvent.make(NightEvent.Kind.NIGHT_STARTED)
 		started.id = def.name
 		started.seed = night_seed
 		emit(started)
-	DeadRules.start_due(self)
+	WaveRules.tick(self)
 
 
 ## 6. The dead, including one reaching the warden (AD-34). The lifts of story 1.5's D1, which stand
 ## in for one of them walking off a section, run here; then, since story 2.2, each warning counts
-## down and ends on its tick (DeadRules.tick(): WARNING_ENDED, its slot freed). So a warning due on
-## the very tick another ends finds that slot still held (step 5 ran first). Since story 2.4 a
+## down and ends on its tick (DeadRules.tick(): WARNING_ENDED, its slot freed). So a warning due, or
+## waiting, on the very tick another ends finds that slot still held (step 5 ran first) and can take
+## it on the tick after. Since story 2.4 a
 ## warning also sounds the rest of its score here, each part on its tick after the count: a later
 ## cry (CRY_STARTED: a Diver's second shriek, a nest's later sobs) or the straining rope (SOUNDED).
 ## Nothing arrives when a warning ends, and nobody walks the deck, until epic 3.
@@ -281,9 +290,9 @@ func _step_wounds_and_name() -> void:
 
 
 ## 12. Voices, the ally, and the scoring marks for the log (AD-34). No rule yet: a warning's slot
-## is taken in step 5 and freed in step 6 (story 2.2), and its later cries are emitted in step 6
-## with its countdown (story 2.4); the limit and the spacing are story 2.5's, the voices of the dead
-## on the deck epic 3's, the ally story 2.6's.
+## is taken in step 5 and freed in step 6 (story 2.2), its later cries are emitted in step 6 with
+## its countdown (story 2.4), and the limit and the spacing of warnings are step 5's gate (story
+## 2.5); the voices of the dead on the deck are epic 3's, the ally story 2.6's.
 func _step_voices_and_ally() -> void:
 	pass
 
@@ -300,7 +309,7 @@ func _step_ending() -> void:
 ## negative count of weights (clamped to 0); a lift on a bad section or before tick 0, or more lifts
 ## on a section than its weights, is `span.bad_start` and that lift is dropped. Weights or a lift on
 ## a section that starts fallen are `span.bad_start` and skipped. Last, the warnings it places
-## (story 2.2: _apply_warnings()).
+## (story 2.2: _apply_warnings()); the timetable's follow them (_apply_timetable()).
 func _apply_start(start: StartState) -> void:
 	for section: int in start.planks:
 		var left: int = start.planks[section]
@@ -348,9 +357,9 @@ func _apply_start(start: StartState) -> void:
 	_apply_warnings(start.warnings)
 
 
-## Story 2.2 D7: keeps the StartState's warnings, in list order, for step 5 to start on their ticks.
-## A bad entry (DeadRules.start_problem()) is `dead.bad_start` and is dropped; a good one is kept
-## as a copy with the fields its kind does not use at rest.
+## Story 2.2 D7: keeps the StartState's warnings, in list order, for step 5's gate to take on the
+## ticks they are due. A bad entry (DeadRules.start_problem()) is `dead.bad_start` and is dropped; a
+## good one is kept as a copy with the fields its kind does not use at rest.
 func _apply_warnings(warnings: Array[WarningStart]) -> void:
 	for entry: WarningStart in warnings:
 		var problem: String = DeadRules.start_problem(entry, def.section_count)
@@ -358,6 +367,26 @@ func _apply_warnings(warnings: Array[WarningStart]) -> void:
 			faults.report(&"dead.bad_start", problem)
 			continue
 		pending_warnings.append(DeadRules.at_rest(entry))
+
+
+## Story 2.5 D2, D5: the def's timetable, after the StartState's warnings. Each good entry is kept as
+## a warning due on its tick (WaveRules.warning_of()), at rest as a StartState's is. A def with no
+## timetable is not looked at. Wave numbers that make no sense are `wave.bad_timetable`, once, and
+## every entry is dropped; a bad entry (WaveRules.entry_problem(): one due in a lull, too) is
+## `wave.bad_timetable` and is dropped.
+func _apply_timetable() -> void:
+	if def.timetable.is_empty():
+		return
+	var numbers: String = WaveRules.numbers_problem(def)
+	if not numbers.is_empty():
+		faults.report(&"wave.bad_timetable", numbers)
+		return
+	for entry: TimetableEntry in def.timetable:
+		var problem: String = WaveRules.entry_problem(entry, def)
+		if not problem.is_empty():
+			faults.report(&"wave.bad_timetable", problem)
+			continue
+		pending_warnings.append(DeadRules.at_rest(WaveRules.warning_of(entry, def)))
 
 
 ## Story 1.6 AC 11: each section of `fallen` starts as a gap. What is still on its deck and its

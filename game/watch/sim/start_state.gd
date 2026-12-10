@@ -25,8 +25,11 @@ var lifts: Array[Vector2i] = []
 ## lifts on a section that starts fallen are `span.bad_start` and skipped.
 var fallen: Array[int] = []
 ## Story 2.2 (R10, D7): the dead placed in their warning phase, each with its kind, its place and
-## the tick its warning starts on (WarningStart.grappler(), .diver(), .nest() and, since story 2.4,
-## .returner()). Until the timetable (story 2.5) this is how a warning starts. A bad entry is
+## the tick its warning is due on (WarningStart.grappler(), .diver(), .nest() and, since story 2.4,
+## .returner()). A test's and a show-me setup's tool; a night's own warnings are its timetable's
+## (NightDef.timetable, story 2.5). Both start through the same gate, so two of these due within
+## 1.5 s of each other, or a fifth with four sounding, wait (WaveRules.tick()). These have no wave
+## and are not checked against a lull. A bad entry is
 ## `dead.bad_start` and is dropped when the sim is built: a null entry, a kind that is not a
 ## DeadKind, a section outside 1 to n for a Grappler, a Diver or the returner, a side that is not a
 ## Side for a Grappler or the returner, a pier that is not a Pier for a nest, a tick below 0. A field

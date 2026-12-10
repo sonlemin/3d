@@ -75,7 +75,8 @@ func _test_the_shared_enums() -> void:
 	_check("dead: DeadKind is GRAPPLER, DIVER, NEST, RETURNER",
 			NightTypes.DeadKind.keys() == ["GRAPPLER", "DIVER", "NEST", "RETURNER"], str(NightTypes.DeadKind.keys()))
 	_check("dead: Pier is FAR, TOWN", NightTypes.Pier.keys() == ["FAR", "TOWN"], str(NightTypes.Pier.keys()))
-	_check("dead: Cue has POINTER", NightTypes.Cue.keys() == ["POINTER"], str(NightTypes.Cue.keys()))
+	# Story 2.5 D8: the wind's row brought the class "the event itself, seen where light falls".
+	_check("dead: Cue has POINTER and PHYSICAL", NightTypes.Cue.keys() == ["POINTER", "PHYSICAL"], str(NightTypes.Cue.keys()))
 	_check("dead: the kinds' ids are grappler, diver, nest, returner",
 			NightTypes.dead_kind_id(NightTypes.DeadKind.GRAPPLER) == &"grappler"
 			and NightTypes.dead_kind_id(NightTypes.DeadKind.DIVER) == &"diver"
@@ -308,18 +309,21 @@ func _test_unused_fields_are_ignored() -> void:
 			and _faults.total() == 0 and sim.dead[0].pier == FAR, "%s %s" % [events.size(), _faults.codes()])
 	# Whatever it holds: a value that is no Side or no Pier at all, in a field the kind does not
 	# use, is still no fault.
+	# Due 90 ticks apart (story 2.5: no two warnings start closer), on 5, 95 and 185.
 	var odd_diver: WarningStart = WarningStart.diver(2, 5)
 	odd_diver.side = 5 as NightTypes.Side
 	odd_diver.pier = 7 as NightTypes.Pier
-	var odd_nest: WarningStart = WarningStart.nest(TOWN, 5)
+	var odd_nest: WarningStart = WarningStart.nest(TOWN, 95)
 	odd_nest.side = -2 as NightTypes.Side
 	odd_nest.section = -3
-	var odd_grappler: WarningStart = WarningStart.grappler(4, RIGHT, 5)
+	var odd_grappler: WarningStart = WarningStart.grappler(4, RIGHT, 185)
 	odd_grappler.pier = 9 as NightTypes.Pier
 	sim = _night([odd_diver, odd_nest, odd_grappler])
-	events = _by_tick(sim, 10).get(5, [])
+	var odd_run: Dictionary[int, Array] = _by_tick(sim, 190)
+	events = odd_run.get(5, []) + odd_run.get(95, []) + odd_run.get(185, [])
 	_check("unused: a Diver with a side and a pier that are no values, a nest with such a side, a Grappler with such a pier: no fault, all three start",
-			_faults.total() == 0 and events.size() == 6 and sim.dead.size() == 3, "%s %d" % [_faults.codes(), events.size()])
+			_faults.total() == 0 and events.size() == 6 and sim.dead.size() == 3 and odd_run.keys() == [0, 5, 95, 185],
+			"%s %d %s" % [_faults.codes(), events.size(), odd_run.keys()])
 	if sim.dead.size() == 3:
 		_check("unused: and each is stored at rest", sim.dead[0].side == LEFT and sim.dead[0].pier == FAR
 				and sim.dead[1].side == LEFT and sim.dead[1].section == 0 and sim.dead[1].pier == TOWN
@@ -351,23 +355,40 @@ func _test_unused_fields_are_ignored() -> void:
 
 
 func _test_two_on_one_tick() -> void:
-	# D10: entries due on one tick start in list order: ids 1 and 2, slots 1 and 2.
+	# D10: entries due on one tick start in list order. Since story 2.5 only one warning starts on a
+	# tick: the first in the list starts on 40, as dead 1 in slot 1; the second says it waits
+	# (WARNING_HELD) and starts 90 ticks later, on 130, as dead 2 in slot 2.
 	var sim: NightSim = _night([WarningStart.diver(2, 40), WarningStart.grappler(5, RIGHT, 40)])
-	var events: Array = _by_tick(sim, 41).get(40, [])
+	var run: Dictionary[int, Array] = _by_tick(sim, 131)
+	_check("two: events on ticks 0, 40 and 130 only", run.keys() == [0, 40, 130], str(run.keys()))
+	var events: Array = run.get(40, [])
 	var kinds: Array[NightEvent.Kind] = []
 	for event: NightEvent in events:
 		kinds.append(event.kind)
-	_check("two: on their tick, WARNING_STARTED, CRY_STARTED, WARNING_STARTED, CRY_STARTED",
-			kinds == [STARTED, CRY, STARTED, CRY], str(kinds))
-	if events.size() == 4:
+	_check("two: on their tick, WARNING_STARTED and CRY_STARTED of the first, then WARNING_HELD of the second",
+			kinds == [STARTED, CRY, NightEvent.Kind.WARNING_HELD], str(kinds))
+	if events.size() == 3:
 		_check("two: the first in the list is dead 1 in slot 1 (the Diver)",
 				_is(events[1], CRY, 1, NightTypes.DeadKind.DIVER, ABOVE, 2, LEFT, 7.5, 1, &"cry_above"), _facts(events[1]))
-		_check("two: the second is dead 2 in slot 2 (the Grappler)",
-				_is(events[3], CRY, 2, NightTypes.DeadKind.GRAPPLER, BELOW, 5, RIGHT, 22.5, 2, &"cry_below"), _facts(events[3]))
-	_check("two: neither is left among the warnings to start", sim.pending_warnings.is_empty())
+		_check("two: the second is held: a Grappler, below, s5 right, along 22.5, with no id, no slot and no sound",
+				_is(events[2], NightEvent.Kind.WARNING_HELD, 0, NightTypes.DeadKind.GRAPPLER, BELOW, 5, RIGHT, 22.5, 0, &""),
+				_facts(events[2]))
+	events = run.get(130, [])
+	_check("two: 90 ticks later the second starts: dead 2 in slot 2 (the Grappler)", events.size() == 2
+			and _is(events[0], STARTED, 2, NightTypes.DeadKind.GRAPPLER, BELOW, 5, RIGHT, 22.5, 0, &"")
+			and _is(events[1], CRY, 2, NightTypes.DeadKind.GRAPPLER, BELOW, 5, RIGHT, 22.5, 2, &"cry_below"),
+			str(events.size()))
+	_check("two: neither is left among the warnings not yet due, and none is held any more", sim.pending_warnings.is_empty()
+			and sim.waves.held.is_empty())
 	_check("two: both are among the dead, each by its id", sim.dead.size() == 2 and sim.dead_by_id(1) != null
 			and sim.dead_by_id(1).kind == NightTypes.DeadKind.DIVER and sim.dead_by_id(2) != null
 			and sim.dead_by_id(2).kind == NightTypes.DeadKind.GRAPPLER)
+	# On the tick it comes due an entry leaves the list of those not yet due, whether it starts or is held.
+	sim = _night([WarningStart.diver(2, 40), WarningStart.grappler(5, RIGHT, 40), WarningStart.nest(FAR, 500)])
+	_advance(sim, 41)
+	_check("two: after their due tick one is among the dead, one is held, and the entry due later still waits its tick",
+			sim.dead.size() == 1 and sim.waves.held.size() == 1 and sim.waves.held[0].kind == NightTypes.DeadKind.GRAPPLER
+			and sim.pending_warnings.size() == 1 and sim.pending_warnings[0].tick == 500)
 	# An entry due on tick 0 starts after NIGHT_STARTED (step 5).
 	sim = _night([WarningStart.grappler(1, LEFT, 0)])
 	_check("two: an entry due on tick 0 starts after NIGHT_STARTED",
@@ -435,14 +456,20 @@ func _test_bad_entries() -> void:
 		_check("bad: %s: the good entry beside it still starts, as dead 1, and nothing else ever does" % label,
 				events.keys() == [0, 5, 227, 485] and (events[5] as Array).size() == 2
 				and _is(events[5][1], CRY, 1, NightTypes.DeadKind.DIVER, ABOVE, 3, LEFT, 12.5, 1, &"cry_above"), str(events.keys()))
-	# The edges that are good: section 1, the last section, tick 0, each pier.
+	# The edges that are good: section 1, the last section, tick 0, each pier. All four are due on
+	# tick 0; one starts on it and the others 90 ticks apart (story 2.5): 0, 90, 180 and 270.
 	var sim: NightSim = _night([WarningStart.grappler(1, LEFT, 0), WarningStart.diver(6, 0), WarningStart.nest(FAR, 0),
 			WarningStart.nest(TOWN, 0)])
-	_check("bad: section 1, the last section, tick 0 and both piers are good", _faults.total() == 0
-			and _kinds(sim.advance()).count(CRY) == 4, str(_faults.codes()))
+	var first_tick: Array[NightEvent.Kind] = _kinds(sim.advance())
+	_check("bad: section 1, the last section, tick 0 and both piers are good: one cries on tick 0, three are held",
+			_faults.total() == 0 and first_tick.count(CRY) == 1 and first_tick.count(NightEvent.Kind.WARNING_HELD) == 3,
+			str(_faults.codes()))
+	_check("bad: and all four have started by tick 270", _kinds(_advance(sim, 269)).count(STARTED) == 2
+			and _kinds(_advance(sim, 1)).count(STARTED) == 1 and sim.dead.size() == 4 and _faults.total() == 0, str(sim.dead.size()))
 	sim = _night([WarningStart.returner(1, LEFT, 0), WarningStart.returner(6, RIGHT, 0)])
-	_check("bad: a returner at section 1 and at the last section, on tick 0, is good", _faults.total() == 0
-			and _kinds(sim.advance()).count(CRY) == 2, str(_faults.codes()))
+	_check("bad: a returner at section 1 and at the last section, on tick 0, is good: both sing by tick 90", _faults.total() == 0
+			and _kinds(sim.advance()).count(CRY) == 1 and _kinds(_advance(sim, 90)).count(CRY) == 1 and sim.dead.size() == 2,
+			str(_faults.codes()))
 
 
 func _test_same_night_twice_and_the_checksum() -> void:
@@ -452,12 +479,14 @@ func _test_same_night_twice_and_the_checksum() -> void:
 	var b: NightSim = _night(entries, 6, 7)
 	var events_a: Array[NightEvent] = _advance(a, 1000)
 	var events_b: Array[NightEvent] = _advance(b, 1000)
-	# NIGHT_STARTED; two starts and two cries (ticks 30, 50); the Grappler's rope (288) and end (390);
+	# NIGHT_STARTED; the Grappler's start and cry (30); the nest, due 20 ticks later, held (50) and
+	# started with its cry 90 ticks after the Grappler (120); the Grappler's rope (288) and end (390);
 	# the Diver's start and cry (400), its second shriek (622) and its end (880); the nest's second
-	# and third sobs (506, 922): thirteen events in 1000 ticks.
+	# and third sobs (576, 992): fourteen events in 1000 ticks.
 	_check("same: the same seed and inputs give the same events (every field) and checksum",
-			events_a.map(_event_text) == events_b.map(_event_text) and events_a.size() == 13 and a.checksum() == b.checksum(),
+			events_a.map(_event_text) == events_b.map(_event_text) and events_a.size() == 14 and a.checksum() == b.checksum(),
 			str(events_a.size()))
+	_check("same: one of them is the nest's WARNING_HELD", _kinds(events_a).count(NightEvent.Kind.WARNING_HELD) == 1)
 	# The checksum: a night with a warning against one without, before it (the entry still to come),
 	# during it (one of the dead, a slot held) and after it (the next id).
 	var with: NightSim = _night([WarningStart.grappler(3, RIGHT, 30)], 6, 7)
@@ -589,16 +618,25 @@ func _test_first_cry_only() -> void:
 				and (events[30][1] as NightEvent).slot == 1 and _kinds(events[end]) == [ENDED], str(_kinds(events[30])))
 		_check("first cry only: %s: no fault" % label, _faults.total() == 0, str(_faults.codes()))
 	# The DeadState keeps it; one placed without it does not have it, and at_rest() does not add it.
-	var sim: NightSim = _night([WarningStart.diver(2, 0).with_first_cry_only(), WarningStart.diver(3, 0)])
-	sim.advance()
+	# Two Divers, due on 0 and 90 (story 2.5: no two warnings start closer).
+	var sim: NightSim = _night([WarningStart.diver(2, 0).with_first_cry_only(), WarningStart.diver(3, 90)])
+	_advance(sim, 91)
 	_check("first cry only: the dead keep it, each its own", sim.dead.size() == 2 and sim.dead[0].first_cry_only
 			and not sim.dead[1].first_cry_only)
 	_check("first cry only: at_rest() of a plain entry leaves it off", not DeadRules.at_rest(WarningStart.diver(3, 0)).first_cry_only)
-	# Side by side: the one with it stays silent on the tick the other's second shriek comes (222).
+	# Side by side: the one with it stays silent on 222, where its second shriek would be; the plain
+	# one shrieks again 222 ticks after its own start, on 312.
 	var later: Dictionary[int, Array] = _by_tick(sim, 300)
-	_check("first cry only: of two Divers started together, only the plain one shrieks again on tick 222",
-			later.keys() == [222] and later[222].size() == 1 and (later[222][0] as NightEvent).dead_id == 2
-			and (later[222][0] as NightEvent).kind == CRY, str(later.keys()))
+	_check("first cry only: of two Divers, only the plain one shrieks again, on tick 312",
+			later.keys() == [312] and later[312].size() == 1 and (later[312][0] as NightEvent).dead_id == 2
+			and (later[312][0] as NightEvent).kind == CRY, str(later.keys()))
+	# A warning that had to wait keeps what it asked for (story 2.5: the whole entry is held): a Diver
+	# due on 10 behind a Grappler on 0 starts on 90 and never shrieks again (312 would be its second).
+	sim = _night([WarningStart.grappler(2, LEFT, 0), WarningStart.diver(3, 10).with_first_cry_only()])
+	later = _by_tick(sim, 600)
+	# The Grappler's rope on 258 and end on 360; the Diver's end on 570.
+	_check("first cry only: a held warning that asked for it still sounds its first cry only",
+			later.keys() == [0, 10, 90, 258, 360, 570], str(later.keys()))
 
 
 func _test_the_order_within_a_tick() -> void:

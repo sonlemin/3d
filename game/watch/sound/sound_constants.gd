@@ -217,7 +217,25 @@ const SOUND_TABLE_FILE: String = "loudness.json"
 ## (FR21; GDD Technical Metrics, the 1 LU rule): 0. The straining rope is as loud as a cry at the
 ## same distance (Sonlm, 2026-12-03: it is part of a warning, and a warning must be heard for its
 ## whole length): 0. A sound the tool measures must have its number here.
-const SOUND_LEVEL_LU: Dictionary[StringName, float] = {&"tune": 0.0, &"rope_strained": 0.0}
+##
+## The wind (story 2.5 D11; Sonlm, 2026-12-10): -26. The rule is the floor below
+## (ambience_floor_lu(): 23 LU under a cry straight ahead at 0 m), and it is held at the wind's
+## loudest 3 s, not on average. The stand-in swells: its loudest 3 s are 1.78 LU over its whole 20 s
+## loop (measured 2026-12-10), so at 26 under over the loop they sit about 24.2 under, 1.2 clear of
+## the floor. The loudness tool fails if a swell comes closer than the floor.
+const SOUND_LEVEL_LU: Dictionary[StringName, float] = {&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0}
+## GDD Game Mechanics 1 (during the night; FR26): ambience sits at least this many dB under the
+## quietest a cry can be.
+const AMBIENCE_UNDER_QUIETEST_CRY_DB: float = 6.0
+## Story 2.5 D12: the buses whose sounds have no place on the span (AD-17: the wind is given "by
+## pan", not by a position). A sound on one of them is played on a plain AudioStreamPlayer set up
+## by SoundSetup.configure_unplaced_player(), in the game and in the loudness tool alike: the same
+## clip reads 3.0 dB louder there than on a placed player straight ahead (measured 2026-12-10). The
+## ally's, the hands' and the screens' buses join with their stories.
+const UNPLACED_BUSES: Array[StringName] = [AMBIENCE]
+## Story 2.5 D12: a sound with no place plays one stream at a time on its player (the engine's
+## default, written out: a second play() starts it over).
+const UNPLACED_PLAYER_POLYPHONY: int = 1
 ## Story 2.4 D10: how many placed players SfxAudio has for the sounds that are not cries. Four cry
 ## slots mean at most four ropes at once (one per warning); eight leaves room for the placed
 ## sounds of later stories. When all are sounding, the one that started first is reused.
@@ -263,6 +281,14 @@ const MASTER_EFFECTS: Array[Dictionary] = [
 ]
 ## Cries and the six plain buses hold no effect.
 const NO_EFFECTS: Array[Dictionary] = []
+
+
+## Story 2.5 D11: how far under a cry straight ahead at 0 m (what the loudness table measures)
+## ambience must stay, in LU, so that it is AMBIENCE_UNDER_QUIETEST_CRY_DB under the quietest a cry
+## can be: a cry at the distance cap and straight behind. 6 + 15 + 2 = 23 with the GDD's numbers.
+## Worked out, not written a second time: tuning the cap or the shadow moves the floor with it.
+static func ambience_floor_lu() -> float:
+	return AMBIENCE_UNDER_QUIETEST_CRY_DB - DISTANCE_LOSS_MAX_DB - REAR_SHADOW_VOLUME_DB
 
 
 ## The effects `bus` must hold, in order.

@@ -203,6 +203,10 @@ func _test_event_fields_match_comments() -> void:
 	_check("sim: SOUNDED names those and sound, and no slot",
 			named.get("SOUNDED", PackedStringArray()) == of_the_dead + PackedStringArray(["sound"]),
 			str(named.get("SOUNDED")))
+	# Story 2.5 D4: a warning that waits has no id yet: who it is and where, and nothing else.
+	_check("sim: WARNING_HELD names t, dead_kind, level, section, side, along, and no dead_id",
+			named.get("WARNING_HELD", PackedStringArray()) == PackedStringArray(["t", "dead_kind", "level", "section", "side", "along"]),
+			str(named.get("WARNING_HELD")))
 	# The class's own fields, so one added to NightEvent cannot be missed below.
 	var fields: PackedStringArray = _event_fields()
 	_check("sim: NightEvent has exactly the fields of AD-30 and the seed", fields == FIELDS, str(fields))
@@ -234,7 +238,9 @@ func _test_event_fields_match_comments() -> void:
 	# a nest in the town pier among them, so side, section and along are not all at their defaults).
 	# Story 2.4: the warnings bot's night emits SOUNDED (a rope from a right rail and one from a left)
 	# and the fourth kind's events.
-	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries, NightBot.warnings]:
+	# Story 2.5: the crowd bot's night emits WARNING_HELD from the timetable (as cries' and warnings'
+	# do from a StartState), with a Diver, a nest, the returner at a right rail and a Grappler held.
+	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries, NightBot.warnings, NightBot.crowd]:
 		var path_faults: WatchFaults = WatchFaults.new()
 		path.call(NightDefs.one_night(), 1, path_faults,
 				func(events: Array[NightEvent], _sim: NightSim) -> void: all.append_array(events))

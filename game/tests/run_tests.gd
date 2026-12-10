@@ -53,6 +53,14 @@ func _run() -> void:
 		print(line)
 	print("%d passed, %d failed. Logger: %d unexpected errors/warnings, %d expected (triggered on purpose)."
 			% [_passed, _failed, _logger.unexpected().size(), _expected_total])
+	# Since story 2.5 a test can start a sound for real: the bed plays on a plain player, which hands
+	# its stream to the audio thread at once (a placed player only does so in a frame, and no frame
+	# passes during the tests). The audio thread lets go of a stopped stream on its own clock (DW-63),
+	# so the runner waits as every tool that plays sound does, or the engine logs a leak at exit when
+	# the last test file freed a playing bed.
+	var until_ms: int = Time.get_ticks_msec() + roundi(EngineGlobals.QUIET_BEFORE_QUIT_S * 1000.0)
+	while Time.get_ticks_msec() < until_ms:
+		await process_frame
 	quit(0 if _failed == 0 else 1)
 
 

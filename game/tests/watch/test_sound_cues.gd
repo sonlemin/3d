@@ -2,7 +2,7 @@
 ## and every row names its visual cue. The suite fails if a row has an empty cue id, or if the
 ## sim can emit a sound id that has no row. The rows are written out here. Story 2.4 (D7) added the
 ## tune and the straining rope, and what the clips column means for a sound that is not a level's
-## cry: `<folder>/<what>`.
+## cry: `<folder>/<what>`. Story 2.5 (D8) added the wind, the first row whose cue is not a pointer.
 extends TestCase
 
 ## D14: [sound id, clips, bus, cue id, cue class].
@@ -14,19 +14,23 @@ const ROWS: Array[Array] = [
 	# rope dry on Bridge, the architecture's own example row.
 	[&"tune", "tune/phrase", &"Below", &"ropes_sway", NightTypes.Cue.POINTER],
 	[&"rope_strained", "bridge/strain", &"Bridge", &"ropes_shake", NightTypes.Cue.POINTER],
+	# Story 2.5 D8 (Sonlm, 2026-12-10): the wind on Ambience; its cue is the fog's own drift, of the
+	# class "the event itself, seen where light falls".
+	[&"wind", "ambience/wind", &"Ambience", &"fog_drifts", NightTypes.Cue.PHYSICAL],
 ]
 
 
 func _test_the_rows() -> void:
 	var ids: Array[StringName] = SoundCues.ids()
-	_check("cues: the table has cry_below, cry_above, cry_inside, tune and rope_strained",
-			ids == [&"cry_below", &"cry_above", &"cry_inside", &"tune", &"rope_strained"], str(ids))
-	_check("cues: the table has five rows", SoundCues.ROWS.size() == 5, str(SoundCues.ROWS.size()))
+	_check("cues: the table has cry_below, cry_above, cry_inside, tune, rope_strained and wind",
+			ids == [&"cry_below", &"cry_above", &"cry_inside", &"tune", &"rope_strained", &"wind"], str(ids))
+	_check("cues: the table has six rows", SoundCues.ROWS.size() == 6, str(SoundCues.ROWS.size()))
 	for want: Array in ROWS:
 		var id: StringName = want[0]
 		_check("cues: %s has a row" % id, SoundCues.has(id))
 		var row: Array = SoundCues.row(id)
-		_check("cues: %s is [%s, %s, %s, %s, POINTER]" % [id, want[0], want[1], want[2], want[3]], row == want, str(row))
+		_check("cues: %s is [%s, %s, %s, %s, %s]" % [id, want[0], want[1], want[2], want[3], NightTypes.Cue.find_key(want[4])],
+				row == want, str(row))
 	_check("cues: a made-up id has no row", not SoundCues.has(&"cry_nowhere") and SoundCues.row(&"cry_nowhere").is_empty()
 			and not SoundCues.has(&""))
 
@@ -95,10 +99,11 @@ func _test_every_sound_of_a_warning_has_a_row() -> void:
 		for entry: Array in DeadRules.warning_sounds(kind, ticks):
 			_check("cues: %s's later sound %s has a row" % [label, entry[1]], SoundCues.has(entry[1]))
 			named[entry[1]] = true
-	# The three cries, the tune and the rope: every row is a sound some warning names (until other
-	# sounds join the table with their stories).
-	_check("cues: the warnings name five sounds, the table's five", named.size() == 5 and SoundCues.ids().all(
-			func(id: StringName) -> bool: return named.has(id)), str(named.keys()))
+	# The three cries, the tune and the rope: every row but the wind (story 2.5) is a sound some
+	# warning names (until other sounds join the table with their stories).
+	_check("cues: the warnings name five sounds: every row of the table but the wind", named.size() == 5
+			and not named.has(&"wind") and SoundCues.ids().all(
+			func(id: StringName) -> bool: return named.has(id) or id == &"wind"), str(named.keys()))
 	_check("cues: the returner's cry is the tune, through the level below's bus",
 			DeadRules.cry_sound(NightTypes.DeadKind.RETURNER) == &"tune"
 			and DeadRules.level_of(NightTypes.DeadKind.RETURNER) == NightTypes.Level.BELOW
@@ -116,3 +121,25 @@ func _test_every_sound_of_a_warning_has_a_row() -> void:
 		_check("cues: %s's clips are <folder>/<what>, outside the cry folders" % id, clips.get_slice_count("/") == 2
 				and not clips.begins_with("cries/") and not clips.get_slice("/", 0).is_empty()
 				and not clips.get_slice("/", 1).is_empty(), clips)
+
+
+func _test_the_wind() -> void:
+	# Story 2.5 D8: the bed's row. Ambience is a bus of the game's layout; the wind has no level and
+	# is no cry; its clips are a folder and a name, as every sound's that is not a level's cry.
+	var row: Array = SoundCues.row(&"wind")
+	_check("wind: it has a row", row.size() == 5, str(row))
+	if row.size() != 5:
+		return
+	_check("wind: its bus is Ambience, a bus of the game's layout", row[SoundCues.BUS] == &"Ambience"
+			and SoundConstants.AMBIENCE == &"Ambience" and SoundConstants.BUS_ORDER.has(&"Ambience"), str(row[SoundCues.BUS]))
+	_check("wind: Ambience is no level's bus", not SoundConstants.LEVEL_BUSES.values().has(row[SoundCues.BUS]))
+	_check("wind: its clips are ambience/wind", row[SoundCues.CLIPS] == "ambience/wind", str(row[SoundCues.CLIPS]))
+	_check("wind: its cue is fog_drifts, of the class PHYSICAL", row[SoundCues.CUE] == &"fog_drifts"
+			and row[SoundCues.CUE_CLASS] == NightTypes.Cue.PHYSICAL, "%s %s" % [row[SoundCues.CUE], row[SoundCues.CUE_CLASS]])
+	_check("wind: the cue classes are POINTER and PHYSICAL, two different values",
+			NightTypes.Cue.keys() == ["POINTER", "PHYSICAL"] and NightTypes.Cue.POINTER != NightTypes.Cue.PHYSICAL,
+			str(NightTypes.Cue.keys()))
+	_check("wind: it is not a level's cry", not SoundCues.is_level_cry(&"wind"))
+	_check("wind: the bed the night plays is this row", AmbienceAudio.BED == &"wind" and SoundCues.has(AmbienceAudio.BED))
+	_check("wind: no kind of the dead cries it", NightTypes.DeadKind.values().all(
+			func(kind: NightTypes.DeadKind) -> bool: return DeadRules.cry_sound(kind) != &"wind"))

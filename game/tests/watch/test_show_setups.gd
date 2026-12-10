@@ -1,6 +1,26 @@
 ## Show-me setups (AD-56): each puts Sonlm in exactly the situation of a manual check.
 extends WatchTest
 
+const NightScene := preload("res://watch/night/night.tscn")
+## Story 2.5 D13, written out: the seven listening setups that play no wind until their speaker
+## listens are in (DW-75).
+const NO_BED: Array[StringName] = [&"cry_turn", &"cry_rooms", &"cry_distance", &"warning_grappler", &"warning_diver",
+		&"warning_nest", &"warning_tune"]
+## AD-17: the warden's wounds. Empty until epic 4.
+const NO_WOUNDS: Array[NightTypes.Side] = []
+
+
+func _before_all() -> void:
+	FakeSounds.clear()
+	FakeCries.clear()
+
+
+func _after_all() -> void:
+	# The last test opens night screens on the game's bus layout: the ear test's goes back.
+	AudioServer.set_bus_layout(load("res://default_bus_layout.tres") as AudioBusLayout)
+	FakeSounds.clear()
+	FakeCries.clear()
+
 
 func _test_span_counts_exists() -> void:
 	_check("show: span_counts is a show-me setup", ShowSetups.names().has("span_counts"), str(ShowSetups.names()))
@@ -22,11 +42,12 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune, four_warnings, ambience",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
 			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_turn",
-			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune"])
-			and tools.show_names().size() == 19,
+			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune",
+			"four_warnings", "ambience"])
+			and tools.show_names().size() == 21,
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -688,3 +709,213 @@ func _test_warning_tune_setup() -> void:
 	_check("show: warning_tune sounds 48 times in all, one warning at a time", sounds.size() == 48 and most == 1,
 			"%d %d" % [sounds.size(), most])
 	_check("show: building and running warning_tune reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+# --- Story 2.5 D13, D14: the two new setups, and which nights play the wind --------------------------
+
+## `def`'s timetable as plain rows: [wave, second, kind, section, side, pier].
+func _timetable(def: NightDef) -> Array[Array]:
+	var out: Array[Array] = []
+	for entry: TimetableEntry in def.timetable:
+		out.append([entry.wave, entry.at_s, entry.kind, entry.section, entry.side, entry.pier])
+	return out
+
+
+## What a cry from `place`, counted to `along` metres from the far pier, plays at for the warden of
+## `sim`, eye 1.6 m up, facing the far pier: [dB under its clip's gain, dB of treble cut].
+func _heard(sim: NightSim, place: Vector3, along: float) -> Array[float]:
+	var eye: Vector3 = sim.warden.position + Vector3(0.0, 1.6, 0.0)
+	var mix: CryMix.Mix = CryMix.mix(eye, Vector3(0.0, 0.0, -1.0), place, sim.geometry.world_z(along), 0.0, NO_WOUNDS)
+	return [mix.gain_db, 40.0 * log(mix.shelf_gain) / log(10.0)]
+
+
+func _test_four_warnings_setup() -> void:
+	# M1 of story 2.5: each round (a wave of 50 s, 3000 ticks) five warnings due 0.5, 1.0, 1.5, 2.0
+	# and 3.0 s in: a Grappler under the left rail of section 2, a Diver over section 5, a nest in
+	# the far pier, the returner under the right rail of section 5, a Grappler under the right rail
+	# of section 2. Five rounds. The warden mid-span.
+	var def: NightDef = _check_warning_setup(&"four_warnings", "M1 of story 2.5")
+	if def == null:
+		return
+	var grappler: int = NightTypes.DeadKind.GRAPPLER
+	var diver: int = NightTypes.DeadKind.DIVER
+	var nest: int = NightTypes.DeadKind.NEST
+	var returner: int = NightTypes.DeadKind.RETURNER
+	var left: int = NightTypes.Side.LEFT
+	var right: int = NightTypes.Side.RIGHT
+	var far: int = NightTypes.Pier.FAR
+	_check("show: four_warnings' waves are 50 s long with the lull from 5 s, and it places no warning through its StartState",
+			def.wave_s == 50.0 and def.lull_from_s == 5.0 and def.start.warnings.is_empty(), "%s %s" % [def.wave_s, def.lull_from_s])
+	_check("show: four_warnings' first two waves: a Grappler (s2 left, 0.5 s), a Diver (s5, 1.0), a nest (far pier, 1.5), the returner (s5 right, 2.0), a Grappler (s2 right, 3.0), twice",
+			_timetable(def).slice(0, 10) == [[1, 0.5, grappler, 2, left, far], [1, 1.0, diver, 5, left, far], [1, 1.5, nest, 0, left, far],
+			[1, 2.0, returner, 5, right, far], [1, 3.0, grappler, 2, right, far],
+			[2, 0.5, grappler, 2, left, far], [2, 1.0, diver, 5, left, far], [2, 1.5, nest, 0, left, far],
+			[2, 2.0, returner, 5, right, far], [2, 3.0, grappler, 2, right, far]], str(_timetable(def).slice(0, 10)))
+	var want: Array[Array] = []
+	for wave: int in range(1, 6):
+		want.append_array([[wave, 0.5, grappler, 2, left, far], [wave, 1.0, diver, 5, left, far], [wave, 1.5, nest, 0, left, far],
+				[wave, 2.0, returner, 5, right, far], [wave, 3.0, grappler, 2, right, far]])
+	_check("show: four_warnings has five such waves, 25 entries", _timetable(def) == want and _timetable(def).size() == 25,
+			str(_timetable(def).size()))
+	_check("show: its timetable has no problem (nothing is due in a lull)", WaveRules.timetable_problems(def).is_empty(),
+			str(WaveRules.timetable_problems(def)))
+	# Where each comes from, for the warden at along 15 on the centre line facing the far pier, and
+	# what it plays at (GDD: 0.6 dB a metre along the span; behind, 2 dB quieter and 10 dB duller, by
+	# (1 - cos) / 2 of the flat angle). The rails of section 2 are 7.5 m ahead and 2.5 m to a side:
+	# 18.43 degrees off, 4.5 + 0.0513 dB down. The Diver over section 5 is 7.5 m along and straight
+	# behind: 4.5 + 2.0. The far pier's end is 15 m along, straight ahead: 9.0. The right rail of
+	# section 5 is 7.5 m behind and 2.5 m to the right: 161.57 degrees round, 4.5 + 1.9487 dB.
+	var sim: NightSim = _sim_with(def, 1)
+	var g: SpanGeometry = sim.geometry
+	var heard: Array[Array] = [
+		_heard(sim, g.cry_place(NightTypes.Level.BELOW, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR), 7.5),
+		_heard(sim, g.cry_place(NightTypes.Level.ABOVE, 5, NightTypes.Side.LEFT, NightTypes.Pier.FAR), 22.5),
+		_heard(sim, g.cry_place(NightTypes.Level.INSIDE, 0, NightTypes.Side.LEFT, NightTypes.Pier.FAR), 0.0),
+		_heard(sim, g.cry_place(NightTypes.Level.BELOW, 5, NightTypes.Side.RIGHT, NightTypes.Pier.FAR), 22.5),
+		_heard(sim, g.cry_place(NightTypes.Level.BELOW, 2, NightTypes.Side.RIGHT, NightTypes.Pier.FAR), 7.5),
+	]
+	var want_db: Array[float] = [-4.5513, -6.5, -9.0, -6.4487, -4.5513]
+	var want_treble: Array[float] = [-0.2566, -10.0, 0.0, -9.7434, -0.2566]
+	var off: PackedStringArray = []
+	for i: int in 5:
+		if absf((heard[i][0] as float) - want_db[i]) > 0.001 or absf((heard[i][1] as float) - want_treble[i]) > 0.001:
+			off.append("warning %d: %.4f dB, treble %.4f" % [i + 1, heard[i][0], heard[i][1]])
+	_check("show: from the warden the five play 4.55, 6.50, 9.00, 6.45 and 4.55 dB down, the two behind 10.0 and 9.7 dB duller",
+			off.is_empty(), str(off))
+	var ahead_left: Vector3 = g.cry_place(NightTypes.Level.BELOW, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR)
+	var behind_right: Vector3 = g.cry_place(NightTypes.Level.BELOW, 5, NightTypes.Side.RIGHT, NightTypes.Pier.FAR)
+	_check("show: the first Grappler is ahead to the left, the returner behind to the right, each 7.5 m along",
+			is_equal_approx(ahead_left.z - sim.warden.position.z, -7.5) and is_equal_approx(ahead_left.x, -2.5)
+			and is_equal_approx(behind_right.z - sim.warden.position.z, 7.5) and is_equal_approx(behind_right.x, 2.5))
+	# The night itself: in each wave the five start on W + 30, 120, 210, 300 and 391, and four
+	# WARNING_HELD come on W + 60, 90, 120 and 180. The nest, the last to end, ends on W + 2610,
+	# 390 ticks (6.5 s) before the next wave.
+	var starts: Array[Array] = []
+	var holds: Array[int] = []
+	var ends: Array[int] = []
+	var most: int = 0
+	for i: int in 5 * 3000 + 600:
+		for event: NightEvent in sim.advance():
+			if event.kind == NightEvent.Kind.WARNING_STARTED:
+				starts.append([i, event.dead_kind, event.section, event.side])
+			elif event.kind == NightEvent.Kind.WARNING_HELD:
+				holds.append(i)
+			elif event.kind == NightEvent.Kind.WARNING_ENDED:
+				ends.append(i)
+		most = maxi(most, sim.dead.size())
+	_check("show: the first round's five start on ticks 30, 120, 210, 300 and 391, in due order",
+			starts.slice(0, 5) == [[30, grappler, 2, left], [120, diver, 5, left], [210, nest, 0, left], [300, returner, 5, right],
+			[391, grappler, 2, right]], str(starts.slice(0, 5)))
+	_check("show: the second round's on 3030, 3120, 3210, 3300 and 3391",
+			starts.slice(5, 10) == [[3030, grappler, 2, left], [3120, diver, 5, left], [3210, nest, 0, left],
+			[3300, returner, 5, right], [3391, grappler, 2, right]], str(starts.slice(5, 10)))
+	var start_ticks: Array[int] = []
+	for start: Array in starts:
+		start_ticks.append(start[0])
+	var want_ticks: Array[int] = []
+	var want_holds: Array[int] = []
+	for round: int in 5:
+		for after: int in [30, 120, 210, 300, 391]:
+			want_ticks.append(round * 3000 + after)
+		for after: int in [60, 90, 120, 180]:
+			want_holds.append(round * 3000 + after)
+	_check("show: 25 warnings start in five rounds, each round as the first", start_ticks == want_ticks, str(start_ticks))
+	_check("show: 20 WARNING_HELD, four a round, on the round's ticks 60, 90, 120 and 180", holds == want_holds, str(holds))
+	_check("show: four sound at once and never five; the last of all ends on tick 14610", most == 4 and ends.size() == 25
+			and ends.max() == 14610 and sim.dead.is_empty() and sim.waves.held.is_empty(), "%d %d" % [most, ends.size()])
+	# The fifth comes in 6.02 s after the first (391 - 30 = 361 ticks), 91 ticks after the fourth.
+	_check("show: no two of them start within 90 ticks, and the fifth 91 ticks after the fourth", start_ticks.size() == 25
+			and start_ticks[4] - start_ticks[3] == 91 and start_ticks[1] - start_ticks[0] == 90)
+	_check("show: building and running four_warnings reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_ambience_setup() -> void:
+	# M2 of story 2.5: the warden mid section 1 (along 2.5: z -27.5) facing the far pier. The wind
+	# alone for 10 s; then a Grappler's first cry from under the left rail of section 6, on tick 600
+	# and every 900 ticks (15 s), 16 times.
+	var def: NightDef = ShowSetups.def_of(&"ambience")
+	_check("show: ambience is a show-me setup that opens the night", def != null and ShowSetups.screen_of(&"ambience") == &"night")
+	if def == null:
+		return
+	_check("show: ambience's line names its check", ShowSetups.list_line(&"ambience").contains("M2 of story 2.5"),
+			ShowSetups.list_line(&"ambience"))
+	var want: Array[Array] = []
+	for i: int in 16:
+		want.append([NightTypes.DeadKind.GRAPPLER, 6, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 600 + 900 * i])
+	_check("show: ambience's first two entries are a Grappler at section 6's left rail on ticks 600 and 1500",
+			_entries(def).slice(0, 2) == [[NightTypes.DeadKind.GRAPPLER, 6, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 600],
+			[NightTypes.DeadKind.GRAPPLER, 6, NightTypes.Side.LEFT, NightTypes.Pier.FAR, 1500]], str(_entries(def).slice(0, 2)))
+	_check("show: ambience has 16 of them, 900 ticks apart", _entries(def) == want, str(_entries(def).size()))
+	_check("show: every one of them asks for its first cry only", _first_cry_only_count(def) == 16, str(_first_cry_only_count(def)))
+	_check("show: ambience has no timetable and changes nothing else of the span", def.timetable.is_empty()
+			and def.start.planks.is_empty() and def.start.fallen.is_empty() and def.start.weights.is_empty()
+			and def.start.stripped_rails.is_empty() and def.section_count == 6)
+	var sim: NightSim = _sim_with(def, 1)
+	_check("show: ambience starts mid section 1 (along 2.5), facing the far pier", sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, -27.5))
+			and sim.yaw == 0.0 and sim.pitch == 0.0, str(sim.warden.position))
+	# The rail of section 6 is 25 m along behind the warden (its middle is along 27.5) and 2.5 m to the
+	# left: 174.29 degrees round. The quietest and dullest a cry can be: the 15 dB cap and 1.995 dB of
+	# shadow, 16.995 dB down, and 9.975 dB duller above 2 kHz.
+	var place: Vector3 = sim.geometry.cry_place(NightTypes.Level.BELOW, 6, NightTypes.Side.LEFT, NightTypes.Pier.FAR)
+	_check("show: the whisper's rail is 25 m behind the warden along the span and 2.5 m to the left, under the deck",
+			is_equal_approx(place.z - sim.warden.position.z, 25.0) and is_equal_approx(place.x, -2.5) and place.y < 0.0, str(place))
+	var heard: Array[float] = _heard(sim, place, 27.5)
+	_check("show: it plays 16.995 dB down (the cap of 15 and 1.995 of shadow) and 9.975 dB duller above 2 kHz",
+			absf(heard[0] + 16.995) < 0.001 and absf(heard[1] + 9.975) < 0.001, str(heard))
+	_check("show: 25 m is the distance cap: 15.0 dB", absf(CryMix.distance_db(25.0) + 15.0) < 0.0001)
+	var run: Array = _run_cries(def, 16 * 900 + 600)
+	_check("show: ambience plays 16 whispers, one warning at a time, the first on tick 600 (10 s of wind alone) and the last on 14100",
+			run[0] == 16 and run[1] == 1 and (run[2] as Array)[0] == 600 and (run[2] as Array)[15] == 14100, "%d %d" % [run[0], run[1]])
+	_check("show: ambience sounds no rope", _run_sounded(def, 16 * 900 + 600).is_empty())
+	_check("show: building and running ambience reports no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_which_nights_play_the_wind() -> void:
+	# Story 2.5 AC 5 and D13: every night plays the wind from its first tick, but for the seven
+	# listening setups of stories 2.2 to 2.4, which play none until their speaker listens are in
+	# (DW-75). Each setup that opens the night screen, as a real night screen prepared by the debug
+	# tools under its name; and a night with no setup (`--start=night`), prepared under no name.
+	_check("bed: the setups that play no wind are the seven listening setups of stories 2.2 to 2.4", ShowSetups.NO_BED == NO_BED,
+			str(ShowSetups.NO_BED))
+	_check("bed: each of them is a setup that opens the night", NO_BED.all(func(show_name: StringName) -> bool:
+		return ShowSetups.names().has(String(show_name)) and ShowSetups.screen_of(show_name) == &"night"))
+	InputActions.register()
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), null,
+			FakeSounds.good())
+	var with_bed: PackedStringArray = []
+	var silent: PackedStringArray = []
+	var wrong: PackedStringArray = []
+	var cases: Array[StringName] = [&""]
+	for show_name: String in ShowSetups.names():
+		if ShowSetups.screen_of(StringName(show_name)) == &"night":
+			cases.append(StringName(show_name))
+	for show_name: StringName in cases:
+		EngineGlobals.apply()
+		var port: SubViewport = SubViewport.new()
+		root.add_child(port)
+		var night: Node = NightScene.instantiate()
+		var def: NightDef = ShowSetups.def_of(show_name) if show_name != &"" else NightDefs.one_night()
+		night.call(&"setup", session, def, 1)
+		DebugTools.new().prepare_night(night, show_name)
+		port.add_child(night)
+		var bed: AudioStreamPlayer = (night.call(&"ambience_audio") as AmbienceAudio).player()
+		if bed.playing:
+			wrong.append("%s: the bed plays before the night's first tick" % show_name)
+		night.call(&"_physics_process", 1.0 / 60.0)
+		if bed.playing:
+			with_bed.append(show_name)
+			if bed.stream != session.sounds.stream_for(FakeSounds.WIND_CLIP) or bed.bus != &"Ambience":
+				wrong.append("%s: the bed plays something else than the wind on Ambience" % show_name)
+		else:
+			silent.append(show_name)
+		root.remove_child(port)
+		port.free()
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+	_check("bed: twenty nights were opened: one with no setup, and the nineteen setups that open the night", cases.size() == 20,
+			str(cases.size()))
+	_check("bed: the seven listening setups play no wind after their first tick", silent == PackedStringArray(["cry_turn", "cry_rooms",
+			"cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune"]), str(silent))
+	_check("bed: the other thirteen play it: a night with no setup, the eleven older nights, four_warnings and ambience",
+			with_bed == PackedStringArray(["", "span_counts", "walk", "walk_close", "strip", "forearm", "overload", "fall_under", "gaps",
+			"last_plank", "readout_walk", "four_warnings", "ambience"]), str(with_bed))
+	_check("bed: nothing plays before a night's first tick, and what plays is the wind on Ambience", wrong.is_empty(), str(wrong))

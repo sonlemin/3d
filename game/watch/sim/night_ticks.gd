@@ -43,6 +43,9 @@ var cry_clip: int = 0
 var diver_second_shriek: int = 0
 ## GDD Game Mechanics 1: the quiet after a nest's first sob (DeadConstants.NEST_FIRST_GAP_S), in ticks.
 var nest_first_gap: int = 0
+## GDD Game Mechanics 1, GD-57: the least time between two warnings' starts
+## (WaveConstants.WARNING_GAP_S), in ticks.
+var warning_gap: int = 0
 
 
 func _init() -> void:
@@ -62,6 +65,7 @@ func _init() -> void:
 	cry_clip = of(DeadConstants.CRY_CLIP_S)
 	diver_second_shriek = of(DeadConstants.DIVER_SECOND_SHRIEK_S)
 	nest_first_gap = of(DeadConstants.NEST_FIRST_GAP_S)
+	warning_gap = of(WaveConstants.WARNING_GAP_S)
 
 
 ## Whole ticks for a time in seconds, rounded to the nearest tick.

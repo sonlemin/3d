@@ -29,6 +29,7 @@ enum Kind {
 	CRY_STARTED,  ## Step 5 (a warning's first cry) or step 6 (a later one: a Diver's second shriek, a nest's later sobs; story 2.4): a cry of that warning begins in the slot the warning holds; `sound` is a row of content/sound_cues.gd. Fields: t, dead_id, dead_kind, level, section, side, along, slot, sound.
 	WARNING_ENDED,  ## Step 6: its warning ran its full length; its slot is free and nothing arrives (epic 3). Fields: t, dead_id, dead_kind, level, section, side, along, slot.
 	SOUNDED,  ## Step 6 (story 2.4 D5): a sound of that warning that is not a cry (the straining rope), from the warning's own place; it holds no slot; `sound` is a row of content/sound_cues.gd. Fields: t, dead_id, dead_kind, level, section, side, along, sound.
+	WARNING_HELD,  ## Step 5 (story 2.5 D4): a warning is due and cannot start on this tick (the 1.5 s since the last start are not over, or no cry slot is free); emitted once, on its due tick, and not again while it waits; no `dead_id`: the dead gets its id when the warning starts. Fields: t, dead_kind, level, section, side, along.
 }
 
 var kind: Kind = Kind.NIGHT_STARTED

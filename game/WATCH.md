@@ -397,6 +397,76 @@ Measured on renders of one round of each (60 frames a second, `--seed=1`), not h
 - In every render the sound track is about 0.04 s behind the tick's own time, the whisper as much
   as the rope; the times above are counted from where the first sound begins in the track.
 
+**Warnings that crowd, and the wind (story 2.5).** Two things are new in every night. Warnings no
+longer start on top of each other: one starts 1.5 s after the one before at the earliest, and
+never while four are already sounding. One that cannot start waits, and then plays whole. And a
+bed of wind plays under the night from its first moment. In the editor, open *Debug > Customize
+Run Instances*, put one of these in *Main Run Args*, and press **F5**:
+
+```
+-- --show=four_warnings
+```
+
+M1 of story 2.5, on headphones. You stand mid-span facing the far pier and do not need to move.
+Every 50 s, five times, five warnings come due within 3 s: a whisper ahead to the left, a shriek
+behind and above, a sob far ahead, the tune behind to the right, a whisper ahead to the right.
+They begin 1.5 s apart (0.5, 2.0, 3.5 and 5.0 s into the round), and the last whisper 6.5 s in,
+when the first whisper's warning has ended and its place is free. The wind plays under it. About
+4 minutes; then only the wind. Listen for: can each beginning be heard as its own? Does the last
+whisper come in after the others, not on top of them?
+
+```
+-- --show=ambience
+```
+
+M2 of story 2.5, on headphones. You stand at the far end of the span (mid section 1) facing the
+far pier. Wind alone for 10 s; then every 15 s, sixteen times, one whisper from far behind you
+(under the left rail of section 6, 25 m back). Listen for: is the whisper clearly heard over the
+wind? Does the wind sound like wind?
+
+M3: both once on the laptop's speakers, in the same sitting as the speaker listens still owed
+for stories 2.2 to 2.4 (DW-75).
+
+What is built, so you know what you are listening to:
+
+- **The wind is a stand-in**, made by a script (no AI, no recording), until the real one arrives
+  with story 5.9: 20 s of noise that swells and falls, looped. It is one channel, played alike in
+  both ears, and it has no place: turning your head changes nothing.
+- It is built quiet. Over its loop it sits 26 LU under a cry heard near and straight ahead, and at
+  its loudest 3 s about 24 under. The rule (GDD) is that ambience stays at least 6 dB under the
+  quietest a cry can be; a cry is at its quietest 25 m or more away and straight behind (17 dB
+  down), so the floor is 23 under a near cry, and it is held at the wind's loudest 3 s (your choice
+  of 2026-12-10). The whisper in `ambience` is that quietest cry: 17.0 dB down and 10 dB duller.
+- The wind starts with the night at its full level (no fade in) and plays until the night closes.
+- **Seven older setups play no wind:** `cry_turn`, `cry_rooms`, `cry_distance` and the four
+  `warning_*` setups. You heard them on headphones without it, and their speaker listens are
+  still owed; they get the wind after that sitting. Every other night plays it.
+- A warning that has to wait is not shortened: it plays its whole length from when it starts.
+- The limit is four warnings at once, the tune among them. A Diver's two shrieks overlap for
+  0.6 s in its one place, so for that long five clips can sound. A rope is not a cry and is not
+  counted.
+- In `four_warnings` the two whispers play 4.55 dB down, the shriek 6.50 (straight behind: 2 dB of
+  it is the rear shadow, and it is 10 dB duller), the sobs 9.00, the tune 6.45 (behind: 9.7 dB
+  duller). No clip is pinned: each round can be other voices.
+
+Measured on renders (60 frames a second, `--seed=1`), not heard:
+
+- **One round of `four_warnings`.** The five warnings start 0.500, 2.000, 3.500, 5.000 and 6.517 s
+  into the round, and the four that wait say so 1.000, 1.500, 2.000 and 3.000 s in, when each was
+  due. They end 6.5, 10.0, 43.5, 11.0 and 12.517 s in: each its full length after it started. The
+  next round's first whisper starts at 50.5 s.
+- **40 s of `ambience`**, rendered twice: as it is, and from a copy whose wind is switched off, so
+  that the difference of the two sound tracks is the wind alone.
+  - For the first 10 s the track without the wind is silence, and the wind is at -48.3 dBFS (RMS)
+    in each ear, the two ears the same.
+  - The wind does not stop when its 20 s are over: its level over each 5 s is -48.6, -47.4, -45.9
+    and -47.2 dBFS, and then the same four again.
+  - The first whisper (10 s in, in the wind's loudest stretch) is at -39.1 dBFS in the left ear
+    and -40.9 in the right over its 4.3 s, and the wind at -45.9 meanwhile. The second (25 s in,
+    in a quieter stretch; another voice) is at -39.0 and -39.7, the wind at -48.0.
+  - These are RMS levels, which count the pauses inside a whisper; they are not the loudness the
+    23 LU rule is written in, and they say nothing about what is heard. That is M2.
+
 Empty *Main Run Args* again afterwards.
 
 **Closing the window** now takes a third of a second: the game stops every sound, waits 0.3 s
@@ -442,6 +512,39 @@ counted along the span as a cry's is, and its panning narrows within 2 m of the 
 (`CryMix.near_amount()`). It has no rear shadow, holds no slot, and `WARNING_ENDED` does not stop
 it. With `--trace` the rope prints as `  4.800 SOUNDED           rope_strained s2 L`, and the
 returner as `returner#2 s2 L`.
+
+**How warnings wait (story 2.5, for an agent).** Every warning starts through one gate, step 5
+of the tick (`WaveRules.tick()`, `watch/sim/wave_rules.gd`): a `StartState`'s warnings and the
+timetable's alike. Each is a `WarningStart` with the tick it is due on. On each tick the gap
+counts down (`sim.waves.gap_left`; 90 ticks after a start, `WaveConstants.WARNING_GAP_S`); the
+warnings due on this tick join those held (`sim.waves.held`); the first held starts if the gap
+is over and a cry slot is free; and each warning that came due and did not start emits
+`WARNING_HELD`, once (who and where, no id: `  1.000 WARNING_HELD      diver s5`). So no two
+warnings start within 1.5 s, never more than four sound, the first due starts first, and a held
+warning is shifted whole. A slot freed on a warning's last tick can be taken on the tick after.
+The fault `voice.no_slot` is gone: nothing can ask for a slot that is not there. A test that
+needs two warnings sounding together gives the second a due tick 90 after the first.
+
+The timetable is the `NightDef`'s: `wave_s`, `lull_from_s` and `timetable`, a list of
+`TimetableEntry.grappler(wave, at_s, section, side)`, `.diver(wave, at_s, section)`,
+`.nest(wave, at_s, pier)` and `.returner(wave, at_s, section, side)`. Wave *n*'s clock starts on
+tick (*n* - 1) x the wave's length. The one night has 120 s and 75 s and no entries yet (story
+5.2 writes the six waves); `four_warnings` has waves of 50 s. An entry due in a wave's lull, or
+otherwise bad, is the fault `wave.bad_timetable` and is dropped (`WaveRules.timetable_problems()`
+lists them, and a test walks every def the game can open). The lull only limits what may be
+scheduled: a warning still waiting when it begins starts as soon as it can.
+
+**The wind (story 2.5, for an agent).** Its row in the sound table is `wind` (`ambience/wind`, on
+the `Ambience` bus; its cue is the fog's drift). `AmbienceAudio` (`watch/sound/ambience_audio.gd`),
+which the night makes after `SfxAudio`, starts it on `NIGHT_STARTED`: one plain
+`AudioStreamPlayer`, at the clip's measured gain, never started over, freed with the night. The
+loop is the clip's import setting (`edit/loop_mode=2` in `placeholder_wind_1.wav.import`), not
+code. **A sound with no place is played, and measured, on a plain player:** the same clip is
+3.0 dB louder there than on a placed player straight ahead, so `SoundSetup.configure_unplaced_player()`
+sets up both the game's and the tool's. The seven setups of `ShowSetups.NO_BED` get
+`keep_silent()` from `DebugTools.prepare_night()`; DW-75 says what to change when that list is
+emptied (CI's leave step among it). With `--trace` the `GAME_LEFT` line counts the wind:
+`sounding=2` when a night leaves with the wind and one cry sounding.
 
 **Hearing them (the cry gallery).** In the editor, open *Debug > Customize Run Instances*, put
 this in *Main Run Args*, and press **F5**:
@@ -546,6 +649,23 @@ fails when that is over 1 LU too. Measured on 2026-12-07: the rope reads -18.52 
 -7.58 LUFS at 0 dB, alone and in the full run alike (gains -0.8 and -11.8 dB); at their gains
 the 13 cries are 0.11 LU apart, and 0.12 LU with the two.
 
+Since story 2.5 it measures the wind too, and differently, because the wind has no place and
+never ends: on a second, plain player (as the game plays it), for one 20 s loop and 3 s more.
+Its loudness is read over the first loop exactly; its loudest 3 s by sliding a 3 s window over
+it a second at a time, across the loop's seam. `--write` also saves `ambience/loudness.json`: the
+gain that puts the wind 26 LU under the cries' target (`SOUND_LEVEL_LU`). `--verify` prints the
+wind's loudest 3 s under its line, and one more line at the end, and fails when the wind's
+loudest 3 s are less than 23 LU under the quietest cry:
+
+```
+Ambience: the loudest 3 s of placeholder_wind_1.wav are 24.12 LU under the quietest cry (at least 23.0): OK
+```
+
+Measured on 2026-12-10: the wind reads -16.14 LUFS at 0 dB over its loop, alone and in the full
+run alike, and its loudest 3 s are 1.78 LU over that; its gain is -29.2 dB. The three older
+tables came out byte for byte. At their gains the cries and the three other sounds are 0.12 LU
+apart. A run takes about 2 min 45 s for the 16 clips.
+
 `make_watch_stand_ins.py` (story 2.4) synthesises the four stand-ins from one fixed seed (two
 runs write the same bytes; its header pins the numpy version, and each clip has a number of its
 own in the script's list, so taking one clip out changes no other), with a `CREDITS.md` for each folder. It refuses to write when one of
@@ -584,6 +704,8 @@ file extends `TestCase` (`tests/test_case.gd`). It prints one line per file and 
 and fails on any failed check or any error or warning a test did not ask for. A test must run
 to its end in one go: one that uses `await`, or stops on a script error inside an expect
 window, fails. A file with `_test_` functions that is not named `test_*.gd` fails the run too.
+Since story 2.5 the runner waits 0.3 s before it quits: a test that opens a night really starts
+the wind, and the engine logs a leak when a run quits straight after a sound was stopped.
 The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 expected).
 
 ## CI
@@ -591,15 +713,16 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
 - `tools/ci.sh`: import, the purity check on `watch/sim/` (banned names, and any base type but
   `RefCounted` or a class of that folder; with a self-check of the greps), the check for any
   kind of `print` on `watch/` outside `watch/debug/`, the tests, the loudness check of the game's
-  cries and, since story 2.4, of the tune and the rope (`measure_watch_loudness.gd -- --verify`:
-  about 130 s, it prints the cries' spread in LU), the
+  cries and, since story 2.4, of the tune and the rope, and since story 2.5 of the wind and its
+  floor (`measure_watch_loudness.gd -- --verify`: about 165 s, it prints the cries' spread in LU), the
   stereo check (`measure_watch_stereo.gd`: about 33 s, swap and mono), and 120-frame smoke runs
   of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
-  each show-me setup that `--show=list` prints (the cry gallery, the three cry nights and the
-  four warning nights among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
+  each show-me setup that `--show=list` prints (21 of them: the cry gallery, the three cry nights,
+  the four warning nights, `four_warnings` and `ambience` among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
   that leaves while a cry sounds (the engine's `--fixed-fps 60`, so that a frame is a tick, then
   `-- --frames=90 --show=cry_turn --trace --seed=1`): its output must hold the `CRY_STARTED` line
-  and a `GAME_LEFT` line with at least one player sounding. The two sound checks run under a
+  and a `GAME_LEFT` line with at least one player sounding (`cry_turn` plays no wind, so that
+  player is the cry's; when it gets the wind, the step must ask for two: DW-75). The two sound checks run under a
   timeout, as the smoke runs do. A smoke run and the two sound checks fail on any ERROR or WARNING line;
   the import and the exports fail on any ERROR line.
 - A smoke run of the game ends with the launch switch `--frames=120`: the game leaves by itself
@@ -612,6 +735,9 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
   `app_userdata/Ear Test`, not to the game's folder. That start uses a scratch data folder, so
   your real user folders are not touched. Only the Linux build is started; the Windows build
   is built and not run.
+- The whole run took 18 min 44 s on the tree of story 2.5 (12 min 1 s before it; the bot's crowded
+  nights, the crowded timetables of `test_waves.gd` and the wind's 26 s in the loudness check are
+  the difference). An agent runs it, and any commit that touches `game/`, in the background.
 - Any other argument stops `tools/ci.sh` at once with an error.
 - The pre-commit hook runs `tools/ci.sh` for commits that touch `game/` or `tools/ci.sh`. Enable it once per clone:
   `git config core.hooksPath .githooks`. Never commit with `--no-verify`.
@@ -629,7 +755,7 @@ than once, the first good value stands.
 | `--start=<value>` | Start on that screen instead of the title. Today the values are `night` and `planning` (the overhead read-out; `--seed` is accepted with it and not used); `lesson` and `round` (epic 2) follow |
 | `--trace` | Debug. Print every night event as one line: time, kind, who, where (`  0.000 NIGHT_STARTED     one_night seed=7`, `  4.000 RAIL_STRIPPED     warden s5 L`); a refusal ends with its reason. No value |
 | `--frames=N` | Leave after N drawn frames, a whole number of 1 or more: the game stops every sound, waits 0.3 s and quits. For smoke runs and renders; it works in every build. Without it the game runs until the window is closed |
-| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3), planning (`readout`), or the cry gallery (`cry_gallery`; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
+| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3, the four `warning_*` of story 2.4, `four_warnings` and `ambience` of story 2.5), planning (`readout`), or the cry gallery (`cry_gallery`; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
 
 The debug switches (`--trace`, `--show`) work when run from source and in playtest builds only;
 anywhere else they are a setup problem (`launch.no_debug`).

@@ -168,6 +168,19 @@ func _test_warning_lines() -> void:
 				"  6.500 WARNING_ENDED     returner#4 s2 R"],
 		[rope, "  4.800 SOUNDED           rope_strained s3 L"],
 		[rope_right, "  9.300 SOUNDED           rope_strained s2 R"],
+		# Story 2.5 D4: a warning that waits prints who without an id (it has none yet), then where.
+		[_dead_event(NightEvent.Kind.WARNING_HELD, 1.0, 0, diver, 5, NightTypes.Side.LEFT, 22.5),
+				"  1.000 WARNING_HELD      diver s5"],
+		[_dead_event(NightEvent.Kind.WARNING_HELD, 3.0, 0, grappler, 2, right, 7.5),
+				"  3.000 WARNING_HELD      grappler s2 R"],
+		[_dead_event(NightEvent.Kind.WARNING_HELD, 3.0, 0, grappler, 2, NightTypes.Side.LEFT, 7.5),
+				"  3.000 WARNING_HELD      grappler s2 L"],
+		[_dead_event(NightEvent.Kind.WARNING_HELD, 2.0, 0, returner, 5, right, 22.5),
+				"  2.000 WARNING_HELD      returner s5 R"],
+		[_dead_event(NightEvent.Kind.WARNING_HELD, 1.5, 0, nest, 0, NightTypes.Side.LEFT, 0.0),
+				"  1.500 WARNING_HELD      nest far pier"],
+		[_dead_event(NightEvent.Kind.WARNING_HELD, 1.5, 0, nest, 0, NightTypes.Side.LEFT, 30.0),
+				"  1.500 WARNING_HELD      nest town pier"],
 	]
 	for case: Array in cases:
 		var got: String = NightTrace.line(case[0])
@@ -177,17 +190,19 @@ func _test_warning_lines() -> void:
 func _test_traced_warning() -> void:
 	# A real warning through the sim, traced: a Grappler under section 3's right rail and a nest in
 	# the town pier, both due on tick 30 (GDD: a Grappler's warning lasts 6 s; its rope sounds 4.3 s
-	# in, story 2.4).
+	# in, story 2.4). Story 2.5: one warning starts on a tick, so the nest is held on 30 and starts
+	# 1.5 s after the Grappler, on tick 120.
 	var start: StartState = StartState.new()
 	start.warnings = [WarningStart.grappler(3, NightTypes.Side.RIGHT, 30), WarningStart.nest(NightTypes.Pier.TOWN, 30)]
 	var sim: NightSim = _sim_with(_def_with(start), 1)
 	var lines: PackedStringArray = []
 	for event: NightEvent in _advance(sim, 391):
 		lines.append(NightTrace.line(event))
-	_check("trace: two warnings traced from their start to the first one's end", lines == PackedStringArray([
+	_check("trace: two warnings due on one tick traced from the first's start to its end", lines == PackedStringArray([
 			"  0.000 NIGHT_STARTED     test_night seed=1",
 			"  0.500 WARNING_STARTED   grappler#1 s3 R", "  0.500 CRY_STARTED       grappler#1 slot1",
-			"  0.500 WARNING_STARTED   nest#2 town pier", "  0.500 CRY_STARTED       nest#2 slot2",
+			"  0.500 WARNING_HELD      nest town pier",
+			"  2.000 WARNING_STARTED   nest#2 town pier", "  2.000 CRY_STARTED       nest#2 slot2",
 			"  4.800 SOUNDED           rope_strained s3 R",
 			"  6.500 WARNING_ENDED     grappler#1 s3 R"]), str(lines))
 

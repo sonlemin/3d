@@ -53,13 +53,19 @@ func make_gallery(session: WatchSession) -> Node:
 ## it runs. For `cry_turn` the level below is pinned to its first clip: "duller behind" cannot be
 ## judged across four different voices. For `cry_distance` (story 2.3 D7) the level below and the
 ## level above are both pinned: "near, middle and far" cannot be judged across four voices either.
-## For any other name, nothing. Main calls it by name for every night it opens; `night` is the
-## night screen (asked by call, as Main is not named here).
+## For the seven listening setups of stories 2.2 to 2.4 (ShowSetups.NO_BED; story 2.5 D13) the
+## night's bed is kept silent: they were heard without the wind, and their speaker listens are owed
+## (DW-75). For any other name, nothing: every other night plays the wind. Main calls it by name for
+## every night it opens; `night` is the night screen (asked by call, as Main is not named here).
 func prepare_night(night: Node, show_name: StringName) -> void:
 	if show_name == ShowSetups.CRY_TURN:
 		_pin(night, [NightTypes.Level.BELOW])
 	elif show_name == ShowSetups.CRY_DISTANCE:
 		_pin(night, [NightTypes.Level.BELOW, NightTypes.Level.ABOVE])
+	if ShowSetups.NO_BED.has(show_name):
+		var bed: Variant = night.call(&"ambience_audio")
+		if bed is AmbienceAudio:
+			(bed as AmbienceAudio).keep_silent()
 
 
 ## Pins each of `levels` to its first clip on `night`'s CryAudio. A night that was never set up

@@ -1,6 +1,8 @@
-## One of the dead placed in its warning phase by a StartState (story 2.2 D7; R10): its kind, its
-## place and the tick its warning starts on. Until the timetable (story 2.5) this is the only way a
-## warning starts; a show-me setup and a test build theirs from these.
+## One warning that is to start (story 2.2 D7; R10): its kind, its place and the tick it is due on.
+## A StartState places them for a test or a show-me setup, and since story 2.5 each timetable entry
+## becomes one when the sim is built. Both start through the one gate (WaveRules.tick(), story 2.5
+## D1): on the due tick if 1.5 s have passed since the last warning started and a cry slot is free,
+## else as soon as both hold.
 ##
 ## A place has three facts and each kind uses its own: a Grappler a section and a side (its rail),
 ## a Diver a section (over its deck), a nest a pier, the one who keeps coming back a section and a
@@ -18,11 +20,12 @@ var section: int = 0
 var side: NightTypes.Side = NightTypes.Side.LEFT
 ## For a nest.
 var pier: NightTypes.Pier = NightTypes.Pier.FAR
-## The tick the warning starts on, 0 or later.
+## The tick the warning is due on, 0 or later. It starts on that tick only if the gate allows
+## (story 2.5 D1); a warning that waits keeps this tick, and starts whole when it can.
 var tick: int = 0
 ## Story 2.4 D6: the warning sounds its first cry and nothing after it, as stories 2.2 and 2.3 built
 ## one; its length and its slot are unchanged. For tests and for the show-me setups that were timed
-## around single cries (cry_turn, cry_rooms, cry_distance). The timetable (story 2.5) never sets it.
+## around single cries (cry_turn, cry_rooms, cry_distance). A timetable entry never has it.
 var first_cry_only: bool = false
 
 

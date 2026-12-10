@@ -1,9 +1,13 @@
+---
+baseline_commit: 4dfd0e0d0b526fdd005a4d1f3e5db2bb25d3f8a6
+---
+
 <!-- Story 2.5 of epic 2 (The ear). Written by gds-create-story on 2026-12-10 from epics.md draft 0.9. -->
 <!-- Validation is optional. Run validate-create-story for a quality check before dev-story. -->
 
 # Story 2.5: The 4-cry limit, the 1.5 s spacing and the ambience level hold
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -150,42 +154,42 @@ Readings taken while writing the story, where the documents leave room. Each is 
 
 Build order (AD-46): the failing tests first; then the constants, the state, the step, the rule and its events; the sim part passes before anything is played; then the row, the wind's import, the tool, the audio node; then the bot path and the show-me setups.
 
-- [ ] **T0. Baseline** (all ACs)
-  - [ ] `pgrep -fa "ci.sh|run_tests|godot"` first: never two engines on this tree. (Another project on this server also runs Godot; leave its processes alone.)
-  - [ ] Run `tools/ci.sh` on the untouched tree, in the background (about 12 min). Record in the Debug Log: tests, expected, show-me setups, the loudness spread, the time. Expect 4061 tests, 19 setups and 0.11 LU, as the commit `31b0c8b` had.
-  - [ ] Before any code changes: save the traces of the seven setups of D13 (`godot --headless --path game --fixed-fps 60 -- --frames=<n> --show=<name> --trace --seed=1`, each long enough for two rounds) for T14.
-  - [ ] While CI runs, write the failing tests in a scratch copy of `game/` with its own `XDG_DATA_HOME` (copy once the CI's import step is past).
-- [ ] **T1. Failing tests first** (AC 1 to 4). `test_waves.gd` (new) with its spec values written out ("Tests"). Run it from a scratch runner, see it fail or not load, and record which. Say plainly in the record for which other tests this order was kept and for which not.
-- [ ] **T2. Constants and ticks** (AC 2; D3): `wave_constants.gd` (`WaveConstants.WARNING_GAP_S`), `NightTicks.warning_gap`.
-- [ ] **T3. The timetable's data** (AC 1; D2): `timetable_entry.gd` with its four factories; `NightDef.wave_s`, `lull_from_s`, `timetable`; `NightDefs.one_night()` (120.0 and 75.0, no entries).
-- [ ] **T4. The state** (AC 2, 3; D3): `wave_state.gd` (`held`, `gap_left`, `values()`); `NightSim.waves`; `checksum_values()` and its comment.
-- [ ] **T5. The rule and its events** (AC 1 to 4; D1, D3 to D5)
-  - [ ] `wave_rules.gd`: `due_tick()`, `entry_problem()`, `timetable_problems()`, `tick(sim)`.
-  - [ ] `DeadRules.start_due()` becomes `DeadRules.start_warning(entry, sim)`: what it did for one entry, without the loop, the tick test and the fault. Search for every caller and every mention of `start_due` and `voice.no_slot` (`dead_rules.gd`, `night_sim.gd`, `voice_rules.gd`, `test_voices.gd`, `project-context.md`).
-  - [ ] `night_sim.gd`: build `pending_warnings` from the `StartState` and then the timetable (`wave.bad_timetable` for a bad entry); step 5 calls `WaveRules.tick(self)`; the comments of steps 5, 6 and 12, of `pending_warnings` and of `checksum()`.
-  - [ ] `NightEvent.Kind.WARNING_HELD` with its Fields comment; `NightTrace` (`DEAD_KINDS`, the line without an id).
-  - [ ] The comments that say "until story 2.5": `start_state.gd`, `warning_start.gd`, `voice_rules.gd`, `dead_rules.gd`, `test_voices.gd`.
-- [ ] **The sim part is green here** (`test_waves`, `test_dead`, `test_voices`, `test_night_sim`, `test_trace`), before T6. This includes re-timing the sim tests of "Tests that pin what changes".
-- [ ] **T6. The row and the import** (AC 5; D8, D10): `NightTypes.Cue.PHYSICAL`; the wind's row in `sound_cues.gd`; `edit/loop_mode=2` in the wind's `.import`, then `godot --headless --path game --import`. `CREDITS.md` in `ambience/` needs no change (its row is there). **From here until T8 has written `ambience/loudness.json`, the real start reports `sound.no_loudness_table` for the wind,** and the tests that read the real folders fail on it (`test_watch_sound_library`, `test_main_flow`), as a smoke run would. That is expected: do T7 and T8 next, and do not chase it.
-- [ ] **T7. The sound side's constants and setup** (AC 5, 6; D11, D12): `SoundConstants.SOUND_LEVEL_LU[&"wind"]`, `AMBIENCE_UNDER_QUIETEST_CRY_DB`, `UNPLACED_BUSES`, each with its `##` line; `SoundSetup.configure_unplaced_player()`.
-- [ ] **T8. The loudness tool** (AC 6; D12): the plain player and `route_for()`; the looped clip's recording, its loop loudness and its loudest window; the capture's length; the floor's judgement and line; the pure parts and their tests. Run `--write`, then `git diff --stat game/audio/watch/cries/loudness.json game/audio/watch/tune/loudness.json game/audio/watch/bridge/loudness.json` (expect nothing), then `--verify`. Record the wind's reading alone (`--only=wind`) against its reading in the full run: they must agree to 0.05 LU.
-- [ ] **T9. `AmbienceAudio`** (AC 5; D9, D13): the node; `night.gd` (made after `SfxAudio`, a consumer, the accessor, the header comment).
-- [ ] **T10. The audio tests that the gate moves** (D1): `test_cry_audio.gd`, `test_sfx_audio.gd` ("Tests that pin what changes"). Work each expected value out again before writing it.
-- [ ] **T11. The bot** (AC 7; D15): `NightBot.crowd` in `paths()`; in `test_bot_nights.gd` the per-tick gate check, its can-fail tests, the reach test of the new path, and the `cries` and `warnings` paths' expectations moved by the gate. Record the bot file's run time before and after (the new path is three times the length of `cries`).
-- [ ] **T12. The show-me setups** (AC 8; D13, D14): the two rows and builders with named constants; `ShowSetups.NO_BED`; `DebugTools.prepare_night()`.
-- [ ] **T13. Docs**
-  - [ ] `game/WATCH.md`: the two setups in the form Sonlm uses (*Debug > Customize Run Instances > Main Run Args*: `-- --show=four_warnings`), what each plays and what to listen for, what is measured and not heard; how warnings wait (the gap, the four slots, `WARNING_HELD`); the wind (what it is, that seven setups play none and why, how its level is measured); the loudness tool's new lines; the launch-switch table; CI's time.
-  - [ ] `_bmad-output/project-context.md`: the dead and the cry slots (one gate, `WaveRules.tick()`, `WaveState`, `WARNING_HELD`, the timetable and `NightDef`'s three fields, `voice.no_slot` gone); Sound (`AmbienceAudio`, the plain player and `configure_unplaced_player()`, the wind's level and floor, the loop's import line, `NO_BED`); CI's time; "Last Updated".
-  - [ ] `tools/ci.sh`: only its comments on what the loudness step covers and how long it takes. No step changes.
-  - [ ] `deferred-work.md`: DW-62 gains the wording owed below; DW-68 gains `audio/watch/ambience/loudness.json`; DW-69 gains what story 5.9 must keep for the real wind (measured on a plain player, the loop's import line, the floor at its loudest 3 s; the stand-in is one mono channel played in the centre); DW-74 gains that a held warning takes a slot on the tick after it is freed, one tick after the slot's players were stopped; DW-75 gains M3 of this story, and what closes D13: after the sitting, empty `ShowSetups.NO_BED`, change its tests, and make CI's leave step ask for two sounding players or more (`sounding=([2-9]|[1-9][0-9]+)`).
-- [ ] **T14. Undo each rule** (project-context.md, Testing Rules). In copies of `game/` in the scratchpad, each with its own `XDG_DATA_HOME`, break one thing at a time from a script and run the named test files. The list is under "Undo list". Every catch must be a failed check by the runner's own FAIL line, never a file that did not load. Fix every survivor. Write "undone N, caught N" in the Debug Log.
-  - [ ] **The seven setups of D13 are untouched:** the traces saved in T0 against the same runs on the final tree. They must be the same files.
-- [ ] **T15. Measured checks, then `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed.
-  - [ ] Render one round of `four_warnings` and 40 s of `ambience` on a virtual display with their sound tracks (`xvfb-run`, `--write-movie`, `--fixed-fps 60`, ended with `-- --frames=<n>`, never `--quit-after`), with `--trace --seed=1`.
-  - [ ] From `four_warnings`' trace: the five `WARNING_STARTED` and four `WARNING_HELD` lines and their times against D14.
-  - [ ] From `ambience`'s `frame.wav`: the wind alone over the first 10 s (its level, and that both channels are the same), and that sound does not stop at 20 s (the loop). For the whisper, render a second time from a scratch copy whose `AmbienceAudio` plays nothing: the two tracks' difference is the wind alone. Record the wind's and the whisper's levels over the whisper's 4.3 s. RMS is not LUFS (story 2.3 D8): give the numbers as RMS and draw no "clearly heard" from them.
-  - [ ] Run `--start=night` to its leave ten times (`-- --frames=120 --seed=1`): no leak line with the wind sounding (20 of 20 clean in the trial).
-  - [ ] These are measurements. M1 to M3 are sound: list them as NOT verified.
+- [x] **T0. Baseline** (all ACs)
+  - [x] `pgrep -fa "ci.sh|run_tests|godot"` first: never two engines on this tree. (Another project on this server also runs Godot; leave its processes alone.)
+  - [x] Run `tools/ci.sh` on the untouched tree, in the background (about 12 min). Record in the Debug Log: tests, expected, show-me setups, the loudness spread, the time. Expect 4061 tests, 19 setups and 0.11 LU, as the commit `31b0c8b` had.
+  - [x] Before any code changes: save the traces of the seven setups of D13 (`godot --headless --path game --fixed-fps 60 -- --frames=<n> --show=<name> --trace --seed=1`, each long enough for two rounds) for T14.
+  - [x] While CI runs, write the failing tests in a scratch copy of `game/` with its own `XDG_DATA_HOME` (copy once the CI's import step is past).
+- [x] **T1. Failing tests first** (AC 1 to 4). `test_waves.gd` (new) with its spec values written out ("Tests"). Run it from a scratch runner, see it fail or not load, and record which. Say plainly in the record for which other tests this order was kept and for which not.
+- [x] **T2. Constants and ticks** (AC 2; D3): `wave_constants.gd` (`WaveConstants.WARNING_GAP_S`), `NightTicks.warning_gap`.
+- [x] **T3. The timetable's data** (AC 1; D2): `timetable_entry.gd` with its four factories; `NightDef.wave_s`, `lull_from_s`, `timetable`; `NightDefs.one_night()` (120.0 and 75.0, no entries).
+- [x] **T4. The state** (AC 2, 3; D3): `wave_state.gd` (`held`, `gap_left`, `values()`); `NightSim.waves`; `checksum_values()` and its comment.
+- [x] **T5. The rule and its events** (AC 1 to 4; D1, D3 to D5)
+  - [x] `wave_rules.gd`: `due_tick()`, `entry_problem()`, `timetable_problems()`, `tick(sim)`.
+  - [x] `DeadRules.start_due()` becomes `DeadRules.start_warning(entry, sim)`: what it did for one entry, without the loop, the tick test and the fault. Search for every caller and every mention of `start_due` and `voice.no_slot` (`dead_rules.gd`, `night_sim.gd`, `voice_rules.gd`, `test_voices.gd`, `project-context.md`).
+  - [x] `night_sim.gd`: build `pending_warnings` from the `StartState` and then the timetable (`wave.bad_timetable` for a bad entry); step 5 calls `WaveRules.tick(self)`; the comments of steps 5, 6 and 12, of `pending_warnings` and of `checksum()`.
+  - [x] `NightEvent.Kind.WARNING_HELD` with its Fields comment; `NightTrace` (`DEAD_KINDS`, the line without an id).
+  - [x] The comments that say "until story 2.5": `start_state.gd`, `warning_start.gd`, `voice_rules.gd`, `dead_rules.gd`, `test_voices.gd`.
+- [x] **The sim part is green here** (`test_waves`, `test_dead`, `test_voices`, `test_night_sim`, `test_trace`), before T6. This includes re-timing the sim tests of "Tests that pin what changes".
+- [x] **T6. The row and the import** (AC 5; D8, D10): `NightTypes.Cue.PHYSICAL`; the wind's row in `sound_cues.gd`; `edit/loop_mode=2` in the wind's `.import`, then `godot --headless --path game --import`. `CREDITS.md` in `ambience/` needs no change (its row is there). **From here until T8 has written `ambience/loudness.json`, the real start reports `sound.no_loudness_table` for the wind,** and the tests that read the real folders fail on it (`test_watch_sound_library`, `test_main_flow`), as a smoke run would. That is expected: do T7 and T8 next, and do not chase it.
+- [x] **T7. The sound side's constants and setup** (AC 5, 6; D11, D12): `SoundConstants.SOUND_LEVEL_LU[&"wind"]`, `AMBIENCE_UNDER_QUIETEST_CRY_DB`, `UNPLACED_BUSES`, each with its `##` line; `SoundSetup.configure_unplaced_player()`.
+- [x] **T8. The loudness tool** (AC 6; D12): the plain player and `route_for()`; the looped clip's recording, its loop loudness and its loudest window; the capture's length; the floor's judgement and line; the pure parts and their tests. Run `--write`, then `git diff --stat game/audio/watch/cries/loudness.json game/audio/watch/tune/loudness.json game/audio/watch/bridge/loudness.json` (expect nothing), then `--verify`. Record the wind's reading alone (`--only=wind`) against its reading in the full run: they must agree to 0.05 LU.
+- [x] **T9. `AmbienceAudio`** (AC 5; D9, D13): the node; `night.gd` (made after `SfxAudio`, a consumer, the accessor, the header comment).
+- [x] **T10. The audio tests that the gate moves** (D1): `test_cry_audio.gd`, `test_sfx_audio.gd` ("Tests that pin what changes"). Work each expected value out again before writing it.
+- [x] **T11. The bot** (AC 7; D15): `NightBot.crowd` in `paths()`; in `test_bot_nights.gd` the per-tick gate check, its can-fail tests, the reach test of the new path, and the `cries` and `warnings` paths' expectations moved by the gate. Record the bot file's run time before and after (the new path is three times the length of `cries`).
+- [x] **T12. The show-me setups** (AC 8; D13, D14): the two rows and builders with named constants; `ShowSetups.NO_BED`; `DebugTools.prepare_night()`.
+- [x] **T13. Docs**
+  - [x] `game/WATCH.md`: the two setups in the form Sonlm uses (*Debug > Customize Run Instances > Main Run Args*: `-- --show=four_warnings`), what each plays and what to listen for, what is measured and not heard; how warnings wait (the gap, the four slots, `WARNING_HELD`); the wind (what it is, that seven setups play none and why, how its level is measured); the loudness tool's new lines; the launch-switch table; CI's time.
+  - [x] `_bmad-output/project-context.md`: the dead and the cry slots (one gate, `WaveRules.tick()`, `WaveState`, `WARNING_HELD`, the timetable and `NightDef`'s three fields, `voice.no_slot` gone); Sound (`AmbienceAudio`, the plain player and `configure_unplaced_player()`, the wind's level and floor, the loop's import line, `NO_BED`); CI's time; "Last Updated".
+  - [x] `tools/ci.sh`: only its comments on what the loudness step covers and how long it takes. No step changes.
+  - [x] `deferred-work.md`: DW-62 gains the wording owed below; DW-68 gains `audio/watch/ambience/loudness.json`; DW-69 gains what story 5.9 must keep for the real wind (measured on a plain player, the loop's import line, the floor at its loudest 3 s; the stand-in is one mono channel played in the centre); DW-74 gains that a held warning takes a slot on the tick after it is freed, one tick after the slot's players were stopped; DW-75 gains M3 of this story, and what closes D13: after the sitting, empty `ShowSetups.NO_BED`, change its tests, and make CI's leave step ask for two sounding players or more (`sounding=([2-9]|[1-9][0-9]+)`).
+- [x] **T14. Undo each rule** (project-context.md, Testing Rules). In copies of `game/` in the scratchpad, each with its own `XDG_DATA_HOME`, break one thing at a time from a script and run the named test files. The list is under "Undo list". Every catch must be a failed check by the runner's own FAIL line, never a file that did not load. Fix every survivor. Write "undone N, caught N" in the Debug Log.
+  - [x] **The seven setups of D13 are untouched:** the traces saved in T0 against the same runs on the final tree. They must be the same files.
+- [x] **T15. Measured checks, then `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed.
+  - [x] Render one round of `four_warnings` and 40 s of `ambience` on a virtual display with their sound tracks (`xvfb-run`, `--write-movie`, `--fixed-fps 60`, ended with `-- --frames=<n>`, never `--quit-after`), with `--trace --seed=1`.
+  - [x] From `four_warnings`' trace: the five `WARNING_STARTED` and four `WARNING_HELD` lines and their times against D14.
+  - [x] From `ambience`'s `frame.wav`: the wind alone over the first 10 s (its level, and that both channels are the same), and that sound does not stop at 20 s (the loop). For the whisper, render a second time from a scratch copy whose `AmbienceAudio` plays nothing: the two tracks' difference is the wind alone. Record the wind's and the whisper's levels over the whisper's 4.3 s. RMS is not LUFS (story 2.3 D8): give the numbers as RMS and draw no "clearly heard" from them.
+  - [x] Run `--start=night` to its leave ten times (`-- --frames=120 --seed=1`): no leak line with the wind sounding (20 of 20 clean in the trial).
+  - [x] These are measurements. M1 to M3 are sound: list them as NOT verified.
 
 ## Dev Notes
 
@@ -444,14 +448,96 @@ Not asked, and open to being overruled: every other decision. The ones with the 
 
 ### Agent Model Used
 
+Claude Fable 5.2 (claude-fable-5-2), gds-dev-story.
+
 ### Debug Log References
+
+- Agent start: 2026-12-10 13:20 +0700 (gds-dev-story). Baseline commit `4dfd0e0`.
+- T0 baseline (`tools/ci.sh` on the untouched tree, no other engine on it): all checks passed. Tests 4061 passed, 0 failed, 99 expected; 2 `--start` values; 19 show-me setups; loudness spread 0.11 LU; 12 min 1 s. As the story expected.
+- T0, the seven older listening setups' traces, saved before any code change from a copy of the untouched `game/` (headless, `--fixed-fps 60 -- --frames=<n> --show=<name> --trace --seed=1`; frames 900, 2800, 5300, 1300, 1500, 5500, 2500). Two of them run a second time gave the same files, the `GAME_LEFT` line included.
+- **T1 red, and where T1's order was kept.** `test_waves.gd` and its helper `tests/watch/gate_check.gd` were written first, in a scratch copy of `game/`, with every expected tick worked out by hand from D3, and run against the unchanged code: the file did not load (it names `NightEvent.Kind.WARNING_HELD`, `TimetableEntry`, `WaveRules`, `WaveConstants`, `sim.waves`). With the sim code of T2 to T5 in, its first run was 157 passed, 2 failed: the two checks that walk the show-me setups and expect 20 nights with `four_warnings` among them, red until T12. No expected value was changed to make it pass; three slips in the test were corrected before that first run, by arithmetic (a count of 90 ticks written as 91; the checker treated two starts on one tick as one; one can-fail case handed two wrong values at once).
+- The order was not kept for the other test files: the changed sim tests (`test_voices`, `test_dead`, `test_night_sim`, `test_trace`) were re-timed after the gate was in, each expected tick worked out before the run.
+- **Which tests the gate moves, found by a run and not by reading:** in a throwaway copy whose hold branch also pushed a warning, every test file but the bot's was run. A warning waited in six files: `test_voices`, `test_dead`, `test_night_sim` (only inside the bot nights it runs), `test_trace`, `test_cry_audio`, `test_sfx_audio`. In `test_show_setups` and `test_main_flow` nothing waited.
+- The sim part before T6 (`test_waves`, `test_dead`, `test_voices`, `test_night_sim`, `test_trace`): 643 passed, 2 failed (the two that wait for T12).
+- `test_waves.gd`'s crowded timetables (80 nights of 12 warnings, each to its last end) take 1 min 39 s alone on this server.
+- T6, the wind's import, printed from the engine after `edit/loop_mode=2` and a new import: `loop_mode` 1 (`LOOP_FORWARD`), `loop_begin` 0, `loop_end` 881999, 20.0000 s, mono, 44,100 Hz, 16-bit. A fresh plain `AudioStreamPlayer`: `volume_db` 0, `mix_target` 0, `max_polyphony` 1.
+- T8, the loudness tool, run for real in the scratch copy (headless, the Dummy driver, the game's own buses):
+  - Before the tool was changed (the row and the loop already in): it played the wind on the placed player into its 8 s capture and stopped with "only 523776 of 926100 frames were recorded ... was not measured", exit 1, after 1 min 29 s. So a capture too short stops the run; it does not measure a short window.
+  - `--only=wind`: -16.14 LUFS over its loop on the plain player; its loudest 3 s -14.36 LUFS (+1.78 LU). In the full run: the same two numbers. They agree to under 0.01 LU.
+  - `--write` (16 clips, 2 min 46 s): `cries/loudness.json`, `tune/loudness.json` and `bridge/loudness.json` came out byte for byte (`cmp` against the committed files). New: `ambience/loudness.json`, the wind's gain -29.2 dB (target -19.4 LUFS; the story expected "near -29.3").
+  - `--verify` (2 min 45 s, exit 0): the cries 0.11 LU apart, as before; with the three other sounds 0.12 LU apart; "Ambience: the loudest 3 s of placeholder_wind_1.wav are 24.12 LU under the quietest cry (at least 23.0): OK". At its gain the wind reads -45.34 LUFS over its loop and -43.56 LUFS at its loudest 3 s.
+- **Two hand-worked values in the new tests were wrong and were corrected by working them out again, not by copying the run:** (1) "the loudest window is 2.04 LU over the loop" took loudness for a plain mean of power over time; it is the mean over 400 ms blocks a tenth of a second apart, which weights a loop's ends less: 57 blocks, (30 + 27/4)/57 of the power, 1.91 LU (the run gave 1.906), and 1.17 for the seam case by the same count. (2) the crowd path's "four sound at once for 330 ticks" left out the 209 ticks from 391 to 599 where the fifth sounds with the Diver, the nest and the returner: 90 + 209 + 240 = 539.
+- T10, the audio tests the gate moves (`test_cry_audio`, `test_sfx_audio`): every case that started two or three warnings on one tick now gives each a due tick 90 after the one before and feeds 91 (or 181) ticks; the expected values at each cry's start did not move, because the listener does not move in between. The fed night of `test_cry_audio` (the bot's six warnings) kept its counts of looks per warning (360, 738, 4344, 360, 4344, 738). First runs after the re-timing: `test_cry_audio` 286 passed, 0 failed; `test_sfx_audio` 83 passed, 0 failed.
+- T11, the bot. `NightBot.warnings` now runs 720 ticks (`WARNINGS_TICKS`), not 600: under the gate its Diver starts on 210 and ends on 690. The story did not name this; without it the path would end with a warning still running. `NightBot.crowd` first run: 158 passed, 2 failed, both the hand-counted "330 ticks" above.
+- T12: `test_show_setups` 275 passed on its first run with the two setups in; `test_waves` then 159 of 159.
+- **The work was done in a scratch copy of `game/`** (the baseline CI held the real tree at first) and copied over once all of it was green there: `rsync -rc` of sources and `.uid` files, never `.godot/`; then one import on the real tree. `git status` showed the intended files and no other.
+- **The test runner now waits 0.3 s before it quits** (`tests/run_tests.gd`). With the bed on a plain player, a test starts a sound for real (a plain player hands its stream to the audio thread at once; a placed one only in a frame, and no frame passes in the runner). `test_ambience_audio` run alone, and `test_sfx_audio` once, ended with the engine's "ObjectDB instances were leaked at exit" line after the totals. With the wait (the rule every tool that plays sound follows, DW-63): 0 of 6 runs of `test_ambience_audio` alone showed it.
+- **T14, the undo pass.** Single changes, each made alone in a copy of `game/` with its own `XDG_DATA_HOME`, six copies at a time, from a script, each run against the test files of its group; judged by the runner's own lines only. Round 1: 213 changes in 21 min 16 s (205 caught, 6 survived, 1 did not load, 1 did not apply). After the fixes below, round 2 ran again every change whose tests include `test_waves` (91 in 4 min 42 s: `wave_rules.gd` and `test_waves.gd` had changed), nine were run again in round 3 after one more check was added, and one that changes `wave_rules.gd` but runs only the bot's test was run again on its own.
+  - **Undone 216 as the code now stands (220 changes were written; four broke lines that were then rewritten or deleted): 215 caught, each by a failed check in a file that loaded; 1 cannot be caught; and one check was deleted as redundant.**
+  - The one that cannot be caught: `SoundSetup.configure_unplaced_player(_bed)` taken out of `AmbienceAudio.setup()`. The call writes the engine's own defaults (stereo mix target, one stream at a time: printed in T6), so no state a test can read changes. It stays because D12 names it as the one setup the game and the tool share; what is tested is the function itself (from non-default values) and that the bed's player has those values. The same holds for the tool's own call.
+  - Deleted as redundant: `numbers_problem()`'s "a wave under a tick long". A lull that starts a tick in or later and not after the wave ends already means a wave of a tick or more, so breaking the line changed nothing. A wave of 0 s is now reported as a lull that starts after the wave ends.
+  - Four survivors were missing checks, now written: a wave length, a lull or a second that is not a finite number was caught only because rounding one to ticks happens to give a negative number on this CPU (now each is named "not a finite number" before anything is rounded, and the tests read that); a wave under 1 and a second under 0 were masked by the due tick coming out negative (the tests now read which problem is named); a lull from exactly one tick in had no test.
+  - Not a change of the list but run for real, because only a run reaches the tool's `_run()`: (1) the capture left at 8 s (the unmodified tool with the wind's row in: the run stopped, see T8); (2) the floor judged at the loudest 3 s and not over the loop: in a scratch copy the wind's level was set to -24.0 and its gain to -27.2 dB, so that over its loop it is 23.9 LU under the quietest cry and at its loudest 3 s 22.12. `--verify` printed the two spread lines as OK, then "Ambience: the loudest 3 s of placeholder_wind_1.wav are 22.12 LU under the quietest cry (at least 23.0): FAIL", and exited 1.
+  - The story's undo list was checked item by item against the change ids. "The due list read from `WaveRules`" has no change of its own (the check never calls it); instead `WaveRules.due_tick()` was broken (wave n on n x the wave) with only the bot's crowd test run, and the bot's own arithmetic caught it.
+  - **The seven setups of D13 are untouched:** on the final tree all seven traces are the same files as those saved before any change (12, 22, 36, 14, 14, 24 and 22 lines). In a rehearsal on the scratch copy one of them, `warning_tune`, differed in its last line alone (`GAME_LEFT sounding=4`, where the saved one has 5); run three more times that copy gave 4, 5 and 5, and the untouched copy 5 three times. That line counts the players whose clips have not ended on the wall clock in a run drawn faster than the clock (here a 1.7 s rope), so it is not a fact of the night; the event lines were the same in every run.
+- **The runner's wait, measured:** `test_ambience_audio` run alone ten times each way: the engine's leak line at exit in 8 of 10 runs without the wait, 0 of 10 with it.
+- **T11, the bot file's run time** (both under load: the whole suite, a render and the undo pass ran beside them): 7 min 13 s before (333 checks; 6 min 56 s of CPU) and 13 min 55 s after (379 checks; 12 min 19 s of CPU).
+- **T15, measured on renders** (virtual display, Forward+ on llvmpipe, 60 frames a second, `--seed=1`; the sound tracks are 32-bit, 48 kHz, stereo). Nothing here was heard.
+  - `four_warnings`, one round (3060 frames): `WARNING_STARTED` at 0.500, 2.000, 3.500, 5.000 and 6.517 s (ticks 30, 120, 210, 300, 391); `WARNING_HELD` at 1.000 (diver s5), 1.500 (nest far pier), 2.000 (returner s5 R) and 3.000 s (grappler s2 R); `WARNING_ENDED` at 6.5, 10.0, 11.0, 12.517 and 43.5 s; the next round's first start at 50.5 s. As D14 has them. The leave line read `sounding=2`.
+  - `ambience`, 40 s (2400 frames), rendered as it is and from a copy whose `AmbienceAudio` starts nothing. The track with no bed is digital silence for its first 10 s. The wind alone over seconds 0.5 to 9.5: -48.27 dBFS (RMS) in each channel. The two tracks' difference (the wind alone) has its two channels the same to 2e-6, and its level per 5 s is -48.63, -47.43, -45.94, -47.24, then -48.60, -47.43, -45.94, -47.24: the loop goes on past its 20 s at the same levels.
+  - The first whisper (due at 10.0 s; it begins 10.042 s into the track; the wind's second 10) over its 4.3 s: -39.09 dBFS left, -40.93 right; the wind meanwhile -45.94. The second (due at 25.0 s; the wind's second 5; another clip): -38.95 left, -39.65 right; the wind -47.95. RMS, which counts the pauses in a whisper; not LUFS, and nothing about what is heard.
+  - `--start=night` to its leave (`-- --frames=120 --seed=1`, headless), ten times on the final tree: 10 of 10 with exit 0 and no leak, error or warning line. With `--trace` its leave line reads `sounding=1`: the wind.
+  - Before the final CI, by hand on the final tree: no banned word in the four new sim files and each extends `RefCounted`; 120-frame runs of `--show=four_warnings`, `--show=ambience` and `--start=night` with no bad line; CI's leave step on `cry_turn` still reads `sounding=1`; `--show=list` prints 21.
+- **The script analyser's warnings** (a headless run does not show them): in two scratch copies with thirty of the editor's script warnings raised to errors, the 24 changed or new runtime scripts were loaded. The five new scripts load clean. Three older scripts do not, on the tree before this story and after it alike (`night_event.gd`, `night_bot.gd`, `measure_watch_loudness.gd`: names shadowing built-ins, integer divisions, a ternary); this story adds one more integer division of the bot's own kind (`CROWD_TICKS / 2`, beside `CRIES_TICKS / 2`) and nothing else.
+- **The final `tools/ci.sh`** (the tree as committed but for one sentence of `game/WATCH.md`, which gives this run's time; the pre-commit hook ran CI again on the committed tree): all checks passed. Tests 4462 passed, 0 failed, 101 expected; 2 `--start` values; 21 show-me setups; loudness spread 0.11 LU; 18 min 44 s (12 min 1 s at T0), on a machine that ran nothing else.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (gds-create-story, 2026-12-10).
+- **What was built.** Every warning now starts through one gate (`WaveRules.tick()`, step 5): 1.5 s at least after the last warning that started, and only with a cry slot free; a warning that cannot start waits whole and emits `WARNING_HELD` once. A `NightDef` has a timetable by wave and second, with its wave length and lull; a bad entry (one in a lull among them) is `wave.bad_timetable`. The wind is a row of the sound table and plays under every night from its first tick on a plain player (`AmbienceAudio`), looped by its import setting, at a gain the loudness tool measures on a plain player; `--verify` fails when the wind's loudest 3 s are less than 23 LU under the quietest cry (measured: 24.12). The bot has a crowded path, and every bot tick is checked against the gate. Two show-me setups: `four_warnings`, `ambience`.
+- **AC 1 to 4, 7** are held by `test_waves.gd` (173 checks), the re-timed `test_voices`, `test_dead`, `test_trace`, `test_night_sim`, and `test_bot_nights` (the per-tick gate check on all nine paths, 20 seeds, both defs). **AC 5** by `test_ambience_audio.gd` and `test_show_setups.gd` (which nights play the wind), and by the render (the loop goes on past 20 s). **AC 6** by `--verify` in CI (24.12 LU against 23.0) and the pure parts' tests (22.9 fails, 23.0 passes); no music: the bus list has no bus for it, held by `test_sound_setup.gd`. **AC 8** is Sonlm's (below).
+- **Departures from the story as written, each Sonlm's to overrule:**
+  - D9 names `AmbienceAudio.setup(sounds, faults)`. Built as `setup(sounds)`: the node has nothing to report (its sound is a constant tied to its row by a test, and a wind with no clip is a setup problem at start), and a fault list it never used would be an unused parameter. Noted in DW-62.
+  - `NightBot.warnings` runs 720 ticks, not 600: under the gate its last warning ends on tick 690.
+  - `tests/run_tests.gd` waits 0.3 s before it quits (not named by the story): with the bed on a plain player a test really starts a sound, and the engine logged a leak at exit in 8 of 10 runs of one file without the wait.
+  - `numbers_problem()` has no "wave under a tick" line: it was redundant (see the undo pass). `WaveRules` has two pure helpers the story does not name: `numbers_problem(def)` and `warning_of(entry, def)`.
+  - T14's "seven traces must be the same files": they are on the final tree; one rehearsal run differed in the `GAME_LEFT` count alone, which varies between runs of one tree (Debug Log).
+  - D11 expected a gain "near -29.3 dB"; the tool wrote -29.2 (the mean of the 13 cry readings it printed is -19.37, which it writes as -19.4).
+- **What it costs:** CI is longer (see the final CI's time above against 12 min 1 s before). The bot's crowd path is 8940 ticks and runs, like every path, on 20 seeds and both defs, though no seed changes it; the crowded timetables of `test_waves` add about 1 min 40 s; the wind adds about 35 s to the loudness step.
+- **Manual checks.** None of the three can be judged from the screen: they are sound.
+  - M1: NOT verified, needs Sonlm (sound: whether each of the five beginnings in `four_warnings` is heard as its own, and the fifth after the others; headphones). Measured only: the starts and holds of one rendered round are on D14's ticks.
+  - M2: NOT verified, needs Sonlm (sound: whether the far whisper in `ambience` is clearly heard over the wind, and whether the wind sounds like wind; headphones). Measured only: the levels above, in RMS.
+  - M3: NOT verified, needs Sonlm (sound: M1 and M2 once on the laptop's speakers; joins the one sitting of DW-75).
+- Agent time: 2026-12-10 13:20 to 15:12 +0700 (1 h 52 min), measured by the agent. The commit's own CI run comes after that.
 
 ### File List
+
+New:
+
+- `game/watch/sim/wave_constants.gd`, `wave_rules.gd`, `wave_state.gd`, `timetable_entry.gd` (each with its `.uid`)
+- `game/watch/sound/ambience_audio.gd` (with its `.uid`)
+- `game/audio/watch/ambience/loudness.json`
+- `game/tests/watch/test_waves.gd`, `test_ambience_audio.gd`, `gate_check.gd` (each with its `.uid`)
+
+Changed:
+
+- `game/watch/sim/night_sim.gd`, `dead_rules.gd`, `night_def.gd`, `night_defs.gd`, `night_event.gd`, `night_ticks.gd`, `night_types.gd`, `start_state.gd`, `voice_rules.gd`, `warning_start.gd`
+- `game/watch/content/sound_cues.gd`
+- `game/watch/sound/sound_constants.gd`, `sound_setup.gd`
+- `game/watch/night/night.gd`
+- `game/watch/debug/debug_tools.gd`, `trace.gd`, `bot/night_bot.gd`, `show/show_setups.gd`
+- `game/tools/measure_watch_loudness.gd`
+- `game/audio/watch/ambience/placeholder_wind_1.wav.import`
+- `game/tests/run_tests.gd`
+- `game/tests/watch/fake_sounds.gd`, `test_bot_nights.gd`, `test_cry_audio.gd`, `test_dead.gd`, `test_main_flow.gd`, `test_measure_watch_loudness.gd`, `test_night_sim.gd`, `test_sfx_audio.gd`, `test_show_setups.gd`, `test_sound_cues.gd`, `test_sound_setup.gd`, `test_trace.gd`, `test_voices.gd`, `test_watch_sound_library.gd`
+- `game/WATCH.md`
+- `tools/ci.sh` (comments only)
+- `_bmad-output/project-context.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md` (DW-62, DW-68, DW-69, DW-74, DW-75)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/2-5-cry-limit-spacing-and-ambience.md`
 
 ## Change Log
 
 - 2026-12-10: story created (gds-create-story), with trials in a scratch copy of `game/` at `913135b`: the gate worked by hand in a model for the made-up wave, the GDD's six waves, the seven older listening setups and the tests' own cases; the wind's loop, its loudness on a plain and on a placed player, its swell, and twenty leaves with it sounding; the two setups' numbers printed from `SpanGeometry` and `CryMix`.
+- 2026-12-10: implemented (gds-dev-story). The gate of the warnings (`WaveRules`, `WaveState`, `WARNING_HELD`; `voice.no_slot` gone), the timetable on the `NightDef`, the wind's row, loop and level, `AmbienceAudio`, the loudness tool's plain player, looped recording and floor line, the bot's crowd path and its per-tick gate check, the setups `four_warnings` and `ambience`, `ShowSetups.NO_BED`. Tests that started warnings together were re-timed. Status: review. M1 to M3 are Sonlm's listens.

@@ -189,11 +189,12 @@ func _test_eight_players() -> void:
 
 
 func _test_a_cry_starts_in_its_slot() -> void:
-	# AC 4: a Grappler takes slot 1 and a nest slot 2 on tick 0; slot 2's cry is at level inside.
+	# AC 4: a Grappler takes slot 1 on tick 0 and a nest slot 2 on tick 90 (story 2.5: no two warnings
+	# start within 90 ticks); slot 2's cry is at level inside.
 	var cries: WatchCryLibrary = _cries()
 	var audio: CryAudio = _open(cries)
-	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.nest(FAR, 0)])
-	_feed(audio, sim, 1)
+	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.nest(FAR, 90)])
+	_feed(audio, sim, 91)
 	_check("audio: CrySlot2 sends to Inside, CrySlot1 to Below", _send(2) == &"Inside" and _send(1) == &"Below",
 			"%s %s" % [_send(1), _send(2)])
 	var playing: Array[AudioStreamPlayer3D] = _playing(audio, 2)
@@ -338,8 +339,8 @@ func _test_a_cry_is_mixed_as_it_starts() -> void:
 	# Before any mix_now() the listener is at the origin, facing -Z: a cry on the span (all of it at
 	# -Z) starts with nearly no shadow, a nest in the town pier (+Z) with the full one.
 	audio = _open(cries)
-	sim = _night([WarningStart.diver(3, 0), WarningStart.nest(TOWN, 0)])
-	_feed(audio, sim, 1)
+	sim = _night([WarningStart.diver(3, 0), WarningStart.nest(TOWN, 90)])
+	_feed(audio, sim, 91)
 	_check("audio: with no listener known yet, the origin facing -Z: a cry ahead starts at shelf 1.0, one behind at 0.5623",
 			absf(_shelf(1) - 1.0) < TOL and absf(_shelf(2) - 0.5623) < TOL, "%f %f" % [_shelf(1), _shelf(2)])
 	_close()
@@ -466,21 +467,22 @@ func _test_two_clips_in_one_slot() -> void:
 func _test_a_warning_ends() -> void:
 	# AC 8: on WARNING_ENDED both players of that slot stop; the other slots play on.
 	var audio: CryAudio = _open(_cries())
-	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(2, 0)])
-	_feed(audio, sim, 1)
+	# The Diver is due 90 ticks after the Grappler (story 2.5: no two warnings start closer).
+	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(2, 90)])
+	_feed(audio, sim, 91)
 	audio.on_tick(_events([_cry(1, 1)]), sim)
 	_check("audio: two players sound in slot 1 and one in slot 2", _playing(audio, 1).size() == 2
 			and _playing(audio, 2).size() == 1)
-	_feed(audio, sim, 359)
+	_feed(audio, sim, 269)
 	_check("audio: on tick 359 they still sound", _playing(audio, 1).size() == 2 and sim.tick == 360)
 	_feed(audio, sim, 1)
 	_check("audio: after the Grappler's WARNING_ENDED (tick 360) both players of slot 1 are stopped",
 			_playing(audio, 1).is_empty())
-	# Story 2.4: the Diver's second shriek came on tick 222, and no sound time passes here: two.
+	# Story 2.4: the Diver's second shriek came on tick 312 (90 + 222), and no sound time passes here: two.
 	_check("audio: slot 2's two players (the Diver's two shrieks) play on", _playing(audio, 2).size() == 2,
 			str(_playing(audio, 2).size()))
-	_feed(audio, sim, 120)
-	_check("audio: and stops with the Diver's WARNING_ENDED (tick 480)", _playing(audio, 2).is_empty() and sim.tick == 481)
+	_feed(audio, sim, 210)
+	_check("audio: and stops with the Diver's WARNING_ENDED (tick 570)", _playing(audio, 2).is_empty() and sim.tick == 571)
 	_check("audio: no fault", _audio_faults.total() == 0 and _faults.total() == 0, str(_audio_faults.codes()))
 	_close()
 
@@ -489,7 +491,9 @@ func _test_a_whole_fed_night() -> void:
 	# AC 8: over a whole night of warnings, no player sounds in a slot the sim says is free, and a
 	# slot that is held sounds (no time passes here, so a clip never runs out: a held slot sounds one
 	# player until its warning's second cry, and both from then on, story 2.4). The bot path's six
-	# warnings: four held at once from tick 700 to 780.
+	# warnings, due on 30, 90, 150, 420, 600 and 700. Since story 2.5 the second and the third wait
+	# for the 90 ticks after the start before: they start on 30, 120, 210, 420, 600 and 700. Four
+	# are held at once from tick 700 to 780.
 	# Story 2.3 AC 2, on every tick: the warden walks the span and back as the bot's cries path does
 	# (0.4 of full speed toward the far pier for half the ticks, then back), the listener is put at
 	# the warden's eye facing the far pier, and every playing player's volume less its clip's gain is
@@ -593,9 +597,11 @@ func _test_a_shriek_and_a_whisper_at_one_distance_along() -> void:
 	# 14.04 degrees to the left (2 dB x (1 - cos 14.04) / 2).
 	var cries: WatchCryLibrary = _cries()
 	var audio: CryAudio = _open(cries)
-	var sim: NightSim = _night([WarningStart.diver(3, 0), WarningStart.grappler(3, LEFT, 0)])
+	# The Grappler is due 90 ticks after the Diver (story 2.5: no two warnings start closer); the
+	# listener has not moved when it starts.
+	var sim: NightSim = _night([WarningStart.diver(3, 0), WarningStart.grappler(3, LEFT, 90)])
 	audio.mix_now(_listener(Vector3(0.0, 1.6, -7.5), 0.0))
-	_feed(audio, sim, 1)
+	_feed(audio, sim, 91)
 	var shriek: Array[AudioStreamPlayer3D] = _playing(audio, 1)
 	var whisper: Array[AudioStreamPlayer3D] = _playing(audio, 2)
 	if shriek.size() != 1 or whisper.size() != 1:
@@ -653,10 +659,10 @@ func _test_a_nest_is_counted_to_its_piers_end_of_the_span() -> void:
 	# On four sections the far pier's end is z -20: heard from z -10 it is 10 m along.
 	audio = _open(cries)
 	var start: StartState = StartState.new()
-	start.warnings = [WarningStart.nest(FAR, 0), WarningStart.grappler(1, RIGHT, 0)]
+	start.warnings = [WarningStart.nest(FAR, 0), WarningStart.grappler(1, RIGHT, 90)]
 	sim = _sim_with(_def_with(start, 4), 1)
 	audio.mix_now(_listener(Vector3(0.0, 1.6, -10.0), 0.0))
-	_feed(audio, sim, 1)
+	_feed(audio, sim, 91)
 	playing = _playing(audio, 1)
 	var rail: Array[AudioStreamPlayer3D] = _playing(audio, 2)
 	if playing.size() == 1 and rail.size() == 1:
@@ -705,12 +711,13 @@ func _test_each_slot_keeps_its_own_crys_distance() -> void:
 		got = playing[0].volume_db - cries.gain_db(audio.clip_of(playing[0]))
 		_check("audio: and stays there at the next mix", absf(got + 3.0) < TOL, str(got))
 	_close()
-	# Two slots sounding at once keep a distance each: the same two cries started on one tick, then
-	# mixed again (a later cry's start must not move an earlier slot's distance).
+	# Two slots sounding at once keep a distance each: the same two cries started 90 ticks apart
+	# (story 2.5: no two warnings start closer), then mixed again (a later cry's start must not move
+	# an earlier slot's distance).
 	audio = _open(cries)
-	sim = _night([WarningStart.grappler(1, LEFT, 0), WarningStart.diver(5, 0)])
+	sim = _night([WarningStart.grappler(1, LEFT, 0), WarningStart.diver(5, 90)])
 	audio.mix_now(ear)
-	_feed(audio, sim, 1)
+	_feed(audio, sim, 91)
 	var far: Array[AudioStreamPlayer3D] = _playing(audio, 1)
 	var near: Array[AudioStreamPlayer3D] = _playing(audio, 2)
 	if far.size() == 1 and near.size() == 1:
@@ -914,8 +921,8 @@ func _test_the_clip_rule_is_per_level() -> void:
 	# reset it. Whisper, shriek, whisper... over 100 rounds, in slots 1 and 2.
 	var cries: WatchCryLibrary = _cries()
 	var audio: CryAudio = _open(cries, 4)
-	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(3, 0)], 4)
-	_feed(audio, sim, 1)
+	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(3, 90)], 4)
+	_feed(audio, sim, 91)
 	var last: Dictionary[int, String] = {}
 	var repeats: int = 0
 	for i: int in 100:
@@ -974,8 +981,8 @@ func _test_a_whisper_is_never_the_tune_and_the_tune_never_a_whisper() -> void:
 	var cries: WatchCryLibrary = _cries()
 	for night_seed: int in [1, 2, 3]:
 		var audio: CryAudio = _open(cries, night_seed)
-		var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.returner(4, RIGHT, 0)], night_seed)
-		_feed(audio, sim, 1)
+		var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.returner(4, RIGHT, 90)], night_seed)
+		_feed(audio, sim, 91)
 		var whispers: Dictionary[String, bool] = {}
 		var tunes: Dictionary[String, bool] = {}
 		var wrong_stream: int = 0
@@ -1005,8 +1012,8 @@ func _test_the_clip_rule_is_per_sound() -> void:
 			"bridge": FakeSounds.table_for(listed, "bridge")})
 	sounds.discover()
 	var audio: CryAudio = _open(cries, 4, sounds)
-	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.returner(4, RIGHT, 0)], 4)
-	_feed(audio, sim, 1)
+	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.returner(4, RIGHT, 90)], 4)
+	_feed(audio, sim, 91)
 	var last: Dictionary[int, String] = {}
 	var repeats: Dictionary[int, int] = {1: 0, 2: 0}
 	var used: Dictionary[String, bool] = {}
@@ -1026,8 +1033,8 @@ func _test_the_clip_rule_is_per_sound() -> void:
 	# A pin is a level's own cry's (D9): pinning below does not pin the tune.
 	audio = _open(cries, 4, sounds)
 	audio.pin_first_clip(BELOW)
-	sim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.returner(4, RIGHT, 0)], 4)
-	_feed(audio, sim, 1)
+	sim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.returner(4, RIGHT, 90)], 4)
+	_feed(audio, sim, 91)
 	var whispers: Dictionary[String, bool] = {}
 	var tunes: Dictionary[String, bool] = {}
 	for i: int in 40:
@@ -1044,8 +1051,8 @@ func _test_a_sound_with_no_clip_plays_nothing() -> void:
 	# D9: a tune with no clip in the library plays nothing and reports nothing (it was a setup
 	# problem at start); nothing of its slot's players is placed.
 	var audio: CryAudio = _open(_cries(), 1, WatchSoundLibrary.new())
-	var sim: NightSim = _night([WarningStart.returner(3, RIGHT, 0), WarningStart.grappler(2, LEFT, 0)])
-	_feed(audio, sim, 1)
+	var sim: NightSim = _night([WarningStart.returner(3, RIGHT, 0), WarningStart.grappler(2, LEFT, 90)])
+	_feed(audio, sim, 91)
 	_check("no clip: the returner's slot plays nothing, and nothing is reported", _playing(audio, 1).is_empty()
 			and _audio_faults.total() == 0 and audio.players_of(1)[0].stream == null and audio.players_of(1)[1].stream == null
 			and audio.players_of(1)[0].position == Vector3.ZERO, str(_audio_faults.codes()))
@@ -1114,9 +1121,9 @@ func _test_levels_with_one_clip_or_none() -> void:
 	var listed: Dictionary = {"above": ["11_ann_1.wav"], "inside": [], "below": ["33_cy_1.wav", "33_cy_2.wav"]}
 	var cries: WatchCryLibrary = _cries(listed)
 	var audio: CryAudio = _open(cries)
-	var sim: NightSim = _night([WarningStart.diver(3, 0), WarningStart.nest(FAR, 0)])
+	var sim: NightSim = _night([WarningStart.diver(3, 0), WarningStart.nest(FAR, 90)])
 	(AudioServer.get_bus_effect(AudioServer.get_bus_index(&"CrySlot2"), 0) as AudioEffectFilter).gain = 0.3
-	_feed(audio, sim, 1)
+	_feed(audio, sim, 91)
 	_check("audio: a level with no clip plays nothing, and reports nothing", _playing(audio, 2).is_empty()
 			and _audio_faults.total() == 0, str(_audio_faults.codes()))
 	_check("audio: and nothing of its slot is mixed or placed: the shelf is as it was, no player has a stream or a place",
@@ -1135,8 +1142,8 @@ func _test_pin_first_clip() -> void:
 	var cries: WatchCryLibrary = _cries()
 	var audio: CryAudio = _open(cries, 3)
 	audio.pin_first_clip(BELOW)
-	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(3, 0)], 3)
-	_feed(audio, sim, 1)
+	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(3, 90)], 3)
+	_feed(audio, sim, 91)
 	var first: String = FakeCries.path("below", "33_cy_1.wav")
 	_check("audio: pinned, the first whisper is below's first clip", _playing(audio, 1).size() == 1
 			and audio.clip_of(_playing(audio, 1)[0]) == first, audio.clip_of(audio.players_of(1)[0]))
@@ -1421,8 +1428,8 @@ func _test_show_cry_distance_pins_its_whisper_and_its_shriek() -> void:
 		var pinned: Array = pins.get(StringName(show_name), [false, false])
 		cases.append([StringName(show_name), pinned[0], pinned[1]])
 	# Story 2.4 D16: the four warning setups are among them, and pin nothing.
-	_check("debug: twenty names are tried: none, and the nineteen the debug tools list, cry_turn and cry_distance among them",
-			cases.size() == 20 and cases.has([&"warning_grappler", false, false]) and cases.has([&"warning_tune", false, false]) and cases.has([&"cry_turn", true, false]) and cases.has([&"cry_distance", true, true]), str(cases.size()))
+	_check("debug: twenty-two names are tried: none, and the twenty-one the debug tools list, cry_turn and cry_distance among them",
+			cases.size() == 22 and cases.has([&"four_warnings", false, false]) and cases.has([&"ambience", false, false]) and cases.has([&"warning_grappler", false, false]) and cases.has([&"warning_tune", false, false]) and cases.has([&"cry_turn", true, false]) and cases.has([&"cry_distance", true, true]), str(cases.size()))
 	# [the setup's name, is below pinned, is above pinned].
 	for case: Array in cases:
 		EngineGlobals.apply()
@@ -1433,8 +1440,10 @@ func _test_show_cry_distance_pins_its_whisper_and_its_shriek() -> void:
 		DebugTools.new().prepare_night(night, case[0])
 		_port.add_child(night)
 		var audio: CryAudio = night.call(&"cry_audio") as CryAudio
-		var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(3, 0), WarningStart.nest(FAR, 0)], 2)
-		sim.advance()
+		# Three of the dead, one of each level, in slots 1 to 3: due 90 ticks apart (story 2.5), so all
+		# three have started once tick 180 has run.
+		var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.diver(3, 90), WarningStart.nest(FAR, 180)], 2)
+		_advance(sim, 181)
 		for facts: Array in [[BELOW, 1, case[1], "below", "33_cy_1.wav", 4], [ABOVE, 2, case[2], "above", "11_ann_1.wav", 3],
 				[INSIDE, 3, false, "inside", "22_bo_1.wav", 2]]:
 			var order: PackedStringArray = _clip_order(audio, sim, facts[0], 6, facts[1], facts[1])

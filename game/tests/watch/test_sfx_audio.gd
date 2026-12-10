@@ -167,8 +167,9 @@ func _test_a_grapplers_rope() -> void:
 	_close()
 	# A Diver and a nest have no rope: nothing of theirs is SfxAudio's.
 	sfx = _open()
-	sim = _night([WarningStart.diver(3, 0), WarningStart.nest(NightTypes.Pier.FAR, 0)])
-	_feed(sfx, sim, 2401)
+	# The nest is due 90 ticks after the Diver (story 2.5: no two warnings start closer) and ends on 2490.
+	sim = _night([WarningStart.diver(3, 0), WarningStart.nest(NightTypes.Pier.FAR, 90)])
+	_feed(sfx, sim, 2491)
 	_check("sfx: a Diver's and a nest's whole warnings play nothing here", _playing(sfx).is_empty() and sim.dead.is_empty()
 			and _audio_faults.total() == 0)
 	_close()
@@ -336,13 +337,22 @@ func _test_a_rope_is_mixed_as_it_starts() -> void:
 	# D10: a player never starts a clip at the last sound's distance: the volume is right straight
 	# after on_tick(), before any mix_now(), for the last listener known.
 	var sfx: SfxAudio = _open()
-	var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0), WarningStart.grappler(6, LEFT, 0)])
+	# Two Grapplers due 90 ticks apart (story 2.5: no two warnings start closer): their ropes start on
+	# ticks 258 and 348. No mix is made between the two.
+	var sim: NightSim = _night([WarningStart.grappler(3, RIGHT, 0), WarningStart.grappler(6, LEFT, 90)])
 	_feed(sfx, sim, 258)
 	sfx.mix_now(_listener(Vector3(0.0, 1.6, -7.5), 0.0))
 	_feed(sfx, sim, 1)
 	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
 	# Section 3's rail is 10 m along from z -7.5 (6.0 dB), section 6's (z -2.5) 5 m (3.0 dB).
-	_check("start: two ropes start on tick 258, each already at its own distance: 6.0 and 3.0 dB under its gain",
+	_check("start: the first rope starts on tick 258, already at its own distance: 6.0 dB under its gain",
+			playing.size() == 1 and absf(playing[0].volume_db - (ROPE_GAIN_DB - 6.0)) < TOL,
+			"%f" % playing[0].volume_db if playing.size() == 1 else str(playing.size()))
+	_feed(sfx, sim, 89)
+	_check("start: until tick 347 the second has not started", _playing(sfx).size() == 1 and sim.tick == 348)
+	_feed(sfx, sim, 1)
+	playing = _playing(sfx)
+	_check("start: the second rope starts on tick 348, at its own distance and not the first's: 3.0 dB under its gain",
 			playing.size() == 2 and absf(playing[0].volume_db - (ROPE_GAIN_DB - 6.0)) < TOL
 			and absf(playing[1].volume_db - (ROPE_GAIN_DB - 3.0)) < TOL and playing[1].position.is_equal_approx(Vector3(-2.5, -2.0, -2.5)),
 			"%f %f" % [playing[0].volume_db, playing[1].volume_db] if playing.size() == 2 else str(playing.size()))
@@ -435,7 +445,8 @@ func _test_the_night_has_it_after_the_warden_and_the_cries() -> void:
 	var sounds: WatchSoundLibrary = FakeSounds.good()
 	var start: StartState = StartState.new()
 	start.warden_along = 22.5
-	start.warnings = [WarningStart.grappler(3, RIGHT, 0), WarningStart.returner(2, LEFT, 0)]
+	# The returner is due 90 ticks after the Grappler (story 2.5: no two warnings start closer).
+	start.warnings = [WarningStart.grappler(3, RIGHT, 0), WarningStart.returner(2, LEFT, 90)]
 	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), cries, sounds)
 	EngineGlobals.apply()
 	_port = SubViewport.new()
@@ -460,9 +471,10 @@ func _test_the_night_has_it_after_the_warden_and_the_cries() -> void:
 	if sfx == null or warden == null or camera == null or cry_audio == null:
 		_close()
 		return
-	# Tick 0: the night's CryAudio has the session's other sounds too (story 2.4 D9): the returner,
-	# in slot 2, sings the session's tune clip.
-	night.call(&"_physics_process", 1.0 / 60.0)
+	# Ticks 0 to 90: the night's CryAudio has the session's other sounds too (story 2.4 D9): the
+	# returner, started on tick 90 in slot 2, sings the session's tune clip.
+	for i: int in 91:
+		night.call(&"_physics_process", 1.0 / 60.0)
 	var singing: Array[AudioStreamPlayer3D] = []
 	for player: AudioStreamPlayer3D in cry_audio.players_of(2):
 		if player.playing:
@@ -470,13 +482,13 @@ func _test_the_night_has_it_after_the_warden_and_the_cries() -> void:
 	_check("night: the night's CryAudio plays the session's tune clip for the returner", singing.size() == 1
 			and cry_audio.clip_of(singing[0]) == FakeSounds.TUNE_CLIP and singing[0].stream == sounds.stream_for(FakeSounds.TUNE_CLIP),
 			str(singing.size()))
-	# 259 ticks in all: both ropes start (tick 258), the Grappler's under section 3's right rail
-	# (z -17.5) first; the warden stands mid section 5 (z -7.5): 10 m along. The night's own faults
-	# are its SfxAudio's.
+	# 349 ticks in all: both ropes have started (ticks 258 and 348), the Grappler's under section 3's
+	# right rail (z -17.5) first; the warden stands mid section 5 (z -7.5): 10 m along. The night's
+	# own faults are its SfxAudio's.
 	for i: int in 258:
 		night.call(&"_physics_process", 1.0 / 60.0)
 	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
-	_check("night: fed by the night, both ropes play on tick 258 with the session's clip, on Bridge; the first is the Grappler's",
+	_check("night: fed by the night, both ropes play by tick 348 with the session's clip, on Bridge; the first is the Grappler's",
 			playing.size() == 2 and sfx.clip_of(playing[0]) == ROPE_CLIP and playing[0].bus == &"Bridge"
 			and playing[0].stream == sounds.stream_for(ROPE_CLIP) and playing[0].position.is_equal_approx(S3_RIGHT_BELOW)
 			and playing[1].position.is_equal_approx(Vector3(-2.5, -2.0, -22.5)), str(playing.size()))

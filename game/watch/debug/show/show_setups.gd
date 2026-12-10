@@ -7,7 +7,10 @@
 ## story 2.3). Since story 2.4 a warning plays its whole score, and four setups play one kind of
 ## warning each (warning_grappler, warning_diver, warning_nest, warning_tune); the three older cry
 ## setups ask for each warning's first cry only (WarningStart.with_first_cry_only(), D6), because
-## they were timed around single cries and the numbers measured for them rest on that.
+## they were timed around single cries and the numbers measured for them rest on that. Since story
+## 2.5 a night can have a timetable (four_warnings: five warnings due inside 3 s, through the gate),
+## every night plays the wind, and the seven listening setups of stories 2.2 to 2.4 play none until
+## their speaker listens are in (NO_BED; DW-75).
 ##     godot --path game -- --show=span_counts
 ##     godot --path game -- --show=list
 class_name ShowSetups
@@ -22,6 +25,14 @@ const GALLERY: StringName = &"gallery"
 const CRY_TURN: StringName = &"cry_turn"
 ## The night whose whisper and whose shriek the debug tools pin to one clip each.
 const CRY_DISTANCE: StringName = &"cry_distance"
+## Story 2.5 D13 (Sonlm, 2026-12-10): the listening setups that play no wind. They were heard on
+## headphones without a bed, and their laptop-speaker listens are owed in one sitting (DW-75): with
+## the wind under them that sitting would differ from the headphone listens in two ways at once.
+## DebugTools.prepare_night() keeps the bed silent for these. An exception to "the wind plays in
+## every night" for that time: once the speaker listens are in, this list is emptied (and CI's step
+## "a night leaves while a cry sounds", which runs cry_turn, must then ask for two sounding players).
+const NO_BED: Array[StringName] = [CRY_TURN, &"cry_rooms", CRY_DISTANCE, &"warning_grappler", &"warning_diver",
+		&"warning_nest", &"warning_tune"]
 
 ## Story 2.2 D15, cry_turn: the first whisper's tick, the ticks from one to the next (6.5 s: a
 ## Grappler's warning of 6 s, then half a second with the slot free), and how many there are (about
@@ -75,6 +86,27 @@ const NEST_ROUNDS: int = 6
 const TUNE_AFTER_TICKS: int = 600
 const TUNE_ROUND_TICKS: int = 1200
 const TUNE_ROUNDS: int = 12
+## Story 2.5 D14, four_warnings: a round is a wave of its timetable, this long in seconds (50 s: the
+## nest's 40 s warning ends 43.5 s in, 6.5 s before the next round), with the lull from this second;
+## how many rounds; the seconds of a round its five warnings are due on (all inside 3 s, so that
+## four of them must wait: they start 0.5, 2.0, 3.5 and 5.0 s in, and the fifth 6.52 s in, when the
+## first one's slot is free); and the section behind the warden that the Diver and the returner come
+## from (the Grapplers come from WARNING_SECTION, ahead). Debug values, not rules of play.
+const FOUR_WAVE_S: float = 50.0
+const FOUR_LULL_FROM_S: float = 5.0
+const FOUR_ROUNDS: int = 5
+const FOUR_AT_S: Array[float] = [0.5, 1.0, 1.5, 2.0, 3.0]
+const FOUR_SECTION_BEHIND: int = 5
+## Story 2.5 D14, ambience: where the warden stands (mid section 1), the section whose left rail
+## the whisper comes from (25 m along behind the warden: the distance cap and nearly the whole rear
+## shadow, the quietest and dullest a cry can be), the first whisper's tick (10 s of wind alone
+## first), the ticks from one whisper to the next (15 s), and how many (4 min 10 s in all). The
+## wind's loop is 20 s, so the whispers fall on its seconds 10, 5, 0 and 15 in turn.
+const AMBIENCE_ALONG: float = 2.5
+const AMBIENCE_SECTION: int = 6
+const AMBIENCE_FIRST_TICK: int = 600
+const AMBIENCE_EVERY_TICKS: int = 900
+const AMBIENCE_COUNT: int = 16
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
@@ -115,6 +147,10 @@ static func _table() -> Dictionary[StringName, Array]:
 				ShowSetups.warning_nest, NIGHT],
 		&"warning_tune": ["from mid-span: a Grappler's warning, then the warning of the one who keeps coming back (the tune, then the rope), both from under the left rail of section 2 (M4 of story 2.4)",
 				ShowSetups.warning_tune, NIGHT],
+		&"four_warnings": ["from mid-span, every 50 s: five warnings due inside 3 s (a Grappler ahead left, a Diver behind, a nest far ahead, the tune behind right, a Grappler ahead right); they start 1.5 s apart and the fifth when a place is free, over the wind (M1 of story 2.5)",
+				ShowSetups.four_warnings, NIGHT],
+		&"ambience": ["from section 1: the wind alone for 10 s, then every 15 s one whisper from far behind, under the left rail of section 6 (M2 of story 2.5)",
+				ShowSetups.ambience, NIGHT],
 	}
 
 
@@ -404,4 +440,44 @@ static func warning_tune() -> NightDef:
 		var whisper: int = WARNING_FIRST_TICK + TUNE_ROUND_TICKS * i
 		def.start.warnings.append(WarningStart.grappler(WARNING_SECTION, NightTypes.Side.LEFT, whisper))
 		def.start.warnings.append(WarningStart.returner(WARNING_SECTION, NightTypes.Side.LEFT, whisper + TUNE_AFTER_TICKS))
+	return def
+
+
+## M1 of story 2.5: a full span, the warden mid-span (WARNING_ALONG) facing the far pier, and a
+## timetable: waves of FOUR_WAVE_S with the lull from FOUR_LULL_FROM_S, and in each of FOUR_ROUNDS
+## waves five warnings due on FOUR_AT_S: a Grappler under the left rail of WARNING_SECTION (ahead, to
+## the left), a Diver over FOUR_SECTION_BEHIND (behind and above), a nest in the far pier (far
+## ahead), the one who keeps coming back under the right rail of FOUR_SECTION_BEHIND (behind, to the
+## right) and a Grappler under the right rail of WARNING_SECTION (ahead, to the right). Through the
+## gate they start on ticks 30, 120, 210, 300 and 391 of each wave: four of them say they wait
+## (WARNING_HELD on 60, 90, 120 and 180), and the fifth starts on the tick after the first
+## Grappler's slot is freed. No clip is pinned, and the wind plays under it.
+static func four_warnings() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	def.wave_s = FOUR_WAVE_S
+	def.lull_from_s = FOUR_LULL_FROM_S
+	for i: int in FOUR_ROUNDS:
+		var wave: int = i + 1
+		def.timetable.append(TimetableEntry.grappler(wave, FOUR_AT_S[0], WARNING_SECTION, NightTypes.Side.LEFT))
+		def.timetable.append(TimetableEntry.diver(wave, FOUR_AT_S[1], FOUR_SECTION_BEHIND))
+		def.timetable.append(TimetableEntry.nest(wave, FOUR_AT_S[2], NightTypes.Pier.FAR))
+		def.timetable.append(TimetableEntry.returner(wave, FOUR_AT_S[3], FOUR_SECTION_BEHIND, NightTypes.Side.RIGHT))
+		def.timetable.append(TimetableEntry.grappler(wave, FOUR_AT_S[4], WARNING_SECTION, NightTypes.Side.RIGHT))
+	return def
+
+
+## M2 of story 2.5: a full span, the warden mid section 1 (AMBIENCE_ALONG) facing the far pier. The
+## wind alone until AMBIENCE_FIRST_TICK; then a Grappler's warning under the left rail of
+## AMBIENCE_SECTION every AMBIENCE_EVERY_TICKS, AMBIENCE_COUNT times, its first cry only (no rope: the
+## question is one whisper over the wind). The rail is 25 m along behind the warden: the whisper
+## plays 17.0 dB down (the 15 dB cap and 2.0 of shadow) and 10.0 dB duller above 2 kHz. No clip is
+## pinned.
+static func ambience() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = StartState.new()
+	def.start.warden_along = AMBIENCE_ALONG
+	for i: int in AMBIENCE_COUNT:
+		def.start.warnings.append(WarningStart.grappler(AMBIENCE_SECTION, NightTypes.Side.LEFT,
+				AMBIENCE_FIRST_TICK + AMBIENCE_EVERY_TICKS * i).with_first_cry_only())
 	return def

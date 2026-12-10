@@ -194,10 +194,13 @@ func _test_start_sound_on_the_real_files() -> void:
 	var sounds: WatchSoundLibrary = WatchSoundLibrary.new()
 	var problems: PackedStringArray = MainScript.start_sound(cries, sounds)
 	_check("main: the sound's setup finds no problem", problems.is_empty(), str(problems))
-	_check("main: the other sounds were discovered (the tune's one clip, the rope's one)",
+	_check("main: the other sounds were discovered (the tune's one clip, the rope's one and, since story 2.5, the wind's one)",
 			sounds.clips_of(&"tune") == PackedStringArray(["res://audio/watch/tune/placeholder_phrase_1.wav"])
-			and sounds.clips_of(&"rope_strained") == PackedStringArray(["res://audio/watch/bridge/placeholder_strain_1.wav"]),
-			"%s %s" % [sounds.clips_of(&"tune"), sounds.clips_of(&"rope_strained")])
+			and sounds.clips_of(&"rope_strained") == PackedStringArray(["res://audio/watch/bridge/placeholder_strain_1.wav"])
+			and sounds.clips_of(&"wind") == PackedStringArray(["res://audio/watch/ambience/placeholder_wind_1.wav"]),
+			"%s %s %s" % [sounds.clips_of(&"tune"), sounds.clips_of(&"rope_strained"), sounds.clips_of(&"wind")])
+	_check("main: the wind has its measured gain (the ambience folder's table exists)",
+			sounds.has_gain("res://audio/watch/ambience/placeholder_wind_1.wav"))
 	_check("main: the game's buses are installed (19, CrySlot4 among them)", AudioServer.bus_count == 19
 			and AudioServer.get_bus_index(&"CrySlot4") == 14, str(AudioServer.bus_count))
 	_check("main: the library was discovered (13 clips)", cries.all_clips().size() == 13, str(cries.all_clips().size()))
@@ -214,7 +217,8 @@ func _test_start_sound_problems_reach_the_title() -> void:
 			and problems[0].begins_with("sound.no_clips: "), str(problems))
 	# Story 2.4 D8: the other sounds' problems too, after the cries' (the rope's folder has no table).
 	var sound_listed: Dictionary = FakeSounds.good_listing()
-	var sounds: WatchSoundLibrary = FakeSounds.library(sound_listed, {"tune": FakeSounds.table_for(sound_listed, "tune")})
+	var sounds: WatchSoundLibrary = FakeSounds.library(sound_listed, {"tune": FakeSounds.table_for(sound_listed, "tune"),
+			"ambience": FakeSounds.table_for(sound_listed, "ambience")})
 	problems = MainScript.start_sound(cries, sounds)
 	_check("main: a problem of the other sounds is returned after the cries'", problems.size() == 2
 			and problems[0].begins_with("sound.no_clips: ") and problems[1].begins_with("sound.no_loudness_table: ")

@@ -28,6 +28,13 @@
 ## arithmetic of where each is along the span; never above 0 dB and never below -15 dB. Both the
 ## rule (CryMix.distance_db()) and the mix as CryAudio asks for it (CryMix.mix() with the cry's
 ## place and its along from SpanGeometry, a clip gain of 0 and no facing, so no shadow) are checked.
+## Story 2.5 AC 7 (epic 2's half of the fairness check, FR111), on every tick of every path: no two
+## warnings start within 90 ticks of each other (GDD Game Mechanics 1: 1.5 s); never more than four
+## of the dead are in their warning; the k-th warning to start is the k-th that came due, by its kind
+## and place, and not before its due tick; and a WARNING_HELD comes exactly for each warning that did
+## not start on its due tick, on that tick (GateCheck, handed plain values by _gate_problems()). The
+## due list is this side's own arithmetic from the def, never WaveRules'. That every warning ends
+## its full length after it starts is story 2.2's check above.
 extends WatchTest
 
 ## GDD Game Mechanics 2: the edging and the crossing, in ticks.
@@ -117,6 +124,12 @@ var _score_checked: int = 0
 var _distance_checked: int = 0
 var _distance_least: float = INF
 var _distance_greatest: float = -INF
+## Story 2.5: the gate's check for this run, made on the run's first tick from the night's own def
+## (its StartState's warnings, then its timetable's, in due order). Null between runs.
+var _gate: GateCheck = null
+## Story 2.5: how many ticks the gate's check has looked at in this run. Raised inside
+## _gate_problems(), on the line before the check.
+var _gate_checked: int = 0
 
 
 func _reset_run() -> void:
@@ -128,6 +141,8 @@ func _reset_run() -> void:
 	_distance_checked = 0
 	_distance_least = INF
 	_distance_greatest = -INF
+	_gate = null
+	_gate_checked = 0
 	_forget_move()
 
 
@@ -204,6 +219,15 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	problems.append_array(_score_problems(events, tick, _scored, sim.dead))
 	# No bot path asks for a warning's first cry only (D6: a facility of setups and tests).
 	problems.append_array(_first_cry_only_problems(sim.dead))
+	# Story 2.5 AC 7: the gate. The due list is worked out from the night's def on the run's first tick.
+	if _gate == null:
+		_gate = GateCheck.new(GateCheck.due_of(sim.def))
+	var in_warning: int = 0
+	for one: DeadState in sim.dead:
+		if one.phase == DeadState.Phase.WARNING:
+			in_warning += 1
+	problems.append_array(_gate_problems(tick, GateCheck.facts_of(events, NightEvent.Kind.WARNING_STARTED),
+			GateCheck.facts_of(events, NightEvent.Kind.WARNING_HELD), in_warning))
 	# Story 2.3 AC 4: the distance loss of every warning that is sounding, as the rule gives it and
 	# as the mix gives it.
 	for row: Array in _distance_gains(sim):
@@ -216,6 +240,18 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 			and _broken.size() < 5:
 		_broken.append("tick %d: %d planks, %d ropes, faults %s, warden at %s %s" % [tick, planks, ropes,
 				sim.faults.codes(), sim.warden.position, problems])
+
+
+## Story 2.5 AC 7, one tick against the gate, in plain values so a test can hand in wrong ones:
+## `starts` and `holds` are [kind, section, side, along] of that tick's WARNING_STARTED and
+## WARNING_HELD events, in order; `in_warning` is how many of the dead are in their warning once the
+## tick has run. Wrong (GateCheck.problems()): a start under 90 ticks after the one before; more than
+## four in their warning; a start that is not the next entry due, or comes before its due tick; a
+## WARNING_HELD for an entry that started on its due tick, none for one that did not, or one on
+## another tick than the due one.
+func _gate_problems(tick: int, starts: Array[Array], holds: Array[Array], in_warning: int) -> PackedStringArray:
+	_gate_checked += 1
+	return _gate.problems(tick, starts, holds, in_warning)
 
 
 ## Story 2.2 AC 7, the events of one tick. `warned` is this run's record (dead id -> [start tick,
@@ -1120,8 +1156,10 @@ func _test_beams_reaches_its_cases() -> void:
 
 func _test_cries_reaches_its_cases() -> void:
 	# Story 2.2 T8: the cries path, on both nights and three seeds. Six warnings, in this order, with
-	# `a` = section 2 and `b` = the last section but one (5 of 6, 3 of 4); each starts and ends on its
-	# tick (GDD: 6 s, 8 s, 40 s). Four are held at once from tick 700 to 780 and never five. The
+	# `a` = section 2 and `b` = the last section but one (5 of 6, 3 of 4), due on ticks 30, 90, 150,
+	# 420, 600 and 700. Story 2.5: the second and the third wait for the 90 ticks after the start
+	# before them, so the six start on 30, 120, 210, 420, 600 and 700, and each ends its full length
+	# later (GDD: 6 s, 8 s, 40 s). Four are held at once from tick 700 to 780 and never five. The
 	# path runs 3060 ticks, so every warning ends. Meanwhile the bot walks toward the far pier and
 	# back and turns its view every tick.
 	# Story 2.3 D6: each tick also goes through _each_tick(), whose distance check leaves its count
@@ -1135,8 +1173,8 @@ func _test_cries_reaches_its_cases() -> void:
 		# [dead id, kind, section, side, along, the tick it starts, the tick it ends]
 		var want: Array[Array] = [
 			[1, grappler, 2, NightTypes.Side.LEFT, 7.5, 30, 390],
-			[2, diver, b, NightTypes.Side.LEFT, b * 5.0 - 2.5, 90, 570],
-			[3, nest, 0, NightTypes.Side.LEFT, 0.0, 150, 2550],
+			[2, diver, b, NightTypes.Side.LEFT, b * 5.0 - 2.5, 120, 600],
+			[3, nest, 0, NightTypes.Side.LEFT, 0.0, 210, 2610],
 			[4, grappler, b, NightTypes.Side.RIGHT, b * 5.0 - 2.5, 420, 780],
 			[5, nest, 0, NightTypes.Side.LEFT, length, 600, 3000],
 			[6, diver, 2, NightTypes.Side.LEFT, 7.5, 700, 1180],
@@ -1145,6 +1183,7 @@ func _test_cries_reaches_its_cases() -> void:
 			var started: Array[Array] = []
 			var ends: Dictionary[int, int] = {}
 			var held: Dictionary[int, int] = {}
+			var waited: Array[Array] = []
 			var alongs: Array[float] = []
 			var yaws: Dictionary[float, bool] = {}
 			var still: Array[int] = [0]
@@ -1165,6 +1204,8 @@ func _test_cries_reaches_its_cases() -> void:
 								started.append([event.dead_id, event.dead_kind, event.section, event.side, event.along, tick])
 							elif event.kind == NightEvent.Kind.WARNING_ENDED:
 								ends[event.dead_id] = tick
+							elif event.kind == NightEvent.Kind.WARNING_HELD:
+								waited.append([tick, event.dead_kind, event.section, event.dead_id])
 						held[tick] = night.dead.size()
 						alongs.append(night.warden.position.z + length)
 						if night.yaw == last_yaw[0]:
@@ -1180,6 +1221,11 @@ func _test_cries_reaches_its_cases() -> void:
 				same = same and got[i].slice(0, 4) == want[i].slice(0, 4) and is_equal_approx(got[i][4], want[i][4]) \
 						and got[i].slice(5) == want[i].slice(5)
 			_check("%s: its six warnings start and end on their ticks, at their places" % label, same, str(got))
+			# Story 2.5: the two that waited said so once, on the tick each was due, with no id yet.
+			_check("%s: the Diver (due on 90) and the far pier's nest (due on 150) each emit WARNING_HELD on their due tick" % label,
+					waited == [[90, diver, b, 0], [150, nest, 0, 0]], str(waited))
+			_check("%s: the gate's check looked at every tick, and all six started through it" % label, _gate_checked == 3060
+					and _gate != null and _gate.started() == 6 and _gate.due_count() == 6, str(_gate_checked))
 			var four: bool = true
 			var most: int = 0
 			for tick: int in held:
@@ -1203,9 +1249,9 @@ func _test_cries_reaches_its_cases() -> void:
 			_check("%s: the distance loss was checked 12960 times, twice for each warning on each of its ticks" % label,
 					_distance_checked == 12960, str(_distance_checked))
 			# What they reached. The greatest: the bot passes level with a cry (under 0.1 dB of loss).
-			# The least, on six sections: the cap, -15 dB (the far pier's nest starts while the bot is
-			# 28.5 m from that pier's end; 25 m is the cap). On four sections the cap is never reached:
-			# the longest distance there is the far pier's nest (ticks 150 to 2550) heard from the
+			# The least, on six sections: the cap, -15 dB (the far pier's nest starts on tick 210, while
+			# the bot is 27.1 m from that pier's end; 25 m is the cap). On four sections the cap is never
+			# reached: the longest distance there is the far pier's nest (ticks 210 to 2610) heard from the
 			# landing's town edge, which the bot is back at from tick 2532: the landing is 4 m long
 			# beyond the span's 20 m and the feet stop 0.3 m short of its edge, so 23.7 m from the far
 			# pier's end, and 23.7 x 0.6 = 14.22 dB.
@@ -1447,18 +1493,25 @@ func _test_every_tick_is_checked_for_distance() -> void:
 	# The distance check really runs on every tick of a bot night, for each of the dead: _each_tick()
 	# given a tick with two warnings looks twice and leaves what it saw. From the landing's centre
 	# (along 32 of 30), a Grappler at section 3 (its middle is along 12.5) is 19.5 m along, -11.7 dB,
-	# and a nest in the town pier (along 30) 2 m, -1.2 dB.
+	# and a nest in the town pier (along 30) 2 m, -1.2 dB. The nest is due 90 ticks after the
+	# Grappler (story 2.5: no two warnings start closer): ticks 0 to 89 look at the Grappler alone,
+	# twice each.
 	_reset_run()
 	_broken = []
 	_want_planks = 48
 	_want_ropes = 12
 	_length = 30.0
 	var start: StartState = StartState.new()
-	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0), WarningStart.nest(NightTypes.Pier.TOWN, 0)]
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0), WarningStart.nest(NightTypes.Pier.TOWN, 90)]
 	var sim: NightSim = _sim_with(_def_with(start), 1)
+	for i: int in 90:
+		_each_tick(sim.advance(), sim)
+	_check("checks: 90 good ticks with one warning note nothing, and looked at it twice each (the rule's and the mix's)",
+			_broken.is_empty() and _distance_checked == 180 and absf(_distance_least + 11.7) < 0.0001
+			and absf(_distance_greatest + 11.7) < 0.0001, "%s %d" % [_broken, _distance_checked])
 	_each_tick(sim.advance(), sim)
-	_check("checks: a good tick with two warnings notes nothing, and looked at both, twice each (the rule's and the mix's)",
-			_broken.is_empty() and _distance_checked == 4,
+	_check("checks: a good tick with two warnings notes nothing, and looked at both, twice each",
+			_broken.is_empty() and _distance_checked == 184,
 			"%s %d" % [_broken, _distance_checked])
 	_check("checks: it saw -11.7 dB (19.5 m) and -1.2 dB (2 m)", absf(_distance_least + 11.7) < 0.0001
 			and absf(_distance_greatest + 1.2) < 0.0001, "%f %f" % [_distance_least, _distance_greatest])
@@ -1469,7 +1522,7 @@ func _test_every_tick_is_checked_for_distance() -> void:
 			and absf((rows[1][2] as float) + 1.2) < 0.0001 and absf((rows[1][3] as float) + 1.2) < 0.0001, str(rows))
 	# A second tick adds four more looks; a run's reset forgets them.
 	_each_tick(sim.advance(), sim)
-	_check("checks: a second tick looks four times more", _distance_checked == 8 and _broken.is_empty(), str(_distance_checked))
+	_check("checks: a second tick looks four times more", _distance_checked == 188 and _broken.is_empty(), str(_distance_checked))
 	# A tick whose mix does not agree with this file's own arithmetic is noted: here the file is told
 	# the span is 20 m long while the night's is 30. Its metres for the Grappler are then 9.5 (the
 	# feet at along 22 by the file, the cry at 12.5) where the night's are 19.5, so the mix's -11.7 dB
@@ -1491,8 +1544,10 @@ func _test_every_tick_is_checked_for_distance() -> void:
 func _test_warnings_reaches_its_cases() -> void:
 	# The warnings path, on both nights and three seeds. Three warnings, with `a` = section 2 and `b`
 	# = the last section but one (5 of 6, 3 of 4): the one who keeps coming back under a's right rail
-	# (tick 30), a Grappler under b's left rail (60), a Diver over a (90). Every sound it must
-	# produce is written out here: [tick, the event's kind, dead id, its kind, section, side, slot, sound].
+	# (due on tick 30), a Grappler under b's left rail (60), a Diver over a (90). Story 2.5: they
+	# start 90 ticks apart, on 30, 120 and 210, and the two that wait say so on their due ticks. Every
+	# event it must produce is written out here: [tick, the event's kind, dead id (none for a warning
+	# that waits), its kind, section, side, slot, sound].
 	for sections: int in [6, 4]:
 		var b: int = sections - 1
 		var returner: int = NightTypes.DeadKind.RETURNER
@@ -1504,16 +1559,21 @@ func _test_warnings_reaches_its_cases() -> void:
 		var cry: int = NightEvent.Kind.CRY_STARTED
 		var sounded: int = NightEvent.Kind.SOUNDED
 		var ended: int = NightEvent.Kind.WARNING_ENDED
+		var held: int = NightEvent.Kind.WARNING_HELD
+		# The returner: 30, its rope 258 ticks in (288), its end 360 in (390). The Grappler: 120, 378,
+		# 480. The Diver: 210, its second shriek 222 ticks in (432), its end 480 in (690).
 		var want: Array[Array] = [
 			[30, started, 1, returner, 2, right, 0, &""], [30, cry, 1, returner, 2, right, 1, &"tune"],
-			[60, started, 2, grappler, b, left, 0, &""], [60, cry, 2, grappler, b, left, 2, &"cry_below"],
-			[90, started, 3, diver, 2, left, 0, &""], [90, cry, 3, diver, 2, left, 3, &"cry_above"],
+			[60, held, 0, grappler, b, left, 0, &""],
+			[90, held, 0, diver, 2, left, 0, &""],
+			[120, started, 2, grappler, b, left, 0, &""], [120, cry, 2, grappler, b, left, 2, &"cry_below"],
+			[210, started, 3, diver, 2, left, 0, &""], [210, cry, 3, diver, 2, left, 3, &"cry_above"],
 			[288, sounded, 1, returner, 2, right, 0, &"rope_strained"],
-			[312, cry, 3, diver, 2, left, 3, &"cry_above"],
-			[318, sounded, 2, grappler, b, left, 0, &"rope_strained"],
+			[378, sounded, 2, grappler, b, left, 0, &"rope_strained"],
 			[390, ended, 1, returner, 2, right, 1, &""],
-			[420, ended, 2, grappler, b, left, 2, &""],
-			[570, ended, 3, diver, 2, left, 3, &""],
+			[432, cry, 3, diver, 2, left, 3, &"cry_above"],
+			[480, ended, 2, grappler, b, left, 2, &""],
+			[690, ended, 3, diver, 2, left, 3, &""],
 		]
 		for night_seed: int in [1, 2, 3]:
 			var got: Array[Array] = []
@@ -1538,14 +1598,14 @@ func _test_warnings_reaches_its_cases() -> void:
 						most[0] = maxi(most[0], night.dead.size())
 						alongs.append(night.warden.position.z + sections * 5.0))
 			var label: String = "bot: warnings, %d sections, seed %d" % [sections, night_seed]
-			_check("%s: its twelve events come on their ticks: the tune, a whisper and a shriek, two ropes, a second shriek, three ends" % label,
+			_check("%s: its fourteen events come on their ticks: the tune, two warnings held, a whisper and a shriek, two ropes, a second shriek, three ends" % label,
 					got == want, str(got))
 			_check("%s: the returner and the Grappler are below, the Diver above" % label, levels.keys() == [NightTypes.Level.BELOW,
 					NightTypes.Level.ABOVE], str(levels.keys()))
-			_check("%s: three warnings are held at once, and it runs 600 ticks, past the last end" % label, most[0] == 3
-					and sim.tick == 600 and sim.dead.is_empty() and sim.voices.values() == [0, 0, 0, 0], "%d %d" % [most[0], sim.tick])
-			# 0.4 of 3.5 m/s for 300 ticks is 7 m toward the far pier, and back.
-			_check("%s: the bot walks 7 m toward the far pier and back" % label, absf(alongs.min() - (alongs[0] - 7.0)) < 0.2
+			_check("%s: three warnings are held at once, and it runs 720 ticks, past the last end" % label, most[0] == 3
+					and sim.tick == 720 and sim.dead.is_empty() and sim.voices.values() == [0, 0, 0, 0], "%d %d" % [most[0], sim.tick])
+			# 0.4 of 3.5 m/s for 360 ticks is 8.4 m toward the far pier, and back.
+			_check("%s: the bot walks 8.4 m toward the far pier and back" % label, absf(alongs.min() - (alongs[0] - 8.4)) < 0.2
 					and absf(alongs[alongs.size() - 1] - alongs[0]) < 0.2, "%f %f" % [alongs[0], alongs.min()])
 			_check("%s: every tick's checks found nothing" % label, _broken.is_empty(), " | ".join(_broken))
 			# Three first cries, a second shriek and two ropes: six sounds through the score check; and
@@ -1555,7 +1615,7 @@ func _test_warnings_reaches_its_cases() -> void:
 			_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
 	# The path is among those every bot test runs (the per-tick checks over 20 seeds, the same seed
 	# twice, every kind produced).
-	_check("bot: warnings is one of the eight paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 8,
+	_check("bot: warnings is one of the nine paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 9,
 			str(NightBot.paths().size()))
 	# The cries path's two nests go through the same check: 2 Grapplers (a cry and a rope each), 2
 	# Divers (two cries each), 2 nests (seven sobs each): 22 sounds.
@@ -1813,3 +1873,207 @@ func _test_every_tick_is_checked_for_the_score() -> void:
 			str(_broken))
 	_broken = []
 	_reset_run()
+
+
+# --- Story 2.5: the gate (AC 7; D15) -------------------------------------------------------------------
+
+func _test_crowd_reaches_its_cases() -> void:
+	# The crowd path, on both nights. `a` = section 2 and `b` = the last section but one (5 of 6, 3 of
+	# 4). Waves of 76 s (4560 ticks). Wave 1 is the made-up wave: five warnings due on ticks 30, 60,
+	# 90, 120 and 180. They start on 30, 120, 210 and 300, 90 ticks apart; then all four slots are
+	# held, and the fifth starts on 391, the tick after the first Grappler's slot is freed (30 + 360).
+	# Wave 2 is the GDD's wave 6 as written (N far pier 0; R 4; G 8, 10; D 18; N town pier 20; G 28,
+	# 30; D 40; G 52, 54; D 64): each of its twelve starts on its own tick, 4560 + 60 x its second.
+	for sections: int in [6, 4]:
+		var length: float = sections * 5.0
+		var b: int = sections - 1
+		var b_along: float = b * 5.0 - 2.5
+		var grappler: int = NightTypes.DeadKind.GRAPPLER
+		var diver: int = NightTypes.DeadKind.DIVER
+		var nest: int = NightTypes.DeadKind.NEST
+		var returner: int = NightTypes.DeadKind.RETURNER
+		var left: int = NightTypes.Side.LEFT
+		var right: int = NightTypes.Side.RIGHT
+		# [the tick it starts, dead id, kind, section, side, along, the slot of its first cry]
+		var want: Array[Array] = [
+			[30, 1, grappler, 2, left, 7.5, 1],
+			[120, 2, diver, b, left, b_along, 2],
+			[210, 3, nest, 0, left, 0.0, 3],
+			[300, 4, returner, b, right, b_along, 4],
+			[391, 5, grappler, 2, right, 7.5, 1],
+			[4560, 6, nest, 0, left, 0.0, 1],
+			[4800, 7, returner, 2, left, 7.5, 2],
+			[5040, 8, grappler, 2, right, 7.5, 3],
+			[5160, 9, grappler, b, left, b_along, 4],
+			[5640, 10, diver, b, left, b_along, 2],
+			[5760, 11, nest, 0, left, length, 3],
+			[6240, 12, grappler, b, right, b_along, 2],
+			[6360, 13, grappler, 2, left, 7.5, 4],
+			[6960, 14, diver, 2, left, 7.5, 2],
+			[7680, 15, grappler, 2, right, 7.5, 1],
+			[7800, 16, grappler, b, left, b_along, 2],
+			[8400, 17, diver, b, left, b_along, 1],
+		]
+		# [the tick, kind, section, side]: each on the tick the warning was due.
+		var want_held: Array[Array] = [[60, diver, b, left], [90, nest, 0, left], [120, returner, b, right], [180, grappler, 2, right]]
+		var started: Array[Array] = []
+		var waited: Array[Array] = []
+		var last_end: Array[int] = [0]
+		var most: Array[int] = [0]
+		var four_and_one: Array[int] = [0]
+		var four_ticks: Array[int] = [0]
+		var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4)
+		var faults: WatchFaults = WatchFaults.new()
+		_reset_run()
+		_broken = []
+		_want_planks = sections * 8
+		_want_ropes = sections * 2
+		_length = length
+		var sim: NightSim = NightBot.crowd(def, 1, faults,
+				func(events: Array[NightEvent], night: NightSim) -> void:
+					_each_tick(events, night)
+					var tick: int = night.tick - 1
+					for i: int in events.size():
+						var event: NightEvent = events[i]
+						if event.kind == NightEvent.Kind.WARNING_STARTED:
+							var slot: int = (events[i + 1] as NightEvent).slot if i + 1 < events.size() else 0
+							started.append([tick, event.dead_id, event.dead_kind, event.section, event.side, event.along, slot])
+						elif event.kind == NightEvent.Kind.WARNING_HELD:
+							waited.append([tick, event.dead_kind, event.section, event.side])
+						elif event.kind == NightEvent.Kind.WARNING_ENDED:
+							last_end[0] = tick
+					most[0] = maxi(most[0], night.dead.size())
+					if night.dead.size() == 4:
+						four_ticks[0] += 1
+						if night.waves.held.size() == 1:
+							four_and_one[0] += 1)
+		var label: String = "bot: crowd, %d sections" % sections
+		var same: bool = started.size() == want.size()
+		for i: int in mini(started.size(), want.size()):
+			same = same and started[i].slice(0, 5) == want[i].slice(0, 5) and is_equal_approx(started[i][5], want[i][5]) \
+					and started[i][6] == want[i][6]
+		_check("%s: its 17 warnings start on their ticks, at their places, in their slots: wave 1's on 30, 120, 210, 300 and 391, wave 2's each on its own tick" % label,
+				same, str(started))
+		_check("%s: four WARNING_HELD, all in wave 1, each on its due tick; none of the GDD's wave 6 waits" % label,
+				waited == want_held, str(waited))
+		# Four sound with a fifth waiting once tick 300 has run and until tick 389 has: 90 ticks. On 390
+		# the first Grappler ends; from 391 the fifth sounds with the Diver, the nest and the returner,
+		# until the Diver ends on 600: 209 ticks of four with nothing waiting. In wave 2 four sound
+		# while both nests and two Grapplers warn: from tick 6360 (the Grappler of second 30) until the
+		# Grappler of second 28 ends on 6600: 240 ticks. 90 + 209 + 240 = 539.
+		_check("%s: never more than four in their warning; for 90 ticks four sound while a fifth waits" % label,
+				most[0] == 4 and four_and_one[0] == 90, "%d %d" % [most[0], four_and_one[0]])
+		_check("%s: four sound at once for 539 ticks in all: those 90, 209 more in wave 1 and 240 in wave 2 with nothing waiting" % label,
+				four_ticks[0] == 539, str(four_ticks[0]))
+		_check("%s: it runs 8940 ticks, past the last Diver's end on 8880, and nothing is left" % label, sim.tick == 8940
+				and last_end[0] == 8880 and sim.dead.is_empty() and sim.waves.held.is_empty() and sim.pending_warnings.is_empty()
+				and sim.voices.values() == [0, 0, 0, 0], "%d %d" % [sim.tick, last_end[0]])
+		_check("%s: every tick's checks found nothing" % label, _broken.is_empty(), " | ".join(_broken))
+		_check("%s: the gate's check looked at every tick, and all 17 started through it" % label, _gate_checked == 8940
+				and _gate != null and _gate.started() == 17 and _gate.due_count() == 17, "%d" % _gate_checked)
+		# Each warning's sounds through the score check, counted by kind over both waves: 8 Grapplers and
+		# 2 returners (a cry and a rope each: 20), 4 Divers (two cries each: 8), 3 nests (seven sobs
+		# each: 21): 49.
+		_check("%s: the score check looked at its 49 sounds" % label, _score_checked == 49, str(_score_checked))
+		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
+	_check("bot: crowd is one of the nine paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 9,
+			str(NightBot.paths().size()))
+
+
+func _test_the_gate_checks_can_fail() -> void:
+	# D15: each line of the gate's check, handed a wrong value by hand through _gate_problems(), the
+	# function _each_tick() calls. A Grappler under section 2's left rail due on tick 0 and a Diver
+	# over section 3 due on tick 60.
+	var grappler: Array = [NightTypes.DeadKind.GRAPPLER, 2, NightTypes.Side.LEFT, 7.5]
+	var diver: Array = [NightTypes.DeadKind.DIVER, 3, NightTypes.Side.LEFT, 12.5]
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.grappler(2, NightTypes.Side.LEFT, 0), WarningStart.diver(3, 60)]
+	var def: NightDef = _def_with(start)
+	_reset_run()
+	_gate = GateCheck.new(GateCheck.due_of(def))
+	var clean: PackedStringArray = _gate_problems(0, [grappler], [], 1) + _gate_problems(60, [], [diver], 1) \
+			+ _gate_problems(90, [diver], [], 2)
+	_check("gate: the night as the rule runs it (a start on 0, a hold on 60, a start on 90) is no problem", clean.is_empty()
+			and _gate_checked == 3, str(clean))
+	# [what is handed in on tick 60 or after, the word its one problem starts with]
+	var cases: Dictionary[String, Array] = {
+		"the second starting 89 ticks after the first": [[60, [], [diver], 1], [89, [diver], [], 2], "gap:"],
+		"the second starting on its due tick, 60 ticks after the first": [[60, [diver], [], 2], [], "gap:"],
+		"five in their warning": [[60, [], [diver], 5], [], "limit:"],
+		"the second never said to be held": [[60, [], [], 1], [], "held:"],
+		"the second said to be held a tick late": [[60, [], [], 1], [61, [], [diver], 1], "held:"],
+		"the first said to be held again while it warns": [[30, [], [grappler], 1], [], "held:"],
+		"a warning starting that nobody asked for": [[60, [], [diver], 1], [90, [[NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, 0.0]], [], 2], "order:"],
+	}
+	for label: String in cases:
+		_reset_run()
+		_gate = GateCheck.new(GateCheck.due_of(def))
+		var found: PackedStringArray = _gate_problems(0, [grappler], [], 1)
+		for step: Array in [cases[label][0], cases[label][1]]:
+			if not step.is_empty():
+				var starts: Array[Array] = []
+				starts.assign(step[1])
+				var holds: Array[Array] = []
+				holds.assign(step[2])
+				found.append_array(_gate_problems(step[0], starts, holds, step[3]))
+		# "held a tick late" is two wrong ticks (none on 60, one on 61): both are of the same kind.
+		var all_of_kind: bool = not found.is_empty()
+		for problem: String in found:
+			all_of_kind = all_of_kind and problem.begins_with(cases[label][2])
+		_check("gate: %s is a problem, of the kind '%s'" % [label, cases[label][2]], all_of_kind
+				and found.size() == (2 if label.contains("a tick late") else 1), str(found))
+	# A start before its due tick: the Diver, due on 60, starting on 59 (it is also under 90 ticks
+	# after the first: two problems, one of each kind).
+	_reset_run()
+	_gate = GateCheck.new(GateCheck.due_of(def))
+	_gate_problems(0, [grappler], [], 1)
+	var early: PackedStringArray = _gate_problems(59, [diver], [], 2)
+	_check("gate: a start a tick before it is due is an early problem (and here a gap problem too)", early.size() == 2
+			and early[0].begins_with("gap:") and early[1].begins_with("early:"), str(early))
+	_reset_run()
+
+
+func _test_every_tick_is_checked_for_the_gate() -> void:
+	# The gate's check really runs on every tick of a bot night: _each_tick() given a tick with a
+	# wrong event notes it. Two Grapplers due on 0 and 100: nothing waits.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0), WarningStart.grappler(4, NightTypes.Side.RIGHT, 100)]
+	var sim: NightSim = _sim_with(_def_with(start), 1)
+	for i: int in 50:
+		_each_tick(sim.advance(), sim)
+	_check("gate: 50 good ticks note nothing, and the check looked at each", _broken.is_empty() and _gate_checked == 50
+			and _gate != null and _gate.started() == 1 and _gate.due_count() == 2, "%s %d" % [_broken, _gate_checked])
+	# A WARNING_HELD that the night does not owe: section 4's Grappler is not due yet.
+	var stray: NightEvent = NightEvent.make(NightEvent.Kind.WARNING_HELD)
+	stray.dead_kind = NightTypes.DeadKind.GRAPPLER
+	stray.level = NightTypes.Level.BELOW
+	stray.section = 4
+	stray.side = NightTypes.Side.RIGHT
+	stray.along = 17.5
+	var held: Array[NightEvent] = [stray]
+	sim.advance()
+	_each_tick(held, sim)
+	_check("gate: a tick with a WARNING_HELD the night does not owe is noted", _broken.size() == 1 and _broken[0].contains("held:")
+			and _gate_checked == 51, str(_broken))
+	_broken = []
+	# A second warning starting 52 ticks after the first, before its due tick and out of the gate.
+	var begun: NightEvent = NightEvent.make(NightEvent.Kind.WARNING_STARTED)
+	begun.dead_id = 2
+	begun.dead_kind = NightTypes.DeadKind.GRAPPLER
+	begun.level = NightTypes.Level.BELOW
+	begun.section = 4
+	begun.side = NightTypes.Side.RIGHT
+	begun.along = 17.5
+	var early: Array[NightEvent] = [begun]
+	sim.advance()
+	_each_tick(early, sim)
+	_check("gate: a tick with a start 52 ticks after the one before, and before its due tick, is noted for both",
+			_broken.size() == 1 and _broken[0].contains("gap:") and _broken[0].contains("early:"), str(_broken))
+	_broken = []
+	_reset_run()
+	_check("gate: a run's reset forgets the gate's check", _gate == null and _gate_checked == 0)

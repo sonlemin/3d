@@ -8,11 +8,14 @@ extends RefCounted
 const SELFTEST_DIR: String = "user://watch_sounds_selftest"
 ## The game's sound folder, written out: fake clips get the keys real ones have.
 const ROOT: String = "res://audio/watch"
-## The fake tune's and the fake rope's clip and gain in good(), written out for the tests.
+## The fake tune's, the fake rope's and (story 2.5) the fake wind's clip and gain in good(), written
+## out for the tests.
 const TUNE_CLIP: String = "res://audio/watch/tune/placeholder_phrase_1.wav"
 const ROPE_CLIP: String = "res://audio/watch/bridge/placeholder_strain_1.wav"
+const WIND_CLIP: String = "res://audio/watch/ambience/placeholder_wind_1.wav"
 const TUNE_GAIN_DB: float = -2.6
 const ROPE_GAIN_DB: float = 1.7
+const WIND_GAIN_DB: float = -28.4
 
 static var _libraries_made: int = 0
 
@@ -69,16 +72,25 @@ static func library(listed: Dictionary, tables: Dictionary, unloadable: PackedSt
 	return sounds
 
 
-## The game's two sounds as stand-ins, one clip each: a listing with no problem.
+## The game's three sounds that are not cries as stand-ins, one clip each: a listing with no problem.
 static func good_listing() -> Dictionary:
-	return {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav"]}
+	return {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav"],
+			"ambience": ["placeholder_wind_1.wav"]}
+
+
+## A table for each folder of `listed`, every clip at `gain_db`: what library() takes as `tables`.
+static func tables_for(listed: Dictionary, gain_db: float = 0.0) -> Dictionary:
+	var tables: Dictionary = {}
+	for folder: String in listed:
+		tables[folder] = table_for(listed, folder, gain_db)
+	return tables
 
 
 ## A discovered library of good_listing() with no problem: the tune's clip at TUNE_GAIN_DB, the
-## rope's at ROPE_GAIN_DB.
+## rope's at ROPE_GAIN_DB, the wind's at WIND_GAIN_DB.
 static func good() -> WatchSoundLibrary:
 	var listed: Dictionary = good_listing()
 	var sounds: WatchSoundLibrary = library(listed, {"tune": table_for(listed, "tune", TUNE_GAIN_DB),
-			"bridge": table_for(listed, "bridge", ROPE_GAIN_DB)})
+			"bridge": table_for(listed, "bridge", ROPE_GAIN_DB), "ambience": table_for(listed, "ambience", WIND_GAIN_DB)})
 	sounds.discover()
 	return sounds

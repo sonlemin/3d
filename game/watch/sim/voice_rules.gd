@@ -1,7 +1,7 @@
 ## The voice allocator (AD-5, AD-7, AD-32; story 2.2 D9): which cry holds which slot is a rule,
 ## because it decides what is heard. A warning takes the lowest free slot when it starts and holds
-## it until its WARNING_ENDED. The limit's other rules (a warning waiting for a slot, a deck cry
-## cut or skipped) arrive with story 2.5.
+## it until its WARNING_ENDED. Since story 2.5 a warning with no free slot waits (WaveRules.tick()
+## asks free_slot() before it starts one). A deck cry cut or skipped for a warning is epic 3's.
 class_name VoiceRules
 extends RefCounted
 
@@ -14,8 +14,8 @@ static func free_slot(voices: VoiceState) -> int:
 	return 0
 
 
-## Gives `dead_id` the lowest free slot and returns it; 0 when all are held, and nothing changes
-## (what the caller does about it is its own rule: until story 2.5, DeadRules drops the warning).
+## Gives `dead_id` the lowest free slot and returns it; 0 when all are held, and nothing changes.
+## A warning never asks with all four held: the gate starts one only when free_slot() gives a slot.
 static func take(dead_id: int, sim: NightSim) -> int:
 	var slot: int = free_slot(sim.voices)
 	if slot > 0:

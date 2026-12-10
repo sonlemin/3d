@@ -1,0 +1,9 @@
+## The waves' rule numbers (AD-9: one constants script per system). The wave's own length and the
+## start of its lull are not here: they are a night's content, on its NightDef (story 2.5 D2).
+class_name WaveConstants
+extends RefCounted
+
+## GDD Game Mechanics 1, GD-57, AD-7: two warnings never start within this many seconds of each
+## other, so each start can be heard as its own. Counted from the last warning that started, not
+## from the last that was due (WaveRules.tick()).
+const WARNING_GAP_S: float = 1.5

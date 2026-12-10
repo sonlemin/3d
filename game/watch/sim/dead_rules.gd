@@ -1,5 +1,6 @@
-## The rules of the dead (AD-32). A warning starts on its tick with its first cry (story 2.2), holds
-## a cry slot for its whole length, sounds the rest of its score on its ticks (story 2.4), and ends;
+## The rules of the dead (AD-32). A warning starts with its first cry (story 2.2) when the gate lets
+## it (WaveRules.tick(), story 2.5: on its due tick, or later if it must wait), holds a cry slot for
+## its whole length, sounds the rest of its score on its ticks (story 2.4), and ends;
 ## nothing arrives (epic 3). One file for all four kinds: a warning's later sounds turned out to be
 ## one table (warning_sounds()), not rule code per kind, so the per-kind rule scripts of the
 ## architecture arrive in epic 3 with the phases after the warning (story 2.4 D2).
@@ -140,40 +141,27 @@ static func at_rest(entry: WarningStart) -> WarningStart:
 	return kept
 
 
-## Step 5 (AD-34): each pending warning due on this tick starts, in list order. It takes the
-## lowest free slot, joins the dead with the next id, and emits WARNING_STARTED then CRY_STARTED
-## (its first cry; the rest of its score is tick()'s, from the next tick on). With all four slots
-## held it is `voice.no_slot` and is dropped: it never sounds late or without a slot (story 2.2 D9;
-## story 2.5 replaces the fault with the waiting).
-static func start_due(sim: NightSim) -> void:
-	if sim.pending_warnings.is_empty():
-		return
-	var waiting: Array[WarningStart] = []
-	for entry: WarningStart in sim.pending_warnings:
-		if entry.tick != sim.tick:
-			waiting.append(entry)
-			continue
-		var slot: int = VoiceRules.take(sim.next_dead_id, sim)
-		if slot == 0:
-			sim.faults.report(&"voice.no_slot", "a %s's warning due on tick %d with every cry slot held; dropped"
-					% [NightTypes.dead_kind_id(entry.kind), sim.tick])
-			continue
-		var dead: DeadState = DeadState.new()
-		dead.id = sim.next_dead_id
-		sim.next_dead_id += 1
-		dead.kind = entry.kind
-		dead.phase = DeadState.Phase.WARNING
-		dead.ticks_left = warning_ticks(entry.kind, sim.ticks)
-		dead.began = sim.tick
-		dead.section = entry.section
-		dead.side = entry.side
-		dead.pier = entry.pier
-		dead.slot = slot
-		dead.first_cry_only = entry.first_cry_only
-		sim.dead.append(dead)
-		sim.emit(_event(NightEvent.Kind.WARNING_STARTED, dead, sim))
-		_emit_sound(cry_sound(dead.kind), dead, sim)
-	sim.pending_warnings = waiting
+## Starts one warning now (story 2.5 D3): WaveRules.tick() calls it in step 5 for the held warning
+## whose turn it is, once the gap is over and a cry slot is free. The dead takes the lowest free slot,
+## joins the dead with the next id and its whole length to run, and emits WARNING_STARTED then
+## CRY_STARTED (its first cry; the rest of its score is tick()'s, from the next tick on). The one
+## place a DeadState is made.
+static func start_warning(entry: WarningStart, sim: NightSim) -> void:
+	var dead: DeadState = DeadState.new()
+	dead.id = sim.next_dead_id
+	sim.next_dead_id += 1
+	dead.kind = entry.kind
+	dead.phase = DeadState.Phase.WARNING
+	dead.ticks_left = warning_ticks(entry.kind, sim.ticks)
+	dead.began = sim.tick
+	dead.section = entry.section
+	dead.side = entry.side
+	dead.pier = entry.pier
+	dead.slot = VoiceRules.take(dead.id, sim)
+	dead.first_cry_only = entry.first_cry_only
+	sim.dead.append(dead)
+	sim.emit(_event(NightEvent.Kind.WARNING_STARTED, dead, sim))
+	_emit_sound(cry_sound(dead.kind), dead, sim)
 
 
 ## Step 6 (AD-34): each warning counts down, in the order the dead started. One begun on tick T of
@@ -223,12 +211,21 @@ static func _emit_sound(sound: StringName, dead: DeadState, sim: NightSim) -> vo
 
 ## An event of `kind` about `dead`, with who and where: the fields every event of a warning shares.
 static func _event(kind: NightEvent.Kind, dead: DeadState, sim: NightSim) -> NightEvent:
-	var level: NightTypes.Level = level_of(dead.kind)
-	var event: NightEvent = NightEvent.make(kind)
+	var event: NightEvent = event_at(kind, dead.kind, dead.section, dead.side, dead.pier, sim)
 	event.dead_id = dead.id
-	event.dead_kind = dead.kind
+	return event
+
+
+## An event of `kind` about a warning of `dead_kind` at that place, with no id: its kind, its level,
+## its section and side, and its place along the span. For a warning that has not started
+## (WARNING_HELD, story 2.5 D4), and the base of every event about one that has.
+static func event_at(kind: NightEvent.Kind, dead_kind: NightTypes.DeadKind, section: int, side: NightTypes.Side,
+		pier: NightTypes.Pier, sim: NightSim) -> NightEvent:
+	var level: NightTypes.Level = level_of(dead_kind)
+	var event: NightEvent = NightEvent.make(kind)
+	event.dead_kind = dead_kind
 	event.level = level
-	event.section = dead.section
-	event.side = dead.side
-	event.along = sim.geometry.cry_along(level, dead.section, dead.pier)
+	event.section = section
+	event.side = side
+	event.along = sim.geometry.cry_along(level, section, pier)
 	return event

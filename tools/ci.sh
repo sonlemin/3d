@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Local CI for the game and the ear test: free, no hosted service. Runs from the repo root.
 #   tools/ci.sh             import, the purity and print checks, the test suite, the loudness
-#                           check of the game's cries, the stereo check (swap and mono), the
-#                           smoke runs (the game, the ear test, each --start value, each show-me
-#                           setup, one traced night) and one night that leaves while a cry sounds
+#                           check of the game's cries, its other sounds and the wind's floor, the
+#                           stereo check (swap and mono), the smoke runs (the game, the ear test,
+#                           each --start value, each show-me setup, one traced night) and one
+#                           night that leaves while a cry sounds
 # A smoke run of the game ends by itself with the launch switch --frames=120 (Main.leave():
 # no sound is cut by the quit, DW-63), under a timeout so that a broken way out fails by
 # hanging. The ear test's run and the show list keep the engine's --quit-after.
@@ -168,7 +169,11 @@ echo "ok ($(grep -oE '^[0-9]+ passed, 0 failed' <<<"$total"), $(grep -oE '[0-9]+
 
 # Story 2.1 AC 4 (GDD Technical Metrics, the 1 LU rule): every cry clip of the game is played at
 # its gain through the game's own buses, and the loudest and the quietest may be 1 LU apart at
-# most. About 100 s: each clip is really played.
+# most. Since story 2.4 the tool also plays the tune and the rope, and since story 2.5 the wind (on
+# a plain player, for one 20 s loop and 3 s more): it exits 1 when the cries and the other sounds,
+# each less its level, are over 1 LU apart, or when the wind's loudest 3 s are less than 23 LU
+# under the quietest cry (story 2.5 AC 6). The step prints the cries' own spread. About 165 s for
+# 16 clips: each is really played.
 step "loudness check (the game's cries)"
 timeout 600 "$GODOT" --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify >"$log" 2>&1 || fail
 grep -qE "$BAD_LINES" "$log" && fail
@@ -260,6 +265,9 @@ echo "ok"
 # were 107 to 112 ticks). So the game leaves 1 s into the whisper's 4.3 s. With --trace the game
 # prints how many players were sounding as it left (GAME_LEFT): the step fails unless a cry had
 # started, at least one player was sounding at the leave, and no bad line was printed.
+# `cry_turn` is one of the seven setups that play no wind (story 2.5 D13), so that one player is
+# the cry's. On the day it gets the wind (DW-75), ask for two or more here: the wind alone would
+# otherwise pass this step with no cry playing.
 step "smoke run: a night leaves while a cry sounds"
 timeout 120 "$GODOT" --headless --path game --fixed-fps 60 -- --frames=90 --show=cry_turn --trace --seed=1 >"$log" 2>&1 || fail
 grep -qE "$BAD_LINES" "$log" && fail

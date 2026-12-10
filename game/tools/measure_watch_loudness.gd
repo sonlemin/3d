@@ -13,15 +13,23 @@ extends SceneTree
 ## recorded for the clip's length and MEASURE_TAIL_S more and measured as ITU-R BS.1770 integrated
 ## loudness (K-weighted, gated, both ears summed, LUFS).
 ##
-## The other sounds (WatchSoundLibrary: the tune, the straining rope) are played as the game plays
-## them, from the same place: a sound whose row's bus is a level's bus goes through CrySlot1 into
-## that bus, as a cry does (the tune, through Below); any other straight through its row's bus on
-## the same player (the rope, through Bridge).
+## The other sounds (WatchSoundLibrary: the tune, the straining rope, the wind) are played as the
+## game plays them: a sound whose row's bus is a level's bus goes through CrySlot1 into that bus, as
+## a cry does (the tune, through Below); any other straight through its row's bus (the rope, through
+## Bridge), on the same placed player. A sound with no place (story 2.5 D12: its bus is one of
+## SoundConstants.UNPLACED_BUSES, today the wind on Ambience) is played on a second, plain player,
+## set up as the game's own is (SoundSetup.configure_unplaced_player()): the same clip reads 3 dB
+## louder there than on the placed player straight ahead.
+##
+## A looped clip (the wind) never ends by itself. It is recorded for one loop and AMBIENCE_WINDOW_S
+## more and then stopped. Its loudness is read over the first loop exactly; its loudest stretch by
+## sliding a window of AMBIENCE_WINDOW_S over the loop in steps of a second, across the seam.
 ##
 ## The order matters. The capture is on Master, and a clip measured after a Below clip has the
 ## cave's echo in its window. So the sounds that are not on a level's bus are measured first,
-## before any cry; then the cries (above, inside, below); then the sounds on a level's bus, which
-## follow the below cries as those follow one another (story 2.1 measured that this moves no number).
+## before any cry (the rope and the wind: both dry); then the cries (above, inside, below); then the
+## sounds on a level's bus, which follow the below cries as those follow one another (story 2.1
+## measured that this moves no number).
 ##
 ## --write saves SoundConstants.LOUDNESS_TABLE_PATH: one gain per cry clip (story 2.1 D4), the gain
 ## that brings it to the mean of all the cries' measurements: the target. The other sounds do not
@@ -29,14 +37,17 @@ extends SceneTree
 ## of its clips to the target plus its sound's SoundConstants.SOUND_LEVEL_LU.
 ## --verify plays every clip at its gain and fails (exit 1) if the loudest and the quietest cry are
 ## more than VERIFY_SPREAD_LU apart (D5; GDD Technical Metrics, the 1 LU rule), or if they are with
-## the other sounds counted in, each less its SOUND_LEVEL_LU. tools/ci.sh runs --verify. Run
-## --write, then --verify, after changing a clip, a slot or level effect, or a sound setting.
+## the other sounds counted in, each less its SOUND_LEVEL_LU. Since story 2.5 it also fails if the
+## loudest stretch of a sound on the Ambience bus is less than SoundConstants.ambience_floor_lu()
+## (23 LU) under the quietest cry (GDD Game Mechanics 1: ambience 6 dB under the quietest a cry can
+## be). tools/ci.sh runs --verify. Run --write, then --verify, after changing a clip, a slot or
+## level effect, or a sound setting.
 ##
 ## For a trial: `-- --slot=4` measures through CrySlot4 instead, and `-- --only=<text>` measures
 ## only the clips whose path holds <text>. Neither goes with --write or --verify.
 ##
-## Real time: about 8 s per clip. The waits are counted in frames of the mix, not on the clock, so
-## a slow or busy machine measures the same window.
+## Real time: about 8 s per clip, and 26 s for the 20 s wind. The waits are counted in frames of the
+## mix, not on the clock, so a slow or busy machine measures the same window.
 ##
 ## The game's own tool: it preloads nothing of the ear test's. The LUFS code is a copy of
 ## tools/measure_loudness.gd's, and a test checks the two give the same number.
@@ -51,8 +62,13 @@ const SETTLE_S: float = 2.5
 const MEASURE_TAIL_S: float = 1.0
 ## D5: the loudest and the quietest clip, each at its gain, may be this far apart at most.
 const VERIFY_SPREAD_LU: float = 1.0
-## The capture's length in seconds: more than the longest wait (a 4.3 s clip and its tail).
-const CAPTURE_S: float = 8.0
+## Story 2.5 D12: a looped clip is recorded for its one loop and this much more, and its loudest
+## stretch is the loudest window of this length: 3 s, the length loudness meters call "short-term".
+const AMBIENCE_WINDOW_S: float = 3.0
+## Story 2.5 D12: the window of AMBIENCE_WINDOW_S slides over the loop in steps of this.
+const AMBIENCE_STEP_S: float = 1.0
+## The capture holds the longest recording of the run and this much more (capture_seconds()).
+const CAPTURE_SPARE_S: float = 1.0
 ## After a clip is stopped, this much of the mix goes by before the next one. (Before the run
 ## ends it waits EngineGlobals.QUIET_BEFORE_QUIT_S of real time: _leave().)
 const RELEASE_S: float = 0.1
@@ -68,11 +84,21 @@ const TABLE_CODES: PackedStringArray = ["sound.no_loudness_table", "sound.no_lou
 const SWITCHES: PackedStringArray = ["--write", "--verify", "--slot", "--only"]
 ## A cry in the measuring order: it has no sound id of the other library's.
 const A_CRY: StringName = &""
+## A route's parts (route_for()): the player's bus; the level whose room bus that bus is sent into,
+## or -1 when it is not a cry slot; whether the sound has a place (the placed player) or none (the
+## plain one).
+const ROUTE_BUS: int = 0
+const ROUTE_LEVEL: int = 1
+const ROUTE_PLACED: int = 2
 
 var _library: WatchCryLibrary
 var _sounds: WatchSoundLibrary
 var _player: AudioStreamPlayer3D
+## Story 2.5 D12: the player of the sounds with no place, set up as AmbienceAudio's is.
+var _plain: AudioStreamPlayer
 var _capture: AudioEffectCapture
+## The loudest window of the last recording, in LUFS, when it was a looped clip's; NAN otherwise.
+var _last_loudest: float = NAN
 
 
 func _initialize() -> void:
@@ -125,19 +151,24 @@ func _run() -> void:
 		if not gains_playable(table_gains):
 			_fail([UNPLAYABLE % SoundConstants.CRY_PLAYER_MAX_DB])
 			return
-	_build()
+	var recordings: PackedFloat64Array = []
 	var seconds: float = 0.0
 	for entry: Array in plan:
-		seconds += SETTLE_S + _stream_of(entry[0], entry[1]).get_length() + MEASURE_TAIL_S
+		var stream: AudioStream = _stream_of(entry[0], entry[1])
+		recordings.append(recording_seconds(stream.get_length(), is_looped(stream)))
+		seconds += SETTLE_S + recordings[-1]
+	_build(capture_seconds(recordings))
 	print("%s %d clips through %s (about %d s)..." % ["Verifying" if verify else "Measuring", plan.size(),
 			options["slot"], roundi(seconds)])
 	var measured: Dictionary = {}
 	var sounds_measured: Dictionary = {}
+	# clip path -> the loudest AMBIENCE_WINDOW_S of each looped clip on the Ambience bus, in LUFS.
+	var ambience_loudest: Dictionary = {}
 	for entry: Array in plan:
 		var clip_path: String = entry[0]
 		var sound: StringName = entry[1]
 		var gain: float = _gain_of(clip_path, sound) if verify else 0.0
-		var route: Array = [options["slot"], _library.level_of(clip_path)] if sound == A_CRY else route_for(sound, options["slot"])
+		var route: Array = [options["slot"], _library.level_of(clip_path), true] if sound == A_CRY else route_for(sound, options["slot"])
 		var lufs: float = await _measure(_stream_of(clip_path, sound), route, gain)
 		# NAN: it could not be measured whole. -INF: it recorded as silence, and would make the
 		# target and every gain infinite.
@@ -151,6 +182,14 @@ func _run() -> void:
 		print("  %-44s %-7s %7.2f LUFS%s" % [clip_path.trim_prefix(SoundConstants.CRY_ROOT + "/").trim_prefix(SoundConstants.SOUND_ROOT + "/"),
 				NightTypes.level_id(_library.level_of(clip_path)) if sound == A_CRY else sound, lufs,
 				("  (gain %+.1f dB)" % gain) if verify else ""])
+		if sound != A_CRY and is_ambience(sound):
+			if not is_finite(_last_loudest):
+				_fail(["%s is on the %s bus and does not loop: its loudest %.0f s cannot be read" % [clip_path,
+						SoundConstants.AMBIENCE, AMBIENCE_WINDOW_S]])
+				return
+			ambience_loudest[clip_path] = _last_loudest
+			print("  %-44s its loudest %.0f s: %7.2f LUFS (%+.2f LU against its whole loop)" % ["", AMBIENCE_WINDOW_S,
+					_last_loudest, _last_loudest - lufs])
 	var values: PackedFloat64Array = PackedFloat64Array(measured.values())
 	print("spread: %.2f LU" % spread_lu(values))
 	var levels: Dictionary = {}
@@ -164,7 +203,16 @@ func _run() -> void:
 		var all_ok: bool = verify_ok(together)
 		print("With the other sounds (%d clips, each less its level against a cry): %.2f LU apart (limit %.1f): %s"
 				% [sounds_measured.size(), spread_lu(together), VERIFY_SPREAD_LU, "OK" if all_ok else "FAIL"])
-		await _leave(0 if ok and all_ok else 1)
+		# Story 2.5 D12: the floor under the cries. The quietest cry at its gain, less the loudest
+		# stretch of each ambience clip at its gain.
+		var floor_holds: bool = true
+		for clip_path: String in ambience_loudest:
+			var margin: float = ambience_margin_lu(values, ambience_loudest[clip_path])
+			var clip_ok: bool = ambience_ok(margin)
+			floor_holds = floor_holds and clip_ok
+			print("Ambience: the loudest %.0f s of %s are %.2f LU under the quietest cry (at least %.1f): %s"
+					% [AMBIENCE_WINDOW_S, clip_path.get_file(), margin, SoundConstants.ambience_floor_lu(), "OK" if clip_ok else "FAIL"])
+		await _leave(0 if ok and all_ok and floor_holds else 1)
 		return
 	if measured.is_empty():
 		# A trial that measured no cry (--only): there is no target to bring a sound to.
@@ -208,10 +256,11 @@ func _gain_of(clip_path: String, sound: StringName) -> float:
 	return _library.gain_db(clip_path) if sound == A_CRY else _sounds.gain_db(clip_path)
 
 
-## The listener, one cry player straight ahead of it, and a capture on Master, added after the
-## layout is installed and so after Master's own stereo effect (AD-18), which at rest changes
-## nothing (measured: every clip within 0.05 LU with it and without).
-func _build() -> void:
+## The listener, one cry player straight ahead of it, one plain player for the sounds with no
+## place (story 2.5 D12), and a capture on Master `capture_s` seconds long, added after the layout is
+## installed and so after Master's own stereo effect (AD-18), which at rest changes nothing
+## (measured: every clip within 0.05 LU with it and without).
+func _build(capture_s: float) -> void:
 	var listener: Camera3D = Camera3D.new()
 	listener.position = Vector3(0.0, WardenConstants.EYE_HEIGHT, 0.0)
 	root.add_child(listener)
@@ -220,40 +269,60 @@ func _build() -> void:
 	SoundSetup.configure_cry_player(_player)
 	_player.position = listener.position + Vector3(0.0, 0.0, -SoundConstants.AUDITION_AHEAD)
 	root.add_child(_player)
+	_plain = AudioStreamPlayer.new()
+	SoundSetup.configure_unplaced_player(_plain)
+	root.add_child(_plain)
 	_capture = AudioEffectCapture.new()
-	_capture.buffer_length = CAPTURE_S
+	# The length is set before the effect joins the bus: the buffer is made then.
+	_capture.buffer_length = capture_s
 	AudioServer.add_bus_effect(0, _capture)
 
 
-## Plays `stream` at `gain_db` through `route` ([the player's bus, the level whose room bus that
-## bus is sent into, or -1 when it is not a cry slot]: a cry's slot and level, or route_for() of
-## another sound) and returns its loudness in LUFS, or NAN when it could not be measured whole.
+## Plays `stream` at `gain_db` through `route` (a cry's slot and level on the placed player, or
+## route_for() of another sound) and returns its loudness in LUFS, or NAN when it could not be
+## measured whole. A looped clip is recorded for one loop and AMBIENCE_WINDOW_S more, its loudness
+## is its first loop's, and `_last_loudest` gets its loudest window; any other clip is recorded for
+## its length and MEASURE_TAIL_S, and `_last_loudest` is NAN. Whatever was played is stopped.
 func _measure(stream: AudioStream, route: Array, gain_db: float) -> float:
 	var rate: float = AudioServer.get_mix_rate()
+	var looped: bool = is_looped(stream)
+	_last_loudest = NAN
 	_player.stop()
-	_player.bus = route[0]
-	if route[1] >= 0:
-		var problem: String = SoundSetup.route_slot(route[0], route[1])
-		if not problem.is_empty():
-			printerr("measure_watch_loudness: " + problem)
-			return NAN
-	_player.stream = stream
-	_player.volume_db = gain_db
+	_plain.stop()
+	if route[ROUTE_PLACED]:
+		_player.bus = route[ROUTE_BUS]
+		if route[ROUTE_LEVEL] >= 0:
+			var problem: String = SoundSetup.route_slot(route[ROUTE_BUS], route[ROUTE_LEVEL])
+			if not problem.is_empty():
+				printerr("measure_watch_loudness: " + problem)
+				return NAN
+		_player.stream = stream
+		_player.volume_db = gain_db
+	else:
+		_plain.bus = route[ROUTE_BUS]
+		_plain.stream = stream
+		_plain.volume_db = gain_db
 	_capture.clear_buffer()
 	if not await _frames_arrive(ceili(SETTLE_S * rate), rate):
 		printerr("measure_watch_loudness: the mix stood still while waiting for quiet")
 		return NAN
 	_capture.clear_buffer()
-	_player.play()
-	var window: int = window_frames(stream.get_length(), rate)
+	if route[ROUTE_PLACED]:
+		_player.play()
+	else:
+		_plain.play()
+	var window: int = window_frames(stream.get_length(), rate, recording_tail_s(looped))
 	await _frames_arrive(window, rate)
 	var frames: PackedVector2Array = _capture.get_buffer(mini(window, _capture.get_frames_available()))
 	_player.stop()
+	_plain.stop()
 	_capture.clear_buffer()
 	await _frames_arrive(ceili(RELEASE_S * rate), rate)
-	var lufs: float = measured_lufs(frames, stream.get_length(), rate)
+	var lufs: float = loop_lufs(frames, stream.get_length(), rate) if looped else measured_lufs(frames, stream.get_length(), rate)
 	if is_nan(lufs):
 		printerr("measure_watch_loudness: only %d of %d frames were recorded for %s" % [frames.size(), window, stream.resource_path])
+	elif looped:
+		_last_loudest = loudest_window_lufs(frames, stream.get_length(), rate)
 	return lufs
 
 
@@ -349,15 +418,92 @@ static func bus_level(sound: StringName) -> int:
 	return -1
 
 
-## Story 2.4 D12: how a sound that is not a level's cry is played for its measurement, as the game
-## plays it: [the player's bus, the level that bus is sent into or -1]. A sound on a level's bus
-## goes through the cry slot `slot` into that bus, as a cry does (the tune: through Below); any
-## other straight through its row's bus (the rope: Bridge).
+## Story 2.4 D12, story 2.5 D12: how a sound that is not a level's cry is played for its
+## measurement, as the game plays it: [the player's bus, the level that bus is sent into or -1, true
+## for the placed player and false for the plain one]. A sound on a level's bus goes through the cry
+## slot `slot` into that bus, as a cry does (the tune: through Below); any other straight through
+## its row's bus (the rope: Bridge). A sound whose bus is one of SoundConstants.UNPLACED_BUSES has no
+## place and takes the plain player (the wind: Ambience).
 static func route_for(sound: StringName, slot: StringName) -> Array:
 	var level: int = bus_level(sound)
 	if level >= 0:
-		return [slot, level]
-	return [SoundCues.row(sound)[SoundCues.BUS], -1]
+		return [slot, level, true]
+	var bus: StringName = SoundCues.row(sound)[SoundCues.BUS]
+	return [bus, -1, not SoundConstants.UNPLACED_BUSES.has(bus)]
+
+
+## Story 2.5 D12: true when `sound`'s row plays on the Ambience bus: the sounds the floor under the
+## cries is judged for. False for a sound with no row.
+static func is_ambience(sound: StringName) -> bool:
+	var row: Array = SoundCues.row(sound)
+	return not row.is_empty() and row[SoundCues.BUS] == SoundConstants.AMBIENCE
+
+
+## Story 2.5 D12: true when `stream` loops by its import setting: it never ends by itself.
+static func is_looped(stream: AudioStream) -> bool:
+	return stream is AudioStreamWAV and (stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED
+
+
+## Story 2.5 D12: how much is recorded after a clip's own length: MEASURE_TAIL_S for a clip that
+## ends (the room's tail), AMBIENCE_WINDOW_S for a looped one (so the window can slide across the seam).
+static func recording_tail_s(looped: bool) -> float:
+	return AMBIENCE_WINDOW_S if looped else MEASURE_TAIL_S
+
+
+## Story 2.5 D12: how long one clip's recording is, in seconds.
+static func recording_seconds(clip_s: float, looped: bool) -> float:
+	return clip_s + recording_tail_s(looped)
+
+
+## Story 2.5 D12: the capture's length for a run whose recordings are `recordings` seconds long: the
+## longest of them and CAPTURE_SPARE_S more. A capture shorter than a recording can never hold it,
+## and that clip is then not measured (the run stops).
+static func capture_seconds(recordings: PackedFloat64Array) -> float:
+	var longest: float = 0.0
+	for seconds: float in recordings:
+		longest = maxf(longest, seconds)
+	return longest + CAPTURE_SPARE_S
+
+
+## Story 2.5 D12: the loudness of a looped clip `clip_s` long, in LUFS, read over its first loop
+## exactly: the first `clip_s` of `frames`. NAN when `frames` are not the whole recording (one loop
+## and AMBIENCE_WINDOW_S more), -INF when the loop is silence.
+static func loop_lufs(frames: PackedVector2Array, clip_s: float, rate: float) -> float:
+	if not window_complete(frames.size(), clip_s, rate, AMBIENCE_WINDOW_S):
+		return NAN
+	return k_weighted_lufs(frames.slice(0, roundi(clip_s * rate)), rate)
+
+
+## Story 2.5 D12: the loudest window of a looped clip, in LUFS: a window of AMBIENCE_WINDOW_S slid
+## over the recording in steps of AMBIENCE_STEP_S, from the loop's start to its last step, so the
+## last windows lie across the seam (the recording holds AMBIENCE_WINDOW_S of the second loop). NAN
+## when `frames` are not the whole recording.
+static func loudest_window_lufs(frames: PackedVector2Array, clip_s: float, rate: float) -> float:
+	if not window_complete(frames.size(), clip_s, rate, AMBIENCE_WINDOW_S):
+		return NAN
+	var size: int = roundi(AMBIENCE_WINDOW_S * rate)
+	var loudest: float = -INF
+	var start_s: float = 0.0
+	while start_s < clip_s:
+		var from: int = roundi(start_s * rate)
+		loudest = maxf(loudest, k_weighted_lufs(frames.slice(from, from + size), rate))
+		start_s += AMBIENCE_STEP_S
+	return loudest
+
+
+## Story 2.5 D12: how far under the quietest cry an ambience clip's loudest stretch sits, in LU:
+## the least of `cry_values` (the cries' loudness, each at its gain) less `loudest_lufs`.
+static func ambience_margin_lu(cry_values: PackedFloat64Array, loudest_lufs: float) -> float:
+	var quietest: float = INF
+	for value: float in cry_values:
+		quietest = minf(quietest, value)
+	return quietest - loudest_lufs
+
+
+## Story 2.5 D12 (AC 6): --verify's judgement of the floor: the margin is at least
+## SoundConstants.ambience_floor_lu() (23). A margin that is not a number fails.
+static func ambience_ok(margin_lu: float) -> bool:
+	return margin_lu >= SoundConstants.ambience_floor_lu()
 
 
 ## Story 2.4 D12: every clip in the order it is measured, each [clip path, its sound id, or A_CRY
@@ -481,16 +627,17 @@ static func gains_playable(gains: Dictionary) -> bool:
 	return true
 
 
-## How many frames one measurement holds: the clip and MEASURE_TAIL_S after it.
-static func window_frames(clip_s: float, rate: float) -> int:
-	return ceili((clip_s + MEASURE_TAIL_S) * rate)
+## How many frames one measurement holds: the clip and `tail_s` after it (MEASURE_TAIL_S for a clip
+## that ends; AMBIENCE_WINDOW_S for a looped one, story 2.5).
+static func window_frames(clip_s: float, rate: float, tail_s: float = MEASURE_TAIL_S) -> int:
+	return ceili((clip_s + tail_s) * rate)
 
 
 ## True when `frames_read` frames are a whole measurement of a clip `clip_s` long. A short read
-## (the mix fell behind and the wait was given up) would measure a different stretch than the
-## other clips', so it is no measurement.
-static func window_complete(frames_read: int, clip_s: float, rate: float) -> bool:
-	return frames_read >= window_frames(clip_s, rate)
+## (the mix fell behind and the wait was given up, or the capture was too short to hold it) would
+## measure a different stretch than the other clips', so it is no measurement.
+static func window_complete(frames_read: int, clip_s: float, rate: float, tail_s: float = MEASURE_TAIL_S) -> bool:
+	return frames_read >= window_frames(clip_s, rate, tail_s)
 
 
 ## The loudness of `frames`, recorded for a clip `clip_s` long, in LUFS: NAN when they are not a

@@ -3,8 +3,8 @@
 ## played: the audio nodes check before they play. Cues are drawn from sim state by CueRules
 ## (story 2.7), never from whether audio is playing; nothing draws one until then.
 ##
-## Story 2.2 brought the first rows, the three cries; story 2.4 the tune and the straining rope.
-## Every other sound joins with its story. Bus names are written out: content/ names nothing in
+## Story 2.2 brought the first rows, the three cries; story 2.4 the tune and the straining rope;
+## story 2.5 the wind. Every other sound joins with its story. Bus names are written out: content/ names nothing in
 ## sound/, and a test checks each is a bus of the game's layout and that each cry row agrees with
 ## its level's folder and bus.
 ##
@@ -29,13 +29,17 @@ const CRY_CLIPS_PREFIX: String = "cries/"
 ## rail shake (below), the fog over that deck swirls (above), dust falls from that pier (inside).
 ## The tune: its rail's ropes sway in time with it (GDD; EXPERIENCE.md), through the level below's
 ## bus as a whisper goes (AD-17). The straining rope is the architecture's own example row (Novel
-## Pattern 2): dry, on the Bridge bus.
+## Pattern 2): dry, on the Bridge bus. The wind (story 2.5 D8; Sonlm, 2026-12-10) is the bed under a
+## night, on Ambience: it warns of nothing and the GDD's cue table has no line for it, so its cue is
+## the fog's own drift (the architecture calls this sound the "wind and fog bed"), of the class
+## "the event itself, seen where light falls". The fog is epic 7's.
 const ROWS: Array[Array] = [
 	[&"cry_below", "cries/below", &"Below", &"ropes_shake", NightTypes.Cue.POINTER],
 	[&"cry_above", "cries/above", &"Above", &"fog_swirls", NightTypes.Cue.POINTER],
 	[&"cry_inside", "cries/inside", &"Inside", &"dust_falls", NightTypes.Cue.POINTER],
 	[&"tune", "tune/phrase", &"Below", &"ropes_sway", NightTypes.Cue.POINTER],
 	[&"rope_strained", "bridge/strain", &"Bridge", &"ropes_shake", NightTypes.Cue.POINTER],
+	[&"wind", "ambience/wind", &"Ambience", &"fog_drifts", NightTypes.Cue.PHYSICAL],
 ]
 
 

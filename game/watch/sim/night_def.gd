@@ -8,3 +8,13 @@ var name: StringName = &""
 var section_count: int = 0
 var planks_per_section: int = 0
 var start: StartState = StartState.new()
+## Story 2.5 D2: a wave's length in seconds. Wave n's clock starts on (n - 1) times this
+## (WaveRules.due_tick()). Only a def with a timetable needs it; 0 otherwise.
+var wave_s: float = 0.0
+## Story 2.5 D2 (GD-23): the second of each wave from which nothing new is due, its lull. A
+## timetable entry at or after it is a problem (WaveRules.entry_problem()).
+var lull_from_s: float = 0.0
+## Story 2.5 D2: the warnings of the night, by wave and second (TimetableEntry's factories). Each
+## good one becomes a warning due on its tick when the sim is built; a bad one is the fault
+## `wave.bad_timetable` and is dropped.
+var timetable: Array[TimetableEntry] = []

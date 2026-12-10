@@ -7,9 +7,10 @@
 ## advances, and the consumers read what came out: the span view, the warden's node, which
 ## follows the sim's position through its TickBlend, then the forearm (HandsView), then the cries
 ## (CryAudio, story 2.2: it plays each CRY_STARTED in its slot and mixes it as the warden turns),
-## then the placed sounds that are not cries (SfxAudio, story 2.4: the straining rope of a warning).
-## Both audio nodes read the warden's camera each drawn frame, so the warden's node comes before
-## them among the night's children.
+## then the placed sounds that are not cries (SfxAudio, story 2.4: the straining rope of a warning),
+## then the bed (AmbienceAudio, story 2.5: the wind, from the night's first tick).
+## The two placed audio nodes read the warden's camera each drawn frame, so the warden's node comes
+## before them among the night's children; the bed has no place and reads no camera.
 ## Between ticks,
 ## each night button's press and release goes in as a NightCommand: button states, never
 ## meanings (the sim decides what a press does). Gray boxes, plain light and a black sky (gaps
@@ -24,6 +25,7 @@ var _warden: Warden
 var _hands: HandsView
 var _cry_audio: CryAudio
 var _sfx_audio: SfxAudio
+var _ambience_audio: AmbienceAudio
 
 
 ## Called by Main before the screen is added to the tree.
@@ -57,6 +59,12 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 	_sfx_audio.setup(_session.sounds, _faults)
 	add_child(_sfx_audio)
 	add_consumer(_sfx_audio.on_tick)
+	# Story 2.5: the bed, after the placed sounds: the wind, started by the night's first tick.
+	_ambience_audio = AmbienceAudio.new()
+	_ambience_audio.name = "AmbienceAudio"
+	_ambience_audio.setup(_session.sounds)
+	add_child(_ambience_audio)
+	add_consumer(_ambience_audio.on_tick)
 
 
 ## The night's cries (story 2.2); null before setup(). The debug tools prepare a show-me night
@@ -68,6 +76,12 @@ func cry_audio() -> CryAudio:
 ## The night's placed sounds that are not cries (story 2.4); null before setup(). Tests read it.
 func sfx_audio() -> SfxAudio:
 	return _sfx_audio
+
+
+## The night's bed (story 2.5); null before setup(). The debug tools keep it silent for the
+## listening setups that were heard without one, and tests read it.
+func ambience_audio() -> AmbienceAudio:
+	return _ambience_audio
 
 
 ## A consumer is `(events: Array[NightEvent], sim: NightSim)`, called after every tick in the
