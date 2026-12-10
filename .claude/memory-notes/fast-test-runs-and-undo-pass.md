@@ -1,6 +1,6 @@
 ---
 name: fast-test-runs-and-undo-pass
-description: "tools/ci.sh takes about 19 min since story 2.5 (2026-12-10); build a story in a scratch copy of game/ and rsync it over; run named test files from a scratch runner copy, undo rules in copies from a script; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
+description: "tools/ci.sh takes about 15 min since story 2.5's code review (2026-12-11; 19 min before it); build a story or a review's fixes in a scratch copy of game/ and rsync it over; run named test files from a scratch runner copy, undo rules in copies from a script; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
 metadata:
   node_type: memory
   type: reference
@@ -38,5 +38,10 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
   - **A trace's `GAME_LEFT sounding=N` line is not a fact of the night in a headless `--fixed-fps` run**: it counts clips not yet over on the wall clock, and varied 4/5 between runs of one tree. Compare event lines.
   - A plain `AudioStreamPlayer` really starts in the test runner (a placed one does not), so the runner now waits 0.3 s before it quits.
   - A hand-worked loudness must count 400 ms blocks, not seconds (a 2.04 LU guess was 1.91).
+- Story 2.5's code review (2026-12-11): `tools/ci.sh` took 15 min 9 s as the commit's hook ran it (4490 tests; the bot's crowd path on one seed per def). About 55 min from Sonlm's answers to the commit starting, for 12 patches:
+  - **One CI, not two:** the fixes were built and tested in a scratch copy, copied over with `rsync -rc --exclude .godot/`, and committed; the commit's hook was the only whole CI (run in the background, output and seconds kept in a file). Its numbers went into the records in a second commit that touches nothing under `game/` or `tools/ci.sh`, so no CI runs for it. For that, `game/WATCH.md` must not quote the new CI time (it points to `project-context.md`).
+  - Undo changes for a review: 26 written, 5 copies at a time. A change that comments out the first line of a statement continued on the next line does not load: put `false and` into the condition instead. A survivor can be a condition that another condition already covers: delete it.
+  - In `tools/ci.sh` (`set -o pipefail`), `sed ... | grep -q ... && fail` can miss: `grep -q` leaves early, `sed` dies of the closed pipe and the pipeline counts as failed. Put the text in a variable and `grep` that.
+  - A scratch check in triage settles what reviewers mark unverified: take a guard out and run its tests; change a tool's constant and run the tool with `--only`; trace a setup with `--fixed-fps 60 -- --frames=<n> --trace`.
 
 Related: [[tests-must-isolate-the-real-cue]].
