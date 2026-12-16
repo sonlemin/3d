@@ -626,7 +626,7 @@ Everything below was run on the build server (Godot 4.7.2, headless unless a vir
 
 **The bot test file's time (T10), each run alone in a scratch copy through the scratch runner:** before the story 6 min 55 s (383 checks; two short renders on a virtual display ran beside it for about a minute), after it 7 min 15 s (440 checks). The new path runs 5,700 ticks on one seed for each span.
 
-**CI on the final tree:** the commit's own pre-commit hook is the one whole `tools/ci.sh` run on this tree (the story was built and tested in a scratch copy). Its result is written here in the records commit that follows the story's commit: CI_RESULT_TO_COME
+**CI on the final tree:** the commit's own pre-commit hook is the one whole `tools/ci.sh` run on this tree (the story was built and tested in a scratch copy). Its result (commit `3199997`, 2026-12-17): all checks passed in 18 min 4 s, hook and commit included: 5138 tests passed, 0 failed, 104 expected; the cries' loudness spread 0.11 LU; the stereo check; 23 show-me setups, each smoke-run; the traced night; the night that leaves while a cry sounds. The baseline on the tree before the story was 16 min 2 s with 4490 tests and 21 setups (T0). This line was written in the records commit that follows the story's commit, which touches nothing under `game/`.
 
 ### Completion Notes List
 
@@ -662,7 +662,7 @@ Everything below was run on the build server (Godot 4.7.2, headless unless a vir
 - **M9: NOT verified, needs Sonlm** (whether the forearm's new height is all right is a judgement of look).
 - **M10: NOT verified, needs Sonlm** (the laptop's speakers).
 
-Agent time: 2026-12-16 21:07 +0700 to 2026-12-17 00:10 +0700, when the commit was started (3 h 3 min on the clock; the session was stopped by a usage limit from 22:54 to 23:41, so 2 h 16 min of work), measured by the agent. AGENT_TIME_END_TO_COME
+Agent time: 2026-12-16 21:07 +0700 to 2026-12-17 00:10 +0700, when the commit was started (3 h 3 min on the clock; the session was stopped by a usage limit from 22:54 to 23:41, so 2 h 16 min of work), measured by the agent. The commit's CI ended at 00:26 and the records, the memory notes and the pushes at about 00:35: 3 h 28 min on the clock in all, 2 h 41 min without the stop.
 
 ### File List
 
@@ -765,3 +765,4 @@ Modified:
 
 - 2026-12-16: story written by `gds-create-story` (Claude Fable 5.2) from `epics.md` draft 0.9, with Sonlm's four decisions of the same day.
 - 2026-12-16 to 2026-12-17: implemented by `gds-dev-story` (Claude Fable 5.2): the ally's rule and its two events, the six lines as tones, the voice from the landing, the caption and its style, the forearm 3 cm higher, `ally_calls` and `caption`, the calls bot path and its per-tick check, the recording sheet and the trim tool. Status: review. M1 to M10 are owed by Sonlm.
+- 2026-12-17: the commit's CI result and the end time written into the record (no code changed).

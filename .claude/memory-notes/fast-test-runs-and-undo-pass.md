@@ -1,6 +1,6 @@
 ---
 name: fast-test-runs-and-undo-pass
-description: "tools/ci.sh takes about 15 min since story 2.5's code review (2026-12-11; 19 min before it); build a story or a review's fixes in a scratch copy of game/ and rsync it over; run named test files from a scratch runner copy, undo rules in copies from a script; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
+description: "tools/ci.sh takes about 18 min since story 2.6 (2026-12-17; 15 min before it); a sim tick costs 0.3 ms, so count a new test's ticks; build a story or a review's fixes in a scratch copy of game/ and rsync it over; run named test files from a scratch runner copy, undo rules in copies from a script; compare the editor's warnings before the undo pass; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
 metadata:
   node_type: memory
   type: reference
@@ -43,5 +43,16 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
   - Undo changes for a review: 26 written, 5 copies at a time. A change that comments out the first line of a statement continued on the next line does not load: put `false and` into the condition instead. A survivor can be a condition that another condition already covers: delete it.
   - In `tools/ci.sh` (`set -o pipefail`), `sed ... | grep -q ... && fail` can miss: `grep -q` leaves early, `sed` dies of the closed pipe and the pipeline counts as failed. Put the text in a variable and `grep` that.
   - A scratch check in triage settles what reviewers mark unverified: take a guard out and run its tests; change a tool's constant and run the tool with `--only`; trace a setup with `--fixed-fps 60 -- --frames=<n> --trace`.
+- Story 2.6 (2026-12-16 and 17): `tools/ci.sh` took 18 min (18 min 4 s; 5138 tests, 23 setups) as the commit's hook ran it; the baseline on the tree before was 16 min 2 s. About 2 h 20 min of work for a large story, again built whole in a scratch copy with one CI. What to do the same way, and what went wrong:
+  - **A sim tick costs about 0.3 ms on this server** (idle or busy). Count a new test's ticks before writing it: forty seeded nights of 13,000 ticks were 3 min 16 s of every CI run, and became 34 s with short waves and a stop when the night is at rest. A test that only needs a wave boundary asks the pure function, not a 22,000-tick night.
+  - **Compare the editor's warnings before the undo pass, not after** (`debug/gdscript/warnings/<name>=2` for every warn-level name in two scratch copies' `project.godot`, then load every script): it found a local named `call` (shadows `Object.call`) and a parameter named `tick` (shadows the class's own function), and the renames made a running undo round worthless. `free()` cannot be a static function's name at all (Object's own).
+  - **Measure a look fact on a 1080p frame as soon as the view exists**, not in the last task: `outline_size` 2 drew 0.6 px, not 3 (the theme, two tests and the documents all hung on it).
+  - The undo script's verdicts: a failed check, "does not load" by the runner's own line, and **"logger only"** (a guard whose state is a script error without it: count it, and say so). 232 changes, six copies at a time: 441 s and 116 s. A line that writes what is already so (an engine default, a value that is always 0 there) survives: delete it. Think the undo list through before the first round: it showed a facing test that could not tell a pier's centre from the span's end.
+  - **A scratch probe (`-s` script) that hits a script error before `quit()` never ends:** run every probe under `timeout`, with its output to a file, never through `| tail`. A lambda captures a local by value (already in project-context.md): the probe assigned a local inside one.
+  - `pkill -f <text>` kills the shell that runs it when `<text>` is in its own command line: use `pgrep -f "[g]odot ..."` with a bracket.
+  - A `rm -rf <relative path>/*` inside a compound command is refused by the harness: make a new folder instead of emptying one.
+  - `-s scripts/runner.gd` with a relative path is looked up in the project, not in the shell's folder: give absolute paths.
+  - **When a usage limit stops the session mid-story:** copy the scratch build into `game/` (uncommitted) and write "where the work stands" into the story's Debug Log before stopping; the scratchpad survived this time, but it is not promised.
+  - The advisor, called before the commit, found what the checks had not: a count in `WATCH.md` taken from the story's model and not from a trace (12 sounds; the trace has 15), smoke runs never made on the new setups, and placeholders left in the story file. Before a commit: `grep` the story file for placeholders, and smoke-run the new setups as `ci.sh` does (they are CI's last steps).
 
 Related: [[tests-must-isolate-the-real-cue]].
