@@ -1,8 +1,9 @@
-## The placed sounds that are not cries (AD-17, AD-45; story 2.4 D10): a consumer of the night. In
-## story 2.4 it carries out SOUNDED: the straining rope of a Grappler's and the returner's warning.
-## It decides nothing: the sim says when a sound starts and whose it is, and the sound's row says
-## which bus it plays on. It holds no cry slot (the rope is not a cry, FR21), and WARNING_ENDED
-## does not stop it: a 1.7 s rope that starts 258 ticks into a 360-tick warning ends with it.
+## The placed sounds that are not cries (AD-17, AD-45; story 2.4 D10): a consumer of the night. It
+## carries out SOUNDED (story 2.4: the straining rope of a Grappler's and the returner's warning)
+## and ALLY_CALLED (story 2.6 D12: the ally's line). It decides nothing: the sim says when a sound
+## starts and whose it is, and the sound's row says which bus it plays on. It holds no cry slot (the
+## rope is not a cry, FR21), and WARNING_ENDED does not stop it: a 1.7 s rope that starts 258 ticks
+## into a 360-tick warning ends with it, and a call may be for a warning that has ended.
 ##
 ## SoundConstants.SFX_PLAYER_COUNT players, each set up as every cry player is
 ## (SoundSetup.configure_cry_player()): a fresh AudioStreamPlayer3D has the engine's own distance
@@ -18,6 +19,15 @@
 ## under the warden does not jump from ear to ear. No rear shadow: "behind is duller" is a rule of
 ## cries, the Bridge bus has no shelf, and AD-17 gives this node only the wound's cut (epic 4).
 ##
+## On ALLY_CALLED the line plays from where the ally stands (SpanGeometry.ally_place(), on the
+## landing; Sonlm, 2026-12-16: the voice comes from the town pier and turns with the head). Nobody
+## among the dead is looked up: the call may be for a warning that has ended, or for none. The
+## voice loses nothing with distance: a sound whose row's bus is one of
+## SoundConstants.NO_DISTANCE_LOSS_BUSES (Ally) plays at its clip's gain wherever the warden stands
+## and faces, which each player notes when it starts. Its panning narrows near the ally as a rope's
+## does, and it has no rear shadow either. The wound's cut (epic 4) must leave a player on the Ally
+## bus out (AD-17: the ally's voice is never cut), though it has a place.
+##
 ## It plays a sound's first clip in file-name order; variety among several clips of one sound
 ## arrives with the real recordings (story 5.9).
 ##
@@ -29,9 +39,13 @@ extends Node3D
 var _sounds: WatchSoundLibrary
 var _faults: WatchFaults
 var _players: Array[AudioStreamPlayer3D] = []
-## Each player's place along the span, as a world z: its sound's `along`, written at every
-## SOUNDED before that sound's first mix.
+## Each player's place along the span, as a world z: its sound's `along`, written at every start
+## before that sound's first mix.
 var _along_z: Dictionary[AudioStreamPlayer3D, float] = {}
+## Whether the sound each player last started loses with distance (story 2.6 D12): false for a row
+## on one of SoundConstants.NO_DISTANCE_LOSS_BUSES. Written at every start, so a player that played
+## the ally's line and then a rope does not keep the line's rule, nor the other way round.
+var _loses: Dictionary[AudioStreamPlayer3D, bool] = {}
 ## The clip each player last started, and its measured gain.
 var _clips: Dictionary[AudioStreamPlayer3D, String] = {}
 var _gains: Dictionary[AudioStreamPlayer3D, float] = {}
@@ -55,10 +69,10 @@ func setup(sounds: WatchSoundLibrary, faults: WatchFaults) -> void:
 		_players.append(player)
 
 
-## A consumer of the night (`on_tick(events, sim)`): its one kind, in the order they came.
+## A consumer of the night (`on_tick(events, sim)`): its two kinds, in the order they came.
 func on_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	for event: NightEvent in events:
-		if event.kind == NightEvent.Kind.SOUNDED:
+		if event.kind == NightEvent.Kind.SOUNDED or event.kind == NightEvent.Kind.ALLY_CALLED:
 			_start(event, sim)
 
 
@@ -88,24 +102,31 @@ func clip_of(player: AudioStreamPlayer3D) -> String:
 	return _clips.get(player, "")
 
 
-## Carries out one SOUNDED. A sound that is not a row of the table is `sound.no_row` (AD-45); a
-## dead that is not in the night `sound.unknown_dead`. Each is skipped with nothing played. A sound
-## with no clip plays nothing and reports nothing: it was a setup problem at start.
+## Carries out one SOUNDED or one ALLY_CALLED. A sound that is not a row of the table is
+## `sound.no_row` (AD-45); for a SOUNDED, a dead that is not in the night is `sound.unknown_dead`.
+## Each is skipped with nothing played. An ALLY_CALLED looks nobody up: its place is the ally's. A
+## sound with no clip plays nothing and reports nothing: it was a setup problem at start.
 func _start(event: NightEvent, sim: NightSim) -> void:
 	if not SoundCues.has(event.sound):
-		_faults.report(&"sound.no_row", "SOUNDED with the sound '%s', which is not in the sound-and-cue table" % event.sound)
+		_faults.report(&"sound.no_row", "%s with the sound '%s', which is not in the sound-and-cue table"
+				% [NightEvent.Kind.find_key(event.kind), event.sound])
 		return
-	var dead: DeadState = sim.dead_by_id(event.dead_id)
-	if dead == null:
-		_faults.report(&"sound.unknown_dead", "SOUNDED for dead %d, who is not in the night" % event.dead_id)
-		return
+	var place: Vector3 = sim.geometry.ally_place()
+	if event.kind == NightEvent.Kind.SOUNDED:
+		var dead: DeadState = sim.dead_by_id(event.dead_id)
+		if dead == null:
+			_faults.report(&"sound.unknown_dead", "SOUNDED for dead %d, who is not in the night" % event.dead_id)
+			return
+		place = sim.geometry.cry_place(DeadRules.level_of(dead.kind), dead.section, dead.side, dead.pier)
 	var clips: PackedStringArray = _sounds.clips_of(event.sound)
 	if clips.is_empty():
 		return
 	var player: AudioStreamPlayer3D = _free_player()
-	player.bus = SoundCues.row(event.sound)[SoundCues.BUS]
-	player.position = sim.geometry.cry_place(DeadRules.level_of(dead.kind), dead.section, dead.side, dead.pier)
+	var bus: StringName = SoundCues.row(event.sound)[SoundCues.BUS]
+	player.bus = bus
+	player.position = place
 	_along_z[player] = sim.geometry.world_z(event.along)
+	_loses[player] = not SoundConstants.NO_DISTANCE_LOSS_BUSES.has(bus)
 	player.stream = _sounds.stream_for(clips[0])
 	_clips[player] = clips[0]
 	_gains[player] = _sounds.gain_db(clips[0])
@@ -134,9 +155,12 @@ func _free_player() -> AudioStreamPlayer3D:
 
 
 ## Writes one player's mix for the last listener: its clip's gain plus the distance loss for the
-## metres between the listener and the sound along the span, and its panning strength, full at
-## SoundConstants.CRY_NEAR_FADE of flat distance and beyond and falling to none at the point
-## straight over or under the sound. The facing is not read: there is no rear shadow here.
+## metres between the listener and the sound along the span (none for a sound that loses nothing
+## with distance: the ally's line, whose volume is its clip's gain and nothing else), and its
+## panning strength, full at SoundConstants.CRY_NEAR_FADE of flat distance and beyond and falling
+## to none at the point straight over or under the sound. The facing is not read: there is no rear
+## shadow here.
 func _write_mix(player: AudioStreamPlayer3D) -> void:
-	player.volume_db = _gains[player] + CryMix.distance_db(absf(_listener.origin.z - _along_z[player]))
+	var loss_db: float = CryMix.distance_db(absf(_listener.origin.z - _along_z[player])) if _loses[player] else 0.0
+	player.volume_db = _gains[player] + loss_db
 	player.panning_strength = SoundConstants.CRY_PLAYER_PANNING_STRENGTH * CryMix.near_amount(player.position - _listener.origin)

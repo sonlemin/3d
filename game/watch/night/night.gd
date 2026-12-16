@@ -5,9 +5,11 @@
 ##
 ## Each tick (architecture, Novel Pattern 3): the warden's move wish and view go in, the sim
 ## advances, and the consumers read what came out: the span view, the warden's node, which
-## follows the sim's position through its TickBlend, then the forearm (HandsView), then the cries
+## follows the sim's position through its TickBlend, then the forearm (HandsView), then the ally's
+## caption (NightCaption, story 2.6: the one line drawn over the view, from the sim's state), then the cries
 ## (CryAudio, story 2.2: it plays each CRY_STARTED in its slot and mixes it as the warden turns),
-## then the placed sounds that are not cries (SfxAudio, story 2.4: the straining rope of a warning),
+## then the placed sounds that are not cries (SfxAudio, story 2.4: the straining rope of a warning;
+## story 2.6: the ally's line, from the landing),
 ## then the bed (AmbienceAudio, story 2.5: the wind, from the night's first tick).
 ## The two placed audio nodes read the warden's camera each drawn frame, so the warden's node comes
 ## before them among the night's children; the bed has no place and reads no camera.
@@ -23,6 +25,7 @@ var _sim: NightSim
 var _consumers: Array[Callable] = []
 var _warden: Warden
 var _hands: HandsView
+var _caption: NightCaption
 var _cry_audio: CryAudio
 var _sfx_audio: SfxAudio
 var _ambience_audio: AmbienceAudio
@@ -44,6 +47,12 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 	_hands.name = "Hands"
 	$Warden/Camera3D.add_child(_hands)
 	add_consumer(_hands.on_tick)
+	# Story 2.6: the ally's caption, after the forearm and before the sounds: a layer over the view
+	# that shows what the sim's state says.
+	_caption = NightCaption.new()
+	_caption.name = "Caption"
+	add_child(_caption)
+	add_consumer(_caption.on_tick)
 	# Story 2.2: the cries. A child of the night at its origin, so a player's position is a world
 	# place; it gets the session's library, this night's seed (its clip choice) and this night's
 	# faults.
@@ -65,6 +74,20 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 	_ambience_audio.setup(_session.sounds)
 	add_child(_ambience_audio)
 	add_consumer(_ambience_audio.on_tick)
+
+
+## The ally's caption (story 2.6); null before setup(). Tests and the debug tools read it.
+func caption() -> NightCaption:
+	return _caption
+
+
+## Queues one command into the night's sim, as a button press is queued (story 2.6 D22): for the
+## debug tools, which set a show-me night up with commands (`caption`: the forearm raised with no
+## key held), and for tests. A night that was never set up has no sim, and nothing is queued.
+func command(cmd: NightCommand) -> void:
+	if _sim == null:
+		return
+	_sim.command(cmd)
 
 
 ## The night's cries (story 2.2); null before setup(). The debug tools prepare a show-me night

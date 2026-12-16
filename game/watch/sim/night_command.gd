@@ -1,6 +1,7 @@
 ## A button's state, or an option that is a rule, sent into the sim (AD-2, AD-67). Nodes send
 ## presses and releases, never meanings: what a press does here is the sim's decision.
-## set_option() carries a setting that is a rule (Holds) into a running night (Data Patterns).
+## set_option() carries a setting that is a rule (Holds; since story 2.6 the cue mode) into a
+## running night (Data Patterns).
 class_name NightCommand
 extends RefCounted
 
@@ -9,7 +10,8 @@ enum Kind { PRESS, RELEASE, SET_OPTION }
 var kind: Kind = Kind.PRESS
 ## For PRESS and RELEASE.
 var input: NightTypes.HandInput = NightTypes.HandInput.HAMMER
-## For SET_OPTION: which option, and its value (a NightTypes.Holds for HOLDS).
+## For SET_OPTION: which option, and its value (a NightTypes.Holds for HOLDS, a NightTypes.CueMode
+## for CUE_MODE).
 var option: NightTypes.Option = NightTypes.Option.HOLDS
 var value: int = 0
 

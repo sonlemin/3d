@@ -48,6 +48,13 @@ const FAR_PIER_RISE: float = 3.0
 const LANDING_WIDTH: float = 5.0
 ## Gray-box size, D2; not a rule.
 const LANDING_LENGTH: float = 4.0
+## Story 2.6 D12: where the ally stands on the landing: this far in from its town-side edge and from
+## its right-hand edge (the warden's right, facing the far pier: +X). A gray-box place and a starting
+## value: story 2.8 draws the ally's silhouette there and may move it with the bell and the board.
+const ALLY_INSET: float = 0.5
+## Story 2.6 D12: the height the ally's voice comes from, above the landing: a standing person's
+## head, as the warden's eye is (WardenConstants.EYE_HEIGHT). A gray-box size.
+const ALLY_HEIGHT: float = 1.6
 ## Gray-box size, story 1.5; not a rule. A test weight's cube.
 const WEIGHT_SIZE: float = 0.5
 ## Story 1.5: the weights' grid, a layer of 3 across by 3 along, filled from the middle out (so a
@@ -218,6 +225,14 @@ func landing_box() -> AABB:
 ## Where the warden's feet start: the landing's centre, facing the far pier.
 func warden_start() -> Vector3:
 	return Vector3(0.0, 0.0, world_z(length() + LANDING_LENGTH / 2.0))
+
+
+## Story 2.6 D12 (Sonlm, 2026-12-16: the ally's voice comes from the town pier): where the ally's
+## voice comes from, in world coordinates: on the landing, ALLY_INSET in from its town-side edge and
+## from its right-hand edge, ALLY_HEIGHT up. What the engine pans the voice by (SfxAudio).
+func ally_place() -> Vector3:
+	var landing: AABB = landing_box()
+	return Vector3(landing.end.x - ALLY_INSET, landing.position.y + ALLY_HEIGHT, landing.end.z - ALLY_INSET)
 
 
 ## Story 2.2 D8: where a cry comes from, in world coordinates: what the engine pans by, and from

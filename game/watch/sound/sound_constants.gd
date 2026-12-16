@@ -223,7 +223,15 @@ const SOUND_TABLE_FILE: String = "loudness.json"
 ## loudest 3 s, not on average. The stand-in swells: its loudest 3 s are 1.78 LU over its whole 20 s
 ## loop (measured 2026-12-10), so at 26 under over the loop they sit about 24.2 under, 1.2 clear of
 ## the floor. The loudness tool fails if a swell comes closer than the floor.
-const SOUND_LEVEL_LU: Dictionary[StringName, float] = {&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0}
+##
+## The ally's six lines (story 2.6 D13; Sonlm, 2026-12-16: "as loud as a near cry"): 0, measured
+## through the Ally bus on a placed player straight ahead. With no distance loss
+## (NO_DISTANCE_LOSS_BUSES) a line keeps that loudness anywhere on the span, so a cry 25 m away and
+## behind is up to 17 dB under it.
+const SOUND_LEVEL_LU: Dictionary[StringName, float] = {
+	&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0,
+	&"ally_below": 0.0, &"ally_above": 0.0, &"ally_inside": 0.0, &"lesson_open": 0.0, &"lesson_yes": 0.0, &"lesson_again": 0.0,
+}
 ## GDD Game Mechanics 1 (during the night; FR26): ambience sits at least this many dB under the
 ## quietest a cry can be.
 const AMBIENCE_UNDER_QUIETEST_CRY_DB: float = 6.0
@@ -231,8 +239,14 @@ const AMBIENCE_UNDER_QUIETEST_CRY_DB: float = 6.0
 ## pan", not by a position). A sound on one of them is played on a plain AudioStreamPlayer set up
 ## by SoundSetup.configure_unplaced_player(), in the game and in the loudness tool alike: the same
 ## clip reads 3.0 dB louder there than on a placed player straight ahead (measured 2026-12-10). The
-## ally's, the hands' and the screens' buses join with their stories.
+## hands' and the screens' buses join with their stories. The ally's does not: its voice has a
+## place, the town pier (story 2.6 D12; Sonlm, 2026-12-16).
 const UNPLACED_BUSES: Array[StringName] = [AMBIENCE]
+## Story 2.6 D12: the buses whose placed sounds lose nothing with distance. The ally's voice comes
+## from the town pier and turns with the head, at the same loudness anywhere on the span (Sonlm,
+## 2026-12-16): SfxAudio leaves CryMix.distance_db() out for a sound whose row's bus is here. The
+## town bell joins with story 2.8 (R6: "it loses nothing with distance").
+const NO_DISTANCE_LOSS_BUSES: Array[StringName] = [ALLY]
 ## Story 2.5 D12: a sound with no place plays one stream at a time on its player (the engine's
 ## default, written out: a second play() starts it over).
 const UNPLACED_PLAYER_POLYPHONY: int = 1

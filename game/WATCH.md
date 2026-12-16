@@ -422,6 +422,12 @@ again from 11.1 s.) The 1.5 s rule spaces beginnings only; these follow from eac
 score. Listen for: can each of the five beginnings be heard as its own, with the rope and the
 second shriek among them? Does the last whisper come in after the others, not on top of them?
 
+Since story 2.6 the ally is in this setup too (your choice of 2026-12-16), so in rounds one to
+three two tones from the town pier, each with its words on screen, also fall among the five
+beginnings: at 2.5 s, and at 4.8 s together with the rope. Three more tones follow at 7.1, 9.4 and
+11.7 s. In rounds four and five only the two warnings behind you are called, at 6.0 and 9.0 s. Your
+listen of this setup is still owed, so it will have those tones in it.
+
 ```
 -- --show=ambience
 ```
@@ -477,6 +483,109 @@ Measured on renders (60 frames a second, `--seed=1`), not heard:
     in a quieter stretch; another voice) is at -39.0 and -39.7, the wind at -48.0.
   - These are RMS levels, which count the pauses inside a whisper; they are not the loudness the
     23 LU rule is written in, and they say nothing about what is heard. That is M2.
+
+Empty *Main Run Args* again afterwards.
+
+**The ally and the caption (story 2.6).** The ally is the one other living person in the game: a
+survivor who stands at the town end of the bridge. About 2 seconds after one of the dead starts its
+warning cry, the ally shouts which level it comes from ("Below!", "Above!" or "In the walls!"), and
+those words are shown at the bottom of the view. Until you record the six lines
+(`game/audio/watch/ally/RECORDING.md` says how), each line is a short soft tone, the same tone for
+every line, as long as the line takes to say: the words on screen tell which line it is. In the
+editor, open *Debug > Customize Run Instances*, put one of these in *Main Run Args*, and press
+**F5**:
+
+```
+-- --show=ally_calls
+```
+
+Run A, on headphones. You stand mid-span facing the far pier. Six rounds of 30 s. Each round is a
+whisper ahead of you (a little to the left), then 9 s later a shriek behind you; round two also has
+sobbing from far ahead. Each round begins with one whisper, so the fourth whisper is round four
+(1 min 30 s in). Stand still facing the far pier for the first three rounds. From the fourth
+whisper on, try both: turn to face a cry as soon as you hear it, and keep your back to one. The
+wind plays under it. About 3 minutes; then only the wind.
+
+- **M1:** in the first three rounds, did a short tone and its words come about 2 seconds after each
+  cry began?
+- **M2:** from the fourth whisper on, when you turned to face a cry within about 4 seconds, did the
+  tone stay away?
+- **M3:** from the fourth whisper on, when you kept your back to the shriek, did the tone still
+  come?
+- **M4:** facing the far pier, where did the tone seem to come from?
+- **M5:** after turning to face the town, where did the tone seem to come from?
+
+```
+-- --show=caption
+```
+
+Run B, with the window filling the laptop's 1080p screen. No cry. Six lines of text come and go at
+the bottom of the view, one every 5 seconds, each with its tone. The forearm is raised from the
+start with no key held; Tab lowers it and raises it again. About 4 minutes.
+
+- **M6:** looking down at the deck, is each line easy to read?
+- **M7:** looking up into the dark, is each line easy to read?
+- **M8:** does the raised forearm stay clear of the words?
+- **M9:** the forearm now sits a little higher in the view than it did. Is that all right?
+
+**M10:** run A once more on the laptop's speakers, with M1 to M5 asked again, in the same sitting
+as the speaker listens still owed for stories 2.2 to 2.5 (DW-75).
+
+What is built, so you know what you are listening to and looking at:
+
+- **When a call comes.** In rounds (waves) 1 to 3 every warning is called 2 s after it starts. From
+  wave 4 the ally is a safety net: 4 s after a warning starts, it is called only if you are not
+  facing the place its cry comes from at that moment. Facing means within 45 degrees, measured
+  flat, by turning only (looking up or down does not count); within 1.5 m of the place you count
+  as facing it whichever way you look.
+- **One line at a time.** A line that is due while another is being said, or while its words are
+  still shown, waits. It starts 0.3 s after those words have gone. If it cannot start within 4 s of
+  when it was due, it is dropped and never said.
+- **The words** stay for as long as the line plays and at least 2 s, and say only what the voice
+  says. They are the one thing drawn over the night view (with the small aim dot, which is a
+  debug aid and goes away in epic 4).
+- **Where the voice comes from** (your choice of 2026-12-16): from where the ally stands, on the
+  landing at the town end, to the right as you face the far pier. It turns with your head like a
+  cry, and it is equally loud wherever you stand on the bridge. Unlike a cry, it is not duller
+  from behind.
+- **How loud** (your choice of 2026-12-16): as loud as a cry heard near and straight ahead. A cry
+  from 25 m away and behind is up to 17 dB quieter than the ally.
+- **The ally is in every night** (your choice of 2026-12-16), the nine older listening setups too.
+  So each warning in `cry_turn`, `cry_rooms`, `cry_distance`, the four `warning_*` setups,
+  `four_warnings` and `ambience` now also has a tone from the town pier and its words on screen,
+  2 s in. **The listens still owed on those setups will have that in them; your headphone listens
+  of 2026-12-10 did not.** In `cry_turn` that is a tone 2 s into each 4.3 s whisper. In
+  `four_warnings` each of the first three rounds has five tones, at 2.5, 4.8, 7.1, 9.4 and 11.7 s.
+  Two of them fall among the five beginnings (which run from 0.5 to 6.5 s): the one at 2.5 s, and
+  the one at 4.8 s, which starts in the same instant as the first rope. The other three come after
+  the last beginning. Counted on a trace, fifteen sounds start in the first 12 s of such a round:
+  the five beginnings, the five tones, three ropes (4.8, 9.3 and 10.8 s), the second shriek
+  (5.7 s) and the second sob (11.1 s). Those setups run in waves of 2 minutes (`four_warnings`:
+  50 s), so for their first three waves every warning is called, which covers the whole of each
+  setup but `four_warnings`: in its fourth and fifth rounds, if you keep facing the far pier, the
+  ally calls only the two warnings behind you (the shriek and the tune), 6.0 and 9.0 s into the
+  round (traced). The seven that played no wind still play none.
+- **The forearm sits 3 cm higher** in the view than it did (it reached into the words).
+- A night can also run with cues set to Everywhere, in which the ally calls every warning all
+  night. The setting itself arrives with the settings screen (story 5.8); the rule is built.
+
+Measured on renders and by tests, not heard and not read by a person:
+
+- **`ally_calls`, traced** (60 frames a second, `--seed=1`, standing still): the ally calls at
+  3.0 and 12.0 s (wave 1), 33.0, 42.0 and 51.0 s (wave 2), 63.0 and 72.0 s (wave 3), and then only
+  for the shrieks behind: 104.0 s (and, by a test, 134.0 and 164.0 s). The whispers of waves 4 to
+  6 are faced and get no call. Nothing is dropped.
+- **The first tone, in each ear** (two renders, with and without the ally; their difference is the
+  tone alone). Facing the far pier, the ally is 18.5 m behind and 2 m to the right: the tone is at
+  -21.6 dBFS (RMS) in the left ear and -20.7 in the right, 0.9 dB apart. From a copy in which you
+  start turned a quarter turn, the town on your right: -43.5 in the left ear and -18.1 in the
+  right. That says which ear is louder, not where the tone seems to come from: M4 and M5 are yours.
+- **The caption on a 1080p frame** (1920 x 1080, the lesson's long line, the forearm up): the line
+  is centred (on column 961), its text covers rows 917 to 957, and its black edge is 3.0 px wide
+  on each side of a stroke. The forearm ends on row 873, 41 rows above the edge of the words.
+  Nothing else is drawn over the view but the aim dot. Whether it is easy to read is M6 and M7.
+- The renders are made on a virtual display with a software renderer (Forward+ on llvmpipe), not a
+  real graphics card.
 
 Empty *Main Run Args* again afterwards.
 
@@ -557,6 +666,37 @@ sets up both the game's and the tool's. The seven setups of `ShowSetups.NO_BED` 
 emptied (CI's leave step among it). With `--trace` the `GAME_LEFT` line counts the wind:
 `sounding=2` when a night leaves with the wind and one cry sounding.
 
+**The ally (story 2.6, for an agent).** The rule is `AllyRules` (`watch/sim/ally_rules.gd`),
+step 12 of the tick. Two marks on each warning's own countdown ask for its call: 120 ticks in, if
+the cue mode is Everywhere or the warning started in waves 1 to 3 (`WaveRules.wave_of()`, asked
+with the tick the warning **started** on); 240 ticks in, if no call was asked for it yet and
+`LookRules.faces()` is false for the flat place of its cry. `NightDef.ally_calls` switches the
+marks on (false on a bare def; `NightDefs.one_night()` sets it, so every night the game can open
+has the ally; the lesson and the round of stories 2.9 and 2.10 will leave it false). A call that
+is asked joins `sim.ally.queue` with 240 ticks to start in; the first queued line starts when the
+ally is free, which is its caption's length (the line's ticks, at least 120) plus 18 ticks after
+the line before began; a line still queued when its ticks run out is dropped. `AllyRules.say()` is
+the one place a line starts. Events: `ALLY_CALLED` (the line as `id` and `sound`, and the
+warning's facts, which the queued call carries itself since the dead may be gone) and
+`ALLY_CALL_DROPPED`. A trace prints them as `ALLY_CALLED ally_below grappler#1 s2 L`, or the line
+alone when it has no warning. A `StartState` can have the ally say any line on a tick
+(`StartState.lines`, `AllyLineStart.at()`): a test's and a show-me setup's tool, as `caption`
+uses it. The cue mode is `sim.cue_mode`, set by `NightCommand.set_option(NightTypes.Option.CUE_MODE, ...)`.
+The lines are content: `watch/content/ally_lines.gd` (id, caption, ticks). The sim reads no file,
+so a line's ticks are written there, and `test_ally_lines.gd` fails if one differs from its clip's
+length by more than a tick. The voice is `SfxAudio`'s: on `ALLY_CALLED` it plays the line's first
+clip on the `Ally` bus at `SpanGeometry.ally_place()`, with no distance loss
+(`SoundConstants.NO_DISTANCE_LOSS_BUSES`), no rear shadow and no dead looked up. The caption is
+`NightCaption` (`watch/night/caption.gd`), a consumer that shows what `AllyRules.caption()` gives
+for the sim's state each tick and nothing from events; its style is `WatchTheme.CAPTION_STYLE`.
+**A Label's `outline_size` draws an edge a quarter as wide on each side** (measured on 1080p
+frames: sizes 2, 4, 6, 8 and 10 drew 0.6, 1.4, 2.2, 3.0 and 3.9 screen px), so the style's
+`outline_size` is 8 for the 3 px edge of `DESIGN.md`. The forearm's place is
+`HandsView.PLACE` (y -0.10 since this story); `test_hands_view.gd` projects it and holds it 6 px
+above the band of the largest caption size. The bot path is `NightBot.calls`, and
+`tests/watch/ally_check.gd` (`AllyCheck`) checks the ally on every tick of every bot night with
+its own arithmetic.
+
 **Hearing them (the cry gallery).** In the editor, open *Debug > Customize Run Instances*, put
 this in *Main Run Args*, and press **F5**:
 
@@ -600,6 +740,14 @@ were answered (DW-65). Since then nothing in the game's code reads the ear test'
   (stories 2.8 and 2.5). All four are imported uncompressed, as the cries are (Sonlm, 2026-12-03).
   A stand-in never sits beside a real clip in one folder. `tune/` and `bridge/` each hold a
   `loudness.json` of their own: one gain per clip, measured against the cries' loudness.
+- `game/audio/watch/ally/` (story 2.6): the ally's six lines, one clip each, named by the line's
+  whole id: `placeholder_ally_below_1.wav`, `placeholder_ally_above_1.wav`,
+  `placeholder_ally_inside_1.wav`, `placeholder_lesson_open_1.wav`, `placeholder_lesson_yes_1.wav`
+  and `placeholder_lesson_again_1.wav` (0.6, 0.6, 1.0, 3.0, 0.5 and 1.0 s). Today they are stand-in
+  tones written by `make_watch_stand_ins.py`: one soft tone (440 Hz with its octave), the same for
+  all six but for its length. They are imported uncompressed, as every other sound of the game is.
+  The folder has its own `CREDITS.md` and `loudness.json`, and `RECORDING.md`, the sheet for
+  Sonlm's recordings (not a resource: it is not imported or exported).
 - `game/watch/sound/watch_bus_layout.tres`: the game's audio buses. `Above`, `Inside` and `Below`
   carry the room sound; `CrySlot1` to `CrySlot4` are the four cries that can sound at once (each
   with its own rear-shadow shelf, which a cry moves as the warden turns, and wound low-pass, at
@@ -613,6 +761,8 @@ were answered (DW-65). Since then nothing in the game's code reads the ear test'
   a checksum of every file in `game/audio/cries/`; the layout is kept by the ear test's own test,
   which compares it with the ear test's constants.
 - `source_audio/cries/<level>/`: the uncut recordings (outside the Godot project).
+- `source_audio/ally/`: where Sonlm's six recordings of the ally's lines go, as `<line id>.wav`
+  (`README.md` there says so). Empty until they are recorded.
 
 **A setup problem** (a level or a sound with no clip, a cry clip that is not imported, a clip
 with no loudness entry, an entry with no clip, a stand-in beside a real clip in `tune/` or
@@ -630,8 +780,9 @@ sound setting changes, the table is measured again, and CI checks it:
 ```
 uv run game/tools/cut_cries.py                 # cut source_audio/cries/ into the game's clips
 uv run game/tools/cut_cries.py --self-test     # check its WAV reader; touches no clip
-uv run game/tools/make_watch_stand_ins.py      # write the four stand-in sounds and their CREDITS.md
+uv run game/tools/make_watch_stand_ins.py      # write the ten stand-in sounds and their CREDITS.md
 uv run game/tools/make_watch_stand_ins.py --check   # are the files on disk what it makes? writes nothing
+uv run game/tools/trim_ally_lines.py --check   # trim and level the ally's six recordings in memory; writes nothing
 godot --headless --path game --import
 godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write
 godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify
@@ -694,6 +845,57 @@ written again keeps its `.import`. After it: import, check each new clip's `.imp
 `compress/mode=0` (a new one is written with Godot's lossy default: set it and import again),
 then `--write` and `--verify`.
 
+Since story 2.6 the loudness tool also measures the ally's six lines, with no new code: a sound
+on the `Ally` bus is measured on the placed player straight ahead through its own bus, as the rope
+is, before any cry. `--write` also saves `ally/loudness.json`: the gain that brings each line to
+the cries' target (`SOUND_LEVEL_LU` 0: as loud as a near cry). Measured on 2026-12-16: the tones
+read -19.2 ("Below!"), -19.2 ("Above!"), -18.9 ("In the walls!"), -18.7 (the lesson's opening
+line), -19.5 ("Yes.") and -18.9 LUFS ("Listen again.") at 0 dB, so their gains are -0.1, -0.1,
+-0.5, -0.7, +0.1 and -0.5 dB. (All six tones have the same level in their samples; a short clip
+reads quieter than a long one, because the meter counts in blocks of 400 ms.) The four older
+tables came out byte for byte. At their gains the cries and the nine other sounds are 0.12 LU
+apart. A run now takes about 3 min 15 s for the 22 clips.
+
+`make_watch_stand_ins.py` also writes the six tones of the ally's lines since story 2.6 (ten
+stand-ins in all), each as long as its line's ticks in `watch/content/ally_lines.gd`. They differ
+only in length: a tone that was higher for "Above!" would be a cue for level that no document has.
+Their rows in `ally/CREDITS.md` say they are stand-ins until Sonlm's recordings replace them.
+
+**When the ally's recordings arrive (for an agent, in a later session).** Sonlm puts six WAV files
+into `source_audio/ally/` in the laptop's clone, named `<line id>.wav`, and pushes them. All six
+at once: a folder that holds a tone beside a real clip is a setup problem, and CI fails on it. Then:
+
+1. `uv run game/tools/trim_ally_lines.py --check`, and read what it prints: each line's length
+   before and after, and its level. A line that comes out far shorter or longer than it was said
+   was trimmed wrongly (a noisy room): look at that recording before going on.
+2. `uv run game/tools/trim_ally_lines.py`. It writes `game/audio/watch/ally/<line id>_1.wav` (mono,
+   16-bit, 44.1 kHz, the quiet trimmed to 20 ms each side, each at -18 dBFS RMS over its sounding
+   part), removes the six `placeholder_*` tones and their `.import` files, and rewrites
+   `ally/CREDITS.md` ("recorded by Sonlm", a stand-in voice until epic 6, DW-9).
+3. Take the six ally rows out of `STAND_INS` in `make_watch_stand_ins.py` (and its `tone_of()`, the
+   tone's constants and the `ally` entry of `REPLACED_BY`, which nothing then uses); run it with
+   `--check`: the four older clips must still be the same bytes.
+4. `godot --headless --path game --import`; set the six new `.import` files to `compress/mode=0`;
+   import again.
+5. Write the ticks the tool printed into `watch/content/ally_lines.gd` (and into the tests that
+   write them out: `test_ally_lines.gd`'s table, the caption and spacing ticks in `test_ally.gd`,
+   `test_show_setups.gd`'s caption setup, `AllyCheck.BUSY_TICKS`, the bot path's ticks in
+   `test_bot_nights.gd`). A line longer than 2 s changes how long its caption stays, and so when
+   the next line can start.
+6. `measure_watch_loudness.gd -- --write`, then `-- --verify`.
+7. Change the tests that write the stand-ins out: `test_project_setup.gd` (the six `placeholder_`
+   names; the ally folder's rows are no longer stand-ins), `test_watch_sound_library.gd` (the real
+   folder's names and the gains, which will no longer be within 1 dB of 0), `fake_sounds.gd` may
+   stay as it is (its names are fakes). Run every test.
+8. Ask Sonlm to hear the six lines once in `--show=caption`: are the words the caption's, and are
+   the six about equally loud? That is a listen, never a measurement.
+
+`trim_ally_lines.py` was tried in story 2.6 on six made-up recordings only (tones with quiet
+around them, one stereo at 48 kHz, one with a click in the leading quiet); no real voice has been
+through it. It takes a line to run from the first to the last stretch of 30 ms or more that is
+within 35 dB of the recording's loudest 10 ms: a soft last consonant in a noisy room is where that
+could go wrong.
+
 `measure_watch_stereo.gd` (story 2.2) measures the stereo effect on `Master`: it plays a sound
 that is hard left, and one that is hard right, in each of the three modes (normal, swapped,
 mono) and reads the two output channels. Normal and swapped must have 20 dB or more between
@@ -736,15 +938,16 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
   `RefCounted` or a class of that folder; with a self-check of the greps), the check for any
   kind of `print` on `watch/` outside `watch/debug/`, the tests, the loudness check of the game's
   cries and, since story 2.4, of the tune and the rope, and since story 2.5 of the wind and its
-  floor (`measure_watch_loudness.gd -- --verify`: about 165 s, it prints the cries' spread in LU), the
+  floor, and since story 2.6 of the ally's six lines (`measure_watch_loudness.gd -- --verify`: about 195 s for 22 clips, it prints the cries' spread in LU), the
   stereo check (`measure_watch_stereo.gd`: about 33 s, swap and mono), and 120-frame smoke runs
   of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
-  each show-me setup that `--show=list` prints (21 of them: the cry gallery, the three cry nights,
-  the four warning nights, `four_warnings` and `ambience` among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
+  each show-me setup that `--show=list` prints (23 of them: the cry gallery, the three cry nights,
+  the four warning nights, `four_warnings`, `ambience`, `ally_calls` and `caption` among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
   that leaves while a cry sounds (the engine's `--fixed-fps 60`, so that a frame is a tick, then
   `-- --frames=90 --show=cry_turn --trace --seed=1`): its output must hold the `CRY_STARTED` line
   and a `GAME_LEFT` line with at least one player sounding (`cry_turn` plays no wind, so that
-  player is the cry's; when it gets the wind, the step must ask for two: DW-75). The two sound checks run under a
+  player is the cry's; when it gets the wind, the step must ask for two: DW-75; the ally's first
+  call in `cry_turn` comes on tick 150, after the step's 90 frames). The two sound checks run under a
   timeout, as the smoke runs do. A smoke run and the two sound checks fail on any ERROR or WARNING line;
   the import and the exports fail on any ERROR line.
 - A smoke run of the game ends with the launch switch `--frames=120`: the game leaves by itself
@@ -760,8 +963,8 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
 - The whole run took 18 min 44 s on the tree story 2.5 was built on (12 min 1 s before it; the bot's
   crowded nights, the crowded timetables of `test_waves.gd` and the wind's 35 s in the loudness
   check were the difference). Since that story's code review the bot's crowded night runs on one
-  seed for each span, not twenty (no seed changes it); the time measured since is in
-  `_bmad-output/project-context.md`, under CI. An agent runs it, and any commit that touches
+  seed for each span, not twenty (no seed changes it); the time measured since, and what story 2.6
+  added to it, is in `_bmad-output/project-context.md`, under CI. An agent runs it, and any commit that touches
   `game/`, in the background.
 - Any other argument stops `tools/ci.sh` at once with an error.
 - The pre-commit hook runs `tools/ci.sh` for commits that touch `game/` or `tools/ci.sh`. Enable it once per clone:
@@ -780,7 +983,7 @@ than once, the first good value stands.
 | `--start=<value>` | Start on that screen instead of the title. Today the values are `night` and `planning` (the overhead read-out; `--seed` is accepted with it and not used); `lesson` and `round` (epic 2) follow |
 | `--trace` | Debug. Print every night event as one line: time, kind, who, where (`  0.000 NIGHT_STARTED     one_night seed=7`, `  4.000 RAIL_STRIPPED     warden s5 L`); a refusal ends with its reason. No value |
 | `--frames=N` | Leave after N drawn frames, a whole number of 1 or more: the game stops every sound, waits 0.3 s and quits. For smoke runs and renders; it works in every build. Without it the game runs until the window is closed |
-| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3, the four `warning_*` of story 2.4, `four_warnings` and `ambience` of story 2.5), planning (`readout`), or the cry gallery (`cry_gallery`; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
+| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3, the four `warning_*` of story 2.4, `four_warnings` and `ambience` of story 2.5, `ally_calls` and `caption` of story 2.6), planning (`readout`), or the cry gallery (`cry_gallery`; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
 
 The debug switches (`--trace`, `--show`) work when run from source and in playtest builds only;
 anywhere else they are a setup problem (`launch.no_debug`).

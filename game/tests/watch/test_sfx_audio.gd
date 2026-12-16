@@ -9,6 +9,12 @@
 ## 15 dB, as a cry is (R2), whatever the facing (no rear shadow); its panning narrows within 2 m
 ## (flat) of the point over it. Each case opens the node in a SubViewport of its own, on a library
 ## of fakes whose rope clip has a gain of 1.7 dB.
+##
+## Story 2.6 (AC 5; D12): it also carries out ALLY_CALLED. The ally's line plays on the Ally bus
+## from the ally's place on the landing, (2.0, 1.6, 3.5) on six sections; its volume is its clip's
+## gain and nothing else, wherever the listener stands and faces (no distance loss, no rear
+## shadow, and no wound's cut when epic 4 brings one); its panning narrows within 2 m (flat) of the
+## ally. Nobody among the dead is looked up. The fake lines' clips have a gain of -0.4 dB.
 extends WatchTest
 
 const NightScene := preload("res://watch/night/night.tscn")
@@ -21,6 +27,11 @@ const ROPE_GAIN_DB: float = 1.7
 ## Under section 3's right rail on six sections: x 2.5, 2 m down, along 12.5 (z -17.5).
 const S3_RIGHT_BELOW: Vector3 = Vector3(2.5, -2.0, -17.5)
 const TOL: float = 0.001
+## Story 2.6: the ally's place on six sections (0.5 m in from the landing's town and right edges,
+## 1.6 m up), the Ally bus, and the fake lines' gain (FakeSounds.good()), written out.
+const ALLY_PLACE: Vector3 = Vector3(2.0, 1.6, 3.5)
+const ALLY_BUS: StringName = &"Ally"
+const LINE_GAIN_DB: float = -0.4
 
 var _port: SubViewport
 var _sounds: WatchSoundLibrary
@@ -524,3 +535,172 @@ func _test_the_night_has_it_after_the_warden_and_the_cries() -> void:
 			and night_faults.total() == 1, str(night_faults.codes()) if night_faults != null else "none")
 	_close()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+
+
+## An ALLY_CALLED made by hand for `line`, as the sim would emit it for a line with no warning; with
+## `dead_id` and `along` set, as for the call of that warning.
+func _called(line: StringName, dead_id: int = 0, along: float = 0.0) -> NightEvent:
+	var event: NightEvent = NightEvent.make(NightEvent.Kind.ALLY_CALLED)
+	event.id = line
+	event.sound = line
+	event.dead_id = dead_id
+	event.along = along
+	return event
+
+
+## A night with the ally: `entries` as its warnings.
+func _ally_night(entries: Array[WarningStart]) -> NightSim:
+	var start: StartState = StartState.new()
+	start.warnings = entries
+	var def: NightDef = _def_with(start)
+	def.ally_calls = true
+	return _sim_with(def, 1)
+
+
+func _test_the_allys_line() -> void:
+	# AC 5, D12: a real call through the sim. A Grappler under section 3's right rail starts on tick
+	# 0; its call comes on tick 120. One player plays the line's first clip on the Ally bus at the
+	# ally's place, at the clip's gain.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _ally_night([WarningStart.grappler(3, RIGHT, 0)])
+	_feed(sfx, sim, 120)
+	_check("line: nothing plays before the call", _playing(sfx).is_empty())
+	_feed(sfx, sim, 1)
+	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+	_check("line: on the call's tick one player plays", playing.size() == 1, str(playing.size()))
+	if playing.size() != 1:
+		_close()
+		return
+	var voice: AudioStreamPlayer3D = playing[0]
+	_check("line: it plays 'Below!', the line's first clip", sfx.clip_of(voice) == FakeSounds.line_clip(&"ally_below")
+			and voice.stream == _sounds.stream_for(FakeSounds.line_clip(&"ally_below")), sfx.clip_of(voice))
+	_check("line: on the Ally bus", voice.bus == ALLY_BUS, str(voice.bus))
+	_check("line: at the ally's place on the landing, not at the warning's", voice.position.is_equal_approx(ALLY_PLACE),
+			str(voice.position))
+	_check("line: at its clip's gain", absf(voice.volume_db - LINE_GAIN_DB) < TOL, str(voice.volume_db))
+	# No distance loss, no rear shadow: the volume is the clip's gain with the listener 0, 15 and 34 m
+	# from the ally along the span (the rule of a cry would take 0, 9 and 15 dB), facing any way.
+	for metres: float in [0.0, 15.0, 34.0]:
+		for yaw: float in [0.0, PI / 2.0, PI, -PI / 2.0]:
+			sfx.mix_now(_listener(Vector3(0.0, 1.6, ALLY_PLACE.z - metres), yaw))
+			_check("line: %.0f m from the ally, turned %.2f: still the clip's gain" % [metres, yaw],
+					absf(voice.volume_db - LINE_GAIN_DB) < TOL, str(voice.volume_db))
+	# The rope of the same warning, on tick 258, takes another player and still loses 0.6 dB a metre:
+	# from 15 m along the span from its rail (z -17.5), 9.0 dB.
+	_feed(sfx, sim, 138)
+	playing = _playing(sfx)
+	_check("line: the rope then plays beside it", playing.size() == 2 and playing[1].bus == &"Bridge", str(playing.size()))
+	if playing.size() == 2:
+		sfx.mix_now(_listener(Vector3(0.0, 1.6, -2.5), 0.0))
+		_check("line: 15 m along from the rope it is 9.0 dB down, and the line beside it is not",
+				absf(playing[1].volume_db - (ROPE_GAIN_DB - 9.0)) < TOL and absf(voice.volume_db - LINE_GAIN_DB) < TOL,
+				"%f %f" % [playing[1].volume_db, voice.volume_db])
+	_check("line: no fault", _audio_faults.total() == 0 and _faults.total() == 0, str(_audio_faults.codes()))
+	_close()
+	# Each line plays its own clip.
+	for line: StringName in [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"]:
+		sfx = _open()
+		sim = _ally_night([])
+		sim.advance()
+		sfx.on_tick(_events([_called(line)]), sim)
+		playing = _playing(sfx)
+		_check("line: %s plays its own clip on the Ally bus at the ally's place" % line, playing.size() == 1
+				and sfx.clip_of(playing[0]) == FakeSounds.line_clip(line) and playing[0].bus == ALLY_BUS
+				and playing[0].position.is_equal_approx(ALLY_PLACE), sfx.clip_of(playing[0]) if playing.size() == 1 else "none")
+		_close()
+
+
+func _test_the_allys_line_needs_nobody() -> void:
+	# D12: a call may be for a warning that has ended, or for none: an ALLY_CALLED with no dead in the
+	# night plays and reports nothing.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _ally_night([])
+	sim.advance()
+	sfx.on_tick(_events([_called(&"ally_above", 99, 12.5)]), sim)
+	_check("nobody: an ALLY_CALLED for a dead that is not in the night plays, and reports nothing", _playing(sfx).size() == 1
+			and _audio_faults.total() == 0, str(_audio_faults.codes()))
+	# The event's `along` (its warning's) is not what the voice's volume is counted from: the listener
+	# at that very spot along the span, and 30 m from it, hears the clip's gain.
+	var voice: AudioStreamPlayer3D = _playing(sfx)[0] if _playing(sfx).size() == 1 else null
+	if voice != null:
+		sfx.mix_now(_listener(Vector3(0.0, 1.6, -17.5), 0.0))
+		var near: float = voice.volume_db
+		sfx.mix_now(_listener(Vector3(0.0, 1.6, -30.0), 0.0))
+		_check("nobody: its volume is its clip's gain at the warning's own spot and far from it",
+				absf(near - LINE_GAIN_DB) < TOL and absf(voice.volume_db - LINE_GAIN_DB) < TOL, "%f %f" % [near, voice.volume_db])
+	# A line that is not a row is sound.no_row, named as an ALLY_CALLED's.
+	_expect_begin()
+	sfx.on_tick(_events([_called(&"ally_nowhere")]), sim)
+	_expect_end("nobody: an ALLY_CALLED whose sound is no row is sound.no_row", [["ERROR", "sound.no_row: ALLY_CALLED", 1]])
+	_check("nobody: counted once; nothing more plays", _audio_faults.count(&"sound.no_row") == 1 and _audio_faults.total() == 1
+			and _playing(sfx).size() == 1, str(_audio_faults.codes()))
+	_close()
+	# A line with no clip in the library plays nothing and reports nothing (a setup problem at start).
+	sfx = _open(WatchSoundLibrary.new())
+	sim = _ally_night([])
+	sim.advance()
+	sfx.on_tick(_events([_called(&"ally_below")]), sim)
+	_check("nobody: a line with no clip plays nothing and reports nothing; no player was placed", _playing(sfx).is_empty()
+			and _audio_faults.total() == 0 and sfx.players()[0].stream == null and sfx.players()[0].position == Vector3.ZERO,
+			str(_audio_faults.codes()))
+	_close()
+
+
+func _test_the_panning_narrows_near_the_ally() -> void:
+	# D12: within 2 m flat of the ally the panning narrows, as a rope's does, so the voice does not
+	# jump from ear to ear as the warden walks past: 1 at 2 m and beyond, 0.5 at 1 m, 0 on the spot.
+	# The volume is not changed.
+	var cases: Array[Array] = [[0.0, 0.0], [0.5, 0.25], [1.0, 0.5], [2.0, 1.0], [10.0, 1.0]]
+	for case: Array in cases:
+		var sfx: SfxAudio = _open()
+		var sim: NightSim = _ally_night([])
+		sim.advance()
+		# Toward the far pier from the ally, `case[0]` metres along z, at any height: written before
+		# the line plays.
+		sfx.mix_now(_listener(ALLY_PLACE + Vector3(0.0, 0.3, -(case[0] as float)), 0.0))
+		sfx.on_tick(_events([_called(&"lesson_yes")]), sim)
+		var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+		_check("ally pan: %.1f m from the ally it starts with panning %.2f, at its gain" % [case[0], case[1]],
+				playing.size() == 1 and absf(playing[0].panning_strength - (case[1] as float)) < TOL
+				and absf(playing[0].volume_db - LINE_GAIN_DB) < TOL,
+				"%f %f" % [playing[0].panning_strength, playing[0].volume_db] if playing.size() == 1 else "no player")
+		_close()
+
+
+func _test_a_player_takes_the_rule_of_the_sound_it_plays() -> void:
+	# D12: whether a sound loses with distance is noted when it starts, on the player that plays it.
+	# A player that played the ally's line and then plays a rope loses with distance again; one that
+	# played a rope and then the line does not. In the game the first idle player is taken, so the
+	# tone on tick 180 of `ally_calls` and the rope on tick 318 land on the same player.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _ally_night([WarningStart.grappler(3, RIGHT, 0)])
+	sim.advance()
+	var first: AudioStreamPlayer3D = sfx.players()[0]
+	var far: Transform3D = _listener(Vector3(0.0, 1.6, -27.5), 0.0)
+	# The line, then (once it is stopped) a rope from section 3 (along 12.5, z -17.5): 10 m from the
+	# listener along the span, 6.0 dB down.
+	sfx.on_tick(_events([_called(&"ally_below")]), sim)
+	sfx.mix_now(far)
+	_check("rule: the line on the first player is at its gain 31 m from the ally", first.playing
+			and absf(first.volume_db - LINE_GAIN_DB) < TOL and first.bus == ALLY_BUS, str(first.volume_db))
+	first.stop()
+	sfx.on_tick(_events([_sounded(1)]), sim)
+	sfx.mix_now(far)
+	_check("rule: a rope on that same player is 6.0 dB down 10 m along from it, on Bridge, at the rail", first.playing
+			and absf(first.volume_db - (ROPE_GAIN_DB - 6.0)) < TOL and first.bus == &"Bridge"
+			and first.position.is_equal_approx(S3_RIGHT_BELOW), "%f %s" % [first.volume_db, first.bus])
+	# And back: the line again on the player that just played the rope.
+	first.stop()
+	sfx.on_tick(_events([_called(&"ally_inside")]), sim)
+	sfx.mix_now(far)
+	_check("rule: the line on the player that played the rope is at its gain again, on Ally, at the ally's place",
+			first.playing and absf(first.volume_db - LINE_GAIN_DB) < TOL and first.bus == ALLY_BUS
+			and first.position.is_equal_approx(ALLY_PLACE), "%f %s" % [first.volume_db, first.bus])
+	# It is mixed as it starts: with the last listener known 10 m along from the rope, a rope that
+	# starts on a player the line just used is 6.0 dB down before any frame is drawn.
+	first.stop()
+	sfx.on_tick(_events([_sounded(1)]), sim)
+	_check("rule: a rope that starts after the line is mixed with its own rule at once", absf(first.volume_db - (ROPE_GAIN_DB - 6.0)) < TOL,
+			str(first.volume_db))
+	_check("rule: no fault", _audio_faults.total() == 0, str(_audio_faults.codes()))
+	_close()

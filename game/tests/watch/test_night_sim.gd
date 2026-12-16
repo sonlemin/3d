@@ -207,6 +207,14 @@ func _test_event_fields_match_comments() -> void:
 	_check("sim: WARNING_HELD names t, dead_kind, level, section, side, along, and no dead_id",
 			named.get("WARNING_HELD", PackedStringArray()) == PackedStringArray(["t", "dead_kind", "level", "section", "side", "along"]),
 			str(named.get("WARNING_HELD")))
+	# Story 2.6 D8: the ally's line as id and sound, and the facts of the warning it calls; a dropped
+	# line has no sound.
+	_check("sim: ALLY_CALLED names t, id, sound and the warning's facts",
+			named.get("ALLY_CALLED", PackedStringArray()) == PackedStringArray(["t", "id", "sound"]) + of_the_dead.slice(1),
+			str(named.get("ALLY_CALLED")))
+	_check("sim: ALLY_CALL_DROPPED names t, id and the warning's facts, and no sound",
+			named.get("ALLY_CALL_DROPPED", PackedStringArray()) == PackedStringArray(["t", "id"]) + of_the_dead.slice(1),
+			str(named.get("ALLY_CALL_DROPPED")))
 	# The class's own fields, so one added to NightEvent cannot be missed below.
 	var fields: PackedStringArray = _event_fields()
 	_check("sim: NightEvent has exactly the fields of AD-30 and the seed", fields == FIELDS, str(fields))
@@ -240,7 +248,9 @@ func _test_event_fields_match_comments() -> void:
 	# and the fourth kind's events.
 	# Story 2.5: the crowd bot's night emits WARNING_HELD from the timetable (as cries' and warnings'
 	# do from a StartState), with a Diver, a nest, the returner at a right rail and a Grappler held.
-	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries, NightBot.warnings, NightBot.crowd]:
+	# Story 2.6: the calls bot's night emits ALLY_CALLED (for a rail on each side, a Diver and a nest)
+	# and ALLY_CALL_DROPPED (for a Grappler at a right rail).
+	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls]:
 		var path_faults: WatchFaults = WatchFaults.new()
 		path.call(NightDefs.one_night(), 1, path_faults,
 				func(events: Array[NightEvent], _sim: NightSim) -> void: all.append_array(events))
@@ -332,11 +342,28 @@ func _test_set_option() -> void:
 	_expect_end("sim: a value or option outside its enum is sim.bad_input", [["ERROR", "sim.bad_input", 1]])
 	_check("sim: all three were counted", _faults.count(&"sim.bad_input") == 3, str(_faults.count(&"sim.bad_input")))
 	_check("sim: and changed nothing", sim.holds == NightTypes.Holds.PRESS_ONCE and events.is_empty())
+	var sim_faults: WatchFaults = _faults
 	var twin: NightSim = _sim_with(NightDefs.one_night(), 3)
 	twin.command(NightCommand.set_option(NightTypes.Option.HOLDS, NightTypes.Holds.PRESS_ONCE))
 	twin.advance()
 	twin.advance()
 	_check("sim: the checksum is a twin's that got no bad option", sim.checksum() == twin.checksum())
+	# Story 2.6 D10: the cue mode is the second option. Each option takes only its own values: Holds
+	# has two, the cue mode three.
+	_check("sim: the options are HOLDS and CUE_MODE", NightTypes.Option.keys() == ["HOLDS", "CUE_MODE"], str(NightTypes.Option.keys()))
+	_check("sim: the cue modes are IN_THE_LIGHT, EVERYWHERE and EARS_ONLY", NightTypes.CueMode.keys()
+			== ["IN_THE_LIGHT", "EVERYWHERE", "EARS_ONLY"], str(NightTypes.CueMode.keys()))
+	_check("sim: the cue mode starts In the light", sim.cue_mode == NightTypes.CueMode.IN_THE_LIGHT)
+	sim.command(NightCommand.set_option(NightTypes.Option.CUE_MODE, NightTypes.CueMode.EARS_ONLY))
+	sim.advance()
+	_check("sim: set_option(CUE_MODE, EARS_ONLY) is taken on the tick, and Holds is not touched",
+			sim.cue_mode == NightTypes.CueMode.EARS_ONLY and sim.holds == NightTypes.Holds.PRESS_ONCE)
+	sim.command(NightCommand.set_option(NightTypes.Option.HOLDS, 2))
+	sim.command(NightCommand.set_option(NightTypes.Option.CUE_MODE, 3))
+	sim.advance()
+	_check("sim: a Holds value of 2 (a cue mode's) and a cue mode of 3 are each sim.bad_input and change nothing",
+			sim_faults.count(&"sim.bad_input") == 5 and sim.cue_mode == NightTypes.CueMode.EARS_ONLY
+			and sim.holds == NightTypes.Holds.PRESS_ONCE, str(sim_faults.count(&"sim.bad_input")))
 
 
 

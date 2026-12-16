@@ -18,3 +18,8 @@ var lull_from_s: float = 0.0
 ## good one becomes a warning due on its tick when the sim is built; a bad one is the fault
 ## `wave.bad_timetable` and is dropped.
 var timetable: Array[TimetableEntry] = []
+## Story 2.6 D1: whether the ally calls this night's warnings (AllyRules). False on a bare def;
+## NightDefs.one_night() sets it, so every night the game can open has the ally. The lesson (story
+## 2.9) and the listening round (2.10) are defs that leave it false. A StartState's own lines
+## (StartState.lines) are said whatever this holds.
+var ally_calls: bool = false

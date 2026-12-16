@@ -46,6 +46,17 @@ var nest_first_gap: int = 0
 ## GDD Game Mechanics 1, GD-57: the least time between two warnings' starts
 ## (WaveConstants.WARNING_GAP_S), in ticks.
 var warning_gap: int = 0
+## GD-39: the ally's call this long into a warning (AllyConstants.CALL_AFTER_S), in ticks.
+var ally_call: int = 0
+## GD-39: from wave 4, the mark this long into a warning (AllyConstants.LATE_CALL_AFTER_S), in ticks.
+var ally_late_call: int = 0
+## GDD Game Mechanics 8: how long a line that is due may wait before it is dropped
+## (AllyConstants.DROP_AFTER_S), in ticks.
+var ally_drop: int = 0
+## UX-26: the least time a caption shows (AllyConstants.CAPTION_MIN_S), in ticks.
+var caption_min: int = 0
+## EXPERIENCE.md, caption-line: the gap after a caption (AllyConstants.CAPTION_GAP_S), in ticks.
+var caption_gap: int = 0
 
 
 func _init() -> void:
@@ -66,6 +77,11 @@ func _init() -> void:
 	diver_second_shriek = of(DeadConstants.DIVER_SECOND_SHRIEK_S)
 	nest_first_gap = of(DeadConstants.NEST_FIRST_GAP_S)
 	warning_gap = of(WaveConstants.WARNING_GAP_S)
+	ally_call = of(AllyConstants.CALL_AFTER_S)
+	ally_late_call = of(AllyConstants.LATE_CALL_AFTER_S)
+	ally_drop = of(AllyConstants.DROP_AFTER_S)
+	caption_min = of(AllyConstants.CAPTION_MIN_S)
+	caption_gap = of(AllyConstants.CAPTION_GAP_S)
 
 
 ## Whole ticks for a time in seconds, rounded to the nearest tick.

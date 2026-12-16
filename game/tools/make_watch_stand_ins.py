@@ -3,9 +3,9 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy==2.5.5"]
 # ///
-"""Make the game's stand-in sounds: the tune's phrase, the straining rope, the town bell, the wind.
+"""Make the game's stand-in sounds: the tune's phrase, the straining rope, the town bell, the wind, the ally's six lines.
 
-    uv run game/tools/make_watch_stand_ins.py            make the four clips and their CREDITS.md
+    uv run game/tools/make_watch_stand_ins.py            make the ten clips and their CREDITS.md
     uv run game/tools/make_watch_stand_ins.py --check    make them in memory; say whether the files
                                                          on disk are the same bytes (exit 1 if not)
 
@@ -20,7 +20,23 @@ same bytes. It writes, under game/audio/watch/:
     town/placeholder_bell_1.wav        4.0 s   one stroke of a large bell, with its ring
     ambience/placeholder_wind_1.wav   20.0 s   a bed of wind whose end meets its start
 
-and a CREDITS.md in each of those four folders, one table row per clip. Every clip is mono, 16-bit,
+and, since story 2.6 (D14), six stand-ins for the ally's lines, until Sonlm's recordings replace
+them (game/audio/watch/ally/RECORDING.md; tools/trim_ally_lines.py):
+
+    ally/placeholder_ally_below_1.wav     0.6 s   "Below!"
+    ally/placeholder_ally_above_1.wav     0.6 s   "Above!"
+    ally/placeholder_ally_inside_1.wav    1.0 s   "In the walls!"
+    ally/placeholder_lesson_open_1.wav    3.0 s   "Listen. When one calls, turn to it."
+    ally/placeholder_lesson_yes_1.wav     0.5 s   "Yes."
+    ally/placeholder_lesson_again_1.wav   1.0 s   "Listen again."
+
+Each of the six is the same soft tone, as long as its line takes to say (the line's ticks in
+watch/content/ally_lines.gd, at 60 a second, to the sample; a test holds the two together). They
+differ only in length: a tone that was higher for "Above!" and lower for "Below!" would be a cue
+for level that no document has, and it would vanish with the recordings. The caption carries the
+words.
+
+and a CREDITS.md in each of those five folders, one table row per clip. Every clip is mono, 16-bit,
 44.1 kHz, normalized as the cry clips are (tools/cut_cries.py): -18 dBFS RMS over its sounding
 part, peaks kept under -1 dBFS. The tune, the rope and the bell have their edges faded (the bell's
 start over 2 ms only: its stroke is there). The wind
@@ -342,6 +358,36 @@ def make_wind(rng):
     return finish(body * swell(WIND_BODY_SWELLS) + over * swell(WIND_OVER_SWELLS), fade_in_s=0.0, fade_out_s=0.0)
 
 
+# ------------------------------------------------------------------------------- the ally's lines
+
+TONE_HZ = 440.0
+TONE_OCTAVE = 0.3  # the octave above, against the tone
+TONE_RISE_S = 0.05  # a raised cosine up
+TONE_FALL_S = 0.15  # and one down: a soft tone, no click
+# A line's length in samples: its ticks in watch/content/ally_lines.gd, 735 samples a tick.
+ALLY_BELOW_SAMPLES = 26460
+ALLY_ABOVE_SAMPLES = 26460
+ALLY_INSIDE_SAMPLES = 44100
+LESSON_OPEN_SAMPLES = 132300
+LESSON_YES_SAMPLES = 22050
+LESSON_AGAIN_SAMPLES = 44100
+
+
+def tone_of(samples):
+    """A maker of the soft tone, `samples` long: 440 Hz with its octave, a raised-cosine rise and
+    fall, levelled as every stand-in is. It draws nothing from its generator (a tone has no
+    randomness), but takes one, as every maker does."""
+    def make_tone(_rng):
+        t = np.arange(samples) / RATE
+        tone = np.sin(2.0 * np.pi * TONE_HZ * t) + TONE_OCTAVE * np.sin(2.0 * np.pi * 2.0 * TONE_HZ * t)
+        rise, fall = int(TONE_RISE_S * RATE), int(TONE_FALL_S * RATE)
+        envelope = np.ones(samples)
+        envelope[:rise] = smooth_step(np.arange(rise) / rise)
+        envelope[-fall:] = smooth_step(np.arange(fall, 0, -1) / fall)
+        return finish(tone * envelope, fade_in_s=0.0, fade_out_s=0.0)
+    return make_tone
+
+
 # ------------------------------------------------------------------------------------------ the files
 
 # [folder under audio/watch/, file name, maker, samples, the folder's heading, what the clip is,
@@ -358,7 +404,31 @@ STAND_INS = [
      "one stroke of a large bell, with its ring (4.0 s)", 2],
     ["ambience", "placeholder_wind_1.wav", make_wind, WIND_SAMPLES, "Ambience credits",
      "a bed of wind that swells and falls, made to loop (20 s)", 3],
+    ["ally", "placeholder_ally_below_1.wav", tone_of(ALLY_BELOW_SAMPLES), ALLY_BELOW_SAMPLES, "Ally line credits",
+     "a soft tone as long as the line \"Below!\" (0.6 s)", 4],
+    ["ally", "placeholder_ally_above_1.wav", tone_of(ALLY_ABOVE_SAMPLES), ALLY_ABOVE_SAMPLES, "Ally line credits",
+     "a soft tone as long as the line \"Above!\" (0.6 s)", 5],
+    ["ally", "placeholder_ally_inside_1.wav", tone_of(ALLY_INSIDE_SAMPLES), ALLY_INSIDE_SAMPLES, "Ally line credits",
+     "a soft tone as long as the line \"In the walls!\" (1.0 s)", 6],
+    ["ally", "placeholder_lesson_open_1.wav", tone_of(LESSON_OPEN_SAMPLES), LESSON_OPEN_SAMPLES, "Ally line credits",
+     "a soft tone as long as the line \"Listen. When one calls, turn to it.\" (3.0 s)", 7],
+    ["ally", "placeholder_lesson_yes_1.wav", tone_of(LESSON_YES_SAMPLES), LESSON_YES_SAMPLES, "Ally line credits",
+     "a soft tone as long as the line \"Yes.\" (0.5 s)", 8],
+    ["ally", "placeholder_lesson_again_1.wav", tone_of(LESSON_AGAIN_SAMPLES), LESSON_AGAIN_SAMPLES, "Ally line credits",
+     "a soft tone as long as the line \"Listen again.\" (1.0 s)", 9],
 ]
+
+# What replaces a folder's stand-ins, where it is not story 5.9's real sounds: [the two lines of the
+# page's opening that say so, the Status column of each row]. The ally's lines are replaced by
+# Sonlm's own recordings (story 2.6 D15), all six at once.
+REPLACED_BY = {
+    "ally": [["a fixed seed, so it writes the same bytes each time). Sonlm's recordings of the six lines replace",
+              "these files and this page (`RECORDING.md` in this folder; `tools/trim_ally_lines.py`). A stand-in never sits beside a real sound."],
+             "a stand-in until Sonlm's recording replaces it"],
+}
+STORY_5_9 = [["a fixed seed, so it writes the same bytes each time). The real sounds arrive with story 5.9,",
+              "which replaces these files and this page. A stand-in never sits beside a real sound."],
+             "a stand-in until story 5.9"]
 
 
 def wav_bytes(x):
@@ -391,6 +461,7 @@ def make_all():
 def credits_text(folder):
     """The CREDITS.md of `folder`: one table row per stand-in in it, the file's name first."""
     heading = [row[4] for row in STAND_INS if row[0] == folder][0]
+    opening, status = REPLACED_BY.get(folder, STORY_5_9)
     lines = [
         "# %s (The Mourning Watch)" % heading,
         "",
@@ -398,8 +469,8 @@ def credits_text(folder):
         "(`tests/watch/test_project_setup.gd`).",
         "",
         "Everything here is a stand-in, written by `tools/make_watch_stand_ins.py` (run through `uv`;",
-        "a fixed seed, so it writes the same bytes each time). The real sounds arrive with story 5.9,",
-        "which replaces these files and this page. A stand-in never sits beside a real sound.",
+        opening[0],
+        opening[1],
         "",
         "| Clip | Sound | Made by | Source | Status |",
         "|---|---|---|---|---|",
@@ -407,12 +478,12 @@ def credits_text(folder):
     for row_folder, name, _maker, _samples, _heading, what, _number in STAND_INS:
         if row_folder == folder:
             lines.append("| `%s` | %s | synthesised by `tools/make_watch_stand_ins.py` | made for this project; "
-                         "no AI, no recording | a stand-in until story 5.9 |" % (name, what))
+                         "no AI, no recording | %s |" % (name, what, status))
     return "\n".join(lines) + "\n"
 
 
 def real_sounds(watch_dir):
-    """Every .wav in the four folders that is not a stand-in: 'folder/name', sorted."""
+    """Every .wav in the stand-ins' folders that is not a stand-in: 'folder/name', sorted."""
     found = []
     for folder in sorted(set(row[0] for row in STAND_INS)):
         path = os.path.join(watch_dir, folder)
@@ -473,7 +544,8 @@ def main():
     real = real_sounds(WATCH_DIR)
     if real:
         sys.exit("nothing written: %s under %s is not a stand-in (placeholder_*.wav); a stand-in never sits "
-                 "beside a real sound.\nThe real sounds replace the stand-ins (story 5.9): take the stand-in out "
+                 "beside a real sound.\nThe real sounds replace the stand-ins (story 5.9; the ally's lines when "
+                 "Sonlm's recordings arrive, tools/trim_ally_lines.py): take the stand-in out "
                  "of this script's list, and its file and credits row out of that folder."
                  % (", ".join(real), WATCH_DIR))
     write_all(made, WATCH_DIR)

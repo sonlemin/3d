@@ -23,6 +23,9 @@ const DEAD_KINDS: Array[NightEvent.Kind] = [
 	NightEvent.Kind.WARNING_STARTED, NightEvent.Kind.CRY_STARTED, NightEvent.Kind.WARNING_ENDED,
 	NightEvent.Kind.SOUNDED, NightEvent.Kind.WARNING_HELD,
 ]
+## The ally's kinds (story 2.6 D8): their "who" is the line, followed by the warning the call is
+## for, as that warning's own lines print it; a line with no warning prints the line alone.
+const ALLY_KINDS: Array[NightEvent.Kind] = [NightEvent.Kind.ALLY_CALLED, NightEvent.Kind.ALLY_CALL_DROPPED]
 
 
 func on_tick(events: Array[NightEvent], _sim: NightSim) -> void:
@@ -46,10 +49,18 @@ func on_tick(events: Array[NightEvent], _sim: NightSim) -> void:
 ## who keeps coming back prints its rail as a Grappler does (`returner#4 s2 L`). SOUNDED (story 2.4
 ## D5) prints the sound, then where it comes from, as the architecture's example does:
 ## `rope_strained s3 L`. WARNING_HELD (story 2.5 D4) prints who without an id, then where:
-## `diver s5`, `grappler s2 R`, `nest far pier`.
+## `diver s5`, `grappler s2 R`, `nest far pier`. The ally (story 2.6 D8): the line, then the warning
+## it calls, who and where: `ally_below grappler#1 s2 L`, `ally_inside nest#3 far pier`; a line with
+## no warning (the event's `dead_id` is 0: a nest's section is 0 too, so the id decides) prints the
+## line alone, `lesson_open`. ALLY_CALL_DROPPED the same way.
 static func line(event: NightEvent) -> String:
 	var kind_name: String = NightEvent.Kind.find_key(event.kind)
 	var parts: PackedStringArray = []
+	if ALLY_KINDS.has(event.kind):
+		parts.append(String(event.id))
+		if event.dead_id != 0:
+			parts.append(_dead_line(event))
+		return "%7.3f %-17s %s" % [event.t, kind_name, " ".join(parts)]
 	if DEAD_KINDS.has(event.kind):
 		return ("%7.3f %-17s %s" % [event.t, kind_name, _dead_line(event)]).strip_edges(false, true)
 	if WARDEN_KINDS.has(event.kind):
@@ -82,7 +93,8 @@ static func leave_line(sounding: int) -> String:
 	return "%7s %-17s sounding=%d" % ["", "GAME_LEFT", sounding]
 
 
-## Who and where for a kind about one of the dead (DEAD_KINDS).
+## Who and where for a kind about one of the dead (DEAD_KINDS), and for the warning an ally's call
+## is for.
 static func _dead_line(event: NightEvent) -> String:
 	var who: String = "%s#%d" % [NightTypes.dead_kind_id(event.dead_kind as NightTypes.DeadKind), event.dead_id]
 	if event.kind == NightEvent.Kind.CRY_STARTED:

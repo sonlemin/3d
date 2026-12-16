@@ -76,7 +76,9 @@ func _test_the_shared_enums() -> void:
 			NightTypes.DeadKind.keys() == ["GRAPPLER", "DIVER", "NEST", "RETURNER"], str(NightTypes.DeadKind.keys()))
 	_check("dead: Pier is FAR, TOWN", NightTypes.Pier.keys() == ["FAR", "TOWN"], str(NightTypes.Pier.keys()))
 	# Story 2.5 D8: the wind's row brought the class "the event itself, seen where light falls".
-	_check("dead: Cue has POINTER and PHYSICAL", NightTypes.Cue.keys() == ["POINTER", "PHYSICAL"], str(NightTypes.Cue.keys()))
+	# Story 2.6 D11: the ally's lines brought the class "shown in every cue mode".
+	_check("dead: Cue has POINTER, PHYSICAL and ALWAYS", NightTypes.Cue.keys() == ["POINTER", "PHYSICAL", "ALWAYS"],
+			str(NightTypes.Cue.keys()))
 	_check("dead: the kinds' ids are grappler, diver, nest, returner",
 			NightTypes.dead_kind_id(NightTypes.DeadKind.GRAPPLER) == &"grappler"
 			and NightTypes.dead_kind_id(NightTypes.DeadKind.DIVER) == &"diver"

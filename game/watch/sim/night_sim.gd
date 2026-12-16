@@ -57,6 +57,13 @@ var pending_warnings: Array[WarningStart] = []
 var waves: WaveState = WaveState.new()
 ## The id the next of the dead gets: from 1, never reused in a night.
 var next_dead_id: int = 1
+## The ally's base facts (story 2.6 D7): the line being said, the lines that wait, the warnings whose
+## call was asked, the StartState's lines still to come. Only AllyRules changes them.
+var ally: AllyState = AllyState.new()
+## UX-25's cue mode, a rule (story 2.6 D10): set by NightCommand.set_option(). In the light until
+## then; the setting and its copy into a new night are story 5.8's. The ally reads it (AllyRules),
+## and the drawn cues will (CueRules, story 2.7).
+var cue_mode: NightTypes.CueMode = NightTypes.CueMode.IN_THE_LIGHT
 
 ## The 13 steps of AD-34, in order.
 var _steps: Array[Callable] = []
@@ -171,7 +178,9 @@ func refuse(reason: NightTypes.Reason, target: LookTarget, action: NightTypes.Ha
 ## the view, the hands (the hold and the forearm), the Holds option, the span's load facts (weights,
 ## lifts to come, fallen, creak and groan, story 1.5), the dead, the cry slots, the warnings not yet
 ## due and the next dead id (story 2.2), the gate's facts (the warnings held and the gap left, story
-## 2.5), and the generator's state (AD-37): the determinism test now, the replay check in epic 6.
+## 2.5), the cue mode and the ally's facts (the line and its ticks, the lines queued, the warnings
+## asked, the lines to come; story 2.6), and the generator's state (AD-37): the determinism test
+## now, the replay check in epic 6.
 func checksum() -> int:
 	return hash(checksum_values())
 
@@ -192,6 +201,8 @@ func checksum_values() -> Array:
 		values.append(entry.values())
 	values.append(waves.values())
 	values.append(next_dead_id)
+	values.append(cue_mode)
+	values.append(ally.values())
 	return values
 
 
@@ -289,12 +300,17 @@ func _step_wounds_and_name() -> void:
 	pass
 
 
-## 12. Voices, the ally, and the scoring marks for the log (AD-34). No rule yet: a warning's slot
-## is taken in step 5 and freed in step 6 (story 2.2), its later cries are emitted in step 6 with
-## its countdown (story 2.4), and the limit and the spacing of warnings are step 5's gate (story
-## 2.5); the voices of the dead on the deck are epic 3's, the ally story 2.6's.
+## 12. Voices, the ally, and the scoring marks for the log (AD-34). The ally (AllyRules.tick(), story
+## 2.6): the line being said grows a tick older, the marks 2 s and 4 s into each warning ask for its
+## call, a StartState's lines come due, the first line waiting starts if the ally is free
+## (ALLY_CALLED) and one that has waited 4 s is dropped (ALLY_CALL_DROPPED). Steps 1, 5 and 6 ran
+## before it: this tick's view and place, this tick's starts, and every warning's countdown. No voice
+## rule here yet: a warning's slot is taken in step 5 and freed in step 6 (story 2.2), its later
+## cries are emitted in step 6 with its countdown (story 2.4), and the limit and the spacing of
+## warnings are step 5's gate (story 2.5); the voices of the dead on the deck are epic 3's, the
+## log's marks story 2.11's.
 func _step_voices_and_ally() -> void:
-	pass
+	AllyRules.tick(self)
 
 
 ## 13. The ending (AD-34): always the last event of its tick; dawn wins a tie. No rule yet:
@@ -308,8 +324,9 @@ func _step_ending() -> void:
 ## or a count outside 0 to the planks per section, is `span.bad_start`: skipped or clamped. So is a
 ## negative count of weights (clamped to 0); a lift on a bad section or before tick 0, or more lifts
 ## on a section than its weights, is `span.bad_start` and that lift is dropped. Weights or a lift on
-## a section that starts fallen are `span.bad_start` and skipped. Last, the warnings it places
-## (story 2.2: _apply_warnings()); the timetable's follow them (_apply_timetable()).
+## a section that starts fallen are `span.bad_start` and skipped. Then the warnings it places
+## (story 2.2: _apply_warnings()); the timetable's follow them (_apply_timetable()). Last, the lines
+## it has the ally say (story 2.6: _apply_lines()).
 func _apply_start(start: StartState) -> void:
 	for section: int in start.planks:
 		var left: int = start.planks[section]
@@ -355,6 +372,7 @@ func _apply_start(start: StartState) -> void:
 		lifted[lift.x] = lifted.get(lift.x, 0) + 1
 		span.add_lift(lift)
 	_apply_warnings(start.warnings)
+	_apply_lines(start.lines)
 
 
 ## Story 2.2 D7: keeps the StartState's warnings, in list order, for step 5's gate to take on the
@@ -367,6 +385,18 @@ func _apply_warnings(warnings: Array[WarningStart]) -> void:
 			faults.report(&"dead.bad_start", problem)
 			continue
 		pending_warnings.append(DeadRules.at_rest(entry))
+
+
+## Story 2.6 D9: keeps the StartState's lines for the ally, in list order, for step 12 to take on the
+## ticks they are due. A bad entry (null, a line content/ally_lines.gd does not have, a tick below
+## 0) is `ally.bad_start` and is dropped; a good one is kept as a copy.
+func _apply_lines(lines: Array[AllyLineStart]) -> void:
+	for entry: AllyLineStart in lines:
+		if entry == null or not AllyLines.has(entry.line) or entry.tick < 0:
+			faults.report(&"ally.bad_start", "a null line" if entry == null
+					else "the line '%s' due on tick %d (a line of the ally's, on tick 0 or later)" % [entry.line, entry.tick])
+			continue
+		ally.lines_due.append(AllyLineStart.at(entry.line, entry.tick))
 
 
 ## Story 2.5 D2, D5: the def's timetable, after the StartState's warnings. Each good entry is kept as

@@ -42,12 +42,12 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune, four_warnings, ambience",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune, four_warnings, ambience, ally_calls, caption",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
 			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_turn",
 			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune",
-			"four_warnings", "ambience"])
-			and tools.show_names().size() == 21,
+			"four_warnings", "ambience", "ally_calls", "caption"])
+			and tools.show_names().size() == 23,
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -915,11 +915,229 @@ func _test_which_nights_play_the_wind() -> void:
 		root.remove_child(port)
 		port.free()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
-	_check("bed: twenty nights were opened: one with no setup, and the nineteen setups that open the night", cases.size() == 20,
+	_check("bed: twenty-two nights were opened: one with no setup, and the twenty-one setups that open the night", cases.size() == 22,
 			str(cases.size()))
 	_check("bed: the seven listening setups play no wind after their first tick", silent == PackedStringArray(["cry_turn", "cry_rooms",
 			"cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune"]), str(silent))
-	_check("bed: the other thirteen play it: a night with no setup, the ten older nights, four_warnings and ambience",
+	_check("bed: the other fifteen play it: a night with no setup, the ten older nights, four_warnings, ambience, ally_calls and caption",
 			with_bed == PackedStringArray(["", "span_counts", "walk", "walk_close", "strip", "forearm", "overload", "fall_under", "gaps",
-			"last_plank", "readout_walk", "four_warnings", "ambience"]), str(with_bed))
+			"last_plank", "readout_walk", "four_warnings", "ambience", "ally_calls", "caption"]), str(with_bed))
 	_check("bed: nothing plays before a night's first tick, and what plays is the wind on Ambience", wrong.is_empty(), str(wrong))
+
+
+## Every ALLY_CALLED and ALLY_CALL_DROPPED of a night of `def` run for `ticks` ticks with the view
+## at `yaw`, each [tick, kind, line, dead kind, section].
+func _run_calls(def: NightDef, ticks: int, yaw: float = 0.0) -> Array[Array]:
+	var sim: NightSim = _sim_with(def, 1)
+	sim.set_view(yaw, 0.0)
+	var out: Array[Array] = []
+	for i: int in ticks:
+		for event: NightEvent in sim.advance():
+			if event.kind == NightEvent.Kind.ALLY_CALLED or event.kind == NightEvent.Kind.ALLY_CALL_DROPPED:
+				out.append([i, event.kind, event.id, event.dead_kind, event.section])
+	return out
+
+
+func _test_ally_calls_setup() -> void:
+	# M1 to M5 of story 2.6 (D19): six waves of 30 s (1800 ticks), the lull from 20 s. Each wave: a
+	# Grappler under the left rail of section 2 at 1.0 s and a Diver over section 5 at 10.0 s; wave 2
+	# also a nest in the far pier at 19.0 s. The warden mid-span, facing the far pier.
+	var def: NightDef = _check_warning_setup(&"ally_calls", "M1 to M5 of story 2.6")
+	if def == null:
+		return
+	var grappler: int = NightTypes.DeadKind.GRAPPLER
+	var diver: int = NightTypes.DeadKind.DIVER
+	var nest: int = NightTypes.DeadKind.NEST
+	var left: int = NightTypes.Side.LEFT
+	var far: int = NightTypes.Pier.FAR
+	var called: int = NightEvent.Kind.ALLY_CALLED
+	_check("show: ally_calls' waves are 30 s long with the lull from 20 s; it has the ally, and its StartState places no warning and no line",
+			def.wave_s == 30.0 and def.lull_from_s == 20.0 and def.ally_calls and def.start.warnings.is_empty()
+			and def.start.lines.is_empty(), "%s %s" % [def.wave_s, def.lull_from_s])
+	var want: Array[Array] = []
+	for wave: int in range(1, 7):
+		want.append([wave, 1.0, grappler, 2, left, far])
+		want.append([wave, 10.0, diver, 5, left, far])
+		if wave == 2:
+			want.append([wave, 19.0, nest, 0, left, far])
+	_check("show: ally_calls has six waves of a Grappler (s2 left, 1.0 s) and a Diver (s5, 10.0 s), the second with a nest (far pier, 19.0 s): 13 entries",
+			_timetable(def) == want and _timetable(def).size() == 13, str(_timetable(def)))
+	_check("show: its timetable has no problem (nothing is due in a lull)", WaveRules.timetable_problems(def).is_empty(),
+			str(WaveRules.timetable_problems(def)))
+	# Their due ticks, written out: wave n's clock starts on (n - 1) x 1800.
+	var due: Array[int] = []
+	for entry: TimetableEntry in def.timetable:
+		due.append(WaveRules.due_tick(entry, def))
+	_check("show: they are due on 60 and 600, 1860, 2400 and 2940, 3660 and 4200, 5460 and 6000, 7260 and 7800, 9060 and 9600",
+			due == [60, 600, 1860, 2400, 2940, 3660, 4200, 5460, 6000, 7260, 7800, 9060, 9600], str(due))
+	# The night, standing still and facing the far pier: every warning of waves 1 to 3 is called 2 s
+	# in; from wave 4 the whispers ahead (18 degrees to the left) are faced and get no call, and the
+	# Divers straight behind are called 4 s in. Nothing waits and nothing is dropped.
+	var calls: Array[Array] = _run_calls(def, 11000)
+	_check("show: facing the far pier, the calls come on 180, 720, 1980, 2520, 3060, 3780, 4320, then on 6240, 8040 and 9840",
+			calls == [[180, called, &"ally_below", grappler, 2], [720, called, &"ally_above", diver, 5],
+			[1980, called, &"ally_below", grappler, 2], [2520, called, &"ally_above", diver, 5], [3060, called, &"ally_inside", nest, 0],
+			[3780, called, &"ally_below", grappler, 2], [4320, called, &"ally_above", diver, 5],
+			[6240, called, &"ally_above", diver, 5], [8040, called, &"ally_above", diver, 5], [9840, called, &"ally_above", diver, 5]],
+			str(calls))
+	# Turned to face the town for the whole night, it is the other way round from wave 4 on: the
+	# Divers behind are now faced, and the whispers are called 4 s in (5700, 7500, 9300).
+	calls = _run_calls(def, 11000, PI)
+	var late: Array[Array] = calls.filter(func(entry: Array) -> bool: return (entry[0] as int) > 5400)
+	_check("show: facing the town, waves 1 to 3 are called as before, and from wave 4 the whispers are, on 5700, 7500 and 9300",
+			calls.size() == 10 and calls[6] == [4320, called, &"ally_above", diver, 5]
+			and late == [[5700, called, &"ally_below", grappler, 2], [7500, called, &"ally_below", grappler, 2],
+			[9300, called, &"ally_below", grappler, 2]], str(calls))
+	# Where the two come from, for the warden at along 15 on the centre line: the rail 7.5 m ahead and
+	# 2.5 m to the left (18.43 degrees off straight ahead, inside 45), the Diver 7.5 m behind.
+	var sim: NightSim = _sim_with(def, 1)
+	var rail: Vector3 = sim.geometry.cry_place(NightTypes.Level.BELOW, 2, NightTypes.Side.LEFT, NightTypes.Pier.FAR)
+	var over: Vector3 = sim.geometry.cry_place(NightTypes.Level.ABOVE, 5, NightTypes.Side.LEFT, NightTypes.Pier.FAR)
+	_check("show: the Grappler's rail is 7.5 m ahead and 2.5 m to the left, the Diver 7.5 m straight behind",
+			is_equal_approx(rail.z - sim.warden.position.z, -7.5) and is_equal_approx(rail.x, -2.5)
+			and is_equal_approx(over.z - sim.warden.position.z, 7.5) and is_equal_approx(over.x, 0.0), "%s %s" % [rail, over])
+	# The nest's 40 s end on tick 5340, a second before wave 4 begins on 5400; the last warning of
+	# all, wave 6's Diver, ends on 10080.
+	var ends: Array[int] = []
+	var most: int = 0
+	for i: int in 11000:
+		for event: NightEvent in sim.advance():
+			if event.kind == NightEvent.Kind.WARNING_ENDED:
+				ends.append(i)
+		most = maxi(most, sim.dead.size())
+	_check("show: the nest ends on 5340, the last Diver on 10080; two warnings sound at once at most",
+			ends.has(5340) and ends.back() == 10080 and ends.size() == 13 and most == 2, "%s %d" % [ends, most])
+	_check("show: ally_calls ran with no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_caption_setup() -> void:
+	# M6 to M9 of story 2.6 (D20): no warning; the ally says its six lines in table order, the first
+	# on tick 60 and one every 300 ticks, eight times over: 48 lines. The warden mid-span.
+	var def: NightDef = _check_warning_setup(&"caption", "M6 to M9 of story 2.6")
+	if def == null:
+		return
+	_check("show: caption has no warning and no timetable", def.start.warnings.is_empty() and def.timetable.is_empty())
+	var lines: Array[Array] = []
+	for entry: AllyLineStart in def.start.lines:
+		lines.append([entry.line, entry.tick])
+	_check("show: its first round is the six lines on ticks 60, 360, 660, 960, 1260 and 1560", lines.slice(0, 6)
+			== [[&"ally_below", 60], [&"ally_above", 360], [&"ally_inside", 660], [&"lesson_open", 960], [&"lesson_yes", 1260],
+			[&"lesson_again", 1560]], str(lines.slice(0, 6)))
+	var want: Array[Array] = []
+	for round_index: int in 8:
+		var at: int = 60 + round_index * 1800
+		for line: StringName in [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"]:
+			want.append([line, at])
+			at += 300
+	_check("show: caption has eight such rounds of 1800 ticks, 48 lines", lines == want and lines.size() == 48, str(lines.size()))
+	# The night: each line is said on its own tick (none waits, none is dropped), and its caption
+	# shows for 120 ticks, the long one for 180: on tick 1000 the long line's caption shows.
+	var sim: NightSim = _sim_with(def, 1)
+	var said: Array[Array] = []
+	var shown_ticks: Dictionary[StringName, int] = {}
+	var at_1000: StringName = &"none"
+	for i: int in 8 * 1800 + 200:
+		for event: NightEvent in sim.advance():
+			if event.kind == NightEvent.Kind.ALLY_CALLED:
+				said.append([event.id, i])
+			elif event.kind == NightEvent.Kind.ALLY_CALL_DROPPED or event.kind == NightEvent.Kind.WARNING_STARTED:
+				said.append([&"unexpected", i])
+		var showing: StringName = AllyRules.caption(sim.ally, sim.ticks)
+		if showing != &"" and i < 1800:
+			shown_ticks[showing] = shown_ticks.get(showing, 0) + 1
+		if i == 1000:
+			at_1000 = showing
+	_check("show: every line is said on its own tick; nothing waits, is dropped or warns", said == want, str(said.size()))
+	_check("show: in the first round each caption shows 120 ticks, the long line's 180", shown_ticks == {&"ally_below": 120,
+			&"ally_above": 120, &"ally_inside": 120, &"lesson_open": 180, &"lesson_yes": 120, &"lesson_again": 120}, str(shown_ticks))
+	_check("show: on tick 1000 the long line's caption shows", at_1000 == &"lesson_open", str(at_1000))
+	_check("show: caption ran with no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_the_caption_night_starts_with_the_forearm_raised() -> void:
+	# D20: the debug tools queue two commands for `caption`: Holds to Press once, then a press of the
+	# forearm's button. After the night's first two ticks the forearm is raised with no input held;
+	# Tab (a press in Press once) lowers it and raises it again. For any other setup, and for no
+	# setup, no command is queued.
+	InputActions.register()
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), null,
+			FakeSounds.good())
+	var cases: Array[StringName] = [&""]
+	for show_name: String in ShowSetups.names():
+		if ShowSetups.screen_of(StringName(show_name)) == &"night":
+			cases.append(StringName(show_name))
+	var raised: PackedStringArray = []
+	var press_once: PackedStringArray = []
+	var commanded: PackedStringArray = []
+	for show_name: StringName in cases:
+		EngineGlobals.apply()
+		var port: SubViewport = SubViewport.new()
+		root.add_child(port)
+		var night: Node = NightScene.instantiate()
+		var def: NightDef = ShowSetups.def_of(show_name) if show_name != &"" else NightDefs.one_night()
+		night.call(&"setup", session, def, 1)
+		DebugTools.new().prepare_night(night, show_name)
+		port.add_child(night)
+		var sim: NightSim = night.get(&"_sim") as NightSim
+		night.call(&"_physics_process", 1.0 / 60.0)
+		if not sim.commands.is_empty():
+			commanded.append(show_name)
+		night.call(&"_physics_process", 1.0 / 60.0)
+		if sim.hands.forearm_raised:
+			raised.append(show_name)
+		if sim.holds == NightTypes.Holds.PRESS_ONCE:
+			press_once.append(show_name)
+		if show_name == &"caption":
+			var hands: HandsView = night.get_node_or_null("Warden/Camera3D/Hands") as HandsView
+			_check("caption night: its first tick took two commands: Holds to Press once, then the forearm's press",
+					commanded.has("caption") and hands != null and hands.visible)
+			night.call(&"command", NightCommand.press(NightTypes.HandInput.FOREARM))
+			night.call(&"_physics_process", 1.0 / 60.0)
+			_check("caption night: a press of Tab lowers the forearm", not sim.hands.forearm_raised)
+			night.call(&"command", NightCommand.release(NightTypes.HandInput.FOREARM))
+			night.call(&"command", NightCommand.press(NightTypes.HandInput.FOREARM))
+			night.call(&"_physics_process", 1.0 / 60.0)
+			_check("caption night: and the next press raises it again", sim.hands.forearm_raised)
+		root.remove_child(port)
+		port.free()
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+	_check("caption night: twenty-two nights were opened", cases.size() == 22, str(cases.size()))
+	_check("caption night: only caption starts with the forearm raised", raised == PackedStringArray(["caption"]), str(raised))
+	_check("caption night: only caption is a Press once night", press_once == PackedStringArray(["caption"]), str(press_once))
+	_check("caption night: only caption was sent a command by the debug tools", commanded == PackedStringArray(["caption"]),
+			str(commanded))
+
+
+func _test_every_night_the_game_can_open_has_the_ally() -> void:
+	# Story 2.6 D1 (Sonlm, 2026-12-16: "Put the ally in all of them"): the one night and every
+	# show-me setup that is a night have ally_calls true; the nine older listening setups too.
+	_check("ally: the one night has the ally", NightDefs.one_night().ally_calls)
+	var nights: PackedStringArray = []
+	var without: PackedStringArray = []
+	for show_name: String in ShowSetups.names():
+		var def: NightDef = ShowSetups.def_of(StringName(show_name))
+		if def == null:
+			continue
+		nights.append(show_name)
+		if not def.ally_calls:
+			without.append(show_name)
+	_check("ally: 22 setups have a night (every one but the cry gallery)", nights.size() == 22 and not nights.has("cry_gallery"),
+			str(nights.size()))
+	_check("ally: every setup's night has the ally", without.is_empty(), str(without))
+	for show_name: StringName in [&"cry_turn", &"cry_rooms", &"cry_distance", &"warning_grappler", &"warning_diver", &"warning_nest",
+			&"warning_tune", &"four_warnings", &"ambience"]:
+		_check("ally: the older listening setup %s has the ally" % show_name, ShowSetups.def_of(show_name).ally_calls)
+	# What that sounds in the first of them (D1): in cry_turn every whisper is called 2 s in, on ticks
+	# 150, 540 and 930 for the first three.
+	var calls: Array[Array] = _run_calls(ShowSetups.def_of(&"cry_turn"), 1000)
+	_check("ally: in cry_turn the first three whispers are called on ticks 150, 540 and 930", calls.size() == 3
+			and calls[0][0] == 150 and calls[1][0] == 540 and calls[2][0] == 930 and calls[0][2] == &"ally_below", str(calls))
+	# In four_warnings' first wave five calls fall among the five beginnings: on 150, 288, 426, 564
+	# and 702 (below, above, inside, below, below).
+	calls = _run_calls(ShowSetups.def_of(&"four_warnings"), 1000)
+	var first_wave: Array[Array] = []
+	for entry: Array in calls:
+		first_wave.append([entry[0], entry[2]])
+	_check("ally: in four_warnings' first wave the calls come on 150, 288, 426, 564 and 702: below, above, inside, below, below",
+			first_wave == [[150, &"ally_below"], [288, &"ally_above"], [426, &"ally_inside"], [564, &"ally_below"], [702, &"ally_below"]],
+			str(first_wave))

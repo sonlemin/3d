@@ -66,13 +66,23 @@ const WARNINGS_TICKS: int = 720
 const CROWD_WAVE_S: float = 76.0
 const CROWD_LULL_FROM_S: float = 65.0
 const CROWD_TICKS: int = 8940
+## Story 2.6's calls path: its timetable's wave length and the start of its lull, in seconds (waves
+## of 1200 ticks; nothing new is due from tick 600 of each); the ticks its view turns to face the
+## town and back to face the far pier (inside wave 5: between the two, a Diver the bot had its back
+## to is faced at its 4 s mark, and one it had faced is not); and how long it runs, in ticks: past
+## the last call's caption (5400 + 138).
+const CALLS_WAVE_S: float = 20.0
+const CALLS_LULL_FROM_S: float = 10.0
+const CALLS_TURN_TICK: int = 4900
+const CALLS_TURN_BACK_TICK: int = 5450
+const CALLS_TICKS: int = 5700
 
 
 ## Every path, each `(def, seed, faults, each_tick) -> NightSim`: it builds its night on `def`
 ## (the one night or a shorter test def), runs it and returns the sim.
 static func paths() -> Array[Callable]:
 	return [NightBot.span_counts, NightBot.walk, NightBot.strip, NightBot.overload, NightBot.gaps, NightBot.beams,
-			NightBot.cries, NightBot.warnings, NightBot.crowd]
+			NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls]
 
 
 ## Story 1.2: the span_counts show's StartState, then 600 ticks with a changing move wish,
@@ -574,6 +584,57 @@ static func crowd(def: NightDef, night_seed: int, faults: WatchFaults, each_tick
 		sim.set_view(wrapf(i * CRIES_TURN, -PI, PI), sin(i * 0.013) * CRIES_NOD)
 		each_tick.call(sim.advance(), sim)
 	sim.set_move(Vector2.ZERO)
+	return sim
+
+
+## Story 2.6 (AD-63): the ally's calls. Section numbers as cries': `a` is section 2 and `b` the last
+## section but one. The night has the ally, with waves of CALLS_WAVE_S and the lull from
+## CALLS_LULL_FROM_S. The warden stands halfway between the end of `a` and the start of `b` (15 m of
+## 30; 10 m of 20), facing the far pier, and does not walk: `a` is ahead and `b` behind. In the waves
+## that judge facing only Divers and a nest are used: they are straight ahead or straight behind on
+## either def, where a rail of `a` is at exactly 45 degrees on the 4-section one.
+## Wave 1: eight rail warnings all due 0.5 s in (a Grappler, then the one who keeps coming back,
+## under each rail of `a` and then of `b`). They start on ticks 30, 120, 210, 300, 391, 481, 571 and
+## 661; the ally calls on 150, 288, 426, 564, 702 and 840 (that one waited 239 ticks), drops the
+## seventh call on 931 (it could only have started on 978) and calls the eighth on 978.
+## Wave 2: a Diver over `a` 1.0 s in (starts 1260, called 1380). Wave 3: a nest in the far pier 1.0 s
+## in (starts 2460, called 2580).
+## Wave 4, the first that judges facing: a Diver over `a` 1.0 s in (starts 3660; faced on 3900: no
+## call) and a Diver over `b` 4.0 s in (starts 3840; not faced on 4080: called on 4080).
+## Wave 5: a Diver over `b` 1.0 s in (starts 4860); the bot turns to face the town on
+## CALLS_TURN_TICK (faced on 5100: no call). A Diver over `a` 6.0 s in (starts 5160); the bot still
+## faces the town (not faced on 5400: called on 5400), and turns back on CALLS_TURN_BACK_TICK.
+## No seed changes it. It runs CALLS_TICKS.
+static func calls(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
+	var a: int = 2
+	var b: int = def.section_count - 1
+	var left: NightTypes.Side = NightTypes.Side.LEFT
+	var right: NightTypes.Side = NightTypes.Side.RIGHT
+	def.start = StartState.new()
+	def.start.warden_along = (a + b - 1) * SpanConstants.SECTION_LENGTH / 2.0
+	def.ally_calls = true
+	def.wave_s = CALLS_WAVE_S
+	def.lull_from_s = CALLS_LULL_FROM_S
+	def.timetable = []
+	for section: int in [a, b]:
+		for side: NightTypes.Side in [left, right]:
+			def.timetable.append(TimetableEntry.grappler(1, 0.5, section, side))
+			def.timetable.append(TimetableEntry.returner(1, 0.5, section, side))
+	def.timetable.append_array([
+		TimetableEntry.diver(2, 1.0, a),
+		TimetableEntry.nest(3, 1.0, NightTypes.Pier.FAR),
+		TimetableEntry.diver(4, 1.0, a),
+		TimetableEntry.diver(4, 4.0, b),
+		TimetableEntry.diver(5, 1.0, b),
+		TimetableEntry.diver(5, 6.0, a),
+	])
+	var sim: NightSim = NightSim.new(def, night_seed, faults)
+	for i: int in CALLS_TICKS:
+		if i == CALLS_TURN_TICK:
+			sim.set_view(PI, 0.0)
+		elif i == CALLS_TURN_BACK_TICK:
+			sim.set_view(0.0, 0.0)
+		each_tick.call(sim.advance(), sim)
 	return sim
 
 

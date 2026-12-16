@@ -207,3 +207,75 @@ func _test_a_styled_label() -> void:
 			"%s %s" % [WatchTheme.text_rise(number), WatchTheme.text_rise(label)])
 	root.remove_child(holder)
 	holder.free()
+
+
+func _test_the_caption_style() -> void:
+	# Story 2.6 AC 5, D17. DESIGN.md front matter: typography.caption 48px / 600 / 0.10em;
+	# colors.caption #e9e2d2; the halo a solid 3 px outline in abyss (#000000) at 1080p (Elevation;
+	# UX-66); spacing.5 81px. On the canvas: 32 px, 3 px between glyphs (4.8 rounded... two thirds of
+	# 4.8 is 3.2: 3), an outline edge of 2 px, 54 px.
+	_check("caption: the style is 48 px at 1080p", WatchTheme.CAPTION_PX == 48.0, str(WatchTheme.CAPTION_PX))
+	_check("caption: its letter spacing is 0.10 em", WatchTheme.CAPTION_SPACING_EM == 0.10, str(WatchTheme.CAPTION_SPACING_EM))
+	_check("caption: its colour is #e9e2d2", WatchTheme.CAPTION.to_html(false) == "e9e2d2" and WatchTheme.CAPTION.a == 1.0,
+			WatchTheme.CAPTION.to_html())
+	_check("caption: the halo's outline is 3 px at 1080p", WatchTheme.HALO_OUTLINE_PX == 3.0, str(WatchTheme.HALO_OUTLINE_PX))
+	_check("caption: spacing.5 is 81 px, 54 on the canvas", WatchTheme.SPACING_5_PX == 81.0 and WatchTheme.canvas_px(81.0) == 54,
+			str(WatchTheme.SPACING_5_PX))
+	_check("caption: the style's name is WatchCaption", WatchTheme.CAPTION_STYLE == &"WatchCaption")
+	var theme: Theme = WatchTheme.build()
+	_check("caption: WatchCaption is a variation of Label", theme.get_type_variation_base(&"WatchCaption") == &"Label")
+	_check("caption: it is 32 px on the canvas", theme.get_font_size(&"font_size", &"WatchCaption") == 32,
+			str(theme.get_font_size(&"font_size", &"WatchCaption")))
+	_check("caption: its colour is caption (#e9e2d2)", theme.get_color(&"font_color", &"WatchCaption").to_html(false) == "e9e2d2",
+			theme.get_color(&"font_color", &"WatchCaption").to_html(false))
+	# The edge is 2 canvas px on each side of a stroke. The engine draws an `outline_size` a quarter
+	# as wide on each side (measured on 1080p frames, story 2.6: a size of 2 drew 0.6 screen px, 8
+	# drew 3.0), so the style's `outline_size` is 8.
+	_check("caption: its outline_size is 8, an edge of 2 canvas px on each side", theme.has_constant(&"outline_size", &"WatchCaption")
+			and theme.get_constant(&"outline_size", &"WatchCaption") == 8, str(theme.get_constant(&"outline_size", &"WatchCaption")))
+	_check("caption: the engine's outline_size is 4 for each canvas pixel of edge", WatchTheme.OUTLINE_SIZE_PER_EDGE_PX == 4,
+			str(WatchTheme.OUTLINE_SIZE_PER_EDGE_PX))
+	_check("caption: its outline is abyss (#000000), solid", theme.has_color(&"font_outline_color", &"WatchCaption")
+			and theme.get_color(&"font_outline_color", &"WatchCaption").to_html(false) == "000000"
+			and theme.get_color(&"font_outline_color", &"WatchCaption").a == 1.0,
+			theme.get_color(&"font_outline_color", &"WatchCaption").to_html())
+	var font: FontVariation = _font_of(theme, &"WatchCaption")
+	_check("caption: its font is the bundled typeface at weight 600 with lining figures, not tabular", font != null
+			and font.base_font != null and font.base_font.resource_path == FONT_PATH
+			and font.variation_opentype.get(_tag("weight"), 0) == 600 and font.opentype_features.get(_tag("lnum"), 0) == 1
+			and not font.opentype_features.has(_tag("tnum")))
+	_check("caption: 3 canvas px between its glyphs (0.10 em of 48 px)", font != null and font.spacing_glyph == 3,
+			str(font.spacing_glyph) if font != null else "no font")
+	# The two older styles are as they were: no outline came to them (the planning screen's tests
+	# have literal places).
+	_check("caption: the number and label styles have no outline", not theme.has_constant(&"outline_size", &"WatchNumber")
+			and not theme.has_constant(&"outline_size", &"WatchLabel") and not theme.has_color(&"font_outline_color", &"WatchNumber")
+			and not theme.has_color(&"font_outline_color", &"WatchLabel"))
+	_check("caption: the number style is still 48 px in ink-bright and the label style 27 px in ink",
+			theme.get_font_size(&"font_size", &"WatchNumber") == 48 and theme.get_font_size(&"font_size", &"WatchLabel") == 27
+			and theme.get_color(&"font_color", &"WatchNumber").to_html(false) == "ddd6c8"
+			and theme.get_color(&"font_color", &"WatchLabel").to_html(false) == "b9b4aa"
+			and _font_of(theme, &"WatchLabel").spacing_glyph == 4 and _font_of(theme, &"WatchNumber").spacing_glyph == 0)
+	# A caption label under the theme: the style alone gives it its type and its outline.
+	var holder: Control = Control.new()
+	holder.theme = theme
+	root.add_child(holder)
+	var label: Label = WatchTheme.make_label(WatchTheme.CAPTION_STYLE)
+	holder.add_child(label)
+	label.text = "Below!"
+	label.reset_size()
+	_check("caption: a caption label carries the WatchCaption variation, not capitals", label.theme_type_variation == &"WatchCaption"
+			and not label.uppercase)
+	_check("caption: it has no font, size, colour or outline override", not label.has_theme_font_override(&"font")
+			and not label.has_theme_font_size_override(&"font_size") and not label.has_theme_color_override(&"font_color")
+			and not label.has_theme_constant_override(&"outline_size") and not label.has_theme_color_override(&"font_outline_color"))
+	_check("caption: under the theme it draws at 32 px in #e9e2d2 with an outline_size of 8 in #000000",
+			label.get_theme_font_size(&"font_size") == 32 and label.get_theme_color(&"font_color").to_html(false) == "e9e2d2"
+			and label.get_theme_constant(&"outline_size") == 8 and label.get_theme_color(&"font_outline_color").to_html(false) == "000000",
+			"%d %d" % [label.get_theme_font_size(&"font_size"), label.get_theme_constant(&"outline_size")])
+	# Measured on the build machine (2026-12-16): the text rises 30 px above its baseline, one line
+	# is 40 px high, and "Below!" is 101 px wide: the outline is not part of the label's size.
+	_check("caption: its text rises 30 px above its baseline", WatchTheme.text_rise(label) == 30.0, str(WatchTheme.text_rise(label)))
+	_check("caption: 'Below!' is 101 x 40 px, the outline not counted", label.size.is_equal_approx(Vector2(101.0, 40.0)), str(label.size))
+	root.remove_child(holder)
+	holder.free()

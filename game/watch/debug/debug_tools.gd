@@ -55,9 +55,16 @@ func make_gallery(session: WatchSession) -> Node:
 ## level above are both pinned: "near, middle and far" cannot be judged across four voices either.
 ## For the seven listening setups of stories 2.2 to 2.4 (ShowSetups.NO_BED; story 2.5 D13) the
 ## night's bed is kept silent: they were heard without the wind, and their speaker listens are owed
-## (DW-75). For any other name, nothing: every other night plays the wind. Main calls it by name for
-## every night it opens; `night` is the night screen (asked by call, as Main is not named here).
+## (DW-75). For `caption` (story 2.6 D20) two commands are queued into the night, taken by its first
+## tick: the Holds option set to Press once, then a press of the forearm's button. In Press once
+## that press raises the forearm and it stays up with no key held, so the caption is seen beside
+## it; Tab lowers and raises it. For any other name, nothing: every other night plays the wind and
+## gets no command. Main calls it by name for every night it opens; `night` is the night screen
+## (asked by call, as Main is not named here).
 func prepare_night(night: Node, show_name: StringName) -> void:
+	if show_name == ShowSetups.CAPTION:
+		night.call(&"command", NightCommand.set_option(NightTypes.Option.HOLDS, NightTypes.Holds.PRESS_ONCE))
+		night.call(&"command", NightCommand.press(NightTypes.HandInput.FOREARM))
 	if show_name == ShowSetups.CRY_TURN:
 		_pin(night, [NightTypes.Level.BELOW])
 	elif show_name == ShowSetups.CRY_DISTANCE:

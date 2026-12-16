@@ -8,8 +8,8 @@
 ## The timetable is the NightDef's (D2): entries by wave and second, with the wave's length and the
 ## start of its lull. The lull only limits what a timetable may schedule (entry_problem()); a
 ## warning still waiting when it begins starts as soon as it can (settled 2026-11-28). No wave
-## event is emitted and nothing about waves is stored in this story (D7: the toll and the ally are
-## stories 2.6 and 2.8).
+## event is emitted and nothing about waves is stored (story 2.5 D7): the wave a tick belongs to is
+## arithmetic on the def (wave_of(), story 2.6, which the ally asks); the toll is story 2.8's.
 class_name WaveRules
 extends RefCounted
 
@@ -18,6 +18,20 @@ extends RefCounted
 ## length, so wave 1's starts on tick 0 (AD-33); each time is turned into ticks on its own.
 static func due_tick(entry: TimetableEntry, def: NightDef) -> int:
 	return (entry.wave - 1) * NightTicks.of(def.wave_s) + NightTicks.of(entry.at_s)
+
+
+## Pure: the wave `at_tick` belongs to on `def`'s clock, 1 for the night's first (story 2.6 D5): wave n
+## runs from (n - 1) times the wave's length, in ticks, as due_tick() counts. A def whose wave is
+## not a finite number, or under a tick long, has no waves: every tick is wave 1 (a test def with no
+## wave length). The ally asks it with the tick a warning started on, not the tick it was due on.
+## (A number that is not finite is never turned into ticks: rounding one is not defined. On the
+## build server it happens to round to a number under 1, so no test here can tell this check from
+## the next: story 2.6's undo pass.)
+static func wave_of(at_tick: int, def: NightDef) -> int:
+	if not is_finite(def.wave_s) or NightTicks.of(def.wave_s) < 1:
+		return 1
+	@warning_ignore("integer_division")
+	return at_tick / NightTicks.of(def.wave_s) + 1
 
 
 ## Pure: what is wrong with the wave numbers of a def that has a timetable; empty when they make

@@ -288,8 +288,10 @@ func _test_a_sound_needs_its_level() -> void:
 	# is a cry. Both sit 0 LU from a cry's loudness.
 	# Story 2.5 D11 (Sonlm, 2026-12-10): the wind sits 26 LU under a cry over its loop, so that its
 	# loudest 3 s stay clear of the floor of 23.
-	_check("level: the tune and the rope sit 0 LU from a cry, the wind 26 under", SoundConstants.SOUND_LEVEL_LU
-			== {&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0}, str(SoundConstants.SOUND_LEVEL_LU))
+	# Story 2.6 D13 (Sonlm, 2026-12-16): each of the ally's six lines is as loud as a near cry, 0 LU.
+	_check("level: the tune, the rope and the ally's six lines sit 0 LU from a cry, the wind 26 under", SoundConstants.SOUND_LEVEL_LU
+			== {&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0, &"ally_below": 0.0, &"ally_above": 0.0, &"ally_inside": 0.0,
+			&"lesson_open": 0.0, &"lesson_yes": 0.0, &"lesson_again": 0.0}, str(SoundConstants.SOUND_LEVEL_LU))
 	_check("level: all three have their number", Tool.unlevelled([&"tune", &"rope_strained", &"wind"]).is_empty())
 	_check("level: a sound with none is named", Tool.unlevelled([&"tune", &"bell_tolled", &"rope_strained", &"hum"])
 			== PackedStringArray(["bell_tolled", "hum"]), str(Tool.unlevelled([&"tune", &"bell_tolled"])))
@@ -377,7 +379,7 @@ func _test_sound_gains_and_tables() -> void:
 	var real_keys: Dictionary = {FakeSounds.TUNE_CLIP: -8.04}
 	var made: Dictionary[String, Dictionary] = Tool.tables_for(cries, real_keys, {FakeSounds.TUNE_CLIP: 0.0}, {FakeSounds.TUNE_CLIP: "t"})
 	var library: WatchSoundLibrary = FakeSounds.library(listed, {"tune": made["t"], "bridge": FakeSounds.table_for(listed, "bridge"),
-			"ambience": FakeSounds.table_for(listed, "ambience")})
+			"ambience": FakeSounds.table_for(listed, "ambience"), "ally": FakeSounds.table_for(listed, "ally")})
 	library.discover()
 	_check("tables: the sound library reads the gain the tool wrote", library.problems.is_empty()
 			and is_equal_approx(library.gain_db(FakeSounds.TUNE_CLIP), -12.0), str(library.problems))
@@ -415,16 +417,19 @@ func _test_what_stops_a_run_with_two_libraries() -> void:
 	cries.discover()
 	var sounds: WatchSoundLibrary = FakeSounds.library(listed, {})
 	sounds.discover()
-	_check("tool: the sounds' folders with no table: three problems", sounds.problems.size() == 3, str(sounds.problems))
-	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 3)
+	# Four folders since story 2.6: the tune's, the rope's, the wind's and the ally's.
+	_check("tool: the sounds' folders with no table: four problems", sounds.problems.size() == 4, str(sounds.problems))
+	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 4)
 	_check("tool: and do not stop --write", Tool.blocking(cries.problems + sounds.problems, true).is_empty())
-	sounds = FakeSounds.library({"tune": [], "bridge": ["placeholder_strain_1.wav"], "ambience": ["placeholder_wind_1.wav"]},
-			{"bridge": FakeSounds.table_for(listed, "bridge"), "ambience": FakeSounds.table_for(listed, "ambience")})
+	var no_tune: Dictionary = FakeSounds.good_listing()
+	no_tune["tune"] = []
+	sounds = FakeSounds.library(no_tune, {"bridge": FakeSounds.table_for(listed, "bridge"),
+			"ambience": FakeSounds.table_for(listed, "ambience"), "ally": FakeSounds.table_for(listed, "ally")})
 	sounds.discover()
 	_check("tool: a sound with no clip stops both", Tool.blocking(cries.problems + sounds.problems, false).size() == 1
 			and Tool.blocking(cries.problems + sounds.problems, true).size() == 1, str(sounds.problems))
-	var mixed: Dictionary = {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav", "strain_2.wav"],
-			"ambience": ["placeholder_wind_1.wav"]}
+	var mixed: Dictionary = FakeSounds.good_listing()
+	mixed["bridge"] = ["placeholder_strain_1.wav", "strain_2.wav"]
 	sounds = FakeSounds.library(mixed, FakeSounds.tables_for(mixed))
 	sounds.discover()
 	_check("tool: a stand-in beside a real clip stops both", Tool.blocking(cries.problems + sounds.problems, true).size() == 1

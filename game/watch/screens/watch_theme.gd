@@ -3,9 +3,11 @@
 ## canvas is 1280 x 720, so every size a screen uses goes through canvas_px(). No other script
 ## writes a pixel size for a screen.
 ##
-## It holds only what the overhead read-out uses: the `number` and `label` styles and seven
-## colours. Epic 5 adds the rest (the other styles and colours, the chosen-item glow, the halo, the
-## title). Static only; no state. Not a screen, so no `_screen` suffix.
+## It holds what the overhead read-out uses (the `number` and `label` styles and seven colours) and,
+## since story 2.6, what the ally's caption uses over the night view: the `caption` style, its
+## colour and the halo's solid outline. Epic 5 adds the rest (the other styles and colours, the
+## chosen-item glow, the halo's soft spread, the title). Static only; no state. Not a screen, so no
+## `_screen` suffix.
 ##
 ## Where it differs from DESIGN.md, and why (Sonlm's look at the read-out, M1 of story 1.7,
 ## 2026-11-27): with the window filling the laptop's screen the read-out was "too small and too
@@ -33,8 +35,27 @@ const NUMBER_SPACING_EM: float = 0.0
 const LABEL_PX: float = 40.0
 ## DESIGN.md, typography.label: letter spacing 0.16 em.
 const LABEL_SPACING_EM: float = 0.16
+## The `caption` style at 1080p (DESIGN.md, typography.caption: the ally's line at the medium
+## caption size, the default; story 2.6 D17). The small and large sizes come with their setting
+## (story 5.8).
+const CAPTION_PX: float = 48.0
+## DESIGN.md, typography.caption: letter spacing 0.10 em.
+const CAPTION_SPACING_EM: float = 0.10
+## DESIGN.md, Elevation, Halo (UX-66): text over a live 3D view has a solid `abyss` outline, 3 px at
+## 1080p, 2 on the canvas: the width of the black edge on each side of a stroke. The halo's soft
+## 12 px spread is not built (DW-21).
+const HALO_OUTLINE_PX: float = 3.0
+## What a Label's `outline_size` must be for an edge of one canvas pixel on each side of a stroke.
+## Godot 4.7.2 draws the outline a quarter of `outline_size` wide on each side (measured on 1080p
+## frames, story 2.6: sizes 2, 4, 6, 8 and 10 drew edges of 0.6, 1.4, 2.2, 3.0 and 3.9 screen px,
+## which are 0.4, 0.9, 1.4, 2.0 and 2.6 canvas px). An engine fact, not a design size: measure it
+## again on a frame when the engine is upgraded.
+const OUTLINE_SIZE_PER_EDGE_PX: int = 4
 ## DESIGN.md, spacing.2: 16 px at 1080p.
 const SPACING_2_PX: float = 16.0
+## DESIGN.md, spacing.5: 81 px at 1080p. The caption's baseline sits this far above the bottom safe
+## margin (DESIGN.md, Layout, Caption).
+const SPACING_5_PX: float = 81.0
 ## DESIGN.md, spacing.safe-margin: 48 px at 1080p. Nothing is drawn nearer a canvas edge.
 const SAFE_MARGIN_PX: float = 48.0
 
@@ -47,6 +68,8 @@ const INK_BRIGHT: Color = Color("#ddd6c8")
 ## DESIGN.md, Colors: the common text colour. Sonlm's M1: the read-out's section numbers and end
 ## words (DESIGN.md has them in `muted`, too dim on the laptop).
 const INK: Color = Color("#b9b4aa")
+## DESIGN.md, Colors: the ally's caption (and the dusk key prompts), which sit over a live 3D view.
+const CAPTION: Color = Color("#e9e2d2")
 ## DESIGN.md, Colors: small labels. Sonlm's M1: the read-out's dashed lines, a stripped rail and a
 ## fallen section's outline (DESIGN.md has them in `dim`, #5f5d59, too dim on the laptop).
 const MUTED: Color = Color("#8d8982")
@@ -61,6 +84,9 @@ const RAIL: Color = Color("#ddd6c8")
 const NUMBER_STYLE: StringName = &"WatchNumber"
 ## The `label` style: a type variation of Label, shown in capitals (make_label()).
 const LABEL_STYLE: StringName = &"WatchLabel"
+## The `caption` style (story 2.6 D17): a type variation of Label that also carries the halo's
+## outline, so a caption label needs no override.
+const CAPTION_STYLE: StringName = &"WatchCaption"
 
 
 ## A size at 1080p on the 1280 x 720 canvas: two thirds, rounded. It gives DESIGN.md's whole
@@ -105,6 +131,12 @@ static func build() -> Theme:
 	var theme: Theme = Theme.new()
 	_add_style(theme, NUMBER_STYLE, _font(true, NUMBER_PX * NUMBER_SPACING_EM), NUMBER_PX, INK_BRIGHT)
 	_add_style(theme, LABEL_STYLE, _font(false, LABEL_PX * LABEL_SPACING_EM), LABEL_PX, INK)
+	# The caption (story 2.6): its type, its colour, and the halo's solid outline in `abyss`, as two
+	# theme items of the style (an outline is not part of a label's size). The edge is 2 canvas px on
+	# each side of a stroke: an `outline_size` of 8.
+	_add_style(theme, CAPTION_STYLE, _font(false, CAPTION_PX * CAPTION_SPACING_EM), CAPTION_PX, CAPTION)
+	theme.set_constant(&"outline_size", CAPTION_STYLE, canvas_px(HALO_OUTLINE_PX) * OUTLINE_SIZE_PER_EDGE_PX)
+	theme.set_color(&"font_outline_color", CAPTION_STYLE, ABYSS)
 	return theme
 
 

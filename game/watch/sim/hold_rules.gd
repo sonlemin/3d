@@ -80,7 +80,12 @@ static func progress(hands: HandsState) -> float:
 	return clampf(1.0 - float(hands.ticks_left) / hands.ticks_total, 0.0, 1.0)
 
 
+## An option that is a rule. Holds is this script's own; the cue mode is handed to AllyRules (story
+## 2.6 D10), which reports a value that is no mode. Anything else is `sim.bad_input`.
 static func _set_option(command: NightCommand, sim: NightSim) -> void:
+	if command.option == NightTypes.Option.CUE_MODE:
+		AllyRules.set_cue_mode(command.value, sim)
+		return
 	if command.option == NightTypes.Option.HOLDS and NightTypes.Holds.values().has(command.value):
 		if command.value == sim.holds:
 			return

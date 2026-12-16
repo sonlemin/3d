@@ -4,6 +4,7 @@
 extends WatchTest
 
 const FOREARM: NightTypes.HandInput = NightTypes.HandInput.FOREARM
+const NightScene := preload("res://watch/night/night.tscn")
 
 
 func _view(sim: NightSim) -> HandsView:
@@ -110,3 +111,67 @@ func _test_drawn_over_the_world() -> void:
 	_check("forearm: ink drawn after the skin", ink.render_priority > skin.render_priority)
 	_check("forearm: in front of the eye, below centre", view.position.z < 0.0 and view.position.y < 0.0)
 	view.free()
+
+
+## The forearm's skin plate, raised, as the canvas shows it in a view of `size` under a camera of
+## field of view `fov`: the rows and columns its eight corners project to, as [left, top, right,
+## bottom] in canvas px. The forearm is the camera's child, so the view's turn changes nothing.
+func _forearm_on_canvas(size: Vector2i, fov: float) -> Array[float]:
+	var port: SubViewport = SubViewport.new()
+	port.size = size
+	root.add_child(port)
+	var camera: Camera3D = Camera3D.new()
+	camera.fov = fov
+	port.add_child(camera)
+	camera.current = true
+	var view: HandsView = HandsView.new()
+	camera.add_child(view)
+	var skin: MeshInstance3D = view.get_node("Skin") as MeshInstance3D
+	var half: Vector3 = (skin.mesh as BoxMesh).size / 2.0
+	var out: Array[float] = [INF, INF, -INF, -INF]
+	for x: float in [-1.0, 1.0]:
+		for y: float in [-1.0, 1.0]:
+			for z: float in [-1.0, 1.0]:
+				var at: Vector2 = camera.unproject_position(skin.global_transform * Vector3(half.x * x, half.y * y, half.z * z))
+				out = [minf(out[0], at.x), minf(out[1], at.y), maxf(out[2], at.x), maxf(out[3], at.y)]
+	root.remove_child(port)
+	port.free()
+	return out
+
+
+func _test_the_raised_forearm_stays_clear_of_the_caption_band() -> void:
+	# Story 2.6 AC 8, D18 (EXPERIENCE.md, "Over the caption band"). The band is the caption at its
+	# largest size (caption-large, 40 px on the canvas, ascent 37, descent 12, with its 2 px outline)
+	# around the baseline on row 634 of a 1280 x 720 canvas: rows 595 to 648; across, the middle 60%
+	# of the view. The forearm's lowest projected point must be 6 px (spacing.1) or more above it: on
+	# row 589 or higher up (a row number of 589 or less; rows count downward).
+	var night: Node = NightScene.instantiate()
+	var night_camera: Camera3D = night.get_node("Warden/Camera3D") as Camera3D
+	# The night's one field of view: the engine's default, 75 degrees, keeping the height.
+	_check("band: the night's camera has a field of view of 75 degrees and keeps the height", night_camera != null
+			and night_camera.fov == 75.0 and night_camera.keep_aspect == Camera3D.KEEP_HEIGHT, str(night_camera.fov))
+	var fov: float = night_camera.fov
+	night.free()
+	var band_top: float = 595.0
+	var room: float = 6.0
+	var on_canvas: Array[float] = _forearm_on_canvas(Vector2i(1280, 720), fov)
+	_check("band: in a 1280 x 720 view the forearm's lowest point is on row 589 or higher up", on_canvas[3] <= band_top - room,
+			str(on_canvas))
+	# Measured (story 2.6, at PLACE.y -0.10): columns 446.6 to 833.4, rows 414.7 to 583.0.
+	_check("band: it covers columns 446.6 to 833.4 and rows 414.7 to 583.0", absf(on_canvas[0] - 446.6) < 0.1
+			and absf(on_canvas[2] - 833.4) < 0.1 and absf(on_canvas[1] - 414.7) < 0.1 and absf(on_canvas[3] - 583.0) < 0.1,
+			str(on_canvas))
+	# Across, the forearm lies inside the band's width (columns 256 to 1024): clearing it is a matter
+	# of rows.
+	_check("band: across, the forearm is inside the middle 60% of the view", on_canvas[0] >= 256.0 and on_canvas[2] <= 1024.0,
+			str(on_canvas))
+	# The same in a wider view (the height decides: the same rows) and in a taller one (the band
+	# 240 rows further down, from 835: the forearm ends on row 777.3).
+	var wide: Array[float] = _forearm_on_canvas(Vector2i(1680, 720), fov)
+	_check("band: in a 1680 x 720 view its lowest point is on the same row, 583.0", absf(wide[3] - 583.0) < 0.1
+			and wide[3] <= band_top - room, str(wide))
+	var tall: Array[float] = _forearm_on_canvas(Vector2i(1280, 960), fov)
+	_check("band: in a 1280 x 960 view its lowest point is on row 777.3, above the band from row 835", absf(tall[3] - 777.3) < 0.1
+			and tall[3] <= 835.0 - room, str(tall))
+	_check("band: the forearm sits 0.10 m below the view's centre, 0.35 m in front of the eye",
+			HandsView.PLACE.is_equal_approx(Vector3(0.0, -0.10, -0.35)), str(HandsView.PLACE))

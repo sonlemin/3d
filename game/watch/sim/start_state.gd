@@ -36,3 +36,8 @@ var fallen: Array[int] = []
 ## its kind does not use is ignored. An entry can ask for its warning's first cry only
 ## (WarningStart.with_first_cry_only(), story 2.4 D6).
 var warnings: Array[WarningStart] = []
+## Story 2.6 D9: lines the ally is to say, each on its tick (AllyLineStart.at()). A test's and a
+## show-me setup's tool: the lesson's lines are said by story 2.9's rules. On its tick a line joins
+## the ally's queue as a warning's call does. A bad entry is `ally.bad_start` and is dropped when the
+## sim is built: a null entry, a line content/ally_lines.gd does not have, a tick below 0.
+var lines: Array[AllyLineStart] = []

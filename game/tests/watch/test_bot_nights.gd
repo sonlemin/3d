@@ -130,6 +130,12 @@ var _gate: GateCheck = null
 ## Story 2.5: how many ticks the gate's check has looked at in this run. Raised inside
 ## _gate_problems(), on the line before the check.
 var _gate_checked: int = 0
+## Story 2.6: the ally's check for this run, made on the run's first tick from the night's own def
+## (whether it has the ally, and its wave's length). Null between runs.
+var _ally: AllyCheck = null
+## Story 2.6: how many ticks the ally's check has looked at in this run. Raised inside
+## _ally_problems(), on the line before the check.
+var _ally_checked: int = 0
 
 
 func _reset_run() -> void:
@@ -143,6 +149,8 @@ func _reset_run() -> void:
 	_distance_greatest = -INF
 	_gate = null
 	_gate_checked = 0
+	_ally = null
+	_ally_checked = 0
 	_forget_move()
 
 
@@ -224,6 +232,13 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 		_gate = GateCheck.new(GateCheck.due_of(sim.def))
 	problems.append_array(_gate_problems(tick, GateCheck.facts_of(events, NightEvent.Kind.WARNING_STARTED),
 			GateCheck.facts_of(events, NightEvent.Kind.WARNING_HELD), GateCheck.count_in_warning(sim)))
+	# Story 2.6 AC 9: the ally. The check is told of the night's def on the run's first tick, and then
+	# every tick: what started, what the ally began and dropped, where the warden stands and looks.
+	if _ally == null:
+		_ally = AllyCheck.new(sim.def.ally_calls, roundi(sim.def.wave_s * 60.0))
+	problems.append_array(_ally_problems(tick, AllyCheck.starts_of(events, sim.def.section_count),
+			AllyCheck.lines_of(events, NightEvent.Kind.ALLY_CALLED), AllyCheck.lines_of(events, NightEvent.Kind.ALLY_CALL_DROPPED),
+			sim.warden.position, sim.yaw, sim.cue_mode == NightTypes.CueMode.EVERYWHERE))
 	# Story 2.3 AC 4: the distance loss of every warning that is sounding, as the rule gives it and
 	# as the mix gives it.
 	for row: Array in _distance_gains(sim):
@@ -248,6 +263,20 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 func _gate_problems(tick: int, starts: Array[Array], holds: Array[Array], in_warning: int) -> PackedStringArray:
 	_gate_checked += 1
 	return _gate.problems(tick, starts, holds, in_warning)
+
+
+## Story 2.6 AC 9, one tick against the ally's check, in plain values so a test can hand in wrong
+## ones: `starts` are that tick's WARNING_STARTED as [dead id, level, the cry's flat place]; `calls`
+## and `drops` its ALLY_CALLED and ALLY_CALL_DROPPED as [line, dead id]; `feet` and `yaw` where the
+## warden stands and looks; `everywhere` whether the cue mode is Everywhere. Wrong
+## (AllyCheck.problems()): a call or a drop for a warning that has not started, with another level's
+## line, a second time, or that is not due; a call later than 240 ticks after it was due; a drop on
+## another tick than the 240th; a due call neither begun nor dropped by then; two lines begun closer
+## than the first one's caption and 18 ticks; a drop while the ally was free.
+func _ally_problems(tick: int, starts: Array[Array], calls: Array[Array], drops: Array[Array], feet: Vector3, yaw: float,
+		everywhere: bool) -> PackedStringArray:
+	_ally_checked += 1
+	return _ally.problems(tick, starts, calls, drops, feet, yaw, everywhere)
 
 
 ## Story 2.2 AC 7, the events of one tick. `warned` is this run's record (dead id -> [start tick,
@@ -583,8 +612,10 @@ func _inside(sim: NightSim) -> bool:
 ## it: 20 seeds were 40 identical nights of 8940 ticks. _test_crowd_is_the_same_on_every_seed holds
 ## that; the day it fails, a rule the path reaches has begun to roll, and crowd gets its seeds back.
 ## Criterion 7's "many seeds" is test_waves.gd's 80 seeded timetables (story 2.5 D15).
+## Story 2.6 (D21): NightBot.calls on seed 1 alone too, for the same reason and with its own test
+## (_test_calls_is_the_same_on_every_seed); the ally's "many seeds" are test_ally.gd's 40 seeded nights.
 func _seeds_of(path: Callable) -> Array[int]:
-	if path == NightBot.crowd:
+	if path == NightBot.crowd or path == NightBot.calls:
 		return [1]
 	var seeds: Array[int] = []
 	seeds.assign(range(1, 21))
@@ -606,7 +637,7 @@ func _run_paths(sections: int, planks: int, ropes: int) -> void:
 
 func _run_all(sections: int, planks: int, ropes: int) -> void:
 	_run_paths(sections, planks, ropes)
-	_check("bot: every path, seeds 1 to 20 (crowd: seed 1), %d sections: %d planks and %d ropes on every tick, no fault"
+	_check("bot: every path, seeds 1 to 20 (crowd and calls: seed 1), %d sections: %d planks and %d ropes on every tick, no fault"
 			% [sections, planks, ropes], _broken.is_empty(), " | ".join(_broken))
 
 
@@ -1584,6 +1615,14 @@ func _test_warnings_reaches_its_cases() -> void:
 			[480, ended, 2, grappler, b, left, 2, &""],
 			[690, ended, 3, diver, 2, left, 3, &""],
 		]
+		# Story 2.6: on the one night, which has the ally, each warning is called 2 s after it starts
+		# and after the line before it: on 150, 288 (after that tick's rope) and 426. The 4-section
+		# test def has no ally, and its fourteen events are as they were.
+		if sections == 6:
+			var called: int = NightEvent.Kind.ALLY_CALLED
+			want.insert(6, [150, called, 1, returner, 2, right, 0, &"ally_below"])
+			want.insert(10, [288, called, 2, grappler, b, left, 0, &"ally_below"])
+			want.insert(13, [426, called, 3, diver, 2, left, 0, &"ally_above"])
 		for night_seed: int in [1, 2, 3]:
 			var got: Array[Array] = []
 			var levels: Dictionary[int, bool] = {}
@@ -1607,8 +1646,9 @@ func _test_warnings_reaches_its_cases() -> void:
 						most[0] = maxi(most[0], night.dead.size())
 						alongs.append(night.warden.position.z + sections * 5.0))
 			var label: String = "bot: warnings, %d sections, seed %d" % [sections, night_seed]
-			_check("%s: its fourteen events come on their ticks: the tune, two warnings held, a whisper and a shriek, two ropes, a second shriek, three ends" % label,
-					got == want, str(got))
+			_check("%s: its %d events come on their ticks: the tune, two warnings held, a whisper and a shriek, two ropes, a second shriek, three ends%s"
+					% [label, want.size(), ", and the ally's three calls" if sections == 6 else ""], got == want
+					and want.size() == (17 if sections == 6 else 14), str(got))
 			_check("%s: the returner and the Grappler are below, the Diver above" % label, levels.keys() == [NightTypes.Level.BELOW,
 					NightTypes.Level.ABOVE], str(levels.keys()))
 			_check("%s: three warnings are held at once, and it runs 720 ticks, past the last end" % label, most[0] == 3
@@ -1624,7 +1664,7 @@ func _test_warnings_reaches_its_cases() -> void:
 			_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
 	# The path is among those every bot test runs (the per-tick checks over 20 seeds, the same seed
 	# twice, every kind produced).
-	_check("bot: warnings is one of the nine paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 9,
+	_check("bot: warnings is one of the ten paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 10,
 			str(NightBot.paths().size()))
 	# The cries path's two nests go through the same check: 2 Grapplers (a cry and a rope each), 2
 	# Divers (two cries each), 2 nests (seven sobs each): 22 sounds.
@@ -1989,7 +2029,7 @@ func _test_crowd_reaches_its_cases() -> void:
 		# each: 21): 49.
 		_check("%s: the score check looked at its 49 sounds" % label, _score_checked == 49, str(_score_checked))
 		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
-	_check("bot: crowd is one of the nine paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 9,
+	_check("bot: crowd is one of the ten paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 10,
 			str(NightBot.paths().size()))
 
 
@@ -1998,6 +2038,8 @@ func _test_crowd_is_the_same_on_every_seed() -> void:
 	# field, but for the seed NIGHT_STARTED carries: 87 events each (17 warnings started and 17
 	# ended, 4 held, and the 49 sounds of their scores). Another path is run on each seed: of its
 	# 20, eight are written out here.
+	# Story 2.6: on the one night each of the 17 warnings is also called by the ally (waves 1 and 2:
+	# every warning is called, and none of the calls is dropped): 104 events.
 	var lines: Dictionary[int, PackedStringArray] = {1: PackedStringArray(), 7: PackedStringArray()}
 	var seeds_seen: Array[int] = []
 	for night_seed: int in [1, 7]:
@@ -2009,8 +2051,8 @@ func _test_crowd_is_the_same_on_every_seed() -> void:
 						else:
 							lines[night_seed].append(_event_text(event)))
 	_check("bot: crowd on seeds 1 and 7 gives the same events but for the seed NIGHT_STARTED names", seeds_seen == [1, 7]
-			and lines[1] == lines[7] and lines[1].size() == 87, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
-	_check("bot: so crowd is run on seed 1 alone, and every other path on seeds 1 to 20", _seeds_of(NightBot.crowd) == [1]
+			and lines[1] == lines[7] and lines[1].size() == 104, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
+	_check("bot: so crowd is run on seed 1 alone, and every other path but calls on seeds 1 to 20", _seeds_of(NightBot.crowd) == [1]
 			and _seeds_of(NightBot.cries).size() == 20 and _seeds_of(NightBot.cries).slice(0, 8) == [1, 2, 3, 4, 5, 6, 7, 8]
 			and _seeds_of(NightBot.cries)[19] == 20 and _seeds_of(NightBot.warnings).size() == 20
 			and _seeds_of(NightBot.span_counts).size() == 20)
@@ -2127,3 +2169,319 @@ func _test_every_tick_is_checked_for_the_gate() -> void:
 	_broken = []
 	_reset_run()
 	_check("gate: a run's reset forgets the gate's check", _gate == null and _gate_checked == 0)
+
+
+func _test_calls_reaches_its_cases() -> void:
+	# Story 2.6 AC 9, D21: the calls path, on both nights. `a` is section 2 and `b` the last but one;
+	# the warden stands between them facing the far pier. Waves of 20 s (1200 ticks). Every warning's
+	# start and every call and drop is written out: [tick, kind, dead id, line].
+	var started: int = NightEvent.Kind.WARNING_STARTED
+	var called: int = NightEvent.Kind.ALLY_CALLED
+	var dropped: int = NightEvent.Kind.ALLY_CALL_DROPPED
+	var want: Array[Array] = [
+		# Wave 1: eight rail warnings due on tick 30 start 90 apart, the fifth when a slot is free. The
+		# calls come 138 ticks apart; the sixth waited 239 ticks; the seventh, due on 691, could only
+		# start on 978 and is dropped on 931; the eighth, due on 781, starts on 978.
+		[30, started, 1, &""], [120, started, 2, &""], [150, called, 1, &"ally_below"], [210, started, 3, &""],
+		[288, called, 2, &"ally_below"], [300, started, 4, &""], [391, started, 5, &""], [426, called, 3, &"ally_below"],
+		[481, started, 6, &""], [564, called, 4, &"ally_below"], [571, started, 7, &""], [661, started, 8, &""],
+		[702, called, 5, &"ally_below"], [840, called, 6, &"ally_below"], [931, dropped, 7, &"ally_below"],
+		[978, called, 8, &"ally_below"],
+		# Wave 2: a Diver over a. Wave 3: a nest in the far pier.
+		[1260, started, 9, &""], [1380, called, 9, &"ally_above"], [2460, started, 10, &""], [2580, called, 10, &"ally_inside"],
+		# Wave 4: the Diver over a is faced on 3900: no call. The one over b is not, on 4080: called.
+		[3660, started, 11, &""], [3840, started, 12, &""], [4080, called, 12, &"ally_above"],
+		# Wave 5: the bot faces the town from 4900 to 5449. The Diver over b is faced on 5100: no
+		# call. The one over a is not, on 5400: called.
+		[4860, started, 13, &""], [5160, started, 14, &""], [5400, called, 14, &"ally_above"],
+	]
+	for sections: int in [6, 4]:
+		var got: Array[Array] = []
+		var yaws: Dictionary[int, float] = {}
+		var feet: Array[Vector3] = []
+		var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4)
+		var faults: WatchFaults = WatchFaults.new()
+		_reset_run()
+		_broken = []
+		_want_planks = sections * 8
+		_want_ropes = sections * 2
+		_length = sections * 5.0
+		var sim: NightSim = NightBot.calls(def, 1, faults,
+				func(events: Array[NightEvent], night: NightSim) -> void:
+					_each_tick(events, night)
+					for event: NightEvent in events:
+						if event.kind == started or event.kind == called or event.kind == dropped:
+							got.append([night.tick - 1, event.kind, event.dead_id, event.id])
+					yaws[night.tick - 1] = night.yaw
+					if feet.is_empty() or not feet.back().is_equal_approx(night.warden.position):
+						feet.append(night.warden.position))
+		var label: String = "bot: calls, %d sections" % sections
+		_check("%s: its 14 starts, 11 calls and one drop come on their ticks" % label, got == want and want.size() == 26, str(got))
+		_check("%s: the night has the ally, waves of 20 s and the lull from 10 s, and no timetable problem" % label, def.ally_calls
+				and def.wave_s == 20.0 and def.lull_from_s == 10.0 and WaveRules.timetable_problems(def).is_empty()
+				and def.timetable.size() == 14, str(WaveRules.timetable_problems(def)))
+		# Halfway between the end of a (along 10) and the start of b (along 20 of 30; 10 of 20): 15 m
+		# of 30, 10 m of 20.
+		_check("%s: the warden stands still on the centre line, %d m from the far pier" % [label, 15 if sections == 6 else 10],
+				feet.size() == 1 and feet[0].is_equal_approx(Vector3(0.0, 0.0, -15.0 if sections == 6 else -10.0)), str(feet))
+		_check("%s: it faces the far pier, but for ticks 4900 to 5449, when it faces the town" % label, yaws[4899] == 0.0
+				and is_equal_approx(yaws[4900], PI) and is_equal_approx(yaws[5449], PI) and yaws[5450] == 0.0 and yaws[0] == 0.0
+				and yaws[5699] == 0.0, "%f %f %f %f" % [yaws[4899], yaws[4900], yaws[5449], yaws[5450]])
+		_check("%s: it runs 5700 ticks, past the last caption, and ends with the ally free and nothing queued" % label, sim.tick == 5700
+				and AllyRules.is_free(sim.ally) and sim.ally.queue.is_empty() and sim.ally.asked.is_empty() and sim.dead.is_empty(),
+				str(sim.tick))
+		_check("%s: every tick's checks found nothing" % label, _broken.is_empty(), " | ".join(_broken))
+		# The ally's check looked at every tick, and saw what the path is for: calls, a drop, and at
+		# the 4 s mark two warnings faced (no call) and two not.
+		_check("%s: the ally's check looked at 5700 ticks: 11 calls, 1 drop, 4 warnings judged at 4 s, 2 of them faced" % label,
+				_ally_checked == 5700 and _ally != null and _ally.called() == 11 and _ally.dropped() == 1 and _ally.judged() == 4
+				and _ally.faced() == 2, "%d %d %d %d %d" % [_ally_checked, _ally.called(), _ally.dropped(), _ally.judged(), _ally.faced()])
+		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
+	_check("bot: calls is one of the ten paths", NightBot.paths().has(NightBot.calls) and NightBot.paths().size() == 10,
+			str(NightBot.paths().size()))
+	# The older paths' warnings are called too on the one night, and go through the same check: the
+	# cries path's six warnings are all called (all in wave 1 of 2 minutes), none judged at 4 s.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	NightBot.cries(NightDefs.one_night(), 1, WatchFaults.new(), _each_tick)
+	_check("bot: cries: the ally's check looked at its 3060 ticks: six calls, no drop, nothing judged at 4 s, and found nothing",
+			_ally_checked == 3060 and _ally.called() == 6 and _ally.dropped() == 0 and _ally.judged() == 0 and _broken.is_empty(),
+			"%d %d %d %d %s" % [_ally_checked, _ally.called(), _ally.dropped(), _ally.judged(), _broken])
+	# On the 4-section test def, which has no ally, the same path is called by nobody.
+	_reset_run()
+	_want_planks = 32
+	_want_ropes = 8
+	_length = 20.0
+	NightBot.cries(_def_with(StartState.new(), 4), 1, WatchFaults.new(), _each_tick)
+	_check("bot: cries on the test def with no ally: 3060 ticks checked, no call", _ally_checked == 3060 and _ally.called() == 0
+			and _ally.dropped() == 0 and _broken.is_empty(), "%d %d %s" % [_ally_checked, _ally.called(), _broken])
+	_reset_run()
+
+
+func _test_calls_is_the_same_on_every_seed() -> void:
+	# Why calls runs on one seed (_seeds_of()): on seeds 1 and 7 it gives the same events, field for
+	# field, but for the seed NIGHT_STARTED carries.
+	var lines: Dictionary[int, PackedStringArray] = {1: PackedStringArray(), 7: PackedStringArray()}
+	var seeds_seen: Array[int] = []
+	for night_seed: int in [1, 7]:
+		NightBot.calls(NightDefs.one_night(), night_seed, WatchFaults.new(),
+				func(events: Array[NightEvent], _sim: NightSim) -> void:
+					for event: NightEvent in events:
+						if event.kind == NightEvent.Kind.NIGHT_STARTED:
+							seeds_seen.append(event.seed)
+						else:
+							lines[night_seed].append(_event_text(event)))
+	# 14 warnings: each a start, a first cry and an end (42); 8 ropes, 5 second shrieks and 6 later
+	# sobs (19); 7 held in wave 1; 11 calls and a drop: 80 events.
+	_check("bot: calls on seeds 1 and 7 gives the same events but for the seed NIGHT_STARTED names", seeds_seen == [1, 7]
+			and lines[1] == lines[7] and lines[1].size() == 80, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
+	_check("bot: so calls is run on seed 1 alone", _seeds_of(NightBot.calls) == [1])
+
+
+## A fresh ally check for a night with the ally and waves of `wave_ticks`, in this file's own record.
+func _fresh_ally(ally_calls: bool = true, wave_ticks: int = 600) -> void:
+	_reset_run()
+	_ally = AllyCheck.new(ally_calls, wave_ticks)
+
+
+## One tick handed to the ally's check with the view at `yaw` from the span's middle, in In the light.
+func _ally_tick(tick: int, starts: Array = [], calls: Array = [], drops: Array = [], yaw: float = 0.0,
+		everywhere: bool = false) -> PackedStringArray:
+	var typed_starts: Array[Array] = []
+	typed_starts.assign(starts)
+	var typed_calls: Array[Array] = []
+	typed_calls.assign(calls)
+	var typed_drops: Array[Array] = []
+	typed_drops.assign(drops)
+	return _ally_problems(tick, typed_starts, typed_calls, typed_drops, Vector3(0.0, 0.0, -15.0), yaw, everywhere)
+
+
+## Every tick from `from` to `to` handed to the ally's check with nothing on it; the problems found.
+func _ally_quiet(from: int, to: int, yaw: float = 0.0, everywhere: bool = false) -> PackedStringArray:
+	var found: PackedStringArray = []
+	for tick: int in range(from, to + 1):
+		found.append_array(_ally_tick(tick, [], [], [], yaw, everywhere))
+	return found
+
+
+func _test_the_ally_checks_can_fail() -> void:
+	# D21: each line of the ally's check, handed a wrong value by hand through _ally_problems(), the
+	# function _each_tick() calls. The warden stands at the middle of a 30 m span facing the far pier.
+	# Dead 1 is a Grappler under section 2's left rail, ahead (level 0, at x -2.5, z -22.5); dead 2 a
+	# Diver over section 5, behind (level 1, at z -7.5). Waves of 600 ticks: tick 1800 is wave 4's first.
+	var ahead: Array = [1, 0, Vector3(-2.5, 0.0, -22.5)]
+	var behind: Array = [2, 1, Vector3(0.0, 0.0, -7.5)]
+	# The night as the rule runs it: a warning of wave 1 called 2 s in.
+	_fresh_ally()
+	var clean: PackedStringArray = _ally_tick(0, [ahead]) + _ally_quiet(1, 119) + _ally_tick(120, [], [[&"ally_below", 1]]) \
+			+ _ally_quiet(121, 400)
+	_check("ally check: a warning of wave 1 called on its 120th tick is no problem", clean.is_empty() and _ally_checked == 401
+			and _ally.called() == 1, str(clean))
+	# Called as late as it may be, 240 ticks after it was due (the ally busy with a line of its own
+	# said on 222, free on 360).
+	_fresh_ally()
+	clean = _ally_tick(0, [ahead]) + _ally_quiet(1, 221) + _ally_tick(222, [], [[&"lesson_yes", 0]]) + _ally_quiet(223, 359) \
+			+ _ally_tick(360, [], [[&"ally_below", 1]]) + _ally_quiet(361, 500)
+	_check("ally check: called on the 240th tick after it was due is no problem", clean.is_empty(), str(clean))
+	# Dropped on that tick instead, the ally busy (a line said on 300).
+	_fresh_ally()
+	clean = _ally_tick(0, [ahead]) + _ally_quiet(1, 299) + _ally_tick(300, [], [[&"lesson_yes", 0]]) + _ally_quiet(301, 359) \
+			+ _ally_tick(360, [], [], [[&"ally_below", 1]]) + _ally_quiet(361, 500)
+	_check("ally check: dropped on the 240th tick after it was due, the ally busy, is no problem", clean.is_empty()
+			and _ally.dropped() == 1, str(clean))
+	# Wave 4: faced at 4 s, nothing; not faced, called on the 240th tick.
+	_fresh_ally()
+	clean = _ally_tick(1800, [ahead]) + _ally_quiet(1801, 2400)
+	_check("ally check: a faced warning of wave 4 with no call is no problem, and was judged faced", clean.is_empty()
+			and _ally.judged() == 1 and _ally.faced() == 1, str(clean))
+	_fresh_ally()
+	clean = _ally_tick(1800, [behind]) + _ally_quiet(1801, 2039) + _ally_tick(2040, [], [[&"ally_above", 2]]) + _ally_quiet(2041, 2400)
+	_check("ally check: a warning of wave 4 not faced, called on its 240th tick, is no problem", clean.is_empty()
+			and _ally.judged() == 1 and _ally.faced() == 0, str(clean))
+	# [the ticks handed in, as [tick, starts, calls, drops, yaw, everywhere] with quiet ticks between;
+	# the last tick to run to; the word its one problem starts with]
+	var cases: Dictionary[String, Array] = {
+		"a call for a warning that never started": [[[0, [ahead]], [120, [], [[&"ally_below", 1]]], [300, [], [[&"ally_below", 9]]]], 400, "unknown:"],
+		"a call with another level's line": [[[0, [ahead]], [120, [], [[&"ally_above", 1]]]], 400, "level:"],
+		"a second call for one warning": [[[0, [ahead]], [120, [], [[&"ally_below", 1]]], [300, [], [[&"ally_below", 1]]]], 400, "twice:"],
+		"a drop after the call": [[[0, [ahead]], [120, [], [[&"ally_below", 1]]], [200, [], [], [[&"ally_below", 1]]]], 400, "twice:"],
+		"a call a tick before the 2 s mark": [[[0, [ahead]], [119, [], [[&"ally_below", 1]]]], 119, "unasked:"],
+		"no call at all in wave 1": [[[0, [ahead]]], 400, "missing:"],
+		"no call by the 240th tick after it was due, the ally busy": [[[0, [ahead]], [222, [], [[&"lesson_yes", 0]]]], 360, "missing:"],
+		"a drop a tick early": [[[0, [ahead]], [300, [], [[&"lesson_yes", 0]]], [359, [], [], [[&"ally_below", 1]]]], 359, "when:"],
+		"no drop on the 240th tick after it was due": [[[0, [ahead]], [300, [], [[&"lesson_yes", 0]]]], 360, "missing:"],
+		"a drop while the ally is free": [[[0, [ahead]], [360, [], [], [[&"ally_below", 1]]]], 400, "free:"],
+		"a second line 137 ticks after a short one": [[[0, []], [10, [], [[&"lesson_yes", 0]]], [147, [], [[&"lesson_again", 0]]]], 400, "overlap:"],
+		"a line 197 ticks after the long one": [[[0, []], [10, [], [[&"lesson_open", 0]]], [207, [], [[&"lesson_yes", 0]]]], 400, "overlap:"],
+		"a line that is none of the six": [[[0, []], [10, [], [[&"ally_nowhere", 0]]]], 400, "line:"],
+		"a faced warning of wave 4 that is called": [[[1800, [ahead]], [2040, [], [[&"ally_below", 1]]]], 2400, "unasked:"],
+		"a warning of wave 4 called at 2 s": [[[1800, [behind]], [1920, [], [[&"ally_above", 2]]]], 1920, "unasked:"],
+		"a warning of wave 4, not faced, never called": [[[1800, [behind]]], 2400, "missing:"],
+		"a warning that starts on wave 3's last tick, not called at 2 s": [[[1799, [ahead]]], 2400, "missing:"],
+	}
+	for label: String in cases:
+		_fresh_ally()
+		var found: PackedStringArray = []
+		var next: int = (cases[label][0][0][0] as int)
+		for step: Array in cases[label][0]:
+			found.append_array(_ally_quiet(next, (step[0] as int) - 1))
+			found.append_array(_ally_tick(step[0], step[1] if step.size() > 1 else [], step[2] if step.size() > 2 else [],
+					step[3] if step.size() > 3 else []))
+			next = (step[0] as int) + 1
+		found.append_array(_ally_quiet(next, cases[label][1]))
+		_check("ally check: %s is one problem, of the kind '%s'" % [label, cases[label][2]], found.size() == 1
+				and found[0].begins_with(cases[label][2]), str(found))
+	# A call (or a drop) that comes a tick late: its warning's call is missing on the 240th tick, and
+	# the late event itself is then a second problem, of its own kind.
+	_fresh_ally()
+	_ally_tick(0, [ahead])
+	_ally_quiet(1, 221)
+	_ally_tick(222, [], [[&"lesson_yes", 0]])
+	_ally_quiet(223, 360)
+	var late: PackedStringArray = _ally_tick(361, [], [[&"ally_below", 1]])
+	_check("ally check: the call that comes on the 241st tick is itself a problem: its warning's call was already missing", late.size() == 1
+			and late[0].begins_with("twice:") and late[0].contains("missing"), str(late))
+	# Everywhere: a faced warning of wave 4 is due at 2 s. Called then, no problem; not called, missing.
+	_fresh_ally()
+	var everywhere: PackedStringArray = _ally_tick(1800, [ahead], [], [], 0.0, true)
+	for tick: int in range(1801, 1920):
+		everywhere.append_array(_ally_tick(tick, [], [], [], 0.0, true))
+	everywhere.append_array(_ally_tick(1920, [], [[&"ally_below", 1]], [], 0.0, true))
+	_check("ally check: in Everywhere a faced warning of wave 4 called at 2 s is no problem", everywhere.is_empty(), str(everywhere))
+	_fresh_ally()
+	everywhere = _ally_tick(1800, [ahead], [], [], 0.0, true)
+	for tick: int in range(1801, 2161):
+		everywhere.append_array(_ally_tick(tick, [], [], [], 0.0, true))
+	_check("ally check: in Everywhere a warning of wave 4 never called is missing on tick 2160", everywhere.size() == 1
+			and everywhere[0].begins_with("missing:") and everywhere[0].contains("due on tick 1920"), str(everywhere))
+	# A night with no ally: any call for a warning is not due.
+	_fresh_ally(false, 0)
+	var none: PackedStringArray = _ally_tick(0, [ahead]) + _ally_quiet(1, 119) + _ally_tick(120, [], [[&"ally_below", 1]])
+	_check("ally check: in a night with no ally a warning's call is a problem that says so", none.size() == 1
+			and none[0].begins_with("unasked:") and none[0].contains("no ally"), str(none))
+	# A night with no waves: tick 99999 is wave 1's, and a warning that starts on it is due at 2 s.
+	_fresh_ally(true, 0)
+	none = _ally_tick(99999, [behind]) + _ally_quiet(100000, 100118) + _ally_tick(100119, [], [[&"ally_above", 2]])
+	_check("ally check: with no waves every warning is wave 1's: called at 2 s, no problem", none.is_empty(), str(none))
+	# The facing the check works out for itself (45 degrees, 1.5 m), on its own places.
+	var feet: Vector3 = Vector3(0.0, 0.0, -15.0)
+	_check("ally check: its own facing: 44 degrees is faced and 46 not; 1.4 m behind is faced and 1.6 m not",
+			AllyCheck.faces(feet, 0.0, feet + Vector3(-sin(deg_to_rad(44.0)), 0.0, -cos(deg_to_rad(44.0))) * 5.0)
+			and not AllyCheck.faces(feet, 0.0, feet + Vector3(-sin(deg_to_rad(46.0)), 0.0, -cos(deg_to_rad(46.0))) * 5.0)
+			and AllyCheck.faces(feet, 0.0, feet + Vector3(0.0, 9.0, 1.4)) and not AllyCheck.faces(feet, 0.0, feet + Vector3(0.0, 0.0, 1.6))
+			and AllyCheck.faces(feet, PI, feet + Vector3(0.0, 0.0, 7.5)) and not AllyCheck.faces(feet, PI, feet + Vector3(0.0, 0.0, -7.5)))
+	# The places it works out for a warning's cry, written out for a 30 m and a 20 m span.
+	_check("ally check: its own places: a left rail at x -2.5, a deck's middle, the far pier's centre 2 m beyond the span, the town pier's 2 m beyond its end",
+			AllyCheck.place_of(0, NightTypes.Side.LEFT, 7.5, 6) == Vector3(-2.5, 0.0, -22.5)
+			and AllyCheck.place_of(0, NightTypes.Side.RIGHT, 7.5, 6) == Vector3(2.5, 0.0, -22.5)
+			and AllyCheck.place_of(1, NightTypes.Side.LEFT, 22.5, 6) == Vector3(0.0, 0.0, -7.5)
+			and AllyCheck.place_of(2, NightTypes.Side.LEFT, 0.0, 6) == Vector3(0.0, 0.0, -32.0)
+			and AllyCheck.place_of(2, NightTypes.Side.LEFT, 30.0, 6) == Vector3(0.0, 0.0, 2.0)
+			and AllyCheck.place_of(2, NightTypes.Side.LEFT, 0.0, 4) == Vector3(0.0, 0.0, -22.0)
+			and AllyCheck.place_of(1, NightTypes.Side.LEFT, 7.5, 4) == Vector3(0.0, 0.0, -12.5))
+	# Those places are the sim's own cry places, flat, for every kind on both spans.
+	for sections: int in [6, 4]:
+		var geometry: SpanGeometry = _sim_with(_def_with(StartState.new(), sections), 1).geometry
+		var same: bool = true
+		for case: Array in [[0, NightTypes.Side.LEFT, 2, NightTypes.Pier.FAR], [0, NightTypes.Side.RIGHT, 3, NightTypes.Pier.FAR],
+				[1, NightTypes.Side.LEFT, 2, NightTypes.Pier.FAR], [2, NightTypes.Side.LEFT, 0, NightTypes.Pier.FAR],
+				[2, NightTypes.Side.LEFT, 0, NightTypes.Pier.TOWN]]:
+			var real: Vector3 = geometry.cry_place(case[0], case[2], case[1], case[3])
+			var along: float = geometry.cry_along(case[0], case[2], case[3])
+			var own: Vector3 = AllyCheck.place_of(case[0], case[1], along, sections)
+			same = same and is_equal_approx(own.x, real.x) and is_equal_approx(own.z, real.z)
+		_check("ally check: on %d sections its places are the flat places of the sim's cries" % sections, same)
+	_reset_run()
+
+
+func _test_every_tick_is_checked_for_the_ally() -> void:
+	# The ally's check really runs on every tick of a bot night: _each_tick() given a tick with a
+	# wrong event notes it. A night with the ally and one Grappler due on tick 0.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0)]
+	var def: NightDef = _def_with(start)
+	def.ally_calls = true
+	var sim: NightSim = _sim_with(def, 1)
+	for i: int in 200:
+		_each_tick(sim.advance(), sim)
+	_check("ally check: 200 good ticks note nothing, and the check looked at each and saw the call", _broken.is_empty()
+			and _ally_checked == 200 and _ally != null and _ally.called() == 1, "%s %d" % [_broken, _ally_checked])
+	# A second ALLY_CALLED for the same warning, 81 ticks after the first: twice, and too soon.
+	var again: NightEvent = NightEvent.make(NightEvent.Kind.ALLY_CALLED)
+	again.id = &"ally_below"
+	again.sound = &"ally_below"
+	again.dead_id = 1
+	again.dead_kind = NightTypes.DeadKind.GRAPPLER
+	again.level = NightTypes.Level.BELOW
+	again.section = 3
+	again.along = 12.5
+	var stray: Array[NightEvent] = [again]
+	sim.advance()
+	_each_tick(stray, sim)
+	_check("ally check: a tick with a second call for the warning, 80 ticks after the first, is noted for both", _broken.size() == 1
+			and _broken[0].contains("overlap:") and _broken[0].contains("twice:") and _ally_checked == 201, str(_broken))
+	_broken = []
+	# An ALLY_CALL_DROPPED for a warning that never started.
+	var gone: NightEvent = NightEvent.make(NightEvent.Kind.ALLY_CALL_DROPPED)
+	gone.id = &"ally_above"
+	gone.dead_id = 7
+	gone.dead_kind = NightTypes.DeadKind.DIVER
+	gone.level = NightTypes.Level.ABOVE
+	gone.section = 2
+	gone.along = 7.5
+	var dropped: Array[NightEvent] = [gone]
+	sim.advance()
+	_each_tick(dropped, sim)
+	_check("ally check: a tick with a drop for a warning that never started is noted", _broken.size() == 1
+			and _broken[0].contains("unknown:"), str(_broken))
+	_broken = []
+	_reset_run()
+	_check("ally check: a run's reset forgets the ally's check", _ally == null and _ally_checked == 0)

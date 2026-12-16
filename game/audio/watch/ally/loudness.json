@@ -1,0 +1,20 @@
+{
+	"about": "One gain per clip of this folder, written by tools/measure_watch_loudness.gd -- --write. target_lufs: the game's cries' target. gains_db: the gain in dB that brings each clip to target_lufs plus its sound's level (SoundConstants.SOUND_LEVEL_LU), played straight ahead as the game plays it. measured_lufs: its loudness there at 0 dB gain.",
+	"gains_db": {
+		"res://audio/watch/ally/placeholder_ally_above_1.wav": -0.1,
+		"res://audio/watch/ally/placeholder_ally_below_1.wav": -0.1,
+		"res://audio/watch/ally/placeholder_ally_inside_1.wav": -0.5,
+		"res://audio/watch/ally/placeholder_lesson_again_1.wav": -0.5,
+		"res://audio/watch/ally/placeholder_lesson_open_1.wav": -0.7,
+		"res://audio/watch/ally/placeholder_lesson_yes_1.wav": 0.1
+	},
+	"measured_lufs": {
+		"res://audio/watch/ally/placeholder_ally_above_1.wav": -19.2,
+		"res://audio/watch/ally/placeholder_ally_below_1.wav": -19.2,
+		"res://audio/watch/ally/placeholder_ally_inside_1.wav": -18.9,
+		"res://audio/watch/ally/placeholder_lesson_again_1.wav": -18.9,
+		"res://audio/watch/ally/placeholder_lesson_open_1.wav": -18.7,
+		"res://audio/watch/ally/placeholder_lesson_yes_1.wav": -19.5
+	},
+	"target_lufs": -19.4
+}

@@ -620,11 +620,11 @@ func _test_no_def_of_the_game_has_a_timetable_problem() -> void:
 			with_entries.append(show_name)
 		if not WaveRules.timetable_problems(def).is_empty():
 			bad.append("%s: %s" % [show_name, WaveRules.timetable_problems(def)])
-	# Twenty-one setups, one of them the cry gallery, which has no night.
-	_check("defs: no show-me setup's night has a timetable problem (20 nights looked at)", bad.is_empty() and checked == 20,
+	# Twenty-three setups (story 2.6 added two), one of them the cry gallery, which has no night.
+	_check("defs: no show-me setup's night has a timetable problem (22 nights looked at)", bad.is_empty() and checked == 22,
 			"%d looked at; %s" % [checked, bad])
-	_check("defs: one of them has a timetable, so the walk looked at entries: four_warnings",
-			with_entries == PackedStringArray(["four_warnings"]), str(with_entries))
+	_check("defs: two of them have a timetable, so the walk looked at entries: four_warnings and ally_calls",
+			with_entries == PackedStringArray(["four_warnings", "ally_calls"]), str(with_entries))
 
 
 func _test_the_base_facts() -> void:
@@ -837,3 +837,34 @@ func _test_the_gate_check_can_fail() -> void:
 	_check("gate check: due_of() lists a def's warnings in due order, a StartState's before a timetable's on one tick",
 			GateCheck.due_of(def) == [[30, DIVER, 3, LEFT, 12.5], [30, RETURNER, 5, RIGHT, 22.5], [60, GRAPPLER, 2, LEFT, 7.5],
 			[60, DIVER, 4, LEFT, 17.5], [660, NEST, 0, LEFT, 30.0]], str(GateCheck.due_of(def)))
+
+
+func _test_wave_of() -> void:
+	# Story 2.6 D5: the wave a tick belongs to, 1 for the first; wave n runs from (n - 1) times the
+	# wave's length. The one night's wave is 2 minutes, 7200 ticks.
+	var one: NightDef = NightDefs.one_night()
+	_check("wave of: tick 0 is wave 1", WaveRules.wave_of(0, one) == 1, str(WaveRules.wave_of(0, one)))
+	_check("wave of: tick 7199 is wave 1 and 7200 is wave 2", WaveRules.wave_of(7199, one) == 1 and WaveRules.wave_of(7200, one) == 2,
+			"%d %d" % [WaveRules.wave_of(7199, one), WaveRules.wave_of(7200, one)])
+	_check("wave of: tick 21599 is wave 3 and 21600 is wave 4", WaveRules.wave_of(21599, one) == 3 and WaveRules.wave_of(21600, one) == 4)
+	_check("wave of: tick 43200, past the sixth wave, is wave 7", WaveRules.wave_of(43200, one) == 7)
+	# Waves of 10 s (600 ticks).
+	var short: NightDef = _timed([], 10.0, 5.0)
+	_check("wave of: with waves of 10 s, ticks 599, 600, 1799 and 1800 are waves 1, 2, 3 and 4",
+			[WaveRules.wave_of(599, short), WaveRules.wave_of(600, short), WaveRules.wave_of(1799, short),
+			WaveRules.wave_of(1800, short)] == [1, 2, 3, 4])
+	# A def with no wave length (a test def), one under a tick long, and one that is no number: no
+	# waves, every tick is wave 1.
+	var bare: NightDef = _def_with(StartState.new())
+	_check("wave of: a def with no wave length gives 1 for any tick", WaveRules.wave_of(0, bare) == 1
+			and WaveRules.wave_of(99999, bare) == 1)
+	bare.wave_s = 0.005
+	_check("wave of: a wave under a tick long gives 1", WaveRules.wave_of(99999, bare) == 1)
+	bare.wave_s = -10.0
+	_check("wave of: a negative wave length gives 1", WaveRules.wave_of(99999, bare) == 1)
+	bare.wave_s = INF
+	_check("wave of: a wave of INF s gives 1", WaveRules.wave_of(99999, bare) == 1)
+	bare.wave_s = NAN
+	_check("wave of: a wave of NAN s gives 1", WaveRules.wave_of(99999, bare) == 1)
+	bare.wave_s = 1.0 / 60.0
+	_check("wave of: a wave exactly a tick long counts: tick 5 is wave 6", WaveRules.wave_of(5, bare) == 6)

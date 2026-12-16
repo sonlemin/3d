@@ -13,8 +13,11 @@
 class_name HandsView
 extends Node3D
 
-## Where the forearm sits in the camera's space: below centre, 0.35 m in front of the eye.
-const PLACE: Vector3 = Vector3(0.0, -0.13, -0.35)
+## Where the forearm sits in the camera's space: below centre, 0.35 m in front of the eye. Story
+## 2.6 (D18) moved it 3 cm up, from -0.13: the raised forearm stays clear of the band the ally's
+## caption sits in (EXPERIENCE.md, "Over the caption band"), also at the large caption size; as
+## built it reached 24 canvas px into the caption. test_hands_view.gd projects it.
+const PLACE: Vector3 = Vector3(0.0, -0.10, -0.35)
 ## Tilted toward the eye, in radians (the top leans away, as a raised forearm does).
 const TILT: float = -0.35
 ## The skin plate, across and up, sized for three rows (48 planks take two, 12 ropes one).

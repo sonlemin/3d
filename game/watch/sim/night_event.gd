@@ -30,6 +30,8 @@ enum Kind {
 	WARNING_ENDED,  ## Step 6: its warning ran its full length; its slot is free and nothing arrives (epic 3). Fields: t, dead_id, dead_kind, level, section, side, along, slot.
 	SOUNDED,  ## Step 6 (story 2.4 D5): a sound of that warning that is not a cry (the straining rope), from the warning's own place; it holds no slot; `sound` is a row of content/sound_cues.gd. Fields: t, dead_id, dead_kind, level, section, side, along, sound.
 	WARNING_HELD,  ## Step 5 (story 2.5 D4): a warning is due and cannot start on this tick (the 1.5 s since the last start are not over, or no cry slot is free); emitted once, on its due tick, and not again while it waits; no `dead_id`: the dead gets its id when the warning starts. Fields: t, dead_kind, level, section, side, along.
+	ALLY_CALLED,  ## Step 12 (story 2.6 D8): the ally began to speak a line; `id` is the line (content/ally_lines.gd) and `sound` the same id, its row in content/sound_cues.gd; the call of a warning also carries that warning's facts, which may have ended by now; a line with no warning leaves them unset (`dead_id` 0, `level` -1). Fields: t, id, sound, dead_id, dead_kind, level, section, side, along.
+	ALLY_CALL_DROPPED,  ## Step 12 (story 2.6 D8): a line that was due could not start within 4 s and will not be said; `id` is the line, with its warning's facts as ALLY_CALLED has them; nothing sounds. Fields: t, id, dead_id, dead_kind, level, section, side, along.
 }
 
 var kind: Kind = Kind.NIGHT_STARTED

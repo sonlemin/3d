@@ -10,7 +10,10 @@
 ## they were timed around single cries and the numbers measured for them rest on that. Since story
 ## 2.5 a night can have a timetable (four_warnings: five warnings due inside 3 s, through the gate),
 ## every night plays the wind, and the seven listening setups of stories 2.2 to 2.4 play none until
-## their speaker listens are in (NO_BED; DW-75).
+## their speaker listens are in (NO_BED; DW-75). Since story 2.6 every night has the ally (each is
+## built from NightDefs.one_night(): Sonlm, 2026-12-16), a StartState can have the ally say a line on
+## a tick, and two setups are about the ally: ally_calls (waves 1 to 3 call every warning, wave 4 on
+## only what is not faced) and caption (the six lines in turn, with the forearm raised).
 ##     godot --path game -- --show=span_counts
 ##     godot --path game -- --show=list
 class_name ShowSetups
@@ -25,6 +28,8 @@ const GALLERY: StringName = &"gallery"
 const CRY_TURN: StringName = &"cry_turn"
 ## The night whose whisper and whose shriek the debug tools pin to one clip each.
 const CRY_DISTANCE: StringName = &"cry_distance"
+## The night the debug tools open with the forearm raised and no key held (story 2.6 D20).
+const CAPTION: StringName = &"caption"
 ## Story 2.5 D13 (Sonlm, 2026-12-10): the listening setups that play no wind. They were heard on
 ## headphones without a bed, and their laptop-speaker listens are owed in one sitting (DW-75): with
 ## the wind under them that sitting would differ from the headphone listens in two ways at once.
@@ -107,6 +112,28 @@ const AMBIENCE_ALONG: float = 2.5
 const AMBIENCE_FIRST_TICK: int = 600
 const AMBIENCE_EVERY_TICKS: int = 900
 const AMBIENCE_COUNT: int = 16
+## Story 2.6 D19, ally_calls: six waves of CALLS_WAVE_S with the lull from CALLS_LULL_FROM_S (the
+## epic's text says four waves; six give three tries at each of the two things wave 4 is for, in 3
+## minutes). Each wave: a Grappler under the left rail of WARNING_SECTION (ahead, 18 degrees to the
+## left) CALLS_GRAPPLER_AT_S in, and a Diver over CALLS_SECTION_BEHIND (straight behind)
+## CALLS_DIVER_AT_S in. Wave CALLS_NEST_WAVE also has a nest in the far pier (straight ahead)
+## CALLS_NEST_AT_S in, so "In the walls!" is called once; its 40 s end a second before wave 4.
+## Each wave begins with one whisper, so the fourth whisper is wave 4. Debug values, not rules.
+const CALLS_WAVE_S: float = 30.0
+const CALLS_LULL_FROM_S: float = 20.0
+const CALLS_WAVES: int = 6
+const CALLS_GRAPPLER_AT_S: float = 1.0
+const CALLS_DIVER_AT_S: float = 10.0
+const CALLS_NEST_AT_S: float = 19.0
+const CALLS_NEST_WAVE: int = 2
+const CALLS_SECTION_BEHIND: int = 5
+## Story 2.6 D20, caption: the ally's six lines in table order, the first on CAPTION_FIRST_TICK and
+## one every CAPTION_EVERY_TICKS (5 s: each caption shows 2 s, the long one 3 s, with a gap before
+## the next), CAPTION_ROUNDS times over (4 minutes). The long line is said 960 ticks into each
+## round's 1800 and shows until tick 1139 of it.
+const CAPTION_FIRST_TICK: int = 60
+const CAPTION_EVERY_TICKS: int = 300
+const CAPTION_ROUNDS: int = 8
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
@@ -151,6 +178,10 @@ static func _table() -> Dictionary[StringName, Array]:
 				ShowSetups.four_warnings, NIGHT],
 		&"ambience": ["from section 1: the wind alone for 10 s, then every 15 s one whisper from far behind, under the left rail of section 6 (M2 of story 2.5)",
 				ShowSetups.ambience, NIGHT],
+		&"ally_calls": ["from mid-span, six waves of 30 s: a whisper ahead and then a shriek behind in each, sobs from far ahead in the second; the ally calls each one 2 s in for three waves, then only what you are not facing 4 s in (M1 to M5 of story 2.6)",
+				ShowSetups.ally_calls, NIGHT],
+		CAPTION: ["the ally's six lines in turn, one every 5 s, each a tone and its caption; the forearm is raised, Tab lowers and raises it (M6 to M9 of story 2.6)",
+				ShowSetups.caption, NIGHT],
 	}
 
 
@@ -480,4 +511,41 @@ static func ambience() -> NightDef:
 	for i: int in AMBIENCE_COUNT:
 		def.start.warnings.append(WarningStart.grappler(def.section_count, NightTypes.Side.LEFT,
 				AMBIENCE_FIRST_TICK + AMBIENCE_EVERY_TICKS * i).with_first_cry_only())
+	return def
+
+
+## M1 to M5 of story 2.6: a full span, the warden mid-span (WARNING_ALONG) facing the far pier, and a
+## timetable of CALLS_WAVES waves (the constants above say what each holds). Standing still and
+## facing the far pier, the ally calls on ticks 180 and 720 (wave 1), 1980, 2520 and 3060 (wave 2),
+## 3780 and 4320 (wave 3); from wave 4 the whispers ahead are faced and get no call, and the Divers
+## behind are called at their 4 s marks, on 6240, 8040 and 9840. Whole warnings, no clip pinned,
+## over the wind: it plays what a night plays. 3 minutes, then quiet under the wind.
+static func ally_calls() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	def.wave_s = CALLS_WAVE_S
+	def.lull_from_s = CALLS_LULL_FROM_S
+	for i: int in CALLS_WAVES:
+		var wave: int = i + 1
+		def.timetable.append(TimetableEntry.grappler(wave, CALLS_GRAPPLER_AT_S, WARNING_SECTION, NightTypes.Side.LEFT))
+		def.timetable.append(TimetableEntry.diver(wave, CALLS_DIVER_AT_S, CALLS_SECTION_BEHIND))
+		if wave == CALLS_NEST_WAVE:
+			def.timetable.append(TimetableEntry.nest(wave, CALLS_NEST_AT_S, NightTypes.Pier.FAR))
+	return def
+
+
+## M6 to M9 of story 2.6: a full span, the warden mid-span facing the far pier, no warning. The
+## StartState has the ally say its six lines in table order, one every CAPTION_EVERY_TICKS,
+## CAPTION_ROUNDS times: each a tone from the landing and its caption. The debug tools raise the
+## forearm from the first tick with no key held (DebugTools.prepare_night(): the night is made a
+## Press once night, in which Tab toggles the forearm), so the caption is seen beside it and a frame
+## can be captured with both.
+static func caption() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	var tick: int = CAPTION_FIRST_TICK
+	for i: int in CAPTION_ROUNDS:
+		for line: StringName in AllyLines.ids():
+			def.start.lines.append(AllyLineStart.at(line, tick))
+			tick += CAPTION_EVERY_TICKS
 	return def

@@ -217,3 +217,57 @@ func _test_a_fallen_deck_does_not_block() -> void:
 	hit = LookRules.target(eye, yaw, pitch, fallen.geometry, fallen.span)
 	_check("look: fallen, it blocks nothing: section 3's deck behind it", _is(hit, LookTarget.Kind.DECK, 3)
 			and hit.distance < 2.0, _describe(hit))
+
+
+## A point `distance` metres from the origin, `degrees` to the left of straight ahead (yaw 0 faces
+## -Z; left is -X), at height `y`: this file's own trigonometry.
+func _point_at(degrees: float, distance: float, y: float = 0.0) -> Vector3:
+	return Vector3(-sin(deg_to_rad(degrees)) * distance, y, -cos(deg_to_rad(degrees)) * distance)
+
+
+func _test_faces() -> void:
+	# GD-74 (settled 2026-11-28; story 2.6 D4): facing is within 45 degrees of the view, measured
+	# flat, by turning only; within 1.5 m flat counts whatever the view.
+	var feet: Vector3 = Vector3.ZERO
+	_check("faces: a point straight ahead", LookRules.faces(feet, 0.0, _point_at(0.0, 10.0)))
+	_check("faces: a point straight behind is not faced", not LookRules.faces(feet, 0.0, _point_at(180.0, 10.0)))
+	for side: float in [1.0, -1.0]:
+		var name: String = "left" if side > 0.0 else "right"
+		_check("faces: 44 degrees to the %s is faced" % name, LookRules.faces(feet, 0.0, _point_at(44.0 * side, 10.0)))
+		_check("faces: 44.9 degrees to the %s is faced" % name, LookRules.faces(feet, 0.0, _point_at(44.9 * side, 10.0)))
+		_check("faces: 45.1 degrees to the %s is not" % name, not LookRules.faces(feet, 0.0, _point_at(45.1 * side, 10.0)))
+		_check("faces: 46 degrees to the %s is not" % name, not LookRules.faces(feet, 0.0, _point_at(46.0 * side, 10.0)))
+		_check("faces: 90 degrees to the %s is not" % name, not LookRules.faces(feet, 0.0, _point_at(90.0 * side, 10.0)))
+	# Exactly 45 degrees counts ("within 45"): a point one metre ahead and one to the side, each way.
+	_check("faces: exactly 45 degrees counts, to the left and to the right", LookRules.faces(feet, 0.0, Vector3(-1.5, 0.0, -1.5))
+			and LookRules.faces(feet, 0.0, Vector3(1.5, 0.0, -1.5)) and LookRules.faces(feet, 0.0, Vector3(7.0, 0.0, -7.0)))
+	# The view turns: yaw +pi/2 faces -X (left), yaw pi faces +Z (the town).
+	_check("faces: turned a quarter left, a point at -X is faced and one ahead is not",
+			LookRules.faces(feet, PI / 2.0, Vector3(-10.0, 0.0, 0.0)) and not LookRules.faces(feet, PI / 2.0, Vector3(0.0, 0.0, -10.0)))
+	_check("faces: turned round, a point at +Z is faced and one at -Z is not",
+			LookRules.faces(feet, PI, Vector3(0.0, 0.0, 10.0)) and not LookRules.faces(feet, PI, Vector3(0.0, 0.0, -10.0)))
+	_check("faces: a yaw of a whole turn more is the same view", LookRules.faces(feet, TAU, _point_at(44.0, 10.0))
+			and not LookRules.faces(feet, TAU, _point_at(46.0, 10.0)) and LookRules.faces(feet, -TAU, _point_at(-44.0, 10.0)))
+	# From feet that are not the origin: only the offset counts.
+	_check("faces: from other feet, the same offsets give the same answers",
+			LookRules.faces(Vector3(3.0, 0.0, -12.0), 0.0, Vector3(3.0, 0.0, -12.0) + _point_at(44.0, 5.0))
+			and not LookRules.faces(Vector3(3.0, 0.0, -12.0), 0.0, Vector3(3.0, 0.0, -12.0) + _point_at(46.0, 5.0)))
+	# Within 1.5 m flat counts whatever the view; beyond it the view decides.
+	_check("faces: a point 1.4 m behind is faced", LookRules.faces(feet, 0.0, _point_at(180.0, 1.4)))
+	_check("faces: a point 1.6 m behind is not", not LookRules.faces(feet, 0.0, _point_at(180.0, 1.6)))
+	_check("faces: a point 1.4 m to the side is faced, and one 1.6 m to the side is not",
+			LookRules.faces(feet, 0.0, _point_at(90.0, 1.4)) and not LookRules.faces(feet, 0.0, _point_at(90.0, 1.6)))
+	_check("faces: the very spot the feet are on is faced", LookRules.faces(feet, 0.0, feet))
+	# Flat: the height of the point and of the feet is not read. A point 1.4 m behind and 30 m up is
+	# as near as one on the ground; a point ahead is faced from any height.
+	_check("faces: a point 1.4 m behind flat is faced 30 m up and 30 m down", LookRules.faces(feet, 0.0, _point_at(180.0, 1.4, 30.0))
+			and LookRules.faces(feet, 0.0, _point_at(180.0, 1.4, -30.0)))
+	_check("faces: a point 1.6 m behind flat is not faced, 0.1 m up or 30 m up", not LookRules.faces(feet, 0.0, _point_at(180.0, 1.6, 0.1))
+			and not LookRules.faces(feet, 0.0, _point_at(180.0, 1.6, 30.0)))
+	_check("faces: a point 1 m ahead flat and 20 m up is within 1.5 m: faced from behind too",
+			LookRules.faces(feet, PI, _point_at(0.0, 1.0, 20.0)))
+	_check("faces: 44 degrees to the side stays faced, and 46 not, 4 m above and 2 m below",
+			LookRules.faces(feet, 0.0, _point_at(44.0, 10.0, 4.0)) and LookRules.faces(feet, 0.0, _point_at(44.0, 10.0, -2.0))
+			and not LookRules.faces(feet, 0.0, _point_at(46.0, 10.0, 4.0)) and not LookRules.faces(feet, 0.0, _point_at(46.0, 10.0, -2.0)))
+	_check("faces: feet hanging 2.4 m below the deck face the same points", LookRules.faces(Vector3(0.0, -2.4, 0.0), 0.0, _point_at(44.0, 10.0))
+			and not LookRules.faces(Vector3(0.0, -2.4, 0.0), 0.0, _point_at(46.0, 10.0)))

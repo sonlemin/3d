@@ -1,6 +1,7 @@
 ## The gate's base facts (AD-7, AD-35; story 2.5 D3): the warnings that are due and have not
 ## started, and how long until another may start. Only WaveRules changes them. Nothing about waves
-## is stored: a wave's first tick is arithmetic on the NightDef (D7).
+## is stored: a wave's first tick, and the wave a tick belongs to (WaveRules.wave_of(), story 2.6),
+## are arithmetic on the NightDef (D7).
 class_name WaveState
 extends RefCounted
 

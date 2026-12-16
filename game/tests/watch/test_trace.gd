@@ -216,3 +216,60 @@ func _test_leave_line() -> void:
 	_check("trace: with none", NightTrace.leave_line(0) == "        GAME_LEFT         sounding=0", "'%s'" % NightTrace.leave_line(0))
 	_check("trace: its word starts in the kinds' column, as an event's kind does",
 			NightTrace.leave_line(3).find("GAME_LEFT") == NightTrace.line(NightEvent.make(NightEvent.Kind.NIGHT_STARTED)).find("NIGHT_STARTED"))
+
+
+func _test_ally_lines() -> void:
+	# Story 2.6 D8: the ally's two kinds print the line, then the warning the call is for as that
+	# warning's own lines print it; a line with no warning prints the line alone.
+	var cases: Array[Array] = []
+	var rail: NightEvent = _dead_event(NightEvent.Kind.ALLY_CALLED, 2.5, 1, NightTypes.DeadKind.GRAPPLER, 2, NightTypes.Side.LEFT, 7.5)
+	rail.id = &"ally_below"
+	rail.sound = &"ally_below"
+	cases.append([rail, "  2.500 ALLY_CALLED       ally_below grappler#1 s2 L"])
+	var right: NightEvent = _dead_event(NightEvent.Kind.ALLY_CALLED, 3.0, 4, NightTypes.DeadKind.RETURNER, 5, NightTypes.Side.RIGHT, 22.5)
+	right.id = &"ally_below"
+	cases.append([right, "  3.000 ALLY_CALLED       ally_below returner#4 s5 R"])
+	var over: NightEvent = _dead_event(NightEvent.Kind.ALLY_CALLED, 4.0, 2, NightTypes.DeadKind.DIVER, 5, NightTypes.Side.LEFT, 22.5)
+	over.id = &"ally_above"
+	cases.append([over, "  4.000 ALLY_CALLED       ally_above diver#2 s5"])
+	var far: NightEvent = _dead_event(NightEvent.Kind.ALLY_CALLED, 51.0, 3, NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, 0.0)
+	far.id = &"ally_inside"
+	cases.append([far, " 51.000 ALLY_CALLED       ally_inside nest#3 far pier"])
+	var town: NightEvent = _dead_event(NightEvent.Kind.ALLY_CALL_DROPPED, 51.0, 12, NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, 30.0)
+	town.id = &"ally_inside"
+	cases.append([town, " 51.000 ALLY_CALL_DROPPED ally_inside nest#12 town pier"])
+	var dropped: NightEvent = _dead_event(NightEvent.Kind.ALLY_CALL_DROPPED, 15.017, 7, NightTypes.DeadKind.GRAPPLER, 4, NightTypes.Side.RIGHT, 17.5)
+	dropped.id = &"ally_below"
+	cases.append([dropped, " 15.017 ALLY_CALL_DROPPED ally_below grappler#7 s4 R"])
+	# No warning: the line alone, though section 0 and along 0.0 are what a far-pier nest has.
+	var alone: NightEvent = NightEvent.make(NightEvent.Kind.ALLY_CALLED)
+	alone.t = 1.0
+	alone.id = &"lesson_open"
+	alone.sound = &"lesson_open"
+	cases.append([alone, "  1.000 ALLY_CALLED       lesson_open"])
+	var alone_dropped: NightEvent = NightEvent.make(NightEvent.Kind.ALLY_CALL_DROPPED)
+	alone_dropped.t = 4.583
+	alone_dropped.id = &"lesson_yes"
+	cases.append([alone_dropped, "  4.583 ALLY_CALL_DROPPED lesson_yes"])
+	for case: Array in cases:
+		var got: String = NightTrace.line(case[0])
+		_check("trace: '%s'" % case[1], got == case[1], "'%s'" % got)
+
+
+func _test_traced_call() -> void:
+	# A real call through the sim, traced (story 2.6): a nest in the far pier due on tick 30 of a
+	# night with the ally, and a line of the StartState's on tick 100, which waits for the caption.
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.nest(NightTypes.Pier.FAR, 30)]
+	start.lines = [AllyLineStart.at(&"lesson_yes", 200)]
+	var def: NightDef = _def_with(start)
+	def.ally_calls = true
+	var sim: NightSim = _sim_with(def, 1)
+	var lines: PackedStringArray = []
+	for event: NightEvent in _advance(sim, 300):
+		lines.append(NightTrace.line(event))
+	_check("trace: a nest's call 2 s in, then a line once the caption and its gap are over", lines == PackedStringArray([
+			"  0.000 NIGHT_STARTED     test_night seed=1",
+			"  0.500 WARNING_STARTED   nest#1 far pier", "  0.500 CRY_STARTED       nest#1 slot1",
+			"  2.500 ALLY_CALLED       ally_inside nest#1 far pier",
+			"  4.800 ALLY_CALLED       lesson_yes"]), str(lines))

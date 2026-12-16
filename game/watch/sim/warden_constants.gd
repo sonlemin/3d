@@ -49,3 +49,9 @@ const CROSS_PULL_SHARE: float = 0.6
 ## eye (EYE_HEIGHT above them) is 0.8 m below deck level, 0.3 m under the rope's lowest point. Not
 ## a GDD value: a gray-box size. (The climb after a fall keeps HANG_DROP.)
 const CROSS_HANG_DROP: float = 2.4
+## GD-74 (settled 2026-11-28): the warden faces a place when it lies within this many degrees of the
+## view, measured flat, by turning only (LookRules.faces()). Exactly this angle counts.
+const FACING_WITHIN_DEG: float = 45.0
+## GD-74: within this many metres flat of a place the warden counts as facing it, whatever the view:
+## a point straight over or under the feet has no flat direction.
+const FACING_NEAR: float = 1.5

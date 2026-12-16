@@ -177,8 +177,9 @@ echo "ok ($(grep -oE '^[0-9]+ passed, 0 failed' <<<"$total"), $(grep -oE '[0-9]+
 # most. Since story 2.4 the tool also plays the tune and the rope, and since story 2.5 the wind (on
 # a plain player, for one 20 s loop and 3 s more): it exits 1 when the cries and the other sounds,
 # each less its level, are over 1 LU apart, or when the wind's loudest 3 s are less than 23 LU
-# under the quietest cry (story 2.5 AC 6). The step prints the cries' own spread. About 165 s for
-# 16 clips: each is really played.
+# under the quietest cry (story 2.5 AC 6). Since story 2.6 it also plays the ally's six lines (on the
+# placed player, through the Ally bus), which count among the other sounds. The step prints the
+# cries' own spread. About 195 s for 22 clips: each is really played.
 step "loudness check (the game's cries)"
 timeout 600 "$GODOT" --headless --path game -s res://tools/measure_watch_loudness.gd -- --verify >"$log" 2>&1 || fail
 grep -qE "$BAD_LINES" "$log" && fail

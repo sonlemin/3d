@@ -99,8 +99,8 @@ func _test_it_starts_with_the_night() -> void:
 func _test_which_clip_and_gain() -> void:
 	# The clip is the first of the sound's clips, and the gain is that clip's own: a library whose
 	# wind has two clips at different gains.
-	var listed: Dictionary = {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav"],
-			"ambience": ["placeholder_wind_1.wav", "placeholder_wind_2.wav"]}
+	var listed: Dictionary = FakeSounds.good_listing()
+	listed["ambience"] = ["placeholder_wind_1.wav", "placeholder_wind_2.wav"]
 	var tables: Dictionary = FakeSounds.tables_for(listed)
 	tables["ambience"] = {"gains_db": {FakeSounds.path("ambience", "placeholder_wind_1.wav"): -31.5,
 			FakeSounds.path("ambience", "placeholder_wind_2.wav"): -12.0}}
@@ -160,7 +160,8 @@ func _test_keep_silent() -> void:
 func _test_no_clip() -> void:
 	# A library with no wind clip (a setup problem at start, reported there): nothing plays, nothing
 	# is logged and nothing fails.
-	var listed: Dictionary = {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav"], "ambience": []}
+	var listed: Dictionary = FakeSounds.good_listing()
+	listed["ambience"] = []
 	var sounds: WatchSoundLibrary = FakeSounds.library(listed, FakeSounds.tables_for(listed))
 	sounds.discover()
 	_check("no clip: the library says so at start (sound.no_clips for the wind)", sounds.clips_of(WIND).is_empty()
