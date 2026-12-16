@@ -1,0 +1,574 @@
+<!-- Story 2.6 of epic 2 (The ear). Written by gds-create-story on 2026-12-16 from epics.md draft 0.9. -->
+<!-- Validation is optional. Run validate-create-story for a quality check before dev-story. -->
+
+# Story 2.6: The ally calls the level, with a caption
+
+Status: ready-for-dev
+
+## Story
+
+As the warden,
+I want the ally to call out the level of a warning, and to see their words at the bottom of the view,
+so that early on I learn which cry is which level, and later the ally catches the warnings I missed.
+
+Delivers: GDD Game Mechanics 8. FR72 to FR74; NFR18. GD-7, GD-26, GD-39, GD-74; UX-1, UX-26, UX-42, UX-43, UX-66. Architecture A6 (which wave a warning starts in), A9: AD-32. `DESIGN.md` caption-line. `EXPERIENCE.md`, "Over the caption band". Decided 2026-11-28: Sonlm records the stand-in lines.
+
+**Who the ally is** (for any reader who has not met the word): the one other living person in the game, a survivor who stands at the town end of the bridge. About 2 s after one of the dead starts its warning cry, the ally shouts which level it comes from ("Below!", "Above!" or "In the walls!"), and those words are shown at the bottom of the view. From wave 4 the ally only shouts for a warning the warden has not turned toward.
+
+## Acceptance Criteria
+
+Copied from `epics.md` ("Epic 2: story detail", story 2.6), numbered for the tasks. The Decisions below say how each is read where the text leaves room.
+
+1. **Waves 1 to 3.** Given a warning starting in waves 1 to 3, on tick T, when T + 120 (2 s) comes, then:
+   - the call for its level is due: "Below!" (the tune's warning too), "Above!" or "In the walls!";
+   - the sim emits `ALLY_CALLED` with the line's id when the call starts.
+2. **Waves 4 to 6.** Given a warning starting in waves 4 to 6, on tick T, when T + 240 (4 s) comes, then a call is due only if the warden is not facing the warning's place at that tick, by the facing rule settled on 2026-11-28 (GD-74).
+3. **One call at a time.** Given a call that is due while another line is being spoken or its caption is still shown, when it cannot start, then:
+   - it starts when the caption has been gone for 18 ticks (0.3 s, `EXPERIENCE.md` caption-line);
+   - if it cannot start within 240 ticks (4 s) of when it was due, it is dropped (`ALLY_CALL_DROPPED`): one call at a time.
+4. **Cues everywhere.** Given the cue mode, when it is Everywhere (the setting comes in story 5.8), then `ally_rules` already calls every warning 2 s in, all night, and a test covers it through `NightCommand.set_option()`.
+5. **The caption.** Given a spoken line, when it plays on the `Ally` bus, then:
+   - its caption shows at the bottom centre: one line in `caption` (48 px at 1080p, 32 on the canvas), in `caption` colour, with a solid `abyss` outline of 2 canvas px (the plain halo settled 2026-11-28; no soft spread until DW-21), its baseline `spacing.5` above the bottom safe margin, no wider than 60% of the view;
+   - `WatchTheme` gains the `caption` style and the colours it uses, checked against `DESIGN.md` by its test; its `label` size and `spacing.2` stay as they are for story 5.1 (DW-58);
+   - it stays for as long as the line plays and at least 120 ticks (2 s), and says only what the voice says;
+   - the `Ally` bus is never cut by a wound (AD-17's input, empty until epic 4).
+6. **The six lines.** Given the six lines (`ally_below`, `ally_above`, `ally_inside`, `lesson_open`, `lesson_yes`, `lesson_again`), when Sonlm's recordings are not yet in, then:
+   - each is a `placeholder_<line id>.wav`, a short soft tone of the line's length, with its caption;
+   - a one-page sheet `game/audio/watch/ally/RECORDING.md` lists the six lines to record, with how to name and hand them over;
+   - when the recordings arrive, a small trim-and-level script in `game/tools/` (the cutting tool cuts fixed 4.3 s stretches, so it does not fit spoken lines) trims each one's silence, evens their loudness with each other, and they replace the tones as `<line id>.wav`; the `placeholder_` name is for the tones only.
+7. **Lengths are data.** Given the sim, which reads no files, when it times a line (its caption, the lesson's next step), then:
+   - each line's length in ticks is data in `watch/content/ally_lines.gd`, beside its caption text;
+   - a test fails if any length differs from its clip's by more than 1 tick, so a new recording that is longer or shorter is caught.
+8. **The forearm and the caption band.** Given the forearm raised while a caption shows, when the forearm's bounds are projected through the warden's camera onto a 1280×720 canvas, then:
+   - they do not reach into the caption's band (a headless geometry test; `EXPERIENCE.md`, over the caption band);
+   - a 1080p frame captured on a virtual display (Xvfb), as epic 1's screen checks were, shows the same; that frame is a screen check for the story record, not a CI test, since CI renders nothing.
+9. **Bot nights.** Given bot nights on a test timetable of at least four waves, where the bot sometimes turns toward a warning and sometimes not, when every tick is checked, then waves 1 to 3 call every warning that is not dropped, waves 4 to 6 call only the ones not faced, and two calls never overlap.
+10. **Manual checks for Sonlm** (M1 to M10 below; an agent never reports a sound as heard or a caption as easy to read):
+    - `--show=ally_calls`: a four-wave night with short waves (story 2.5's wave length). In waves 1 to 3 every warning is called about 2 s in. In wave 4, turning toward a warning stops its call.
+    - `--show=caption`: the caption at a 1080p window on the laptop. With only its solid outline, it is easy to read over the lit deck and over the dark, and it is clear of the raised forearm. If it does not read, rendered options follow (DW-21).
+
+## Decisions for this story
+
+Readings taken while writing the story, where the documents leave room. Each is a starting point and can be overruled. The numbers rest on scratch trials in a copy of `game/` at `9d51dff` and on a model of the gate and the ally's rule ("Trial results"). The four marked **(asked)** were put to Sonlm as options on 2026-12-16; "Decisions taken with Sonlm" has what was offered and what was declined. Two of the four answers were not the recommended option, so read D1 and D12 with care: they are Sonlm's, not the facilitator's.
+
+**The sim**
+
+- **D1. The ally is in every night, the nine older listening setups too. (asked)** Sonlm chose "Put the ally in all of them". So `cry_turn`, `cry_rooms`, `cry_distance`, the four `warning_*` setups, `four_warnings` and `ambience` get the ally's call and caption like any night (what each then sounds is under "What the older setups sound now").
+  - Whether the ally calls is a fact of a night: `NightDef.ally_calls: bool`, default `false`, set to `true` by `NightDefs.one_night()`. Every show-me setup is built from `one_night()`, so every scene Sonlm can open has the ally. A bare `NightDef` (a test's `_def_with()`) has none unless the test sets it, so the sim tests that exist are not moved by this story. Stories 2.9 and 2.10 need the same switch (R11: no level call in the lesson by default; "the ally is silent" in the round).
+  - A test walks every def the game can open (`NightDefs.one_night()` and every setup of `ShowSetups` that is a night) and fails if one has `ally_calls` false.
+  - `ShowSetups.NO_BED` is left as it is. Its reason was that the speaker sitting should differ from the headphone listens in one way only; with the ally in those seven setups it will differ in two anyway. Whether the seven then also get the wind is Sonlm's to say at that sitting (DW-75); add this to DW-75.
+  - No node mutes the ally. A setup with no ally would be a def with `ally_calls` false, never a silenced player: the call is a rule, and the caption and the log's `called` mark (story 2.11) follow the sim.
+- **D2. The lines are content: `watch/content/ally_lines.gd` (`AllyLines`).** One row per line: `[line id, caption, ticks]`, with `has(id)`, `caption(id)`, `ticks(id)` and `ids()`, shaped like `SoundCues`. The six rows, in this order:
+
+  | Line id | Caption (exactly what the voice says) | Ticks (the stand-in tone's length) |
+  |---|---|---|
+  | `ally_below` | `Below!` | 36 (0.6 s) |
+  | `ally_above` | `Above!` | 36 (0.6 s) |
+  | `ally_inside` | `In the walls!` | 60 (1.0 s) |
+  | `lesson_open` | `Listen. When one calls, turn to it.` | 180 (3.0 s) |
+  | `lesson_yes` | `Yes.` | 30 (0.5 s) |
+  | `lesson_again` | `Listen again.` | 60 (1.0 s) |
+
+  - The first three captions are the GDD's (Game Mechanics 1, the level table). The lesson's two are GD-76's. `Listen again.` is the GDD's "listen again" written as a sentence, like the others; its final wording is story 5.10's.
+  - The ticks are starting values, a guess at how long each line takes to say. They become each recording's own length when the recordings arrive (D15), and criterion 7's test holds the two together.
+  - A caption never carries anything the voice does not say (UX-26): no speaker name, no arrow, no level word added.
+  - Which line calls a level is the sim's: `AllyRules.call_line(level) -> StringName` (`BELOW` gives `&"ally_below"`, `ABOVE` `&"ally_above"`, `INSIDE` `&"ally_inside"`), a `match` naming all three levels with no `_:` arm and `&""` after it; a test walks every `NightTypes.Level` and fails on the empty id. The tune's warning is level below, so it is called "Below!" with no code of its own.
+- **D3. Constants and ticks.** New `watch/sim/ally_constants.gd` (`AllyConstants`), each with its `##` line:
+  - `CALL_AFTER_S: float = 2.0` (GD-39: the call 2 s into a warning);
+  - `LATE_CALL_AFTER_S: float = 4.0` (GD-39: from wave 4, judged 4 s into the warning);
+  - `DROP_AFTER_S: float = 4.0` (GDD Game Mechanics 8: a call that cannot start within 4 s of when it was due is dropped);
+  - `EVERY_WARNING_UNTIL_WAVE: int = 3` (GD-39: waves 1 to 3 call every warning);
+  - `CAPTION_MIN_S: float = 2.0` (UX-26: a caption stays at least 2 s);
+  - `CAPTION_GAP_S: float = 0.3` (`EXPERIENCE.md`, caption-line: at least 0.3 s between two captions).
+  - `NightTicks` gains `ally_call` (120), `ally_late_call` (240), `ally_drop` (240), `caption_min` (120), `caption_gap` (18).
+  - The facing rule's two numbers go to `warden_constants.gd`: `FACING_WITHIN_DEG: float = 45.0` (GD-74) and `FACING_NEAR: float = 1.5` (GD-74, metres).
+- **D4. Facing has one home: `LookRules.faces(feet: Vector3, yaw: float, point: Vector3) -> bool`, pure.** GD-74: measured flat, by turning only.
+  - Flat means x and z only: the height of the feet, of the eye and of the point are not read, and neither is the pitch.
+  - The flat distance from `feet` to `point` under `FACING_NEAR` (1.5 m) is facing, whatever the yaw.
+  - Otherwise: the angle between the flat forward of `yaw` (`(-sin yaw, -cos yaw)` in x and z, as `LookRules.view_direction()` has it) and the flat direction to `point` is 45° or less. Exactly 45° counts ("within 45°"). Compare cosines; do not build an angle with `atan2` and wrap it.
+  - **The point of a warning is the flat place of its cry:** `sim.geometry.cry_place(level, section, side, pier)`, x and z. For a rail that is the rail's edge at the section's middle, for a Diver the deck's middle, for a nest its pier's box centre (2 m beyond the span's end). So a warden within 1.5 m of the landing's centre, where a night starts, counts as facing a town-pier nest: it is straight under them and has no flat direction (the same reason `CryMix.near_amount()` exists). Story 2.10's place mark uses another point for a pier (the span's end): that is the arrival point, a different question.
+  - Stories 2.9, 2.10 and 2.11 call this same function. Never write the rule a second time.
+- **D5. Which wave a warning starts in: `WaveRules.wave_of(tick: int, def: NightDef) -> int`, pure.** `tick / NightTicks.of(def.wave_s) + 1`, in whole numbers; 1 for a def whose wave is under a tick long (a test def with no wave length: every warning counts as wave 1). It is asked with the tick the warning **started** on (`DeadState.began`), not the tick it was due on, as criterion 1 reads ("a warning starting in waves 1 to 3, on tick T"). A `StartState`'s warning has its wave by the same clock. Waves past 6 follow the rule of wave 4. Nothing about waves is stored and no wave event is emitted (the toll is story 2.8's; a wave count on the def is story 5.2's, DW-76).
+- **D6. When a call is asked: two marks on the warning's own countdown.** In step 12, for each of the dead in its warning, the ticks its warning has run are its length less `ticks_left` (as `DeadRules._sound_due()` counts them; step 6 has already counted this tick). No new comparison with the clock.
+  - **The 2 s mark** (run equals `ticks.ally_call`, 120): if the cue mode is Everywhere, or the warning's wave is 3 or less, a call is asked.
+  - **The 4 s mark** (run equals `ticks.ally_late_call`, 240): if no call was asked for this warning yet, and `LookRules.faces(sim.warden.position, sim.yaw, <the cry's place>)` is false on this tick, a call is asked.
+  - These two lines are the whole rule, in every cue mode and every wave. In Everywhere, or in waves 1 to 3, the first mark always asks, so the second never does. From wave 4 in the other two modes only the second can.
+  - **"Asked" is a stored fact,** `AllyState.asked: Array[int]` (the ids of the dead whose call was asked while their warning runs; an id leaves it when its warning has ended). Without it a cue mode changed between the two marks could call one warning twice. It is in the checksum.
+  - Every warning is 6 s or longer, so both marks fall inside it and the dead is still in `sim.dead` when they are judged. A call asked at the 4 s mark of a 6 s warning can start after that warning has ended (D7): that is as the GDD has it, and story 2.11 counts on a call as late as 8 s after the warning starts.
+  - A def with `ally_calls` false asks nothing at either mark.
+  - Ears only is In the light for the ally (GDD cue-mode table: "By wave").
+- **D7. One line at a time: the queue.** New base facts in `AllyState` (`sim.ally`, `watch/sim/ally_state.gd`), all in the checksum:
+  - `line: StringName` and `line_ticks: int`: the line that is being spoken or whose caption or gap still runs, and the ticks since it began (0 on the tick it began); `&""` and 0 when the ally is free.
+  - `queue: Array[AllyCall]`: the lines that are due and have not started, in the order they came due. `AllyCall` (`watch/sim/ally_call.gd`) is plain data: `line`, `left` (ticks it may still wait), and the warning it is for (`dead_id`, `dead_kind`, `section`, `side`, `pier`; 0, −1 and at rest for a line with no warning). It carries the warning's facts itself, because the dead may be gone when the call starts.
+  - `asked` (D6) and `lines_due: Array[AllyLineStart]` (D9).
+  - **Derived, never stored** (pure, in `AllyRules`): `caption_ticks(line)` is `max(AllyLines.ticks(line), ticks.caption_min)`; `busy_ticks(line)` is that plus `ticks.caption_gap`; `caption(ally, ticks) -> StringName` is `ally.line` while `line_ticks < caption_ticks(line)`, else `&""`; `speaking(ally) -> bool` is `line_ticks < AllyLines.ticks(line)`; `free(ally) -> bool` is `ally.line == &""`.
+  - **Step 12, `AllyRules.tick(sim)`, in this order:**
+    1. If a line runs: `line_ticks += 1`; when it reaches `busy_ticks(line)` the ally is free (`line` cleared, `line_ticks` 0).
+    2. Every queued call's `left` goes down by one.
+    3. The marks (D6), over `sim.dead` in order: each call asked joins the back of the queue with `left = ticks.ally_drop`. Then the `StartState`'s lines due on this tick (D9), in list order, the same way.
+    4. If the ally is free and the queue is not empty, the first queued line starts: `AllyRules.say(call, sim)`, the one place a line starts (it sets `line`, emits `ALLY_CALLED`). Only one line starts on a tick.
+    5. Every call still queued whose `left` is 0 is dropped: `ALLY_CALL_DROPPED`.
+  - **What that gives, in ticks** (the failing values are the boundaries):
+    - A line begun on tick S with caption length C (120 for the five short lines, 180 for `lesson_open`): its caption shows on ticks S to S + C − 1, and the next line can start on S + C + 18 at the earliest: 138 ticks after a short line began, 198 after `lesson_open`. A test fails a start on S + C + 17.
+    - A call due on tick D starts on the first tick from D to D + 240 on which the ally is free. Not started on D + 240, it is dropped on D + 240. A test has one that waits exactly 240 ticks and starts, and one that would wait 241 and is dropped (model cases E1 and E2).
+    - First due, first said; calls due on one tick go in the order of the dead (their ids), then the `StartState`'s lines.
+  - `AllyRules.say()` is what story 2.9's lesson lines will call too. Nothing in this story speaks a lesson line except a `StartState` (D9).
+- **D8. The two events.** Added after `WARNING_HELD`:
+  - `ALLY_CALLED`: step 12; the ally began to speak a line. `id` is the line, and `sound` the same id, its row in `SoundCues` (an audible event carries its sound id, AD-45). For the call of a warning it also carries that warning's `dead_id`, `dead_kind`, `level`, `section`, `side` and `along` (built with `DeadRules.event_at()`, then the id set); for a line with no warning those stay at their defaults (`dead_id` 0, `level` −1). Fields: t, id, sound, dead_id, dead_kind, level, section, side, along.
+  - `ALLY_CALL_DROPPED`: step 12; a line that was due could not start within 4 s and will not be said. Fields: t, id, dead_id, dead_kind, level, section, side, along. No `sound`: nothing sounds.
+  - The trace (`NightTrace`): `ALLY_CALLED ally_below grappler#1 s2 L` (the line, then who and where as a warning's lines print them; a nest as `nest#3 far pier`); a line with no warning prints the line alone (`ALLY_CALLED lesson_open`). `ALLY_CALL_DROPPED` the same way.
+- **D9. A `StartState` can have the ally say a line on a tick.** `StartState.lines: Array[AllyLineStart]`; `AllyLineStart.at(line: StringName, on_tick: int)` (`watch/sim/ally_line_start.gd`, shaped like `WarningStart`, with `values()`). When the sim is built, a bad entry (null, a line `AllyLines` does not have, a tick under 0) is the fault `ally.bad_start` and is dropped; the good ones are kept in `sim.ally.lines_due` in list order. On its tick a line joins the queue like a call, with no warning, and follows the same rule (it waits its turn, and is dropped after 240 ticks).
+  - It is a test's and a show-me setup's tool (R10's pattern). It is what lets the three lesson lines be spoken, shown and heard before story 2.9 exists, and what lets a test put a 180-tick line in front of a call.
+  - It does not ask `def.ally_calls`: that switch is for the calls of warnings, and a `StartState` line is asked for by name.
+- **D10. The cue mode enters the sim.** `NightTypes.CueMode { IN_THE_LIGHT, EVERYWHERE, EARS_ONLY }` (UX-25: one setting, three values) and `NightTypes.Option.CUE_MODE`. `sim.cue_mode` starts as `IN_THE_LIGHT` and is in the checksum. `NightCommand.set_option(NightTypes.Option.CUE_MODE, value)` changes it in step 1, in arrival order with the other commands; a value that is no `CueMode` is `sim.bad_input` and changes nothing.
+  - Where it is taken: `HoldRules.take()` stays the one entry for a command. Its `_set_option()` keeps `HOLDS` and hands `CUE_MODE` to a new `AllyRules.set_cue_mode(value, sim)`; any other option is still `sim.bad_input`. (`CueRules`, story 2.7, reads `sim.cue_mode`; the setting and its copy into a new night are story 5.8's.)
+  - A change takes effect for every mark reached from that tick on (D6). It cancels nothing queued.
+  - Only the ally reads it in this story. `test_night_sim.gd`'s `_test_set_option` uses `5 as NightTypes.Option` for "no such option": that stays no option, but check the cast still has no match once the enum has two values.
+- **D11. `NightTypes.Cue.ALWAYS`.** The class of the six lines' rows: shown in every cue mode (architecture, Novel Pattern 2: "captions, chalk, the wound's dark side").
+
+**The sound**
+
+- **D12. The voice comes from the town pier. (asked)** Sonlm chose "From the town pier": the voice has a place on the landing and turns with the warden's head, at the same loudness anywhere on the span. (Declined: no place, both ears alike, which was the recommended option; the town pier with distance loss.)
+  - **Where:** `SpanGeometry.ally_place() -> Vector3`: on the landing, `ALLY_INSET` (0.5 m) in from its town-side edge and from its right-hand edge (the warden's right, facing the far pier: +X), `ALLY_HEIGHT` (1.6 m) up: `(2.0, 1.6, 3.5)` in world axes on the one-night span. A gray-box place and a starting value: story 2.8's `landing_view` draws the ally's silhouette there and may move it with the bell and the board.
+  - **Who plays it:** `SfxAudio`, on its own placed players, on `ALLY_CALLED`: the event's `sound` is the row, the row's bus is `Ally`, the player is put at `sim.geometry.ally_place()`. The architecture gives `SfxAudio` the "event sounds from the sound-and-cue table", and its players are already set up so that the engine only pans. No new audio node.
+  - **No distance loss:** `SoundConstants.NO_DISTANCE_LOSS_BUSES: Array[StringName] = [ALLY]`. A sound whose row's bus is in it plays at its clip's gain at any distance; `SfxAudio` notes that per player and `_write_mix()` leaves `CryMix.distance_db()` out for it. (Story 2.8's bell is the next: R6, "it loses nothing with distance".) Do not hand it a made-up `along` to get 0 dB.
+  - **What it shares with the rope:** the near fade (`CryMix.near_amount()`: within 2 m flat of the ally the panning narrows, so the voice does not jump from ear to ear as the warden walks past), and no rear shadow (a rule of cries; `Ally` has no shelf). So the voice behind is as bright as the voice ahead: only the turn of the head tells which.
+  - **What it does not need:** `sim.dead_by_id()`. The call may be for a warning that has ended, or for none. `sound.unknown_dead` is never raised for an `ALLY_CALLED`; `sound.no_row` is, for a `sound` that is not a row.
+  - **Nothing stops it:** not `WARNING_ENDED`, not a later line (the rule keeps a line from starting while one sounds: the voice is never longer than its caption).
+  - **The wound** (criterion 5's last line): AD-17 gives `SfxAudio` the wound's cut in epic 4, "applied to every sound that has a place", and says the `Ally` bus is never cut. So epic 4 must leave out a player whose bus is `Ally`. Nothing to build now; a test here holds that the voice's `volume_db` is its clip's gain and nothing else, wherever the warden stands and faces, so the day a wound input arrives that test names the exemption. This goes into DW-62 (the architecture's wording: the ally's voice has a place and is still never cut).
+  - **Mono** (story 8.12): a placed sound at the side is 3 dB quieter in mono than one ahead (DW-66). That now holds for the ally's voice too; add it to DW-66.
+  - What this choice risks, said once so it is on record and not re-argued: 2 s into a cry the warden is trying to place, a second sound comes from another direction. M4 and M5 ask Sonlm where the voice seems to come from; the early listen (story 2.12) has no ally in the round, so its marks are not touched.
+- **D13. As loud as a near cry. (asked)** `SoundConstants.SOUND_LEVEL_LU` gains the six line ids at `0.0`: a line plays as loud as a cry straight ahead at 0 m, measured through the `Ally` bus (Sonlm, 2026-12-16; declined: 6 LU under, 6 LU over). With D12 it keeps that loudness anywhere, so a cry 25 m away and behind is up to 17 dB under it.
+  - The loudness tool needs no new code for it: a sound whose bus is no level's bus and no unplaced bus is measured on the placed player straight ahead through its row's bus, as the rope is, before any cry. The trial measured four tones this way (below).
+  - `--write` saves `audio/watch/ally/loudness.json`; `--verify`'s 1 LU check counts the six lines with the cries and the other sounds, each less its level. A fresh `--write` must leave the four tables that exist byte for byte.
+  - A short clip reads quieter than a long one of the same level (the meter counts 400 ms blocks): 0.82 LU between a 0.5 s and a 3.0 s tone in the trial. The table's gain evens that out. Whether the six recorded lines then sound equally loud is a listen owed when they arrive, not a claim.
+- **D14. The six stand-in tones.** `tools/make_watch_stand_ins.py` gains six rows, each with a generator number no row has had: `ally/placeholder_<line id>_1.wav`.
+  - One soft tone for all six: 440 Hz with its octave at 0.3 of its level, 50 ms to rise and 150 ms to fall (a raised cosine each), mono, 16-bit, 44.1 kHz, −18 dBFS RMS over the clip, as the other stand-ins are levelled. The length is the line's ticks (D2) over 60, to the sample: 26,460, 26,460, 44,100, 132,300, 22,050 and 44,100 samples.
+  - **The six differ only in length.** A tone that was higher for "Above!" and lower for "Below!" would be a new cue for level that no document has, and it would vanish with the recordings. The caption carries the words.
+  - The tone uses no randomness, but each row keeps its number, as the script's rule is. `--check` must still find the four older clips the same bytes.
+  - `ally/CREDITS.md` is written by the script, one row per clip, saying it is a stand-in until Sonlm's recordings replace it (not "until story 5.9": `test_project_setup.gd`'s rule for a stand-in's row is widened to that wording for this folder, with the code).
+  - **File names: a departure from the criterion's text.** Criterion 6 and the architecture write `placeholder_<line id>.wav`. The library that reads every sound that is not a cry (`WatchSoundLibrary.is_clip_of()`) takes `<what>_<n>.wav` and `placeholder_<what>_<n>.wav`. So a row's clips column is `ally/<line id>` and the files are `placeholder_ally_below_1.wav` and, recorded, `ally_below_1.wav`. The architecture's example row (`"ally/below"`) would name the file `below_1.wav`; the line's whole id is kept instead, so a file says which line it is. Wording owed (DW-62).
+  - **Imported uncompressed** (`compress/mode=0`), as the cries and the four stand-ins are (DW-64: Sonlm chose it on 2026-11-29 and 2026-12-03, both times for the same reason, that Godot's default is lossy). Not asked again; Sonlm may overrule. A new clip's `.import` is written with the default (2): set it to 0 and import again, and `test_watch_sound_library.gd` fails until each loads as `FORMAT_16_BITS`.
+- **D15. The recordings: the sheet, the hand-over and the tool. (asked)** Sonlm chose "Public is fine, I push them": the six recordings may sit in the public repository, raw and trimmed, and Sonlm pushes the raw ones from the laptop.
+  - **`game/audio/watch/ally/RECORDING.md`**, one page, written for Sonlm, in plain steps with no command line: the six lines with their ids and the words to say; say each as a call across a bridge, not a whisper; one file per line, WAV (any sample rate, mono or stereo), named `<line id>.wav` (`ally_below.wav`); leave about half a second of quiet before and after; record all six in one sitting, in the same room at the same distance from the microphone; put the six files into `source_audio/ally/` in the laptop's clone and commit and push them as usual; then tell Claude. It says plainly that the repository is public, so the recordings are public once pushed, and that they are stand-ins until epic 6 (DW-9).
+  - `source_audio/ally/README.md`, two lines, so the folder exists in the clone: what goes here and where the sheet is.
+  - **All six at once.** A folder that holds a stand-in beside a real clip is the setup problem `sound.placeholder_mixed`, and CI fails on any warning; the stand-in script refuses to write beside a real `.wav`. So the hand-over is never partial: the tool stops unless all six sources are there.
+  - **`game/tools/trim_ally_lines.py`** (through `uv`; a PEP 723 header pinning `numpy==2.5.5`, as the stand-in script's): for each of the six lines it reads `source_audio/ally/<line id>.wav` (`--source <dir>` for another folder), folds it to mono, resamples it to 44.1 kHz, trims the quiet before and after the line (keeping 20 ms each side, with a 5 ms fade), brings each to −18 dBFS RMS over what is left with peaks under −1 dBFS (so the six are even with each other before the game's own measurement), and writes `game/audio/watch/ally/<line id>_1.wav` (`--out <dir>` for another folder), 16-bit. It removes the six `placeholder_*` clips and their `.import` files from the folder it writes to, rewrites that folder's `CREDITS.md` (each clip "recorded by Sonlm", a stand-in voice until epic 6, DW-9), and prints each line's length in ticks. `--check` does all of it in memory and writes nothing. It stops, writing nothing, when a source is missing, is not a WAV it can read, or holds no sound.
+    - Reuse, do not rewrite: `tools/cut_cries.py` has `read_wav()`, `resample()` and `frame_db()`. Import them from it if that needs no change there; if it does, copy the three with a line saying where from.
+  - **What Claude does when the recordings arrive** (written into `game/WATCH.md` as a procedure, since it will be a later session): run the tool; take the six ally rows out of `make_watch_stand_ins.py`; import; set the six new `.import` files to `compress/mode=0` and import again; write the printed ticks into `ally_lines.gd`; `measure_watch_loudness.gd -- --write`, then `-- --verify`; change the tests that write the stand-ins out (`test_project_setup.gd`: the six `placeholder_` names and the stand-in rule for the folder's credits; `test_watch_sound_library.gd`: the real folder's names; `test_ally_lines.gd`: the six tick counts; `--check` of the stand-in script, which no longer makes the six) and run them all; ask Sonlm to hear the six lines in `--show=caption`.
+  - The tool is tried in this story on made-up recordings (T12), since no real one exists yet.
+
+**The caption**
+
+- **D16. `NightCaption` (`watch/night/caption.gd`): the one thing drawn over the night view.** A `CanvasLayer` the night screen makes after the forearm, and a consumer.
+  - It reconciles with state every tick (AD-49): it shows `AllyLines.caption(AllyRules.caption(sim.ally, sim.ticks))`, or nothing. It keeps no timer and counts no events, so a missed event cannot leave a caption up, and a pause freezes it with the sim.
+  - One `Label` in the theme's caption style, under a full-rect `Control` that carries `WatchTheme.build()`. No font, size or colour override; no box, no bar.
+  - **Its place, from the view's own size:** the baseline at `height − canvas_px(SAFE_MARGIN_PX) − canvas_px(SPACING_5_PX)`, the line centred, then `WatchTheme.sharp_px()` with `text_rise()` so the text starts on an even canvas pixel. On the 1280×720 canvas the baseline is row 634 and the label's top row 604: both even, so the text is sharp in a 1080p window (measured: ascent 30, descent 10 at 32 px). It is placed again when the text changes and when the view's size changes.
+  - One line, never wrapped. "No wider than 60% of the view" is held by a test over the six lines (the widest is 521 of 768 canvas px), not by a rule at run time.
+  - The Caption size setting, the caption backing (DW-13) and the soft spread of the halo (DW-21) are not built.
+  - The class is `NightCaption`, not `Caption`: no bare generic word as a `class_name` (AD-41), as `trace.gd` is `NightTrace`.
+- **D17. `WatchTheme` gains the caption style.** `CAPTION_PX: float = 48.0`, `CAPTION_SPACING_EM: float = 0.10`, `CAPTION: Color = Color("#e9e2d2")`, `HALO_OUTLINE_PX: float = 3.0` (`DESIGN.md`, Elevation: a solid 3 px outline at 1080p, 2 on the canvas; UX-66), `SPACING_5_PX: float = 81.0`, `CAPTION_STYLE: StringName = &"WatchCaption"`.
+  - The style carries its font (`_font(false, CAPTION_PX * CAPTION_SPACING_EM)`: weight 600, lining figures, 3 canvas px between glyphs), its size (32), its colour, and the outline as theme items: the constant `outline_size` and the colour `font_outline_color` (`ABYSS`). A label reads both back in the trial.
+  - **How wide Godot draws `outline_size` is not known here.** The target is a black edge 3 screen px wide on each side of a stroke in a 1080p frame. Measure it on T15's 1080p frame; if `outline_size` 2 draws less (the engine may count the whole stroke, half inside the glyph), raise the constant until the frame shows 3, and write what was found beside it.
+  - `LABEL_PX` (40) and `SPACING_2_PX` (16) stay (DW-58: story 5.1). The file's header comment, which still says the theme holds "only what the overhead read-out uses", is corrected.
+- **D18. The band, and the forearm moves up.** The raised forearm as built reaches 24 canvas px into the caption (trial: its skin covers rows 452.8 to 626.0 and columns 446.6 to 833.4 of the 1280×720 canvas; the caption's text and outline cover rows 602 to 646 around the centre column).
+  - **The band is defined for the largest caption size,** so the forearm moves once: with `caption-large` (60 px, 40 on the canvas; the setting is story 5.8's) the text and its 2 px outline cover rows 595 to 648 (ascent 37, descent 12). Across: the middle 60% of the view, the widest a caption may be.
+  - **`HandsView.PLACE.y` goes from −0.13 to −0.10** (3 cm up). The forearm then covers rows 414.7 to 583.0: 12 px above the band. The test asks for 6 px (`spacing.1`) of room: the forearm's lowest projected point on row 589 or higher up (a row number of 589 or less). It fails at −0.105 (590.1).
+  - The same holds in a wider and in a taller view (measured at 1680×720 and 1280×960: the forearm ends 12 and 58 px above the band).
+  - Measured at the night's one field of view, 75°. A narrower view draws the forearm larger, so story 5.8's Field of view setting must run this test over its whole range; add that to DW-62's list for 5.8.
+  - **This changes a look Sonlm has accepted** (`--show=forearm`, M2 of story 1.4): the forearm sits 3 cm higher in the view. `HandsView`'s own comment says its sizes are gray-box sizes, not rules, and `EXPERIENCE.md` asks for the band to be clear, so it is moved without asking; M8 and M9 of this story put it to Sonlm, who may ask for another fix (a smaller forearm, a lower one beside the caption).
+
+**Debug, the bot and the setups**
+
+- **D19. `--show=ally_calls`.** A full span, the warden mid-span (`WARNING_ALONG`, 15 m) facing the far pier, and a timetable of six waves of 30 s (`CALLS_WAVE_S`), the lull from 20 s:
+  - every wave: a Grappler under the left rail of section 2 at 1.0 s (ahead, 18° to the left) and a Diver over section 5 at 10.0 s (straight behind);
+  - wave 2 also: a nest in the far pier at 19.0 s (straight ahead), so "In the walls!" is called once; its 40 s end one second before wave 4 begins.
+  - Modelled, standing still and facing the far pier (ticks): calls on 180 and 720 (wave 1); 1980, 2520 and 3060 (wave 2); 3780 and 4320 (wave 3); then only the Divers behind, at their 4 s marks: 6240, 8040 and 9840 (waves 4 to 6). The whispers of waves 4 to 6 (5460, 7260, 9060) are faced and get no call.
+  - **Wave 4 can be counted by ear:** each wave begins with one whisper, so the fourth whisper is wave 4 (1 min 30 s in). There is no bell yet (story 2.8).
+  - 3 minutes, then quiet under the wind. Whole warnings, no clip pinned: it plays what a night plays.
+  - **A departure from criterion 10's text,** which says "a four-wave night with short waves (story 2.5's wave length)". Read here as: short waves, set on the def as story 2.5 made possible. Six waves of 30 s, not four of `four_warnings`' 50 s: a wave of two warnings needs 18 s, and with one wave after the third Sonlm would have a single try at each of the two things wave 4 is for. Six give three tries in 3 minutes. Wording owed (DW-62).
+- **D20. `--show=caption`.** A full span, the warden mid-span facing the far pier, no warning. The `StartState` has the ally say the six lines in table order, one every 5 s (`CAPTION_EVERY_TICKS` 300, the first on tick 60), 8 rounds (4 minutes). So each caption shows for 2 s (the long one 3 s) with a gap before the next.
+  - **The forearm is up from the first tick with no key held:** `DebugTools.prepare_night()` queues two commands for this setup through a new `night.command(cmd)`: `set_option(HOLDS, PRESS_ONCE)`, then `press(FOREARM)`. In Press once Tab toggles the forearm, so Sonlm lowers and raises it with Tab. That is what lets a frame be captured with the forearm up (criterion 8). It makes this one setup a Press once night; nothing in it needs a hold.
+  - The long line (`Listen. When one calls, turn to it.`) is said on tick 960 of each round's 1800, and its caption shows until tick 1139: with the engine's `--fixed-fps 60` a drawn frame is one tick, so frame 1000 has it.
+- **D21. The bot path `NightBot.calls`, and `AllyCheck`.** Scripted, with no seed changing it, so it runs on one seed for each def (as `crowd` does: `_seeds_of()`, and the test that two seeds give the same events).
+  - Its def: `ally_calls` true, waves of 20 s (1200 ticks), the lull from 10 s. Section numbers from the def: `a` is section 2, `b` the last but one. The warden starts halfway between the end of `a` and the start of `b` (15 m of 30; 10 m of 20), facing the far pier, and does not walk. In the waves that judge facing only Divers and a nest are used: they are straight ahead or straight behind on any def, where a rail of `a` is at exactly 45° on the 4-section def.
+  - Wave 1: eight rail warnings all due at 0.5 s (a Grappler, then the returner, under each rail of `a` and of `b`). Modelled: they start on 30, 120, 210, 300, 391, 481, 571 and 661; the calls start on 150, 288, 426, 564, 702 and 840 (that one waited 239 ticks), **the seventh is dropped on 931**, the eighth is called on 978.
+  - Wave 2: a Diver over `a` at 1.0 s (starts 1260, called 1380). Wave 3: a nest in the far pier at 1.0 s (starts 2460, called 2580).
+  - Wave 4: a Diver over `a` at 1.0 s (starts 3660; faced at 3900: no call), a Diver over `b` at 4.0 s (starts 3840; not faced at 4080: called 4080).
+  - Wave 5: a Diver over `b` at 1.0 s (starts 4860); the bot turns to face the town from tick 4900 (faced at 5100: no call). A Diver over `a` at 6.0 s (starts 5160); the bot still faces the town (not faced at 5400: called 5400), and turns back on 5450. The path runs 5700 ticks.
+  - The ticks above are from the model, not from the engine: the reach test writes them out, and the first run settles any that differ (say which, and why, in the Debug Log).
+  - **`AllyCheck`** (`tests/watch/ally_check.gd`, test help like `GateCheck`: it has no `_test_` function) follows one night with its own arithmetic and plain values, so a test can hand it wrong values and see each line fail. It holds, tick by tick:
+    - an `ALLY_CALLED` or `ALLY_CALL_DROPPED` with a `dead_id` names a warning that has started, with that level's own line;
+    - no warning gets a second one, called or dropped;
+    - a warning that started on T in wave 3 or under (or in Everywhere) is called on a tick from T + 120 to T + 360, or dropped on T + 360 exactly; by the end of T + 360 it has one of the two;
+    - a warning that started on T in wave 4 or later: the check itself works out, from the warden's place and view on T + 240 (written-out arithmetic: 45°, 1.5 m, the cry's place), whether it was faced. Faced: neither event, ever. Not faced: called from T + 240 to T + 480, or dropped on T + 480 exactly;
+    - two `ALLY_CALLED` are never closer than the earlier line's caption ticks plus 18 (138 for the five short lines, 198 for `lesson_open`, written out);
+    - a drop comes only on a tick the ally was busy.
+  - It runs on every tick of every bot path (the older paths' warnings are called too, on `one_night()`), with a count of what it checked, as the gate check has.
+- **D22. `night.gd`.** It makes `NightCaption` after the forearm and before `CryAudio` (the consumers: span view, warden, forearm, caption, cries, placed sounds, bed), with `caption()` for tests and the debug tools; and `command(cmd: NightCommand)`, which queues one command into the night's sim, for the debug tools (D20) and tests. The warden's node still comes before the two placed audio nodes.
+- **D23. Not in this story.** The ally's silhouette, the bell and the tally board (2.8). Any drawn cue (2.7). The lesson's rules, which say the three lesson lines (2.9), and the round's silence (2.10: its def keeps `ally_calls` false). The `called` mark and the log (2.11). The Caption size setting, the cue mode setting and the copy of settings into a night (5.8). The other four or so of the ally's lines and all final wording (5.4, 5.6, 5.10). The wound (epic 4). The soft halo (DW-21) and the caption backing (DW-13). Pause.
+
+## Tasks / Subtasks
+
+Build order (AD-46): the failing tests first; then the constants, the state, the step, the rule and its events; the sim part passes before anything is drawn or played; then the rows, the clips, their table, the sound; then the theme, the caption and the forearm; then the bot path and the show-me setups.
+
+- [ ] **T0. Baseline** (all ACs)
+  - [ ] `pgrep -fa "ci.sh|run_tests|godot"` first: never two engines on this tree. (Another project on this server also runs Godot; leave its processes alone.)
+  - [ ] Run `tools/ci.sh` on the untouched tree, in the background (about 15 min). Record in the Debug Log: tests, expected, show-me setups, the loudness spread, the time. Expect 4490 tests and 21 setups, as `91fb772` had.
+  - [ ] Before any code changes, save the traces of the nine older listening setups for T13 (`godot --headless --path game --fixed-fps 60 -- --frames=<n> --show=<name> --trace --seed=1`, each long enough for two rounds). Compare event lines only: a trace's `GAME_LEFT sounding=N` line varies with the wall clock.
+  - [ ] While CI runs, build in a scratch copy of `game/` with its own `XDG_DATA_HOME` (copy once the CI's import step is past). Build the whole story there and `rsync -rc --exclude .godot/` it over at the end.
+- [ ] **T1. Failing tests first, and the list of tests the rule moves** (AC 1 to 4)
+  - [ ] `test_ally.gd` (new) with its spec values written out ("Tests"). Run it from a scratch runner, see it fail or not load, and record which. Say on this line for which other test files this order was kept and for which not.
+  - [ ] Make a throwaway copy in which `AllyRules.say()` also pushes a warning, and run every test file there: the runner's logger check fails exactly the files that reach a call. That list, written into the Debug Log, is what "Tests that pin what changes" must cover.
+- [ ] **T2. Content, constants and ticks** (AC 1 to 3, 7; D2, D3): `watch/content/ally_lines.gd`; `watch/sim/ally_constants.gd`; the five `NightTicks` fields; `WardenConstants.FACING_WITHIN_DEG` and `FACING_NEAR`.
+- [ ] **T3. Types and data** (D1, D7, D9 to D11): `NightTypes.CueMode`, `Option.CUE_MODE`, `Cue.ALWAYS`; `NightDef.ally_calls` and `NightDefs.one_night()`; `ally_call.gd`, `ally_line_start.gd`; `StartState.lines`.
+- [ ] **T4. The state** (D7, D10): `ally_state.gd` with `values()`; `NightSim.ally` and `cue_mode`; both in `checksum_values()` and in its comment; `_apply_start()` keeps the good `StartState` lines (`ally.bad_start` for a bad one).
+- [ ] **T5. The rules and the events** (AC 1 to 4; D4 to D10)
+  - [ ] `LookRules.faces()`; `WaveRules.wave_of()`.
+  - [ ] `ally_rules.gd`: `call_line()`, `caption_ticks()`, `busy_ticks()`, `caption()`, `speaking()`, `free()`, `say()`, `set_cue_mode()`, `tick()`.
+  - [ ] `night_sim.gd`: step 12 calls `AllyRules.tick(self)`; the comment of step 12. `hold_rules.gd`: `_set_option()` hands `CUE_MODE` on. `night_command.gd`: its comments.
+  - [ ] `NightEvent.Kind.ALLY_CALLED` and `ALLY_CALL_DROPPED` with their Fields comments; `NightTrace` (the two lines).
+  - [ ] The comments that say the ally is "story 2.6's" or that no wave is known (`night_sim.gd`, `wave_rules.gd`, `wave_state.gd`, `night_types.gd`).
+- [ ] **The sim part is green here** (`test_ally`, `test_look`, `test_waves`, `test_night_sim`, `test_trace`, `test_dead`), before T6.
+- [ ] **T6. The rows, the clips and the import** (AC 5, 6; D11, D14): the six rows in `sound_cues.gd`; the six rows in `make_watch_stand_ins.py` and a run of it (`--check` first: the four older clips the same bytes); `godot --headless --path game --import`; the six `.import` files to `compress/mode=0`; import again. **From here until T7 has written `ally/loudness.json`, the real start reports `sound.no_loudness_table` for the ally's folder,** and the tests that read the real folders fail on it (`test_watch_sound_library`, `test_main_flow`), as a smoke run would. That is expected: do T7 next, and do not chase it.
+- [ ] **T7. The level and the table** (AC 5; D13): the six entries of `SoundConstants.SOUND_LEVEL_LU`; `NO_DISTANCE_LOSS_BUSES`; `measure_watch_loudness.gd -- --write`, then `git diff --stat` on the four tables that exist (expect nothing), then `-- --verify`. Record each line's reading and gain, and the tool's run time before and after.
+- [ ] **T8. The voice** (AC 5; D12): `SpanGeometry.ally_place()` with its two constants; `SfxAudio` (`ALLY_CALLED`, the place, no distance loss, its header comment).
+- [ ] **T9. The theme, the caption and the forearm** (AC 5, 8; D16 to D18, D22): `WatchTheme` (the style, its constants, the header comment); `watch/night/caption.gd`; `night.gd` (the caption, `caption()`, `command()`, the header comment); `HandsView.PLACE`.
+- [ ] **T10. The bot** (AC 9; D21): `NightBot.calls` in `paths()`; `tests/watch/ally_check.gd`; in `test_bot_nights.gd` the per-tick check on every path, its can-fail tests, the reach test of the new path with its ticks written out, `_seeds_of()` and the two-seeds test. Record the bot file's run time before and after.
+- [ ] **T11. The show-me setups** (AC 10; D19, D20): the two rows and builders with named constants; `DebugTools.prepare_night()` for `caption`; the test that every night the game can open has the ally (D1).
+- [ ] **T12. The recording sheet and the trim tool** (AC 6; D15): `game/audio/watch/ally/RECORDING.md`; `source_audio/ally/README.md`; `game/tools/trim_ally_lines.py`. Try the tool on six made-up recordings in the scratchpad (`--source`, `--out`): tones of different lengths and levels with quiet before and after, one of them stereo at 48 kHz, one with a click of noise in the leading quiet. Record for each: its length before and after, its level after (all six within 0.5 dB), that it is mono, 16-bit, 44.1 kHz. Then the three refusals (a source missing; a file that is not a WAV; a file of silence), and that `--check` wrote nothing. Never run it against the real `game/audio/watch/ally/`.
+- [ ] **T13. Docs**
+  - [ ] `game/WATCH.md`: a section "The ally and the caption" (who the ally is, when a call comes, one call at a time, the caption, where the voice comes from and how loud, that all of it is measured and not heard); the two setups in the form Sonlm uses (*Debug > Customize Run Instances > Main Run Args*: `-- --show=ally_calls`), what each plays and the questions M1 to M9, one plain question each; what each of the nine older setups now also sounds; the forearm's new place; the stand-in tones and the procedure for the day the recordings arrive (D15); the loudness tool's new lines; the show list; CI's time (point to `project-context.md`, do not quote it twice).
+  - [ ] `_bmad-output/project-context.md`: the ally (the rule, its two marks, the queue, `AllyState`, the two events, `NightDef.ally_calls`, `StartState.lines`, `sim.cue_mode` and `set_option`); facing (`LookRules.faces()` and its point); `WaveRules.wave_of()`; Sound (the six rows, `ally/`, the voice's place, `NO_DISTANCE_LOSS_BUSES`, the level, the tones, uncompressed); the caption and the theme's new style; the forearm's place and the band; "No HUD at night" (the caption now exists); CI's time and counts; "Last Updated".
+  - [ ] `tools/ci.sh`: only its comments on what the loudness step covers and how long it takes. No step changes.
+  - [ ] `deferred-work.md`: DW-62 gains the wording owed below; DW-66 gains the ally's voice; DW-68 gains `audio/watch/ally/loudness.json`; DW-75 gains that the speaker listens will have the ally's tone and caption in them, which the headphone listens did not, and M10 of this story; DW-9 gains where the sheet and the tool are.
+- [ ] **T14. Undo each rule** (project-context.md, Testing Rules). In copies of `game/` in the scratchpad, each with its own `XDG_DATA_HOME`, break one thing at a time from a script and run the named test files. The list is under "Undo list". Every catch must be a failed check by the runner's own FAIL line, never a file that did not load. Fix every survivor. Write "undone N, caught N" in the Debug Log.
+  - [ ] **The nine older setups' cries are untouched:** the traces saved in T0 against the same runs on the final tree, with the `ALLY_` lines taken out of the new ones. The rest must be the same lines.
+  - [ ] Compare the editor's warnings before and after (raised to errors in two scratch copies' `project.godot`): a headless run does not show them.
+- [ ] **T15. Measured checks, then `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed.
+  - [ ] **The caption frame at 1080p (AC 8).** `--write-movie` writes 1280×720 frames whatever the window's size, and the server has no screen grabber, so use story 1.7's way ("Frames at 1080p" in its file): in a scratch copy of `game/` only, add a scene whose script instances `res://watch/main.tscn` as a child, waits 1000 drawn frames and `RenderingServer.frame_post_draw`, saves `get_viewport().get_texture().get_image()` as a PNG to a path taken from an environment variable (an unknown launch switch is a setup problem), and then calls the child's `leave()` (the wind is sounding: never `quit()`). Run it with `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path <copy> res://<that scene> --resolution 1920x1080 --fixed-fps 60 -- --show=caption --seed=1`. Check the image is 1920×1080 before reading it. Frame 1000 is tick 1000: the long line's caption, the forearm up. Record: the caption's text rows and columns in screen px (expected: baseline row 951, the line centred on column 960), the outline's width in screen px on each side of a stroke (target 3; D17), the forearm's lowest row (expected about 875, and above the band's row 892), and that nothing else is drawn over the view but the debug aim aid. Say beside it that the renderer is Forward+ on llvmpipe. Whether it is easy to read is M6 and M7, not this.
+  - [ ] The same moment at 720p from the chores' usual `--write-movie` command (`--fixed-fps 30 -- --frames=<n> --show=caption`), for the record.
+  - [ ] From a headless run of `ally_calls` with `--fixed-fps 60 -- --frames=6300 --show=ally_calls --trace --seed=1` (no render: only the trace is read), long enough for wave 4's Diver: the `ALLY_CALLED` lines and their times against D19.
+  - [ ] From a render of its first 400 frames with the sound track (`xvfb-run`, `--write-movie`, `--fixed-fps 60`, ended with `-- --frames=400`; the first call is on tick 180): the first tone's level in each ear. The warden faces the far pier, and the ally is 18.5 m behind and 2 m to the right, about 6° off straight behind, so the two ears should be close. Then the same from a scratch copy whose setup starts the warden turned a quarter turn, the town on the right: the right ear should be the louder one. Record both pairs as RMS levels. They say which ear is louder, not what is heard: M4 and M5 are Sonlm's.
+  - [ ] These are measurements. M1 to M10 are sound and reading: list them as NOT verified.
+
+## Dev Notes
+
+### What this story is
+
+Until now a warning was only its own sounds. This story adds the third cue for a cry's level: the ally's shout, 2 s in, with its words on screen. It adds the rule that the ally fades to a safety net from wave 4 (a call only for a warning the warden has not turned toward by 4 s), the rule that the ally says one thing at a time and drops what is too late, the first text ever drawn over the night view, and the six lines as stand-in tones until Sonlm records them.
+
+It has four parts that can each be green on their own: the sim (T2 to T5), the sound (T6 to T8), the caption with the forearm (T9), and the proof (T10 to T12). Nothing here is hard engine work. The risk is in exact ticks (what "within 4 s" means at its boundary), in a call firing twice or never when the cue mode changes, and in the older tests and setups that now also have the ally.
+
+### Trial results (scratch scripts in a copy of `game/` at `9d51dff`, 2026-12-16, Godot 4.7.2 headless, Dummy audio driver)
+
+**The caption's type** (the theme's typeface, weight 600, lining figures, 0.10 em between glyphs):
+
+| Size | Canvas px | Glyph spacing | Ascent | Descent | Rows on a 720 canvas, baseline 634, with a 2 px outline | Widest line (`lesson_open`) |
+|---|---|---|---|---|---|---|
+| `caption-small` (42) | 28 | 3 | 26 | 9 | 606 to 645 | 468 px, 36.6% |
+| `caption` (48) | 32 | 3 | 30 | 10 | 602 to 646 | 521 px, 40.7% |
+| `caption-large` (60) | 40 | 4 | 37 | 12 | 595 to 648 | 660 px, 51.6% |
+
+- The six captions at 32 px: `Below!` 101, `Above!` 105, `In the walls!` 190, `Listen. When one calls, turn to it.` 521, `Yes.` 56, `Listen again.` 193 canvas px. 60% of 1280 is 768.
+- Baseline: 720 − 32 (safe margin, 48 at 1080p) − 54 (`spacing.5`, 81 at 1080p) = 634. The label's top is 634 − 30 = 604. Both even.
+- A `Label` whose theme type variation carries the constant `outline_size` 2 and the colour `font_outline_color` black reads both back, and its minimum size is the text's own (521 × 40): the outline is not counted in the label's size.
+
+**The forearm on the canvas** (`HandsView` under a `Camera3D` with the engine's defaults, which are the night's: fov 75, keep height; the 8 corners of the skin through `unproject_position()`; the same at any pitch and yaw, since the forearm is the camera's child):
+
+| `PLACE.y` | 1280×720: columns | rows | 1680×720: rows | 1280×960: rows (band from 835) |
+|---|---|---|---|---|
+| −0.130 (as built) | 446.6 to 833.4 | 452.8 to **626.0** | to 626.0 | to 834.6 |
+| −0.110 | the same | 427.4 to 597.3 | to 597.3 | to 796.4 |
+| −0.105 | the same | 421.0 to 590.1 | to 590.1 | to 786.9 |
+| **−0.100** | the same | 414.7 to **583.0** | to 583.0 | to 777.3 |
+
+- `unproject_position()` works headless in a `SubViewport` once the nodes are in the tree: from the first frame, not from a tool's `_initialize()` (that gives "Camera is not inside scene").
+
+**The loudness tool on short tones** (four tones made as D14 says, rows added on `Ally`, imported uncompressed, `-- --only=/ally/`; 22 s for the four):
+
+| Tone | Reading at 0 dB |
+|---|---|
+| 0.5 s | −19.51 LUFS |
+| 0.6 s | −19.23 LUFS |
+| 1.0 s | −18.88 LUFS |
+| 3.0 s | −18.69 LUFS |
+
+- All four have the same RMS (−18 dBFS); the reading falls by 0.82 LU from the longest to the shortest. The tool gave a number for each: a half-second clip is not too short for it. The cries' target is −19.4 LUFS, so the gains will be near 0 dB (about +0.1 to −0.7).
+- A new `.wav`'s `.import` came out with `compress/mode=2`; set to 0 and imported again, the tool ran with no bad line.
+- Not tried: the six real rows together in a full `--write` (T7 does it), and the stand-in script with its new rows (T6).
+
+**The model** (a Python model of the gate of story 2.5 and of D6 and D7, with the tones' lengths; ticks):
+
+| Case | What happens |
+|---|---|
+| A. One Grappler due on 30 | starts 30; `ALLY_CALLED` 150; the caption shows 150 to 269; the ally is free from 288 |
+| B. Two Grapplers due on 30 and 120 | calls on 150 and 288 (the second waited 48) |
+| C. Eight Grapplers due on 0 | they start on 0, 90, 180, 270, 361, 451, 541, 631; calls on 120, 258, 396, 534, 672, 810 (waited 0, 48, 96, 144, 191, 239); **the seventh, due on 661, is dropped on 901**; the eighth, due on 751, is called on 948 |
+| D. `four_warnings`, wave 1 | starts on 30, 120, 210, 300, 391; calls on 150, 288, 426, 564, 702 (below, above, inside, below, below) |
+| E1. Lines from a `StartState`: `ally_below` on 0, `ally_above` on 0, `ally_inside` on 36 | said on 0, 138 and 276: the third waited exactly 240 |
+| E2. The third on 35 instead | said on 0 and 138; the third is dropped on 275 |
+| F. `lesson_open` on 0, `lesson_yes` on 10 | said on 0 and 198 (the long line's caption is 180 ticks) |
+| G. A Grappler that starts on 1830 with waves of 600 ticks (wave 4) | not faced on 2070: `ALLY_CALLED` 2070; faced: nothing |
+
+The model is not the engine. Write these ticks out in the tests; where the first run differs, find out which is wrong before changing either.
+
+### What the older setups sound now (D1: Sonlm's choice; tell the listener in `game/WATCH.md`)
+
+Every warning in them is called 2 s in, with a tone from the town pier and a caption, for their first three waves; all nine are built from `one_night()`, whose waves are 2 minutes, except `four_warnings` (50 s).
+
+- `cry_turn`, `cry_rooms`, `cry_distance`, `warning_grappler`, `warning_diver`, `warning_nest`, `warning_tune`, `ambience`: each runs under 6 minutes, so it stays in waves 1 to 3 and every warning is called. In `cry_turn` that is a tone 2 s into each 4.3 s whisper (ticks 150, 540, 930, ...). They still play no wind (`ShowSetups.NO_BED` is not touched).
+- `four_warnings`: in waves 1 to 3 five tones fall among the five beginnings, at 2.5, 4.8, 7.1, 9.4 and 11.7 s of each wave. With the rope at 4.8 s and the second shriek at 5.7 s (code review of story 2.5) that is twelve sounds in the first 12 s. In waves 4 and 5, facing the far pier, only the two warnings behind are called, at 6.0 and 9.0 s.
+- The listens still owed on these (DW-75's speaker sitting; M1 and M2 of story 2.5) will have the ally in them. The headphone listens of 2026-12-10 did not. When a listen is asked, say so in the question.
+- CI's step "a night leaves while a cry sounds" runs `cry_turn` for 90 ticks: the first call is on tick 150, so the step is not moved.
+
+### Current state of the files this story changes (read 2026-12-16 at `9d51dff`)
+
+- **`watch/sim/night_sim.gd`** (422 lines). `_step_voices_and_ally()` (step 12) is `pass`; its comment says the ally is story 2.6's. `checksum_values()` lists every stored fact in a fixed order; the comment above `checksum()` names each. `_apply_start()` ends with `_apply_warnings()`; `_apply_timetable()` follows it in `_init()`. `sim.holds` is the one option today. Preserve: the order of the 13 steps, that nothing is emitted while building, and that a second sim of the same seed and inputs gives the same checksum.
+- **`watch/sim/hold_rules.gd`**: `take()` matches the command's kind; `_set_option()` takes `HOLDS` and reports `sim.bad_input` for anything else. Preserve everything it does for `HOLDS` (a change cancels the running hold and lowers the forearm).
+- **`watch/sim/wave_rules.gd`** (118 lines): `due_tick()`, `numbers_problem()`, `entry_problem()`, `timetable_problems()`, `warning_of()`, `tick()`. Its header says no wave event is emitted and nothing about waves is stored. That stays true; `wave_of()` is one more pure function.
+- **`watch/sim/dead_rules.gd`** (232 lines): `event_at(kind, dead_kind, section, side, pier, geometry)` builds an event with a warning's kind, level, place and along and no id: use it for the two new events. `warning_ticks(kind, ticks)` gives a warning's length. Nothing in this file changes.
+- **`watch/sim/look_rules.gd`** (48 lines): `target()` and `view_direction(yaw, pitch)` (`(-sin(yaw)·cos(pitch), sin(pitch), -cos(yaw)·cos(pitch))`). `faces()` joins them.
+- **`watch/sim/night_types.gd`**: `Cue { POINTER, PHYSICAL }`, `Option { HOLDS }`. Its header says no value is added before a rule needs it: `CueMode` gets all three values because the setting is one three-way value and Ears only already has a rule here (it behaves as In the light).
+- **`watch/sim/night_def.gd`, `night_defs.gd`, `start_state.gd`, `night_ticks.gd`, `night_event.gd`, `night_command.gd`**: plain additions (D1, D3, D8 to D10).
+- **`watch/content/sound_cues.gd`** (71 lines): six rows today; the wind's is the only one whose class is not `POINTER`. Its header's story list and the comment above `ROWS` gain the lines.
+- **`watch/sound/sfx_audio.gd`** (142 lines): "the placed sounds that are not cries". `on_tick()` handles `SOUNDED` only. `_start()` looks the dead up and reports `sound.unknown_dead` when there is none; `_write_mix()` always adds `CryMix.distance_db()`. Eight players, each set up by `SoundSetup.configure_cry_player()`; a ninth sound takes the player that started first. Preserve all of the rope's behaviour and its tests: the ally's branch is beside it, not instead of it.
+- **`watch/sound/sound_constants.gd`** (314 lines): `SOUND_LEVEL_LU` has the tune, the rope and the wind; `UNPLACED_BUSES` is `[AMBIENCE]` (the ally is **not** added to it: its voice has a place). `ALLY` is a bus of the layout already, with no effect.
+- **`watch/sound/watch_sound_library.gd`** (189 lines): reads every row that is not a cry by its clips column. No change: six more rows are six more sounds it reads, and their folder's table.
+- **`tools/measure_watch_loudness.gd`** (785 lines): no code change expected (D13). It stops on a sound the library reads that has no `SOUND_LEVEL_LU`. If a test of its measuring order writes the sounds out, that test gains the six.
+- **`tools/make_watch_stand_ins.py`** (484 lines): `STAND_INS` rows are `[folder, file name, maker, samples, credits heading, what it is, generator number]`; a maker takes only its generator. The tone's maker needs its length: bind it per row. Read the four rows' numbers before choosing six new ones. `credits_text(folder)` writes a folder's page; its "until story 5.9" wording needs the ally's variant.
+- **`watch/screens/watch_theme.gd`** (143 lines): two styles (`WatchNumber`, `WatchLabel`), seven colours, `canvas_px()`, `even_px()`, `text_rise()`, `sharp_px()`, `build()`, `make_label()`, `_add_style()`, `_font()`. `_add_style()` sets font, size and colour only. Preserve the two styles exactly: the planning screen's tests have literal places.
+- **`watch/night/night.gd`** (120 lines): `setup()` builds the span view, the warden, the forearm (a child of `$Warden/Camera3D`), then `CryAudio`, `SfxAudio`, `AmbienceAudio`, each added as a consumer in that order. `_unhandled_input()` sends presses and releases. There is no way in for a command from outside.
+- **`watch/night/hands.gd`** (174 lines): `PLACE: Vector3 = Vector3(0.0, -0.13, -0.35)`, `TILT -0.35`, `SKIN_SIZE (0.27, 0.12)`. Its tests (`test_hands_view.gd`) write no place out, so the move breaks none of them; the new test is the first to project it.
+- **`watch/debug/show/show_setups.gd`** (483 lines): 21 rows; `test_show_setups.gd` counts 21. Constants are named and commented per setup. `four_warnings` shows a timetable setup; `_warning_start()` gives a full span with the warden at `WARNING_ALONG`.
+- **`watch/debug/debug_tools.gd`**: `prepare_night(night, show_name)` reaches the night by `call`, never by type, and checks what it gets with `is`.
+- **`watch/debug/bot/night_bot.gd`** (679 lines): `paths()` lists every path; `crowd` is the pattern for a timetable path on the def it is handed (it sets the def's `wave_s`, `lull_from_s` and `timetable`). `_look(sim, yaw, pitch, each_tick)` and `_ticks()` are there.
+- **`watch/debug/trace.gd`**: `DEAD_KINDS` lists the kinds whose line is about one of the dead; `_dead_line()` builds who and where.
+- **`tests/watch/test_project_setup.gd`**: `_test_game_sound_credits` writes the four folders beside `cries/` and their one clip each; `ally` and its six join, and the rule for a stand-in's row.
+
+### The sim
+
+- **Step 12 is where the ally lives** (AD-34: "Voices, the ally, and the scoring marks for the log"). Step 5 has started this tick's warning, step 6 has counted every warning down and ended those whose time is up, step 1 has taken this tick's view and moved the warden. So in step 12 on tick T + 120 a warning that began on T has run exactly 120.
+- A warning's run is `DeadRules.warning_ticks(dead.kind, sim.ticks) - dead.ticks_left`. A warning that began this tick has run 0.
+- **Emit through `sim.emit()`**, in the order of D7's five steps: on one tick an `ALLY_CALLED` comes before an `ALLY_CALL_DROPPED`.
+- **Pure queries take the pieces they read** (AD-67): `faces(feet, yaw, point)`, `wave_of(tick, def)`, `caption(ally, ticks)`. Only `tick()`, `say()` and `set_cue_mode()` take the sim, last.
+- `AllyRules` may name `AllyLines` (`watch/content/` is allowed to the sim) and nothing in `watch/sound/` or `watch/night/`.
+- **No `_:` arm on a level** in `call_line()`.
+- `AllyCall.values()` and `AllyLineStart.values()` for the checksum, every fact in a fixed order, as `WarningStart.values()`.
+- The facing test at the 4 s mark reads `sim.yaw` and `sim.warden.position` as this tick has them. A warden on a timed move (climbing, edging, crossing) is judged the same way: the view is still the player's.
+
+### The sound
+
+- A row first, then the clip, then its table, then the player (AD-45). The six rows: `[&"ally_below", "ally/ally_below", &"Ally", &"caption", NightTypes.Cue.ALWAYS]` and the same shape for the other five.
+- `SfxAudio` keeps one fact more per player (whether its sound loses with distance) and takes the place from the geometry for an `ALLY_CALLED`. `_along_z` is not read for such a player.
+- It plays a line's first clip (one clip per line; a second take would be `_2`).
+- The gain goes on the player's `volume_db`, never on the `Ally` bus (a bus value has one owner).
+- Nothing here plays through a plain `AudioStreamPlayer`, so the test runner's 0.3 s wait is not needed for it and a test that plays a line and returns is safe.
+
+### The caption
+
+- A `CanvasLayer` is allowed in a thin scene, but build it in code in `night.gd`, as the forearm is.
+- Headless, `root`'s canvas is not 1280×720: a test of the caption's place opens it in a `SubViewport` of the size it is about.
+- The text of a `Label` is set only when it changes; the place is worked out again then, and on the layer's size change.
+- The debug aim aid also draws at the centre of the night view (DW-41). It is not this story's and stays; the caption sits far below it.
+
+### Tests (one file per system; spec values written out literally, never read from the constants under test)
+
+- **`test_ally.gd` (new, extends `WatchTest`).** Each test builds its own def with `ally_calls` true unless it says otherwise.
+  - A Grappler due on 30 with no wave length: `ALLY_CALLED` on tick 150 exactly (GD-39: 2 s, 120 ticks), not on 149; its `id` and `sound` are `ally_below`, its `dead_id` the warning's, its level, section, side and along the warning's. A Diver gives `ally_above`, a nest `ally_inside`, the returner `ally_below`.
+  - The caption: `AllyRules.caption()` is `ally_below` on ticks 150 to 269 and empty on 270 (UX-26: at least 2 s); for `lesson_open` (180 ticks) it shows 180 ticks.
+  - The gap: model case B (the second call on 288, never 287); case F (198 after the long line).
+  - The drop: cases E1 and E2 (240 waits and starts; 241 is dropped on its 240th tick); case C whole, with every tick written out.
+  - Waves: with waves of 10 s, a warning that starts on 1799 (wave 3) is called at 2 s; one that starts on 1800 (wave 4) is not called at 2 s, and at 4 s is called only when not faced (case G both ways). A warning due in wave 3 that the gate makes start in wave 4 follows wave 4. Wave 7 follows wave 4.
+  - Facing at the mark: the view turned toward the cry on tick T + 239 and away on T + 240 is called; away on T + 239 and toward on T + 240 is not.
+  - Everywhere through `NightCommand.set_option(NightTypes.Option.CUE_MODE, NightTypes.CueMode.EVERYWHERE)` (AC 4): a faced warning of wave 4 is called at 2 s. Ears only behaves as In the light. A value that is no mode is `sim.bad_input` and changes nothing.
+  - The mode changed between the marks, both ways: Everywhere at 2 s then In the light before 4 s, not faced: one call, not two. In the light at 2 s then Everywhere before 4 s, not faced: one call at 4 s.
+  - A def with `ally_calls` false: no call, and a `StartState` line is still said.
+  - A `StartState` line: said on its tick; a bad one (null, an unknown id, a tick of −1) is `ally.bad_start` and dropped, and the others are said.
+  - The call for a warning that has ended: a Grappler of wave 4, not faced, with a `StartState` line keeping the ally busy until after tick T + 360: the call starts after `WARNING_ENDED` and carries the warning's facts.
+  - The checksum covers the ally: two nights that differ only in a queued call, in `asked`, in `line_ticks`, in the cue mode.
+  - Many seeds: on 40 seeds, a view that turns at random (the test's own generator) through warnings in waves 1 to 5, with `AllyCheck` on every tick.
+- **`test_look.gd`**: `faces()`: straight at the point; 44° and 46° to each side (the test's own trigonometry); behind; a point 1.4 m away behind is faced and 1.6 m away is not; a point high above and far below the same flat spot gives the same answer; the pitch is not an input.
+- **`test_waves.gd`**: `wave_of()`: tick 0 is wave 1; with waves of 2 minutes tick 7199 is wave 1 and 7200 is wave 2; a def with no wave length gives 1 for any tick.
+- **`test_ally_lines.gd` (new)**: the six ids, captions and ticks written out; every line has a row in `SoundCues` on `Ally` with the class `ALWAYS` and the cue `caption`, and every row on `Ally` is a line; `call_line()` over every level; **each line's ticks against its real clip's length** (`roundi(stream.get_length() * 60)`, within 1; fails at 2), with a can-fail case; each caption's width in a 1280×720 `SubViewport` at the caption style, at most 768.
+- **`test_night_sim.gd`**: the two new kinds against their Fields comments (the existing test walks every kind produced); `set_option` for the cue mode.
+- **`test_trace.gd`**: the two lines, for a rail, a pier and a line with no warning.
+- **`test_sound_cues.gd`**: the six rows written out; the test that every sound the sim can emit has a row gains the lines.
+- **`test_sfx_audio.gd`**: an `ALLY_CALLED` plays the line's first clip on the `Ally` bus at `ally_place()`; its volume is the clip's gain with the listener 0, 15 and 34 m away along the span (fails at −9 dB for 15 m); the rope beside it still loses 0.6 dB a metre; the panning narrows within 2 m of the ally; an `ALLY_CALLED` with no dead in the night plays and reports nothing; one whose sound is no row is `sound.no_row`; a line with no clip plays nothing.
+- **`test_span_geometry.gd`**: `ally_place()` is on the landing (inside `landing_box()` flat), 0.5 m from its town edge and its right edge, 1.6 m up; on a 4-section def the same distances.
+- **`test_watch_theme.gd`**: the caption style against `DESIGN.md` written out (48 px, 600, 0.10 em, `#e9e2d2`, the outline `#000000` and 2 canvas px, `spacing.5` 81); the two older styles unchanged.
+- **`test_caption.gd` (new)**: in a 1280×720 `SubViewport`: hidden with no line; after a tick whose state has `ally_below`, the label shows `Below!`, its baseline on row 634, its centre on column 640 within a pixel, its text's start on an even pixel; hidden again on the tick the sim's caption ends; events dropped on purpose and the caption still follows the state (AD-49); at 1680×720 the centre is column 840 and the baseline row 634; in a night screen it is a consumer and comes after the forearm.
+- **`test_hands_view.gd`**: the forearm's projected bounds in a 1280×720 `SubViewport` under a camera of the night's own settings (read the fov from the night scene's camera, and write 75 beside it): its lowest projected point has a row number of 589 or less (rows count downward, so that is 6 px or more above the band), with the band written out (rows 595 to 648). Fails at `PLACE.y` −0.105 (590.1).
+- **`test_show_setups.gd`**: 23 names; `ally_calls` (its timetable's entries and due ticks written out, no timetable problem, the warden's place) and `caption` (the six lines, their ticks, no warning; after `prepare_night()` and two ticks the forearm is raised with no input held and the Holds option is Press once; for any other setup `prepare_night()` queues no command); every night the game can open has `ally_calls` true.
+- **`test_bot_nights.gd`** and **`ally_check.gd`**: D21, with a can-fail test for each line of the check.
+- **`test_project_setup.gd`**, **`test_watch_sound_library.gd`**, **`test_main_flow.gd`**: the ally's folder, its six clips, their credits rows, 16-bit, no setup problem at start.
+
+### Tests that pin what changes (change the test with the code, and say so in the record)
+
+T1's throwaway copy gives the true list. Expected on it:
+
+- `test_show_setups.gd`: the count of setups (21 to 23); any check that lists a setup's whole event stream.
+- `test_bot_nights.gd`: the kinds produced; the older paths on `one_night()` now emit calls.
+- `test_trace.gd`, `test_main_flow.gd`: a traced night that runs past a warning's 2 s mark.
+- `test_project_setup.gd`: "beside cries/ the folders are ambience, bridge, town and tune"; a stand-in's row wording.
+- `test_watch_sound_library.gd`: the real folders.
+- `test_measure_watch_loudness.gd`: any written-out measuring order or list of tables.
+- Not expected: the sim tests on `_def_with()` defs (`ally_calls` is false there). If one of them moves, find out why before touching it.
+
+### Undo list (T14; at least one test must go red for each)
+
+- The 2 s mark's tick (120 to 119 and 121); the 4 s mark's (240); the drop's (240 to 239 and 241); the caption's least length (120); the gap (18 to 17 and 0).
+- "Wave 3 or less" (to 2 and to 4); `wave_of()`'s `+ 1`; its guard for a def with no wave length; the wave asked with the due tick instead of the start tick.
+- The Everywhere clause taken out; Ears only made to call like Everywhere.
+- "Not asked yet" taken out of the 4 s mark; `asked` never pruned; `asked` left out of the checksum.
+- `faces()`: 45° to 44° and 46°; the 1.5 m clause taken out; the height or the pitch let in; the cry's place swapped for the span's end at a pier.
+- The queue: the first due no longer first; two lines started on one tick; the drop made on the tick after; a dropped call left in the queue.
+- `say()` not setting `sound`; the event built without the warning's facts; the facts read from `sim.dead` instead of the call (the ended-warning case).
+- `ally_calls` not read; `StartState` lines made to ask it; the bad-entry guard of `_apply_start()`.
+- `set_cue_mode()`'s guard for a value that is no mode; the cue mode left out of the checksum.
+- Each line's caption, ticks and call line swapped with another's; `call_line()`'s return after the match made a real line.
+- `SfxAudio`: the distance loss left on for the ally; the place swapped for the dead's; the dead looked up for an `ALLY_CALLED`; the row check taken out.
+- `ally_place()`'s inset and height.
+- The caption: its baseline's two terms, the centring, `sharp_px()` left out, shown from an event instead of the state, not hidden when the state has no line.
+- The theme: each of the caption style's six facts.
+- `HandsView.PLACE.y` back to −0.13 and to −0.105.
+- Each of the two setups' constants; the bot path's waves and its two turns.
+- Every guard, too. A guard whose state cannot happen is deleted; one that stays gets the test that reaches its state.
+
+### Manual checks for Sonlm (each with its show-me setup)
+
+Each M is asked afterwards as one plain question about what was heard or seen, with options to pick from, one question per thing to judge. Say what the ally is in the question: the word is the documents', and Sonlm asked what it meant on 2026-12-16.
+
+- **Run A:** Main Run Args `-- --show=ally_calls`, on headphones. Each round is a whisper ahead, then a shriek behind; round two also has sobbing from far ahead. Stand still facing the far pier for the first three rounds (a minute and a half). From the fourth whisper on, try both: turn to face a cry as soon as you hear it, and keep your back to one.
+  - **M1:** in the first three rounds, did a short tone and its words come about 2 seconds after each cry began?
+  - **M2:** from the fourth whisper on, when you turned to face a cry within about 4 seconds, did the tone stay away?
+  - **M3:** from the fourth whisper on, when you kept your back to the shriek, did the tone still come?
+  - **M4:** facing the far pier, where did the tone seem to come from?
+  - **M5:** after turning to face the town, where did the tone seem to come from?
+- **Run B:** `-- --show=caption`, the window filling the laptop's 1080p screen. Six lines of text come and go at the bottom of the view. The forearm is raised from the start; Tab lowers and raises it.
+  - **M6:** looking down at the deck, is each line easy to read?
+  - **M7:** looking up into the dark, is each line easy to read?
+  - **M8:** does the raised forearm stay clear of the words?
+  - **M9:** the forearm now sits a little higher in the view than it did. Is that all right?
+- **M10:** run A once on the laptop's speakers, with M1 to M5 asked again. This joins the one sitting of DW-75.
+- **Owed later, not for this story's close:** when the recordings replace the tones, the six lines heard once in `--show=caption` (are the words the caption's, and are the six about equally loud?).
+- The agent may render the setups, measure their sound tracks and read frames (T15). What is heard, and whether text is easy to read, is NOT verified until Sonlm says so. Record Sonlm's words as given.
+
+### Wording owed (goes into DW-62 in T13; no planning document is edited by this story)
+
+- GDD, Game Mechanics 8: the ally's voice comes from the town pier, as loud as a near cry at any distance (Sonlm, 2026-12-16); a call is dropped on the 240th tick after it was due if it has not started by then; a call can start after its warning has ended; which wave a warning belongs to is the wave running when it starts; when the cue mode changes during a warning, the marks still to come use the new mode and no warning is called twice; a second line starts no sooner than 0.3 s after the last caption went.
+- GDD, GD-74: the point faced is the flat place of the cry (for a nest its pier's centre, not the span's end); exactly 45° counts.
+- Architecture: `NightDef.ally_calls`; `StartState.lines`; `AllyState`; the two events and their fields; `sim.cue_mode` and `NightTypes.CueMode`; `LookRules.faces()`; `WaveRules.wave_of()`; `SfxAudio` plays the ally's line at `SpanGeometry.ally_place()` with no distance loss, and the wound must leave it out although it has a place (AD-17's wording); the clips column of an ally row is `ally/<line id>` and the files carry `_<n>` (Novel Pattern 2's example and "Game Assets" say otherwise); `caption.gd`'s class is `NightCaption`.
+- `epics.md`, story 2.6: the file names; `ally_calls`' waves and what it plays; every older setup has the ally; the forearm moved.
+- `DESIGN.md` / `EXPERIENCE.md`: the forearm's place was moved to clear the band, measured for `caption-large`; what `outline_size` had to be for a 3 px edge.
+
+### Project Structure Notes
+
+- New in `game/watch/sim/`: `ally_rules.gd` (`AllyRules`, named by the architecture), `ally_state.gd` (`AllyState`), `ally_constants.gd` (`AllyConstants`), `ally_call.gd` (`AllyCall`), `ally_line_start.gd` (`AllyLineStart`). Each extends `RefCounted` and names nothing outside `watch/sim/`, `watch/content/` and `WatchFaults`: CI's purity check reads them.
+- New in `game/watch/content/`: `ally_lines.gd` (`AllyLines`), as the architecture names it.
+- New in `game/watch/night/`: `caption.gd` (`NightCaption`), the architecture's file.
+- New elsewhere: `game/audio/watch/ally/` (six clips with their `.import` files, `CREDITS.md`, `loudness.json`, `RECORDING.md`); `source_audio/ally/README.md`; `game/tools/trim_ally_lines.py`; `game/tests/watch/test_ally.gd`, `test_ally_lines.gd`, `test_caption.gd`, `ally_check.gd`.
+- Eight new `class_name`s (with `AllyCheck`): run `godot --headless --path game --import` before the tests. Commit the `.uid` and `.import` files the import writes.
+- `watch/core/` is a closed list: nothing is added there. No new audio node: the voice is `SfxAudio`'s.
+- `RECORDING.md` sits in the game's audio folder because the criterion names that path. It is not a resource, is not imported and is not exported.
+
+### Project Context Rules (the ones this story touches)
+
+- Fully typed GDScript; `:=` only for `const X := preload(...)`. `##` on every script and every non-obvious member, saying why.
+- `watch/sim/` is node-free. Time is whole ticks: constants are seconds with `_S`, turned into ticks once in `NightTicks`. A timed rule counts; nothing compares against the clock except the wave timetable.
+- Store base facts only, and put every stored fact into the checksum. What can be worked out is worked out (the caption showing, the ally speaking, a warning's wave).
+- Every rule has its numbered step (AD-34). The ally is step 12; nothing ticks outside the list.
+- A phase change emits exactly one event, from the function that makes the change. Kinds are past tense, upper snake.
+- A night's content is a `NightDef` built in code. A situation is set up only through a `StartState`, then commands and ticks.
+- Every `match` on a level or a kind names every value, with no `_:` arm, and the return after it is a value none has.
+- Every number that is a rule of play or of sound is a named constant with a `##` line citing its source and a unit suffix.
+- A sound that is not a row of `SoundCues` cannot be played, and every row names its cue. The audio nodes decide nothing but which clip plays. Cues come from sim state, never from whether audio is playing: the caption follows the sim, not the player.
+- Never balance with a bus volume. A bus value has one owner (AD-51).
+- No HUD at night: the caption is the one thing drawn over the view (and the debug aim aid until epic 4). No font, size or colour override on a label; no script but `watch_theme.gd` writes a pixel size.
+- A view reconciles with state every tick and uses events only for one-shot effects (AD-49).
+- A fault is `faults.report(&"system.what", detail)`; no `assert`, no crash, no `print` in runtime code outside `watch/debug/`.
+- `watch/debug/` is one-way: `Main` reaches it by `call`, never by name.
+- Offline tools are Python through `uv`, with a PEP 723 header; never a runtime dependency.
+- After adding or changing an asset or its `.import`: `godot --headless --path game --import`. After changing a clip or a sound level: the loudness tool with `-- --write`, then `-- --verify`.
+- Tests: spec values written out; a test that installs the game's layout puts the default back in `_after_all()`; a layout test opens its screen in a `SubViewport`.
+- Undo each rule, guards too; a catch is a failed check, never a file that did not load.
+- Headless cannot check sound or what is easy to read: M1 to M10 are Sonlm's, each with its show-me setup, and are never reported as verified.
+- Run CI and any commit touching `game/` in the background, one at a time (about 15 min). Never two engines on the real tree. Never wait on `pgrep -f`. A run that ends with `handle_crash` in its log is DW-71: run it again.
+- A render of the game ends with `-- --frames=<n>`, never `--quit-after`.
+- Commit on `ear-test-prototype` and push it after the commit (never `main`, never `--no-verify`, never a force push). The repository is public.
+
+### Previous story intelligence (stories 2.2 to 2.5 and their code reviews)
+
+- **Records say only what was measured.** Ticks, levels, rows, counts. Never "clearly heard", "reads well" or "comes from behind": those are Sonlm's.
+- **A document must not state as fact what a listen is still to judge.** `game/WATCH.md` says what is built and measured, and names the check that will judge it.
+- **A check that cannot fail is the usual review finding.** Seen in every story so far: a comparison of two literals, a count raised beside the check and not inside it, an expected value read from the sim's own state, a test whose name says more than it checks. Write expected ticks and names out.
+- **A setup's text must name everything that sounds in it.** Story 2.5's review found a rope and a second shriek among "five beginnings" that the listening text did not mention. This story adds five tones to that same round: say so where the listener reads it.
+- **Build in a scratch copy, test there, copy over once.** One whole CI, the commit's own. Its numbers go into the records in a second commit that touches nothing under `game/` or `tools/ci.sh`.
+- **The crowd path taught what a long bot path costs:** 8,940 ticks on 20 seeds and two defs was 6 minutes of CI. A path no seed changes runs on one seed per def, with a test that two seeds give the same events.
+- **A value that plays at 0 dB by default is a trap** (the wind without a table was 29 dB too loud). The ally's lines are near 0 dB by measurement, so a missing table costs little here, but the missing table is still a setup problem at start: do not hide it.
+- **Print engine facts before relying on them**, and compare what is read back from an engine property with a tolerance (a 32-bit float).
+- **A headless run does not show the script analyser's warnings.** Raise them to errors in a scratch copy's `project.godot` before Sonlm opens the editor: a new cast, a name that shadows an engine function or a parameter.
+- **In the test runner** the engine's blend fraction is 1.0, no sound time passes for a placed player, and a lambda captures a local number by value.
+- **The undo pass's judge** takes only the runner's own line (`FAIL  runner: <file>: does not load`) as "did not load". A change that comments out the first line of a statement continued on the next line does not load: put `false and` into the condition instead.
+- **After the final CI nothing under `game/` is touched** until the commit has landed.
+- **An interrupt stops background reviewers for good.** Not this story's, but the code review after it: tell Sonlm not to interrupt while they read.
+
+### Git intelligence
+
+The last commits are story 2.5 and its code review (`5dd3731` the story, `91fb772` the review's fixes, `8f20453` and `9d51dff` records). Patterns to follow: `watch/sim/wave_rules.gd` with `wave_state.gd` and `wave_constants.gd` (a rule script, its base facts with `values()`, its numbers); `warning_start.gd` (plain data with factories and `values()`: `AllyCall`, `AllyLineStart`); `content/sound_cues.gd` (a content table with `has()`, `row()`, `ids()`: `AllyLines`); `watch/sound/sfx_audio.gd` (the consumer this story widens); `watch/night/hands.gd` (a consumer that reconciles with state each tick); `tests/watch/gate_check.gd` (a per-tick check with its own arithmetic, handed plain values: `AllyCheck`); `watch/debug/show/show_setups.gd` (`four_warnings`: a timetable setup with named constants); `watch/debug/bot/night_bot.gd` (`crowd`: a timetable path on the def it is handed). No library was added to the project.
+
+### Latest technical notes (Godot 4.7.2, pinned; no upgrade in this story)
+
+Nothing was looked up on the web: the engine is pinned, and each fact below was printed from it in the trial.
+
+- A `Label`'s outline is two theme items of the `Label` type: the constant `outline_size` and the colour `font_outline_color`. Set on a type variation, a label of that variation reads both back. The outline is not part of the label's minimum size.
+- `Font.get_ascent(size)` and `get_descent(size)` on the theme's `FontVariation`: 30 and 10 at 32 px, 37 and 12 at 40 px, 26 and 9 at 28 px.
+- `Camera3D.unproject_position()` works headless in a `SubViewport` once the camera is in the tree. A fresh `Camera3D` has fov 75 and keeps the height, as the night's has (`night.tscn` sets neither).
+- A new `.wav` imports with `compress/mode=2` (lossy). `ResourceLoader.list_directory()` sees a clip only once it is imported.
+- The loudness tool reads a 0.5 s clip; a shorter clip of the same level reads lower.
+- `--write-movie` writes 1280×720 frames whatever the window's size (story 1.7): a 1080p frame is the window's own pixels, saved by a scratch scene.
+- Not known, to be measured in T15: how wide `outline_size` draws (D17).
+
+### Decisions taken with Sonlm
+
+Asked during `gds-create-story`, 2026-12-16, each with what it is for. The first question had to be asked twice: it used the word "ally" without saying what it is, and Sonlm answered "What do you mean. What is ally." Asked again in plain words, with the ally described, Sonlm answered.
+
+- **D1, the ally in the nine older listening setups:** "Put the ally in all of them". Declined: leaving the ally out of the nine (the recommended option: they would stay as heard, cries only); leaving it out only until the owed listens are in. Sonlm was told that the listens still owed would then differ from the headphone listens already done.
+- **D12, where the voice comes from:** "From the town pier": it turns with the head, at the same loudness anywhere. Declined: no place, both ears alike (the recommended option); the town pier and quieter with distance.
+- **D13, how loud a line is:** "As loud as a near cry" (the recommended option). Declined: 6 LU under a near cry; 6 LU over.
+- **D15, the recordings:** "Public is fine, I push them" (the recommended option): the six files go into `source_audio/ally/` in the laptop's clone and are pushed by Sonlm; the clips are committed and credited "recorded by Sonlm". Declined: clips public and raw takes not; deciding when they exist.
+
+What changes if one is overruled:
+
+- **D1:** `NightDefs.one_night()` keeps `ally_calls` true, and the builders of the setups to be left out set it false; the test that every night the game can open has the ally names the exceptions; "What the older setups sound now", `game/WATCH.md` and DW-75's new line.
+- **D12:** to no place: the six rows' bus joins `SoundConstants.UNPLACED_BUSES`, the voice plays on a plain player set up by `SoundSetup.configure_unplaced_player()` (in `SfxAudio` or beside the bed), `ally_place()` and `NO_DISTANCE_LOSS_BUSES` go, the table is measured again (a plain player reads 3 dB louder, so every gain moves), the runner's 0.3 s wait covers its tests, and M4 and M5 go.
+- **D13:** the six numbers in `SOUND_LEVEL_LU`, then `--write` and `--verify`; the tests that write the level out.
+- **D15:** `RECORDING.md`'s hand-over lines and `source_audio/ally/README.md`; nothing in the game.
+
+Not asked, and open to being overruled: the clips are imported uncompressed, as Sonlm chose twice before for other sounds (D14, DW-64); the forearm is moved up 3 cm, because the caption's band must be clear (D18); `ally_calls` has six waves of 30 s where the epic's text says four (D19).
+
+### References
+
+- `_bmad-output/planning-artifacts/gdds/gdd-3d_game-2026-11-19/epics.md`: Epic 2 (goal, in and out; "Needs": the six recordings); "what the stories must cover" (FR72 to FR74, NFR18; A6, A9; UX-1, UX-26, UX-42, UX-43; the caption band; "the test night has at least four waves"; "Sonlm records the ally's six stand-in lines"; the facing rule; the plain halo; the two lesson lines); "Epic 2: story detail" (story 2.6; R1, R10, R11; stories 2.5, 2.7 to 2.11 for the boundaries; "Sound is checked twice").
+- `_bmad-output/planning-artifacts/gdds/gdd-3d_game-2026-11-19/gdd.md`: Game Mechanics 1 (the level table; every sound has a visual cue; the cue modes) and 8 (the ally). `decision-log.md`: GD-7c, GD-26, GD-39, GD-74, GD-76.
+- `_bmad-output/planning-artifacts/ux-designs/ux-3d_game-2026-11-19/DESIGN.md`: front matter (`caption`, `caption-large`, the colours, `spacing.5`, `safe-margin`); Layout (Caption); Elevation (Halo; Over the night view); caption-line. `EXPERIENCE.md`: caption-line; "The one overlay"; "Over the caption band"; the cue-mode table. `.decision-log.md`: UX-1, UX-26, UX-42, UX-43, UX-66.
+- `_bmad-output/game-architecture.md`: AD-2, AD-17, AD-32, AD-34, AD-35, AD-45 and Novel Pattern 2 (the example row, the cue classes), AD-49, AD-67 (events, rules, pause); Audio Architecture; Data Patterns (options that are rules); System Location Mapping (`ally_rules.gd`, `caption.gd`, `ally_lines`, `sfx_audio.gd`); Naming (AD-41; "Game Assets"); AD-46; "Built when"; Debug Tools (AD-56, AD-63); AD-69.
+- `_bmad-output/project-context.md`: The night is a simulation; Rules, time and randomness inside the sim; Where things are; Sound; Testing Rules; Typeface and theme; "The night screen".
+- `_bmad-output/implementation-artifacts/2-5-cry-limit-spacing-and-ambience.md`: D1 to D4 (the gate, the timetable), D9, D12, D14, D15; "Review Findings"; the `four_warnings` trace.
+- `_bmad-output/implementation-artifacts/2-4-the-four-warnings.md`: D7, D8, D10 to D13 (the clips column, `WatchSoundLibrary`, `SfxAudio`, the stand-in script).
+- `_bmad-output/implementation-artifacts/1-4-the-warden-strips-re-lays-carries-and-reads-the-forearm.md`: D2 and M2 (the forearm).
+- `_bmad-output/implementation-artifacts/deferred-work.md`: DW-9, DW-13, DW-21, DW-41, DW-58, DW-62, DW-64, DW-66, DW-68, DW-71, DW-75, DW-76.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+- 2026-12-16: story written by `gds-create-story` (Claude Fable 5.2) from `epics.md` draft 0.9, with Sonlm's four decisions of the same day.
