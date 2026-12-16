@@ -662,7 +662,7 @@ Everything below was run on the build server (Godot 4.7.2, headless unless a vir
 - **M9: NOT verified, needs Sonlm** (whether the forearm's new height is all right is a judgement of look).
 - **M10: NOT verified, needs Sonlm** (the laptop's speakers).
 
-Agent time: 2026-12-16 21:07 +0700 to 2026-12-17 00:10 +0700, when the commit was started (3 h 3 min on the clock; the session was stopped by a usage limit from 22:54 to 23:41, so 2 h 16 min of work), measured by the agent. The commit's CI ended at 00:26 and the records, the memory notes and the pushes at about 00:35: 3 h 28 min on the clock in all, 2 h 41 min without the stop.
+Agent time: 2026-12-16 21:07 +0700 to 2026-12-17 00:10 +0700, when the commit was started (3 h 3 min on the clock; the session was stopped by a usage limit from 22:54 to 23:41, so 2 h 16 min of work), measured by the agent. The commit's CI ended at 00:26, and the records, the memory notes and the two pushes at 00:27: 3 h 20 min on the clock in all, 2 h 33 min without the stop.
 
 ### File List
 
