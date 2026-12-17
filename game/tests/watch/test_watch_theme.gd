@@ -228,9 +228,9 @@ func _test_the_caption_style() -> void:
 			str(theme.get_font_size(&"font_size", &"WatchCaption")))
 	_check("caption: its colour is caption (#e9e2d2)", theme.get_color(&"font_color", &"WatchCaption").to_html(false) == "e9e2d2",
 			theme.get_color(&"font_color", &"WatchCaption").to_html(false))
-	# The edge is 2 canvas px on each side of a stroke. The engine draws an `outline_size` a quarter
-	# as wide on each side (measured on 1080p frames, story 2.6: a size of 2 drew 0.6 screen px, 8
-	# drew 3.0), so the style's `outline_size` is 8.
+	# The edge is 2 canvas px on each side of a stroke. Measured on 1080p frames (story 2.6), an
+	# `outline_size` of 8 drew 3.0 screen px (a size of 2 drew 0.6, 12 drew 5.7: not a straight line),
+	# so the style's `outline_size` is 8. No test here can see a drawn pixel: M6 and M7 judge it.
 	_check("caption: its outline_size is 8, an edge of 2 canvas px on each side", theme.has_constant(&"outline_size", &"WatchCaption")
 			and theme.get_constant(&"outline_size", &"WatchCaption") == 8, str(theme.get_constant(&"outline_size", &"WatchCaption")))
 	_check("caption: the engine's outline_size is 4 for each canvas pixel of edge", WatchTheme.OUTLINE_SIZE_PER_EDGE_PX == 4,

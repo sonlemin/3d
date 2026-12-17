@@ -80,6 +80,18 @@ func _first(run: Dictionary[int, Array], kind: NightEvent.Kind) -> NightEvent:
 
 
 ## The ticks of a run's events of `kind`, in order.
+## "first..last (count)" of a list of ticks, for a check's detail; "none" for an empty list. A detail
+## is worked out before its check, so it must not raise on the very run it is for (code review of
+## story 2.6: front() of an empty list, and the text of an event that is not there, did).
+func _span(ticks: Array[int]) -> String:
+	return "none" if ticks.is_empty() else "%d..%d (%d)" % [ticks.front(), ticks.back(), ticks.size()]
+
+
+## The text of `event` for a check's detail; "no event" for null.
+func _event_or_none(event: NightEvent) -> String:
+	return "no event" if event == null else _event_text(event)
+
+
 func _ticks_of(run: Dictionary[int, Array], kind: NightEvent.Kind) -> Array[int]:
 	var out: Array[int] = []
 	for entry: Array in _of(run, kind):
@@ -99,6 +111,11 @@ func _test_the_numbers() -> void:
 	_check("numbers: facing is within 45 degrees or 1.5 m", WardenConstants.FACING_WITHIN_DEG == 45.0
 			and WardenConstants.FACING_NEAR == 1.5)
 	var ticks: NightTicks = NightTicks.new()
+	# D6: both marks fall inside every kind's warning, so its dead is still listed when each is judged.
+	# A warning tuned to 4 s or under would never be called from wave 4 on (code review of story 2.6).
+	for kind: NightTypes.DeadKind in NightTypes.DeadKind.values():
+		_check("numbers: a %s's warning runs longer than the 4 s mark (240 ticks)" % NightTypes.dead_kind_id(kind),
+				DeadRules.warning_ticks(kind, ticks) > 240, str(DeadRules.warning_ticks(kind, ticks)))
 	_check("numbers: in ticks they are 120, 240, 240, 120 and 18", [ticks.ally_call, ticks.ally_late_call, ticks.ally_drop,
 			ticks.caption_min, ticks.caption_gap] == [120, 240, 240, 120, 18], str([ticks.ally_call, ticks.ally_late_call,
 			ticks.ally_drop, ticks.caption_min, ticks.caption_gap]))
@@ -158,9 +175,9 @@ func _test_the_caption_follows_the_line() -> void:
 		if not AllyRules.is_free(sim.ally):
 			busy.append(tick)
 	_check("caption: 'Below!' shows on ticks 150 to 269 and on no other", shown == range(150, 270) and other.is_empty(),
-			"%s to %s (%d), other %s" % [shown.front(), shown.back(), shown.size(), other])
-	_check("caption: it is spoken on ticks 150 to 185", spoken == range(150, 186), "%s to %s" % [spoken.front(), spoken.back()])
-	_check("caption: the ally is busy on ticks 150 to 287", busy == range(150, 288), "%s to %s" % [busy.front(), busy.back()])
+			"%s, other %s" % [_span(shown), other])
+	_check("caption: it is spoken on ticks 150 to 185", spoken == range(150, 186), _span(spoken))
+	_check("caption: the ally is busy on ticks 150 to 287", busy == range(150, 288), _span(busy))
 	# Free again, every fact of the ally is at rest: no line, its ticks at 0, nothing queued or asked
 	# (the warning ended on 390), nothing to come.
 	_check("caption: once free, the ally's facts are all at rest", sim.ally.values() == [&"", 0, [], [], []], str(sim.ally.values()))
@@ -179,7 +196,7 @@ func _test_the_caption_follows_the_line() -> void:
 			busy.append(tick)
 	_check("caption: the 180-tick line shows on ticks 10 to 189, is spoken as long and keeps the ally until 207",
 			shown == range(10, 190) and spoken == range(10, 190) and busy == range(10, 208),
-			"%s..%s %s..%s %s..%s" % [shown.front(), shown.back(), spoken.front(), spoken.back(), busy.front(), busy.back()])
+			"%s %s %s" % [_span(shown), _span(spoken), _span(busy)])
 	# The pure forms, with the numbers written out.
 	var ticks: NightTicks = NightTicks.new()
 	_check("caption: caption_ticks is 120 for the five short lines and 180 for the long one",
@@ -255,7 +272,7 @@ func _test_the_drop() -> void:
 	dropped = _first(run, DROPPED)
 	_check("drop: the dropped call carries its warning's facts (a Grappler under the left rail of section 4) and no sound",
 			dropped != null and dropped.dead_kind == GRAPPLER and dropped.level == BELOW and dropped.section == 4
-			and dropped.side == LEFT and is_equal_approx(dropped.along, 17.5) and dropped.sound == &"", _event_text(dropped))
+			and dropped.side == LEFT and is_equal_approx(dropped.along, 17.5) and dropped.sound == &"", _event_or_none(dropped))
 	_check("drop: the crowded night ran with no fault", _faults.total() == 0, str(_faults.codes()))
 
 
@@ -528,7 +545,7 @@ func _test_a_call_for_a_warning_that_has_ended() -> void:
 				calls.append(event)
 	_check("ended: it carries the ended warning's kind, level, section, side and along", calls.size() == 2
 			and calls[1].dead_kind == GRAPPLER and calls[1].level == BELOW and calls[1].section == BEHIND
-			and calls[1].side == RIGHT and is_equal_approx(calls[1].along, 22.5), _event_text(calls.back()))
+			and calls[1].side == RIGHT and is_equal_approx(calls[1].along, 22.5), _event_or_none(calls.back() if not calls.is_empty() else null))
 	_check("ended: the night ran with no fault", _faults.total() == 0, str(_faults.codes()))
 	_check("ended: once the warning has ended its id is no longer among those asked", sim.ally.asked.is_empty(), str(sim.ally.asked))
 
@@ -543,7 +560,15 @@ func _test_the_checksum_covers_the_ally() -> void:
 	_advance(b, 2)
 	_check("checksum: two nights that differ in the cue mode alone differ", a.checksum() != b.checksum()
 			and a.ally.values() == b.ally.values())
-	_check("checksum: the cue mode is among the values", b.checksum_values().has(NightTypes.CueMode.EVERYWHERE))
+	# The two lists of values differ in one place alone, and there they hold the two modes. (Asking the
+	# list for the number 1 could not fail: the next dead's id is 1 too. Code review of story 2.6.)
+	var differing: Array[int] = []
+	for at: int in a.checksum_values().size():
+		if a.checksum_values()[at] != b.checksum_values()[at]:
+			differing.append(at)
+	_check("checksum: the cue mode is the one value those two nights differ in", differing.size() == 1
+			and a.checksum_values()[differing[0]] == NightTypes.CueMode.IN_THE_LIGHT
+			and b.checksum_values()[differing[0]] == NightTypes.CueMode.EVERYWHERE, str(differing))
 	# The ticks the line has run: the same line said on tick 5 or on tick 6.
 	a = _sim_with(_def([], [AllyLineStart.at(&"lesson_yes", 5)]), 1)
 	b = _sim_with(_def([], [AllyLineStart.at(&"lesson_yes", 6)]), 1)
@@ -576,7 +601,27 @@ func _test_the_checksum_covers_the_ally() -> void:
 	_advance(b, 11)
 	_check("checksum: two nights that differ in how long a queued line may wait differ", a.checksum() != b.checksum()
 			and a.ally.queue[0].left == 233 and b.ally.queue[0].left == 234, "%d %d" % [a.ally.queue[0].left, b.ally.queue[0].left])
-	# A queued call's warning: the same line for two different rails.
+	# A queued call's warning: the same line for two different rails, once both warnings have ended.
+	# Wave 4 (waves of 10 s), a Grappler behind the warden under section 5's left rail in one night
+	# and under its right rail in the other: not faced, so asked on 2040, behind the long line said on
+	# 2039. On tick 2200 the warning is over (2160) and its call still waits: the two nights differ in
+	# the queued call's side and in nothing else.
+	a = _sim_with(_def([WarningStart.grappler(BEHIND, LEFT, 1800)], [AllyLineStart.at(&"lesson_open", 2039)], 10.0, MID), 1)
+	b = _sim_with(_def([WarningStart.grappler(BEHIND, RIGHT, 1800)], [AllyLineStart.at(&"lesson_open", 2039)], 10.0, MID), 1)
+	_advance(a, 2201)
+	_advance(b, 2201)
+	_check("checksum: on tick 2200 both warnings are over and each night's call still waits, with the same line and wait",
+			a.dead.is_empty() and b.dead.is_empty() and a.ally.queue.size() == 1 and b.ally.queue.size() == 1
+			and a.ally.queue[0].line == &"ally_below" and b.ally.queue[0].line == &"ally_below"
+			and a.ally.queue[0].left == 80 and b.ally.queue[0].left == 80 and a.ally.queue[0].side == LEFT
+			and b.ally.queue[0].side == RIGHT, "%s %s" % [a.ally.values(), b.ally.values()])
+	_check("checksum: two nights that differ in a queued call's rail alone differ", a.checksum() != b.checksum())
+	rest_a = a.checksum_values()
+	rest_b = b.checksum_values()
+	rest_a.erase(a.ally.values())
+	rest_b.erase(b.ally.values())
+	_check("checksum: and those two differ in nothing else", rest_a == rest_b)
+	# Twins agree while a call waits, and its values are written out.
 	a = _sim_with(_def([WarningStart.grappler(2, LEFT, 0), WarningStart.grappler(3, LEFT, 90)]), 1)
 	b = _sim_with(_def([WarningStart.grappler(2, LEFT, 0), WarningStart.grappler(3, LEFT, 90)]), 1)
 	_advance(a, 215)
@@ -635,6 +680,8 @@ func _test_many_seeded_nights() -> void:
 	var bad: PackedStringArray = []
 	var faults: int = 0
 	var ticks_run: int = 0
+	var lines_said: int = 0
+	var lines_dropped: int = 0
 	for night_seed: int in range(1, 41):
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = night_seed
@@ -656,6 +703,7 @@ func _test_many_seeded_nights() -> void:
 				AllyLineStart.at(&"lesson_yes", rng.randi_range(0, 1450))]
 		var sim: NightSim = _sim_with(_def(warnings, lines, 5.0, MID), night_seed)
 		var check: AllyCheck = AllyCheck.new(true, 300)
+		check.expect_lines(AllyCheck.lines_due_of(sim.def.start))
 		var yaw: float = 0.0
 		var mode_on: int = rng.randi_range(0, 1500) if night_seed % 4 == 0 else -1
 		# At most 9000 ticks: twelve nests, four at a time, would end by tick 7500.
@@ -680,6 +728,8 @@ func _test_many_seeded_nights() -> void:
 		dropped += check.dropped()
 		judged += check.judged()
 		faced += check.faced()
+		lines_said += check.lines_said()
+		lines_dropped += check.lines_dropped()
 		faults += _faults.total()
 		ticks_run += sim.tick
 		if not sim.dead.is_empty() or not sim.ally.queue.is_empty() or not sim.ally.asked.is_empty():
@@ -694,4 +744,8 @@ func _test_many_seeded_nights() -> void:
 			"called %d, dropped %d, judged %d, faced %d over %d ticks" % [called, dropped, judged, faced, ticks_run])
 	_check("seeds: of the 480 warnings each was called, dropped, or faced at its 4 s mark", called + dropped + faced == 480,
 			"called %d, dropped %d, faced %d" % [called, dropped, faced])
+	# The StartState's two lines of each night went through the check's queue too (code review of
+	# story 2.6): each was said or dropped, and some of each.
+	_check("seeds: of the 80 lines with no warning each was said or dropped, and some were dropped",
+			lines_said + lines_dropped == 80 and lines_said > 40 and lines_dropped > 0, "said %d, dropped %d" % [lines_said, lines_dropped])
 

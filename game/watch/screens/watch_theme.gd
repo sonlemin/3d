@@ -45,11 +45,14 @@ const CAPTION_SPACING_EM: float = 0.10
 ## 1080p, 2 on the canvas: the width of the black edge on each side of a stroke. The halo's soft
 ## 12 px spread is not built (DW-21).
 const HALO_OUTLINE_PX: float = 3.0
-## What a Label's `outline_size` must be for an edge of one canvas pixel on each side of a stroke.
-## Godot 4.7.2 draws the outline a quarter of `outline_size` wide on each side (measured on 1080p
-## frames, story 2.6: sizes 2, 4, 6, 8 and 10 drew edges of 0.6, 1.4, 2.2, 3.0 and 3.9 screen px,
-## which are 0.4, 0.9, 1.4, 2.0 and 2.6 canvas px). An engine fact, not a design size: measure it
-## again on a frame when the engine is upgraded.
+## What a Label's `outline_size` must be for each canvas pixel of the halo's edge, at the halo's
+## width and the caption's size: 8 for the 2 canvas px. Measured on 1080p frames of Godot 4.7.2
+## (story 2.6): sizes 2, 4, 6, 8, 10 and 12 drew edges of 0.6, 1.4, 2.2, 3.0, 3.9 and 5.7 screen px on
+## each side of a stroke, which are 0.4, 0.9, 1.4, 2.0, 2.6 and 3.8 canvas px. So a quarter of the
+## size holds at 8 and near it and is not a straight line (12 drew a quarter more than that; code
+## review of story 2.6): for another edge width or another text size, measure a frame; do not work
+## it out from this number. An engine fact, not a design size: measure it again on a frame when the
+## engine is upgraded.
 const OUTLINE_SIZE_PER_EDGE_PX: int = 4
 ## DESIGN.md, spacing.2: 16 px at 1080p.
 const SPACING_2_PX: float = 16.0

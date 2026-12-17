@@ -32,7 +32,9 @@ const CRY_DISTANCE: StringName = &"cry_distance"
 const CAPTION: StringName = &"caption"
 ## Story 2.5 D13 (Sonlm, 2026-12-10): the listening setups that play no wind. They were heard on
 ## headphones without a bed, and their laptop-speaker listens are owed in one sitting (DW-75): with
-## the wind under them that sitting would differ from the headphone listens in two ways at once.
+## the wind under them that sitting would have differed from the headphone listens in two ways at
+## once. Since story 2.6 it differs in two anyway (the ally is in every night, these seven too:
+## Sonlm, 2026-12-16), so whether they then also get the wind is Sonlm's to say at that sitting.
 ## DebugTools.prepare_night() keeps the bed silent for these. An exception to "the wind plays in
 ## every night" for that time: once the speaker listens are in, this list is emptied (and CI's step
 ## "a night leaves while a cry sounds", which runs cry_turn, must then ask for two sounding players).
@@ -178,7 +180,7 @@ static func _table() -> Dictionary[StringName, Array]:
 				ShowSetups.four_warnings, NIGHT],
 		&"ambience": ["from section 1: the wind alone for 10 s, then every 15 s one whisper from far behind, under the left rail of section 6 (M2 of story 2.5)",
 				ShowSetups.ambience, NIGHT],
-		&"ally_calls": ["from mid-span, six waves of 30 s: a whisper ahead and then a shriek behind in each, sobs from far ahead in the second; the ally calls each one 2 s in for three waves, then only what you are not facing 4 s in (M1 to M5 of story 2.6)",
+		&"ally_calls": ["from mid-span, six waves of 30 s: a whisper ahead and then a shriek behind in each, seven sobs from far ahead from the second into the third; the ally calls each warning 2 s in for three waves, then only what you are not facing 4 s in (M1 to M5 of story 2.6)",
 				ShowSetups.ally_calls, NIGHT],
 		CAPTION: ["the ally's six lines in turn, one every 5 s, each a tone and its caption; the forearm is raised, Tab lowers and raises it (M6 to M9 of story 2.6)",
 				ShowSetups.caption, NIGHT],

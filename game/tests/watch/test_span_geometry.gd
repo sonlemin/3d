@@ -303,7 +303,7 @@ func _test_the_allys_place() -> void:
 	_check("geometry: 0.5 m from the landing's town edge and from its right edge, 1.6 m up",
 			is_equal_approx(landing.end.z - g.ally_place().z, 0.5) and is_equal_approx(landing.end.x - g.ally_place().x, 0.5)
 			and is_equal_approx(g.ally_place().y, 1.6), str(g.ally_place()))
-	_check("geometry: 34.5 m from the far pier's end of the span along z, to the warden's right",
+	_check("geometry: 33.5 m from the far pier's end of the span along z, to the warden's right",
 			is_equal_approx(g.ally_place().z - g.world_z(0.0), 33.5) and g.ally_place().x > 0.0, str(g.ally_place()))
 	# On a 4-section span (20 m) the landing is at the same world place, so the ally is too.
 	var short: SpanGeometry = _geometry(4)

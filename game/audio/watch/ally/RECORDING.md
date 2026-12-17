@@ -31,6 +31,9 @@ Record each line into its own file. Name each file exactly as shown.
 
 1. Use any recorder that saves WAV files (the laptop's own microphone is fine).
 2. Record all six in one sitting, in the same room, at the same distance from the microphone.
+   Choose a quiet room: a fan or a street behind the voice cannot be taken out afterwards.
+   For the three shouted lines, stand a step or two back from the microphone, so the loudest
+   moment is not cut off.
 3. Leave about half a second of quiet before you speak and after you finish.
 4. Save one WAV file per line. Any sample rate is fine, mono or stereo.
 5. If a line goes wrong, record it again and keep only the good one.

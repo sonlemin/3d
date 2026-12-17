@@ -220,7 +220,10 @@ rail, one section ahead (5 m on, 2.5 m to the left), first after half a second a
 only your turning changes it. Turn slowly through a full circle, more than once. Listen for:
 does it stay where it is as the head turns, and is it duller when it is behind? (Since story 2.3
 the whisper is 3.0 dB quieter than before, steadily: it is 5 m along the span from you. Nothing
-about the check changes while you stand still.)
+about the check changes while you stand still.) Since story 2.6 the ally is in this setup too
+(your choice of 2026-12-16): 2 s into each whisper a short tone comes from the town pier, which
+is behind you as you start, and its words show at the bottom of the view. Your headphone listen
+of 2026-12-10 did not have it.
 
 ```
 -- --show=cry_rooms
@@ -234,7 +237,9 @@ and the sob are straight ahead and carry no rear shadow. The whisper's rail is 2
 so it alone carries a little: 0.5 dB less above 2 kHz, 0.1 dB less overall. Since story 2.3 the
 distance counts too: the whisper and the shriek are 5 m along the span from you, 3.0 dB down; the
 sob is counted to the far pier's end of the span, 7.5 m, 4.5 dB down. So the sob plays 1.5 dB
-under the other two.)
+under the other two.) Since story 2.6 the ally calls each of the three: 2 s into each cry a short
+tone comes from the town pier, behind you, with its words on screen. Your headphone listen of
+2026-12-10 did not have it.
 
 M3: do both once on headphones and once on the laptop's speakers.
 
@@ -258,6 +263,10 @@ Each round is 43 s, and there are 6 (4 min 18 s; then silence):
    tell near, middle and far apart?**
 2. Then a shriek from over section 3, and 7 s later a whisper from under section 3's left rail:
    both 19.5 m along. **M2: do the two sound equally loud?**
+
+Since story 2.6 the ally calls each of the five cries of a round: 2 s into each, a short tone
+comes from where the ally stands, on the landing with you: 2 m to your right and a little
+behind. Its words show on screen. Your headphone listens of 2026-12-10 did not have it.
 
 M3: do both once on headphones and once on the laptop's speakers.
 
@@ -287,19 +296,22 @@ With `--trace`, a warning prints lines like these:
   0.000 NIGHT_STARTED     cry_rooms seed=1
   0.500 WARNING_STARTED   grappler#1 s1 L
   0.500 CRY_STARTED       grappler#1 slot1
+  2.500 ALLY_CALLED       ally_below grappler#1 s1 L
   6.500 WARNING_ENDED     grappler#1 s1 L
   9.000 WARNING_STARTED   diver#2 s1
   9.000 CRY_STARTED       diver#2 slot1
+ 11.000 ALLY_CALLED       ally_above diver#2 s1
  16.000 WARNING_STARTED   nest#3 far pier
  16.000 CRY_STARTED       nest#3 slot2
-        GAME_LEFT         sounding=2
+        GAME_LEFT         sounding=4
 ```
 
 (What `godot --headless --path game --fixed-fps 60 -- --frames=970 --show=cry_rooms --trace --seed=1`
 printed: the first 16 s of `cry_rooms`. The last line is printed when the game leaves, by
-`--frames` or a closed window: how many sound players were sounding at that moment. Two here,
-because that run draws its frames faster than the clock and the shriek's clip had not ended;
-played at the clock's pace only the sob would be sounding then.)
+`--frames` or a closed window: how many sound players were sounding at that moment. Four here,
+because that run draws its frames faster than the clock, so clips that began earlier had not
+ended; the number changes from run to run. Played at the clock's pace only the sob would be
+sounding then. The two `ALLY_CALLED` lines are the ally's calls, in every night since story 2.6.)
 
 In these three nights nothing arrives when a warning ends, and **each warning still plays only
 its first cry**, also now that story 2.4 has given every warning its whole sequence: the three
@@ -353,6 +365,10 @@ M4 of story 2.4. Every 20 s, 12 times: a Grappler's warning (a whisper, then the
 after it began, the warning of the one who keeps coming back from under the same rail (a phrase
 of the tune, then the rope). Listen for: does the tune read as a different voice from the
 whispers? Does it read as coming from below?
+
+Since story 2.6 the ally is in all four (your choice of 2026-12-16): 2 s into each warning a short
+tone comes from the town pier, behind you, with its words on screen (in `warning_tune` twice a
+round, once for each of its two warnings). Your headphone listens of 2026-12-10 did not have it.
 
 M5: do all four once on headphones and once on the laptop's speakers.
 
@@ -435,7 +451,9 @@ listen of this setup is still owed, so it will have those tones in it.
 M2 of story 2.5, on headphones. You stand at the far end of the span (mid section 1) facing the
 far pier. Wind alone for 10 s; then every 15 s, sixteen times, one whisper from far behind you
 (under the left rail of section 6, 25 m back). Listen for: is the whisper clearly heard over the
-wind? Does the wind sound like wind?
+wind? Does the wind sound like wind? Since story 2.6 the ally calls each whisper: 2 s into it a
+short tone comes from the town pier, far behind you, as loud as a near cry, with its words on
+screen.
 
 M3: both once on the laptop's speakers, in the same sitting as the speaker listens still owed
 for stories 2.2 to 2.4 (DW-75).
@@ -500,14 +518,17 @@ editor, open *Debug > Customize Run Instances*, put one of these in *Main Run Ar
 ```
 
 Run A, on headphones. You stand mid-span facing the far pier. Six rounds of 30 s. Each round is a
-whisper ahead of you (a little to the left), then 9 s later a shriek behind you; round two also has
-sobbing from far ahead. Each round begins with one whisper, so the fourth whisper is round four
+whisper ahead of you (a little to the left), then 9 s later a shriek behind you. In round two a
+sobbing also begins from far ahead, 19 s in, and goes on through round three: seven sobs over
+40 s. They are one warning, so the ally calls it once, 2 s after the first sob, and not again
+(five of the seven sobs are heard in round three, with no call). Each round begins with one
+whisper, so the fourth whisper is round four
 (1 min 30 s in). Stand still facing the far pier for the first three rounds. From the fourth
 whisper on, try both: turn to face a cry as soon as you hear it, and keep your back to one. The
 wind plays under it. About 3 minutes; then only the wind.
 
 - **M1:** in the first three rounds, did a short tone and its words come about 2 seconds after each
-  cry began?
+  whisper, each shriek and the first sob began? (The later sobs are the same warning and get none.)
 - **M2:** from the fourth whisper on, when you turned to face a cry within about 4 seconds, did the
   tone stay away?
 - **M3:** from the fourth whisper on, when you kept your back to the shriek, did the tone still
@@ -523,7 +544,8 @@ Run B, with the window filling the laptop's 1080p screen. No cry. Six lines of t
 the bottom of the view, one every 5 seconds, each with its tone. The forearm is raised from the
 start with no key held; Tab lowers it and raises it again. About 4 minutes.
 
-- **M6:** looking down at the deck, is each line easy to read?
+- **M6:** looking down at the deck, is each line easy to read? (The small word `deck` under the
+  aim dot is the debug aid's, not the ally's words.)
 - **M7:** looking up into the dark, is each line easy to read?
 - **M8:** does the raised forearm stay clear of the words?
 - **M9:** the forearm now sits a little higher in the view than it did. Is that all right?
@@ -542,8 +564,9 @@ What is built, so you know what you are listening to and looking at:
   still shown, waits. It starts 0.3 s after those words have gone. If it cannot start within 4 s of
   when it was due, it is dropped and never said.
 - **The words** stay for as long as the line plays and at least 2 s, and say only what the voice
-  says. They are the one thing drawn over the night view (with the small aim dot, which is a
-  debug aid and goes away in epic 4).
+  says. They are the one thing the game draws over the night view. The debug aid's marks are there
+  too until epic 4: the small aim dot, the word `deck` or `rail` under it when one is within
+  reach, and a ring while a hold runs.
 - **Where the voice comes from** (your choice of 2026-12-16): from where the ally stands, on the
   landing at the town end, to the right as you face the far pier. It turns with your head like a
   cry, and it is equally loud wherever you stand on the bridge. Unlike a cry, it is not duller
@@ -583,7 +606,8 @@ Measured on renders and by tests, not heard and not read by a person:
 - **The caption on a 1080p frame** (1920 x 1080, the lesson's long line, the forearm up): the line
   is centred (on column 961), its text covers rows 917 to 957, and its black edge is 3.0 px wide
   on each side of a stroke. The forearm ends on row 873, 41 rows above the edge of the words.
-  Nothing else is drawn over the view but the aim dot. Whether it is easy to read is M6 and M7.
+  Nothing else is drawn over the view on that frame but the debug aid's aim dot. Whether it is
+  easy to read is M6 and M7.
 - The renders are made on a virtual display with a software renderer (Forward+ on llvmpipe), not a
   real graphics card.
 
@@ -689,9 +713,11 @@ clip on the `Ally` bus at `SpanGeometry.ally_place()`, with no distance loss
 (`SoundConstants.NO_DISTANCE_LOSS_BUSES`), no rear shadow and no dead looked up. The caption is
 `NightCaption` (`watch/night/caption.gd`), a consumer that shows what `AllyRules.caption()` gives
 for the sim's state each tick and nothing from events; its style is `WatchTheme.CAPTION_STYLE`.
-**A Label's `outline_size` draws an edge a quarter as wide on each side** (measured on 1080p
-frames: sizes 2, 4, 6, 8 and 10 drew 0.6, 1.4, 2.2, 3.0 and 3.9 screen px), so the style's
-`outline_size` is 8 for the 3 px edge of `DESIGN.md`. The forearm's place is
+**A Label's `outline_size` of 8 draws the 3 px edge of `DESIGN.md`** (measured on 1080p frames
+at the caption's size: sizes 2, 4, 6, 8, 10 and 12 drew edges of 0.6, 1.4, 2.2, 3.0, 3.9 and 5.7
+screen px on each side of a stroke). That is a quarter of the size at 8 and near it, and not a
+straight line: 12 drew a quarter more than a quarter gives. So another width, or another text
+size, is measured on a frame, never worked out from the constant. The forearm's place is
 `HandsView.PLACE` (y -0.10 since this story); `test_hands_view.gd` projects it and holds it 6 px
 above the band of the largest caption size. The bot path is `NightBot.calls`, and
 `tests/watch/ally_check.gd` (`AllyCheck`) checks the ally on every tick of every bot night with
@@ -865,9 +891,19 @@ Their rows in `ally/CREDITS.md` say they are stand-ins until Sonlm's recordings 
 into `source_audio/ally/` in the laptop's clone, named `<line id>.wav`, and pushes them. All six
 at once: a folder that holds a tone beside a real clip is a setup problem, and CI fails on it. Then:
 
+0. `uv run game/tools/trim_ally_lines.py --self-test`: every line must say `ok` (the tool tried on
+   made-up recordings, in a temporary folder; code review of story 2.6).
 1. `uv run game/tools/trim_ally_lines.py --check`, and read what it prints: each line's length
    before and after, and its level. A line that comes out far shorter or longer than it was said
-   was trimmed wrongly (a noisy room): look at that recording before going on.
+   was trimmed wrongly (a noisy room): look at that recording before going on. Under a line's row
+   the tool may print a `NOTICE`. It still writes the clip, and what to do is this:
+   - **"the recording is clipped"**: ask Sonlm for a re-take of that line, a step further from the
+     microphone (the other five stay; all six go through the tool again together).
+   - **"almost nothing was trimmed"**: the room's noise is close to the voice, or no quiet was left
+     around the line. If the clip is more than about 0.3 s longer than the line takes to say, ask
+     for a re-take in a quieter room; otherwise go on.
+   - **"its peaks are held under -1 dBFS"**: a pop or a hard consonant. Go on: the loudness table of
+     step 6 evens the six out. Say it to Sonlm with the listen of step 8.
 2. `uv run game/tools/trim_ally_lines.py`. It writes `game/audio/watch/ally/<line id>_1.wav` (mono,
    16-bit, 44.1 kHz, the quiet trimmed to 20 ms each side, each at -18 dBFS RMS over its sounding
    part), removes the six `placeholder_*` tones and their `.import` files, and rewrites
@@ -890,11 +926,13 @@ at once: a folder that holds a tone beside a real clip is a setup problem, and C
 8. Ask Sonlm to hear the six lines once in `--show=caption`: are the words the caption's, and are
    the six about equally loud? That is a listen, never a measurement.
 
-`trim_ally_lines.py` was tried in story 2.6 on six made-up recordings only (tones with quiet
-around them, one stereo at 48 kHz, one with a click in the leading quiet); no real voice has been
-through it. It takes a line to run from the first to the last stretch of 30 ms or more that is
-within 35 dB of the recording's loudest 10 ms: a soft last consonant in a noisy room is where that
-could go wrong.
+`trim_ally_lines.py` has been tried on made-up recordings only, which its `--self-test` builds
+again each time (tones with quiet around them, one stereo at 48 kHz, a click louder than the voice
+in the leading quiet, a pop inside the line, a clipped one, a noisy room, the refusals, a write
+that fails half way); no real voice has been through it. It takes a line to run from the first to
+the last stretch of 30 ms or more that is within 35 dB of the loudest level the recording holds
+for 30 ms on end: a soft last consonant in a noisy room is where that could go wrong. It is not a
+CI step: CI runs no Python tool.
 
 `measure_watch_stereo.gd` (story 2.2) measures the stereo effect on `Master`: it plays a sound
 that is hard left, and one that is hard right, in each of the three modes (normal, swapped,

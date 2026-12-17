@@ -1132,8 +1132,9 @@ func _test_every_night_the_game_can_open_has_the_ally() -> void:
 	var calls: Array[Array] = _run_calls(ShowSetups.def_of(&"cry_turn"), 1000)
 	_check("ally: in cry_turn the first three whispers are called on ticks 150, 540 and 930", calls.size() == 3
 			and calls[0][0] == 150 and calls[1][0] == 540 and calls[2][0] == 930 and calls[0][2] == &"ally_below", str(calls))
-	# In four_warnings' first wave five calls fall among the five beginnings: on 150, 288, 426, 564
-	# and 702 (below, above, inside, below, below).
+	# In four_warnings' first wave the five warnings (beginning on ticks 30 to 391) get five calls,
+	# on 150, 288, 426, 564 and 702 (below, above, inside, below, below): the first two fall among the
+	# five beginnings, the other three after them.
 	calls = _run_calls(ShowSetups.def_of(&"four_warnings"), 1000)
 	var first_wave: Array[Array] = []
 	for entry: Array in calls:

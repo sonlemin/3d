@@ -37,6 +37,22 @@ func _test_the_six_lines() -> void:
 				and not words.contains(":") and words == words.strip_edges(), words)
 
 
+func _test_the_recording_sheet_has_the_six_lines() -> void:
+	# D15: Sonlm records from audio/watch/ally/RECORDING.md, whose table is written by hand. Each
+	# line's file name and its words must be a row of it, so a caption reworded later cannot leave
+	# the sheet asking for the old words (code review of story 2.6).
+	var sheet: String = FileAccess.get_file_as_string("res://audio/watch/ally/RECORDING.md")
+	_check("sheet: RECORDING.md is there", not sheet.is_empty())
+	var rows: int = 0
+	for text: String in sheet.split("\n"):
+		if text.begins_with("| `") and text.contains(".wav` |"):
+			rows += 1
+	_check("sheet: its table has six rows, one per line", rows == 6 and AllyLines.ids().size() == 6, str(rows))
+	for id: StringName in AllyLines.ids():
+		_check("sheet: it has the row of '%s' with the caption's words" % id,
+				sheet.contains("| `%s.wav` | %s |" % [id, AllyLines.caption(id)]), AllyLines.caption(id))
+
+
 func _test_the_line_that_calls_a_level() -> void:
 	# D2 (GDD Game Mechanics 1): below is "Below!", above "Above!", inside "In the walls!". Every level
 	# has a line of the table, and none the empty id after the match.

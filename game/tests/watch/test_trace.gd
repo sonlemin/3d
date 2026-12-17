@@ -258,7 +258,8 @@ func _test_ally_lines() -> void:
 
 func _test_traced_call() -> void:
 	# A real call through the sim, traced (story 2.6): a nest in the far pier due on tick 30 of a
-	# night with the ally, and a line of the StartState's on tick 100, which waits for the caption.
+	# night with the ally, and a line of the StartState's on tick 200, which waits for the caption
+	# (the nest's call began on 150, so the line is said on 288).
 	var start: StartState = StartState.new()
 	start.warnings = [WarningStart.nest(NightTypes.Pier.FAR, 30)]
 	start.lines = [AllyLineStart.at(&"lesson_yes", 200)]

@@ -14,7 +14,8 @@ var line_ticks: int = 0
 var queue: Array[AllyCall] = []
 ## The ids of the dead whose call was asked while their warning runs (D6): the 4 s mark asks only
 ## for a warning not in here, so a cue mode changed between the two marks cannot call one warning
-## twice. An id leaves when its warning has ended.
+## twice. An id leaves when its dead is no longer in the night, which until epic 3 is the tick its
+## warning ends (DW-79: once the dead outlive their warning, it must leave when the warning ends).
 var asked: Array[int] = []
 ## The StartState's good lines that are not due yet (D9), in list order.
 var lines_due: Array[AllyLineStart] = []

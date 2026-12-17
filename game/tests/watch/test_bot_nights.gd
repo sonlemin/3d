@@ -236,6 +236,7 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	# every tick: what started, what the ally began and dropped, where the warden stands and looks.
 	if _ally == null:
 		_ally = AllyCheck.new(sim.def.ally_calls, roundi(sim.def.wave_s * 60.0))
+		_ally.expect_lines(AllyCheck.lines_due_of(sim.def.start))
 	problems.append_array(_ally_problems(tick, AllyCheck.starts_of(events, sim.def.section_count),
 			AllyCheck.lines_of(events, NightEvent.Kind.ALLY_CALLED), AllyCheck.lines_of(events, NightEvent.Kind.ALLY_CALL_DROPPED),
 			sim.warden.position, sim.yaw, sim.cue_mode == NightTypes.CueMode.EVERYWHERE))
@@ -272,7 +273,10 @@ func _gate_problems(tick: int, starts: Array[Array], holds: Array[Array], in_war
 ## (AllyCheck.problems()): a call or a drop for a warning that has not started, with another level's
 ## line, a second time, or that is not due; a call later than 240 ticks after it was due; a drop on
 ## another tick than the 240th; a due call neither begun nor dropped by then; two lines begun closer
-## than the first one's caption and 18 ticks; a drop while the ally was free.
+## than the first one's caption and 18 ticks; a drop while the ally was free; and, by the check's own
+## queue (code review of story 2.6): a line that did not begin on a tick the ally was free and it was
+## first in turn, a line that began before one that came due earlier, a line with no warning that
+## nobody asked for, and such a line neither begun nor dropped by its 240th tick.
 func _ally_problems(tick: int, starts: Array[Array], calls: Array[Array], drops: Array[Array], feet: Vector3, yaw: float,
 		everywhere: bool) -> PackedStringArray:
 	_ally_checked += 1
@@ -2282,9 +2286,13 @@ func _test_calls_is_the_same_on_every_seed() -> void:
 
 
 ## A fresh ally check for a night with the ally and waves of `wave_ticks`, in this file's own record.
-func _fresh_ally(ally_calls: bool = true, wave_ticks: int = 600) -> void:
+## `lines` are the StartState's lines of that night, as [line, tick].
+func _fresh_ally(ally_calls: bool = true, wave_ticks: int = 600, lines: Array = []) -> void:
 	_reset_run()
 	_ally = AllyCheck.new(ally_calls, wave_ticks)
+	var typed_lines: Array[Array] = []
+	typed_lines.assign(lines)
+	_ally.expect_lines(typed_lines)
 
 
 ## One tick handed to the ally's check with the view at `yaw` from the span's middle, in In the light.
@@ -2320,18 +2328,33 @@ func _test_the_ally_checks_can_fail() -> void:
 			+ _ally_quiet(121, 400)
 	_check("ally check: a warning of wave 1 called on its 120th tick is no problem", clean.is_empty() and _ally_checked == 401
 			and _ally.called() == 1, str(clean))
-	# Called as late as it may be, 240 ticks after it was due (the ally busy with a line of its own
-	# said on 222, free on 360).
-	_fresh_ally()
-	clean = _ally_tick(0, [ahead]) + _ally_quiet(1, 221) + _ally_tick(222, [], [[&"lesson_yes", 0]]) + _ally_quiet(223, 359) \
-			+ _ally_tick(360, [], [[&"ally_below", 1]]) + _ally_quiet(361, 500)
-	_check("ally check: called on the 240th tick after it was due is no problem", clean.is_empty(), str(clean))
-	# Dropped on that tick instead, the ally busy (a line said on 300).
-	_fresh_ally()
-	clean = _ally_tick(0, [ahead]) + _ally_quiet(1, 299) + _ally_tick(300, [], [[&"lesson_yes", 0]]) + _ally_quiet(301, 359) \
-			+ _ally_tick(360, [], [], [[&"ally_below", 1]]) + _ally_quiet(361, 500)
+	# Called as late as it may be, 240 ticks after it was due. The ally says two lines of the
+	# StartState's first: the long one from tick 24 (198 ticks to the next line) and a short one, due
+	# on 30, from 222 (138): it is free on 360.
+	var open_24: Array = [[&"lesson_open", 24], [&"lesson_yes", 30]]
+	_fresh_ally(true, 600, open_24)
+	clean = _ally_tick(0, [ahead]) + _ally_quiet(1, 23) + _ally_tick(24, [], [[&"lesson_open", 0]]) + _ally_quiet(25, 221) \
+			+ _ally_tick(222, [], [[&"lesson_yes", 0]]) + _ally_quiet(223, 359) + _ally_tick(360, [], [[&"ally_below", 1]]) \
+			+ _ally_quiet(361, 500)
+	_check("ally check: called on the 240th tick after it was due, behind two lines, is no problem", clean.is_empty()
+			and _ally.called() == 1 and _ally.lines_said() == 2 and _ally.lines_dropped() == 0, str(clean))
+	# Dropped on that tick instead: the same two lines a tick later, so the ally is still busy on 360.
+	var open_25: Array = [[&"lesson_open", 25], [&"lesson_yes", 30]]
+	_fresh_ally(true, 600, open_25)
+	clean = _ally_tick(0, [ahead]) + _ally_quiet(1, 24) + _ally_tick(25, [], [[&"lesson_open", 0]]) + _ally_quiet(26, 222) \
+			+ _ally_tick(223, [], [[&"lesson_yes", 0]]) + _ally_quiet(224, 359) + _ally_tick(360, [], [], [[&"ally_below", 1]]) \
+			+ _ally_quiet(361, 500)
 	_check("ally check: dropped on the 240th tick after it was due, the ally busy, is no problem", clean.is_empty()
-			and _ally.dropped() == 1, str(clean))
+			and _ally.dropped() == 1 and _ally.lines_said() == 2, str(clean))
+	# A line of the StartState's that cannot begin in 240 ticks is dropped on the 240th: the long line
+	# from 10, a short one due on 11 from 208, and a third due on 12, which is dropped on 252.
+	var three: Array = [[&"lesson_open", 10], [&"lesson_yes", 11], [&"lesson_again", 12]]
+	_fresh_ally(true, 600, three)
+	clean = _ally_quiet(0, 9) + _ally_tick(10, [], [[&"lesson_open", 0]]) + _ally_quiet(11, 207) \
+			+ _ally_tick(208, [], [[&"lesson_yes", 0]]) + _ally_quiet(209, 251) + _ally_tick(252, [], [], [[&"lesson_again", 0]]) \
+			+ _ally_quiet(253, 500)
+	_check("ally check: a line dropped on its 240th tick, the ally busy, is no problem", clean.is_empty()
+			and _ally.lines_said() == 2 and _ally.lines_dropped() == 1, str(clean))
 	# Wave 4: faced at 4 s, nothing; not faced, called on the 240th tick.
 	_fresh_ally()
 	clean = _ally_tick(1800, [ahead]) + _ally_quiet(1801, 2400)
@@ -2342,28 +2365,40 @@ func _test_the_ally_checks_can_fail() -> void:
 	_check("ally check: a warning of wave 4 not faced, called on its 240th tick, is no problem", clean.is_empty()
 			and _ally.judged() == 1 and _ally.faced() == 0, str(clean))
 	# [the ticks handed in, as [tick, starts, calls, drops, yaw, everywhere] with quiet ticks between;
-	# the last tick to run to; the word its one problem starts with]
+	# the last tick to run to; the word its one problem starts with; the StartState's lines, if any]
+	var said_open: Array = [[], [[&"lesson_open", 0]]]
+	var said_yes: Array = [[], [[&"lesson_yes", 0]]]
 	var cases: Dictionary[String, Array] = {
 		"a call for a warning that never started": [[[0, [ahead]], [120, [], [[&"ally_below", 1]]], [300, [], [[&"ally_below", 9]]]], 400, "unknown:"],
 		"a call with another level's line": [[[0, [ahead]], [120, [], [[&"ally_above", 1]]]], 400, "level:"],
 		"a second call for one warning": [[[0, [ahead]], [120, [], [[&"ally_below", 1]]], [300, [], [[&"ally_below", 1]]]], 400, "twice:"],
 		"a drop after the call": [[[0, [ahead]], [120, [], [[&"ally_below", 1]]], [200, [], [], [[&"ally_below", 1]]]], 400, "twice:"],
 		"a call a tick before the 2 s mark": [[[0, [ahead]], [119, [], [[&"ally_below", 1]]]], 119, "unasked:"],
-		"no call at all in wave 1": [[[0, [ahead]]], 400, "missing:"],
-		"no call by the 240th tick after it was due, the ally busy": [[[0, [ahead]], [222, [], [[&"lesson_yes", 0]]]], 360, "missing:"],
-		"a drop a tick early": [[[0, [ahead]], [300, [], [[&"lesson_yes", 0]]], [359, [], [], [[&"ally_below", 1]]]], 359, "when:"],
-		"no drop on the 240th tick after it was due": [[[0, [ahead]], [300, [], [[&"lesson_yes", 0]]]], 360, "missing:"],
-		"a drop while the ally is free": [[[0, [ahead]], [360, [], [], [[&"ally_below", 1]]]], 400, "free:"],
-		"a second line 137 ticks after a short one": [[[0, []], [10, [], [[&"lesson_yes", 0]]], [147, [], [[&"lesson_again", 0]]]], 400, "overlap:"],
-		"a line 197 ticks after the long one": [[[0, []], [10, [], [[&"lesson_open", 0]]], [207, [], [[&"lesson_yes", 0]]]], 400, "overlap:"],
-		"a line that is none of the six": [[[0, []], [10, [], [[&"ally_nowhere", 0]]]], 400, "line:"],
+		"a call a tick after the 2 s mark, the ally free": [[[0, [ahead]], [121, [], [[&"ally_below", 1]]]], 400, "late:"],
+		"no call in wave 1, the ally free": [[[0, [ahead]]], 300, "late:"],
+		"neither called nor dropped by the 240th tick after it was due, the ally busy": [[[0, [ahead]], [25] + said_open, [223] + said_yes], 360, "missing:", open_25],
+		"a drop a tick early": [[[0, [ahead]], [25] + said_open, [223] + said_yes, [359, [], [], [[&"ally_below", 1]]]], 359, "when:", open_25],
+		"a drop while the ally is free": [[[0, [ahead]], [24] + said_open, [222] + said_yes, [360, [], [], [[&"ally_below", 1]]]], 400, "free:", open_24],
+		"the later of two calls said first": [[[0, [ahead]], [90, [behind]], [100] + said_yes, [238, [], [[&"ally_above", 2]]], [360, [], [], [[&"ally_below", 1]]]], 500, "order:", [[&"lesson_yes", 100]]],
+		"a second line 137 ticks after a short one": [[[0, []], [10] + said_yes, [147, [], [[&"lesson_again", 0]]]], 400, "overlap:", [[&"lesson_yes", 10], [&"lesson_again", 20]]],
+		"a line 197 ticks after the long one": [[[0, []], [10] + said_open, [207] + said_yes], 400, "overlap:", [[&"lesson_open", 10], [&"lesson_yes", 20]]],
+		"a line that is none of the six": [[[0, []], [10, [], [[&"ally_nowhere", 0]]]], 400, "line:", [[&"ally_nowhere", 10]]],
+		"a line with no warning that nobody asked for": [[[0, []], [10] + said_yes], 400, "unasked:"],
+		"a line said a second time": [[[0, []], [10] + said_yes, [148] + said_yes], 400, "unasked:", [[&"lesson_yes", 10]]],
+		"another line than the one that is due": [[[0, []], [10, [], [[&"lesson_again", 0]]]], 100, "unasked:", [[&"lesson_yes", 10]]],
+		"a line of the StartState's that begins a tick late": [[[0, []], [11] + said_yes], 400, "late:", [[&"lesson_yes", 10]]],
+		"a second line a tick after the first's caption and gap are over": [[[0, []], [10] + said_yes, [149, [], [[&"lesson_again", 0]]]], 400, "late:", [[&"lesson_yes", 10], [&"lesson_again", 20]]],
+		"a line said before a call that came due on the same tick": [[[0, [ahead]], [100] + said_open, [298] + said_yes, [360, [], [], [[&"ally_below", 1]]]], 500, "order:", [[&"lesson_open", 100], [&"lesson_yes", 120]]],
+		"a line neither said nor dropped by its 240th tick, the ally busy": [[[0, []], [10] + said_open, [208] + said_yes], 252, "missing:", three],
+		"a line dropped a tick early": [[[0, []], [10] + said_open, [208] + said_yes, [251, [], [], [[&"lesson_again", 0]]]], 251, "when:", three],
+		"a line dropped that nobody asked for": [[[0, []], [10] + said_open, [100, [], [], [[&"lesson_again", 0]]]], 150, "unasked:", [[&"lesson_open", 10]]],
 		"a faced warning of wave 4 that is called": [[[1800, [ahead]], [2040, [], [[&"ally_below", 1]]]], 2400, "unasked:"],
 		"a warning of wave 4 called at 2 s": [[[1800, [behind]], [1920, [], [[&"ally_above", 2]]]], 1920, "unasked:"],
-		"a warning of wave 4, not faced, never called": [[[1800, [behind]]], 2400, "missing:"],
-		"a warning that starts on wave 3's last tick, not called at 2 s": [[[1799, [ahead]]], 2400, "missing:"],
+		"a warning of wave 4, not faced, not called at 4 s": [[[1800, [behind]]], 2200, "late:"],
+		"a warning that starts on wave 3's last tick, not called at 2 s": [[[1799, [ahead]]], 2100, "late:"],
 	}
 	for label: String in cases:
-		_fresh_ally()
+		_fresh_ally(true, 600, cases[label][3] if cases[label].size() > 3 else [])
 		var found: PackedStringArray = []
 		var next: int = (cases[label][0][0][0] as int)
 		for step: Array in cases[label][0]:
@@ -2374,16 +2409,48 @@ func _test_the_ally_checks_can_fail() -> void:
 		found.append_array(_ally_quiet(next, cases[label][1]))
 		_check("ally check: %s is one problem, of the kind '%s'" % [label, cases[label][2]], found.size() == 1
 				and found[0].begins_with(cases[label][2]), str(found))
-	# A call (or a drop) that comes a tick late: its warning's call is missing on the 240th tick, and
-	# the late event itself is then a second problem, of its own kind.
-	_fresh_ally()
+	# A call that comes a tick after the 240th: its warning's call is missing on the 240th tick (the
+	# ally busy until 361), and the late call is then a second problem, of its own kind.
+	_fresh_ally(true, 600, open_25)
 	_ally_tick(0, [ahead])
-	_ally_quiet(1, 221)
-	_ally_tick(222, [], [[&"lesson_yes", 0]])
-	_ally_quiet(223, 360)
+	_ally_quiet(1, 24)
+	_ally_tick(25, [], [[&"lesson_open", 0]])
+	_ally_quiet(26, 222)
+	_ally_tick(223, [], [[&"lesson_yes", 0]])
+	var missed: PackedStringArray = _ally_quiet(224, 360)
 	var late: PackedStringArray = _ally_tick(361, [], [[&"ally_below", 1]])
-	_check("ally check: the call that comes on the 241st tick is itself a problem: its warning's call was already missing", late.size() == 1
-			and late[0].begins_with("twice:") and late[0].contains("missing"), str(late))
+	_check("ally check: the call that comes on the 241st tick is itself a problem: its warning's call was already missing",
+			missed.size() == 1 and missed[0].begins_with("missing:") and late.size() == 1 and late[0].begins_with("twice:")
+			and late[0].contains("missing"), "%s %s" % [missed, late])
+	# A call that went missing waits no longer: the next in turn is then no problem. Two warnings due on
+	# 120 and 210 behind the two lines; the first is neither called nor dropped by 360, and the second
+	# is called on 361, when the ally is free.
+	_fresh_ally(true, 600, open_25)
+	_ally_tick(0, [ahead])
+	_ally_quiet(1, 24)
+	_ally_tick(25, [], [[&"lesson_open", 0]])
+	_ally_quiet(26, 89)
+	_ally_tick(90, [behind])
+	_ally_quiet(91, 222)
+	_ally_tick(223, [], [[&"lesson_yes", 0]])
+	missed = _ally_quiet(224, 360)
+	var next_one: PackedStringArray = _ally_tick(361, [], [[&"ally_above", 2]]) + _ally_quiet(362, 600)
+	_check("ally check: after a call went missing, the next call in turn is no problem", missed.size() == 1
+			and missed[0].begins_with("missing:") and next_one.is_empty() and _ally.called() == 1, "%s %s" % [missed, next_one])
+	# The same two warnings as the rule runs them: the first dropped on 360, the second called on 361.
+	_fresh_ally(true, 600, open_25)
+	clean = _ally_tick(0, [ahead]) + _ally_quiet(1, 24) + _ally_tick(25, [], [[&"lesson_open", 0]]) + _ally_quiet(26, 89) \
+			+ _ally_tick(90, [behind]) + _ally_quiet(91, 222) + _ally_tick(223, [], [[&"lesson_yes", 0]]) + _ally_quiet(224, 359) \
+			+ _ally_tick(360, [], [], [[&"ally_below", 1]]) + _ally_tick(361, [], [[&"ally_above", 2]]) + _ally_quiet(362, 600)
+	_check("ally check: a call dropped on its 240th tick and the next one called a tick later is no problem", clean.is_empty()
+			and _ally.called() == 1 and _ally.dropped() == 1, str(clean))
+	# A call that never comes, the ally free all the while: late on the tick it was due, and missing
+	# on the 240th after it.
+	_fresh_ally()
+	var never: PackedStringArray = _ally_tick(0, [ahead]) + _ally_quiet(1, 400)
+	_check("ally check: a call that never comes is late on tick 120 and missing on tick 360", never.size() == 2
+			and never[0].begins_with("late:") and never[0].contains("on tick 120") and never[1].begins_with("missing:")
+			and never[1].contains("by tick 360"), str(never))
 	# Everywhere: a faced warning of wave 4 is due at 2 s. Called then, no problem; not called, missing.
 	_fresh_ally()
 	var everywhere: PackedStringArray = _ally_tick(1800, [ahead], [], [], 0.0, true)
@@ -2395,8 +2462,9 @@ func _test_the_ally_checks_can_fail() -> void:
 	everywhere = _ally_tick(1800, [ahead], [], [], 0.0, true)
 	for tick: int in range(1801, 2161):
 		everywhere.append_array(_ally_tick(tick, [], [], [], 0.0, true))
-	_check("ally check: in Everywhere a warning of wave 4 never called is missing on tick 2160", everywhere.size() == 1
-			and everywhere[0].begins_with("missing:") and everywhere[0].contains("due on tick 1920"), str(everywhere))
+	_check("ally check: in Everywhere a warning of wave 4 never called is late on tick 1920 and missing on tick 2160",
+			everywhere.size() == 2 and everywhere[0].begins_with("late:") and everywhere[0].contains("due on tick 1920")
+			and everywhere[1].begins_with("missing:") and everywhere[1].contains("due on tick 1920"), str(everywhere))
 	# A night with no ally: any call for a warning is not due.
 	_fresh_ally(false, 0)
 	var none: PackedStringArray = _ally_tick(0, [ahead]) + _ally_quiet(1, 119) + _ally_tick(120, [], [[&"ally_below", 1]])
@@ -2413,6 +2481,23 @@ func _test_the_ally_checks_can_fail() -> void:
 			and not AllyCheck.faces(feet, 0.0, feet + Vector3(-sin(deg_to_rad(46.0)), 0.0, -cos(deg_to_rad(46.0))) * 5.0)
 			and AllyCheck.faces(feet, 0.0, feet + Vector3(0.0, 9.0, 1.4)) and not AllyCheck.faces(feet, 0.0, feet + Vector3(0.0, 0.0, 1.6))
 			and AllyCheck.faces(feet, PI, feet + Vector3(0.0, 0.0, 7.5)) and not AllyCheck.faces(feet, PI, feet + Vector3(0.0, 0.0, -7.5)))
+	# The two boundaries as the rule has them (code review of story 2.6): exactly 1.5 m is not near;
+	# exactly 45 degrees counts, with the rule's own slack (0.00001 of a cosine: 45.0006 degrees
+	# counts, 45.001 does not).
+	_check("ally check: its own facing: exactly 1.5 m behind is not faced; exactly 45 degrees and 45.0006 are, 45.001 is not",
+			not AllyCheck.faces(feet, 0.0, feet + Vector3(0.0, 0.0, 1.5))
+			and AllyCheck.faces(feet, 0.0, feet + Vector3(-5.0, 0.0, -5.0)) and AllyCheck.faces(feet, 0.0, feet + Vector3(5.0, 0.0, -5.0))
+			and AllyCheck.faces(feet, 0.0, feet + Vector3(-sin(deg_to_rad(45.0006)), 0.0, -cos(deg_to_rad(45.0006))) * 5.0)
+			and not AllyCheck.faces(feet, 0.0, feet + Vector3(-sin(deg_to_rad(45.001)), 0.0, -cos(deg_to_rad(45.001))) * 5.0))
+	# The rule and the check agree on a fan of places a hair either side of 45 degrees, and at 1.5 m.
+	var agree: bool = true
+	for hair: float in [-0.002, -0.001, -0.0007, -0.0003, 0.0, 0.0003, 0.0006, 0.0007, 0.001, 0.002]:
+		for side: float in [1.0, -1.0]:
+			var place: Vector3 = feet + Vector3(-sin(deg_to_rad((45.0 + hair) * side)), 0.0, -cos(deg_to_rad((45.0 + hair) * side))) * 8.0
+			agree = agree and AllyCheck.faces(feet, 0.0, place) == LookRules.faces(feet, 0.0, place)
+	for near: float in [1.4999, 1.5, 1.5001]:
+		agree = agree and AllyCheck.faces(feet, 0.0, feet + Vector3(0.0, 0.0, near)) == LookRules.faces(feet, 0.0, feet + Vector3(0.0, 0.0, near))
+	_check("ally check: its own facing and the rule's give the same answer a hair either side of 45 degrees and of 1.5 m", agree)
 	# The places it works out for a warning's cry, written out for a 30 m and a 20 m span.
 	_check("ally check: its own places: a left rail at x -2.5, a deck's middle, the far pier's centre 2 m beyond the span, the town pier's 2 m beyond its end",
 			AllyCheck.place_of(0, NightTypes.Side.LEFT, 7.5, 6) == Vector3(-2.5, 0.0, -22.5)
@@ -2454,7 +2539,7 @@ func _test_every_tick_is_checked_for_the_ally() -> void:
 		_each_tick(sim.advance(), sim)
 	_check("ally check: 200 good ticks note nothing, and the check looked at each and saw the call", _broken.is_empty()
 			and _ally_checked == 200 and _ally != null and _ally.called() == 1, "%s %d" % [_broken, _ally_checked])
-	# A second ALLY_CALLED for the same warning, 81 ticks after the first: twice, and too soon.
+	# A second ALLY_CALLED for the same warning, 80 ticks after the first: twice, and too soon.
 	var again: NightEvent = NightEvent.make(NightEvent.Kind.ALLY_CALLED)
 	again.id = &"ally_below"
 	again.sound = &"ally_below"
@@ -2485,3 +2570,19 @@ func _test_every_tick_is_checked_for_the_ally() -> void:
 	_broken = []
 	_reset_run()
 	_check("ally check: a run's reset forgets the ally's check", _ally == null and _ally_checked == 0)
+	# The StartState's lines reach the check through _each_tick() too (code review of story 2.6): a
+	# night with one line and no warning. Without them the line would be one nobody asked for.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	var with_line: StartState = StartState.new()
+	with_line.lines = [AllyLineStart.at(&"lesson_yes", 5)]
+	var line_def: NightDef = _def_with(with_line)
+	var line_sim: NightSim = _sim_with(line_def, 1)
+	for i: int in 20:
+		_each_tick(line_sim.advance(), line_sim)
+	_check("ally check: a StartState's line said on its tick is no problem on a bot tick, and the check saw it", _broken.is_empty()
+			and _ally_checked == 20 and _ally != null and _ally.lines_said() == 1, "%s %d" % [_broken, _ally_checked])
+	_reset_run()

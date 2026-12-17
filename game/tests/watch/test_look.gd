@@ -238,7 +238,8 @@ func _test_faces() -> void:
 		_check("faces: 45.1 degrees to the %s is not" % name, not LookRules.faces(feet, 0.0, _point_at(45.1 * side, 10.0)))
 		_check("faces: 46 degrees to the %s is not" % name, not LookRules.faces(feet, 0.0, _point_at(46.0 * side, 10.0)))
 		_check("faces: 90 degrees to the %s is not" % name, not LookRules.faces(feet, 0.0, _point_at(90.0 * side, 10.0)))
-	# Exactly 45 degrees counts ("within 45"): a point one metre ahead and one to the side, each way.
+	# Exactly 45 degrees counts ("within 45"): a point 1.5 m ahead and 1.5 m to the side, each way,
+	# and one 7 m ahead and 7 m to the side.
 	_check("faces: exactly 45 degrees counts, to the left and to the right", LookRules.faces(feet, 0.0, Vector3(-1.5, 0.0, -1.5))
 			and LookRules.faces(feet, 0.0, Vector3(1.5, 0.0, -1.5)) and LookRules.faces(feet, 0.0, Vector3(7.0, 0.0, -7.0)))
 	# The view turns: yaw +pi/2 faces -X (left), yaw pi faces +Z (the town).
@@ -255,6 +256,16 @@ func _test_faces() -> void:
 	# Within 1.5 m flat counts whatever the view; beyond it the view decides.
 	_check("faces: a point 1.4 m behind is faced", LookRules.faces(feet, 0.0, _point_at(180.0, 1.4)))
 	_check("faces: a point 1.6 m behind is not", not LookRules.faces(feet, 0.0, _point_at(180.0, 1.6)))
+	# The boundary itself (code review of story 2.6): D4 reads GD-74's "within 1.5 m" as under 1.5 m,
+	# so a point exactly 1.5 m away is not near, while "within 45 degrees" counts the angle itself.
+	# 1.5 and its square are exact in floats.
+	_check("faces: a point exactly 1.5 m behind is not faced, and one exactly 1.5 m to the side is not",
+			not LookRules.faces(feet, 0.0, Vector3(0.0, 0.0, 1.5)) and not LookRules.faces(feet, 0.0, Vector3(1.5, 0.0, 0.0)))
+	# The float slack on the angle is 0.00001 of a cosine, about 0.0008 of a degree: 45.0006 degrees
+	# still counts, 45.001 does not. (The ally's test check writes the same slack out.)
+	_check("faces: 45.0006 degrees counts as 45, and 45.001 degrees does not", LookRules.faces(feet, 0.0, _point_at(45.0006, 10.0))
+			and LookRules.faces(feet, 0.0, _point_at(-45.0006, 10.0)) and not LookRules.faces(feet, 0.0, _point_at(45.001, 10.0))
+			and not LookRules.faces(feet, 0.0, _point_at(-45.001, 10.0)))
 	_check("faces: a point 1.4 m to the side is faced, and one 1.6 m to the side is not",
 			LookRules.faces(feet, 0.0, _point_at(90.0, 1.4)) and not LookRules.faces(feet, 0.0, _point_at(90.0, 1.6)))
 	_check("faces: the very spot the feet are on is faced", LookRules.faces(feet, 0.0, feet))
