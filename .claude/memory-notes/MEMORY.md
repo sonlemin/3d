@@ -2,7 +2,7 @@
 - [Option lists, user decides](user-prefers-option-lists.md) — in guided sessions, show option lists in the AskUserQuestion choice window; Sonlm picks rather than writing answers
 - [Godot only](engine-godot-only.md) — Sonlm can only build in Godot; engine is a fixed constraint, never compare engines
 - [Write the code, no hand-offs](write-the-code-dont-hand-off.md) — Sonlm wants Claude to implement everything, not leave TODO pieces; ask decisions as options instead
-- [Laptop: own clone, Godot editor](laptop-sync-via-git-clone.md) — Sonlm clones/pulls themselves and runs from the Godot editor; never give git or godot command-line steps, give editor steps
+- [Laptop: own clone, Godot editor](laptop-sync-via-git-clone.md) — Sonlm runs from the Godot editor: give editor steps, never godot command lines; when a listen needs a fresh branch, add the clone/pull commands in one short block (asked "How can i git clone" on 2026-12-21)
 - [Tests must isolate the real cue](tests-must-isolate-the-real-cue.md) — remove confounds like loudness, but check the brief first: cry kind = level is a designed cue, not a giveaway
 - [Ear test gate closed](ear-test-gate-closed.md) — gate 1 closed 2026-11-19 on Sonlm's own results; one-night game playtests must re-check direction with newcomers
 - [GDD for the one-night game](gdd-one-night-game.md) — draft 0.7 (GD-1 to GD-70 in it; GD-71 to GD-77 in the decision log only, wording owed DW-62; epics.md is draft 0.9) in 3d_game@ear-test-prototype; read its decision-log.md first; readiness check done (NEEDS WORK), narrative later
