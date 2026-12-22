@@ -14,7 +14,7 @@ On 2026-11-27 Sonlm ran story 1.7's read-out (built exactly to `DESIGN.md`) with
 
 **How to apply:**
 - For any new screen (epic 5), build to `DESIGN.md`'s scale B, measure it at 1080p with its real text (the ledger and the key card are near full), and expect to show it.
-- When a choice is about how something looks, do not ask in words. Render the options (scratch copies of `game/`, captured at 1920×1080), publish them on one private Artifact page with a click-to-full-screen on each picture, and put the choice in the option window with the link. Sonlm opened the page on the laptop and picked from it on 2026-11-27. My reading: this worked; Sonlm did not comment on the method itself.
+- When a choice is about how something looks, do not ask in words. Render the options (scratch copies of `game/`, captured at 1920×1080), publish them on one private Artifact page with a click-to-full-screen on each picture, and put the choice in the option window with the link. Sonlm opened the page on the laptop and picked from it on 2026-11-27. My reading: this worked; Sonlm did not comment on the method itself. It worked again on 2026-12-22 for story 2.7's night (how dark, and the stand-ins for fog and dust): one large picture with buttons and keys to switch between the three options and five views, and short moving loops (animated WebP made with Pillow) for things that move; Sonlm answered all three questions at once.
 - A choice made from pictures is not a check in the game: list it as NOT verified until Sonlm runs it.
 
 Related: [[recommended-option-is-the-decision]], [[explain-purpose-before-options]], [[end-of-story-chores-automatic]].
