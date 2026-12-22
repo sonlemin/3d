@@ -81,6 +81,11 @@ func _test_ear_test_lines_kept() -> void:
 	_check("project: WAVs import as mono", wav is Dictionary and (wav as Dictionary).get("force/mono", false) == true)
 	_check("project: renderer forward_plus kept",
 			config.get_value("rendering", "renderer/rendering_method", "") == "forward_plus")
+	# On Windows the Forward+ renderer draws through Direct3D 12, as a project made in Godot 4.6 or
+	# later does. Through Vulkan the editor closed on opening this project on Sonlm's laptop
+	# (2026-12-22, a crash inside the NVIDIA driver). Other systems are not touched by this line.
+	_check("project: Direct3D 12 on Windows",
+			config.get_value("rendering", "rendering_device/driver.windows", "") == "d3d12")
 
 
 func _test_no_autoload_no_input_section() -> void:
