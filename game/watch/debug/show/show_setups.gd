@@ -13,7 +13,10 @@
 ## their speaker listens are in (NO_BED; DW-75). Since story 2.6 every night has the ally (each is
 ## built from NightDefs.one_night(): Sonlm, 2026-12-16), a StartState can have the ally say a line on
 ## a tick, and two setups are about the ally: ally_calls (waves 1 to 3 call every warning, wave 4 on
-## only what is not faced) and caption (the six lines in turn, with the forearm raised).
+## only what is not faced) and caption (the six lines in turn, with the forearm raised). Since story
+## 2.7 every night is dim and the warden carries a lantern in it, but for gate_cues; three setups are
+## about the cues (lantern_cues, gate_cues, cues_everywhere); and the ten listening setups run in Ears
+## only, so no sign shows in them (EARS_ONLY; Sonlm, 2026-12-22).
 ##     godot --path game -- --show=span_counts
 ##     godot --path game -- --show=list
 class_name ShowSetups
@@ -40,6 +43,14 @@ const CAPTION: StringName = &"caption"
 ## "a night leaves while a cry sounds", which runs cry_turn, must then ask for two sounding players).
 const NO_BED: Array[StringName] = [CRY_TURN, &"cry_rooms", CRY_DISTANCE, &"warning_grappler", &"warning_diver",
 		&"warning_nest", &"warning_tune"]
+## Story 2.7 D3 (Sonlm, 2026-12-22): the ten setups that exist to judge a sound by ear. They run in the
+## game's own cue mode Ears only, so no rope shakes, no slat or dust shows and the flame stands
+## straight; their speaker listens are owed (DW-75). The lantern stays in the hand. For the ally Ears
+## only is In the light, so its calls are as they were. DebugTools.prepare_night() queues the option.
+const EARS_ONLY: Array[StringName] = [CRY_TURN, &"cry_rooms", CRY_DISTANCE, &"warning_grappler", &"warning_diver",
+		&"warning_nest", &"warning_tune", &"four_warnings", &"ambience", &"ally_calls"]
+## The night the debug tools open in the cue mode Everywhere (story 2.7 D21).
+const CUES_EVERYWHERE: StringName = &"cues_everywhere"
 
 ## Story 2.2 D15, cry_turn: the first whisper's tick, the ticks from one to the next (6.5 s: a
 ## Grappler's warning of 6 s, then half a second with the slot free), and how many there are (about
@@ -136,6 +147,22 @@ const CALLS_SECTION_BEHIND: int = 5
 const CAPTION_FIRST_TICK: int = 60
 const CAPTION_EVERY_TICKS: int = 300
 const CAPTION_ROUNDS: int = 8
+## Story 2.7 D21, the three cue setups: CUES_ROUNDS rounds of CUES_ROUND_TICKS (75 s; 6 min 15 s in
+## all, then quiet under the wind), and the ticks of a round its warnings start on: a Grappler, a
+## Diver, the one who keeps coming back, and a nest (its 40 s end on tick 4200 of the round).
+## gate_cues also has a Grappler on CUES_DARK_AT, under a rail the gate's light does not reach.
+const CUES_ROUND_TICKS: int = 4500
+const CUES_ROUNDS: int = 5
+const CUES_GRAPPLER_AT: int = 60
+const CUES_DIVER_AT: int = 600
+const CUES_DARK_AT: int = 960
+const CUES_RETURNER_AT: int = 1260
+const CUES_NEST_AT: int = 1800
+## lantern_cues: the section just ahead of the warden (its middle is 2.5 m off along the span).
+const CUES_NEAR_SECTION: int = 3
+## cues_everywhere: the section of the two rail warnings (12.5 m ahead) and the Diver's (7.5 m behind).
+const CUES_FAR_SECTION: int = 1
+const CUES_BEHIND_SECTION: int = 5
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
@@ -184,6 +211,12 @@ static func _table() -> Dictionary[StringName, Array]:
 				ShowSetups.ally_calls, NIGHT],
 		CAPTION: ["the ally's six lines in turn, one every 5 s, each a tone and its caption; the forearm is raised, Tab lowers and raises it (M6 to M9 of story 2.6)",
 				ShowSetups.caption, NIGHT],
+		&"lantern_cues": ["from mid-span with the lantern, every 75 s: a whisper from the left rail just ahead, a shriek over that section, the tune from its right rail, then 40 s of sobs from the far pier; each has its sign on the bridge where the lantern lights it; the ally calls each one, over the wind (M1 to M8 of story 2.7)",
+				ShowSetups.lantern_cues, NIGHT],
+		&"gate_cues": ["on section 6 with no lantern, by the gate's light: the same four cries from that section and from the town pier behind you, and one whisper from section 5, which the light does not reach; the ally calls each one, over the wind (M9 and M10 of story 2.7)",
+				ShowSetups.gate_cues, NIGHT],
+		CUES_EVERYWHERE: ["from mid-span with every sign shown everywhere (the setting for players who cannot rely on hearing): a whisper and the tune from section 1's rails, a shriek over section 5 behind you, sobs from the far pier; far signs glow faintly in the dark; the ally calls each one, over the wind (M11 of story 2.7)",
+				ShowSetups.cues_everywhere, NIGHT],
 	}
 
 
@@ -551,3 +584,53 @@ static func caption() -> NightDef:
 			def.start.lines.append(AllyLineStart.at(line, tick))
 			tick += CAPTION_EVERY_TICKS
 	return def
+
+
+## M1 to M8 of story 2.7: a full span, the warden mid-span (WARNING_ALONG) facing the far pier with the
+## lantern. Each round's rail warnings and Diver are at CUES_NEAR_SECTION: from where the warden starts
+## its rails' points are 3.54 m off and its deck's middle 2.5 m, so all three are lit with no step
+## taken, and the rails are dark after a step or two back toward the town. The nest is in the far
+## pier, 15 m off: its dust shows once the warden is within 4 m of the span's far end.
+static func lantern_cues() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	_add_cue_rounds(def.start, CUES_NEAR_SECTION, CUES_NEAR_SECTION, NightTypes.Pier.FAR)
+	return def
+
+
+## M9 and M10 of story 2.7: a full span, the warden on the middle of the last section (which the def
+## names), facing the far pier, with no lantern: the gate's lamp is the only light. Each round's four
+## warnings are on that section and in the town pier (behind the warden), all in the gate's light; and a
+## Grappler on CUES_DARK_AT under the left rail of the section before it gets no sign.
+static func gate_cues() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	var last: int = def.section_count
+	def.carried_lantern = false
+	def.start = StartState.new()
+	def.start.warden_along = (last - 0.5) * SpanConstants.SECTION_LENGTH
+	_add_cue_rounds(def.start, last, last, NightTypes.Pier.TOWN)
+	for i: int in CUES_ROUNDS:
+		def.start.warnings.append(WarningStart.grappler(last - 1, NightTypes.Side.LEFT, CUES_ROUND_TICKS * i + CUES_DARK_AT))
+	return def
+
+
+## M11 of story 2.7: lantern_cues with every sign out of the lantern's light: the rail warnings at
+## CUES_FAR_SECTION, the Diver over CUES_BEHIND_SECTION, the nest in the far pier. The debug tools set the
+## cue mode to Everywhere (DebugTools.prepare_night()), so each is drawn self-lit in the dark and
+## the flame leans to the nearest cry anywhere.
+static func cues_everywhere() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	_add_cue_rounds(def.start, CUES_FAR_SECTION, CUES_BEHIND_SECTION, NightTypes.Pier.FAR)
+	return def
+
+
+## The rounds the three cue setups share: in each a Grappler under the left rail of `rails`, a Diver
+## over `deck`, the one who keeps coming back under the right rail of `rails`, and a nest in `pier`.
+static func _add_cue_rounds(start: StartState, rails: int, deck: int, pier: NightTypes.Pier) -> void:
+	for i: int in CUES_ROUNDS:
+		var tick: int = CUES_ROUND_TICKS * i
+		start.warnings.append(WarningStart.grappler(rails, NightTypes.Side.LEFT, tick + CUES_GRAPPLER_AT))
+		start.warnings.append(WarningStart.diver(deck, tick + CUES_DIVER_AT))
+		start.warnings.append(WarningStart.returner(rails, NightTypes.Side.RIGHT, tick + CUES_RETURNER_AT))
+		start.warnings.append(WarningStart.nest(pier, tick + CUES_NEST_AT))

@@ -149,8 +149,9 @@ func _test_the_wind() -> void:
 	_check("wind: its cue is fog_drifts, of the class PHYSICAL", row[SoundCues.CUE] == &"fog_drifts"
 			and row[SoundCues.CUE_CLASS] == NightTypes.Cue.PHYSICAL, "%s %s" % [row[SoundCues.CUE], row[SoundCues.CUE_CLASS]])
 	# Story 2.6 D11: the ally's lines brought the third class, "shown in every cue mode".
-	_check("wind: the cue classes are POINTER, PHYSICAL and ALWAYS, three different values",
-			NightTypes.Cue.keys() == ["POINTER", "PHYSICAL", "ALWAYS"] and NightTypes.Cue.POINTER != NightTypes.Cue.PHYSICAL
+	# Story 2.7 D7: and the last two classes of the architecture's table.
+	_check("wind: the cue classes POINTER, PHYSICAL and ALWAYS are three different values of five",
+			NightTypes.Cue.size() == 5 and NightTypes.Cue.POINTER != NightTypes.Cue.PHYSICAL
 			and NightTypes.Cue.ALWAYS != NightTypes.Cue.POINTER and NightTypes.Cue.ALWAYS != NightTypes.Cue.PHYSICAL,
 			str(NightTypes.Cue.keys()))
 	_check("wind: it is not a level's cry", not SoundCues.is_level_cry(&"wind"))
@@ -190,3 +191,22 @@ func _test_the_allys_lines() -> void:
 	for line: StringName in [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"]:
 		_check("cues: %s sits 0 LU from a cry's loudness" % line, SoundConstants.SOUND_LEVEL_LU.get(line, -99.0) == 0.0,
 				str(SoundConstants.SOUND_LEVEL_LU.get(line, -99.0)))
+
+
+func _test_who_draws_each_cue() -> void:
+	# Story 2.7: every cue id a row names is drawn by the cue views, or by another, or is in the list of
+	# those not drawn yet, written out. A new row whose cue nobody draws fails here.
+	var by_cue_views: Array[StringName] = [&"ropes_shake", &"ropes_sway", &"fog_swirls", &"dust_falls"]
+	var by_another: Array[StringName] = [&"caption"]
+	# The fog's own drift: the fog is epic 7's.
+	var not_yet: Array[StringName] = [&"fog_drifts"]
+	var named: Dictionary[StringName, bool] = {}
+	for id: StringName in SoundCues.ids():
+		var cue: StringName = SoundCues.row(id)[SoundCues.CUE]
+		named[cue] = true
+		_check("cues: %s's cue %s has someone who draws it, or is known to be undrawn" % [id, cue],
+				by_cue_views.has(cue) or by_another.has(cue) or not_yet.has(cue))
+	_check("cues: and every cue on those lists is named by a row", named.size() == 6, str(named.keys()))
+	_check("cues: the cue views say they draw those four", CueViews.CUES == by_cue_views, str(CueViews.CUES))
+	_check("cues: no row is of the classes PHYSICAL_GLOW and EVERYWHERE_ONLY yet", SoundCues.ids().all(func(id: StringName) -> bool:
+			return not [NightTypes.Cue.PHYSICAL_GLOW, NightTypes.Cue.EVERYWHERE_ONLY].has(SoundCues.row(id)[SoundCues.CUE_CLASS])))

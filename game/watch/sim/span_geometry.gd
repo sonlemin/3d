@@ -93,12 +93,37 @@ const PLAN_JOINT_INSET: float = 0.15
 
 ## Story 2.2 D8: a cry from below comes from this far under the deck's top, under its rail's
 ## middle, in metres. A starting value that cannot be heard (the engine pans by the flat direction
-## only: measured the same 3 m up, level and 3 m down); it matters from story 2.7, where the cue
-## is drawn there.
+## only: measured the same 3 m up, level and 3 m down). Nothing is drawn there: a cry's cue is judged at
+## cue_point() and drawn on the rail's rope (story 2.7 D6, D18).
 const CRY_BELOW_DROP: float = 2.0
 ## Story 2.2 D8: a cry from above comes from this far over the deck's top, over its middle, in
 ## metres. A starting value, as CRY_BELOW_DROP.
 const CRY_ABOVE_RISE: float = 4.0
+
+## Story 2.7 D18: how high the pale slats that stand in for swirling fog turn over a deck, in metres.
+## Lower than the cry (CRY_ABOVE_RISE), so that the lantern's light reaches them. A gray-box size.
+const FOG_SWIRL_HEIGHT: float = 2.4
+## Story 2.7 D18: the dust that stands for a nest's falls from this many places along the far pier's
+## wall, this far apart, in metres: 4.4 m of its 7 m. Gray-box sizes, as the five below.
+const DUST_PLACES_FAR: int = 12
+const DUST_STEP_FAR: float = 0.4
+## And from this many under the beam of the town's gate: 4.41 m of the 5 m between its posts.
+const DUST_PLACES_TOWN: int = 8
+const DUST_STEP_TOWN: float = 0.63
+## How far in front of the wall or of the gate's face, toward the span, the dust falls.
+const DUST_IN_FRONT: float = 0.1
+## Story 2.7 D17: the gate at the landing's town edge, a gray box until epic 7: two posts of this size
+## across and along and this tall, each centred this far from the centre line, so it stands on the
+## pier (7 m wide) and just outside the landing's walkable 5 m.
+const GATE_POST_SIZE: float = 0.6
+const GATE_POST_HEIGHT: float = 3.2
+const GATE_POST_X: float = 2.8
+## The beam across the posts' tops: its height; it is as deep as they are.
+const GATE_BEAM_HEIGHT: float = 0.5
+## The gate's lamp: this far in from the landing's town edge (0.3 m in front of the beam's face toward
+## the span) and this high over the landing.
+const GATE_LAMP_INSET: float = 0.9
+const GATE_LAMP_HEIGHT: float = 2.9
 
 var _sections: int
 var _places: int
@@ -120,6 +145,12 @@ func length() -> float:
 
 func world_z(along: float) -> float:
 	return along - length()
+
+
+## The section at the town's end: the last of the def's (AD-42: nobody writes 6). The gate's light
+## falls on it (LightRules.in_gate_light(), story 2.7).
+func last_section() -> int:
+	return _sections
 
 
 func section_start(n: int) -> float:
@@ -235,8 +266,8 @@ func ally_place() -> Vector3:
 	return Vector3(landing.end.x - ALLY_INSET, landing.position.y + ALLY_HEIGHT, landing.end.z - ALLY_INSET)
 
 
-## Story 2.2 D8: where a cry comes from, in world coordinates: what the engine pans by, and from
-## story 2.7 where its cue is drawn. Below: under the middle of the `side` rail of `section`,
+## Story 2.2 D8: where a cry comes from, in world coordinates: what the engine pans by and what the
+## facing rule turns to (LookRules.faces()). Where its cue is judged lit is cue_point(). Below: under the middle of the `side` rail of `section`,
 ## CRY_BELOW_DROP under the deck's top. Above: over the middle of `section`'s deck, CRY_ABOVE_RISE
 ## above it. Inside: the centre of `pier`'s box. Each level reads only its own facts of the place.
 ## (The town pier's centre is straight under the middle of the landing, where a night starts:
@@ -259,6 +290,65 @@ func cry_along(level: NightTypes.Level, section: int, pier: NightTypes.Pier) -> 
 	if level == NightTypes.Level.INSIDE:
 		return 0.0 if pier == NightTypes.Pier.FAR else length()
 	return section_start(section) + SpanConstants.SECTION_LENGTH / 2.0
+
+
+## Story 2.7 D6 (R3: "the point on the span at or under it"): the point that is lit or dark for a
+## cry's cue, at deck level. Below: the edge of the deck at the middle of that rail. Above: the middle
+## of the section's deck. Inside: the middle of the span's end at that pier, where the pier's wall (or
+## the landing) begins. It has the x of cry_place() and the z of cry_along(), and so for a nest it is
+## not the place the facing rule uses, the pier's centre 2 m beyond the span: facing asks where the
+## sound is, this asks where on the span its sign is seen.
+func cue_point(level: NightTypes.Level, section: int, side: NightTypes.Side, pier: NightTypes.Pier) -> Vector3:
+	return Vector3(cry_place(level, section, side, pier).x, 0.0, world_z(cry_along(level, section, pier)))
+
+
+## Story 2.7 D18: the middle of the ring of slats that stands in for the fog swirling over `section`:
+## over the middle of its deck, FOG_SWIRL_HEIGHT up. Drawn by CueViews; no rule reads it.
+func fog_swirl_place(section: int) -> Vector3:
+	return Vector3(0.0, FOG_SWIRL_HEIGHT, world_z(section_start(section) + SpanConstants.SECTION_LENGTH / 2.0))
+
+
+## Story 2.7 D18: the places the dust of a nest in `pier` falls from, left to right. The far pier: the
+## top edge of its wall, DUST_IN_FRONT of it. The town pier, whose top is the landing and shows no
+## wall: under the gate's beam, DUST_IN_FRONT of the gate's face toward the span, in the opening.
+## Drawn by CueViews; no rule reads them.
+func dust_line(pier: NightTypes.Pier) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var far: bool = pier == NightTypes.Pier.FAR
+	var count: int = DUST_PLACES_FAR if far else DUST_PLACES_TOWN
+	var step: float = DUST_STEP_FAR if far else DUST_STEP_TOWN
+	var wall: AABB = far_pier_box() if far else gate_beam_box()
+	var y: float = wall.end.y if far else wall.position.y
+	var z: float = wall.end.z + DUST_IN_FRONT if far else wall.position.z - DUST_IN_FRONT
+	for i: int in count:
+		out.append(Vector3((i - (count - 1) / 2.0) * step, y, z))
+	return out
+
+
+## Story 2.7 D17: the town gate's two posts, the left one first: on the landing's town end, their
+## town-side faces on the pier's own end, GATE_POST_X either side of the centre line.
+func gate_post_boxes() -> Array[AABB]:
+	var out: Array[AABB] = []
+	var landing: AABB = landing_box()
+	for x: float in [-GATE_POST_X, GATE_POST_X]:
+		out.append(AABB(Vector3(x - GATE_POST_SIZE / 2.0, landing.position.y, landing.end.z - GATE_POST_SIZE),
+				Vector3(GATE_POST_SIZE, GATE_POST_HEIGHT, GATE_POST_SIZE)))
+	return out
+
+
+## Story 2.7 D17: the gate's beam, from the outer face of one post to that of the other, on their tops.
+func gate_beam_box() -> AABB:
+	var posts: Array[AABB] = gate_post_boxes()
+	var from: Vector3 = Vector3(posts[0].position.x, posts[0].end.y, posts[0].position.z)
+	return AABB(from, Vector3(posts[1].end.x - from.x, GATE_BEAM_HEIGHT, GATE_POST_SIZE))
+
+
+## Story 2.7 D17: where the gate's lamp hangs: on the centre line, GATE_LAMP_INSET in from the
+## landing's town edge, GATE_LAMP_HEIGHT up. Its drawn light is sized from here to end where the rule
+## ends (LandingView); no rule reads this place.
+func gate_lamp_place() -> Vector3:
+	var landing: AABB = landing_box()
+	return Vector3(landing.get_center().x, landing.position.y + GATE_LAMP_HEIGHT, landing.end.z - GATE_LAMP_INSET)
 
 
 ## Story 1.5: test weight `i` (from 0) on `section`: a cube standing on the deck top, in a fixed

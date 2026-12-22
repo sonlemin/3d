@@ -77,8 +77,12 @@ func _test_the_shared_enums() -> void:
 	_check("dead: Pier is FAR, TOWN", NightTypes.Pier.keys() == ["FAR", "TOWN"], str(NightTypes.Pier.keys()))
 	# Story 2.5 D8: the wind's row brought the class "the event itself, seen where light falls".
 	# Story 2.6 D11: the ally's lines brought the class "shown in every cue mode".
-	_check("dead: Cue has POINTER, PHYSICAL and ALWAYS", NightTypes.Cue.keys() == ["POINTER", "PHYSICAL", "ALWAYS"],
-			str(NightTypes.Cue.keys()))
+	# Story 2.7 D7, D8: the last two classes of the architecture's table, its answers, the lesson's states.
+	_check("dead: Cue has POINTER, PHYSICAL, ALWAYS, PHYSICAL_GLOW and EVERYWHERE_ONLY",
+			NightTypes.Cue.keys() == ["POINTER", "PHYSICAL", "ALWAYS", "PHYSICAL_GLOW", "EVERYWHERE_ONLY"], str(NightTypes.Cue.keys()))
+	_check("dead: CueShow is HIDDEN, SHOWN, SELF_LIT and LessonCue is NONE, HELD, REVEALED",
+			NightTypes.CueShow.keys() == ["HIDDEN", "SHOWN", "SELF_LIT"] and NightTypes.LessonCue.keys() == ["NONE", "HELD", "REVEALED"],
+			"%s %s" % [NightTypes.CueShow.keys(), NightTypes.LessonCue.keys()])
 	_check("dead: the kinds' ids are grappler, diver, nest, returner",
 			NightTypes.dead_kind_id(NightTypes.DeadKind.GRAPPLER) == &"grappler"
 			and NightTypes.dead_kind_id(NightTypes.DeadKind.DIVER) == &"diver"
@@ -446,6 +450,11 @@ func _test_bad_entries() -> void:
 		"a returner with a side that is not a Side": [bad_returner_side, 6],
 		"a returner due before tick 0": [WarningStart.returner(2, LEFT, -1), 6],
 	}
+	# Story 2.7 D8: a lesson's cue state that is none, on a kind with a section and on a nest.
+	@warning_ignore("int_as_enum_without_match")
+	cases["a grappler with a lesson cue that is none"] = [WarningStart.grappler(2, LEFT, 5).with_lesson_cue(3 as NightTypes.LessonCue), 6]
+	@warning_ignore("int_as_enum_without_match")
+	cases["a nest with a lesson cue that is none"] = [WarningStart.nest(FAR, 5).with_lesson_cue(-1 as NightTypes.LessonCue), 6]
 	for label: String in cases:
 		var entries: Array[WarningStart] = [cases[label][0], WarningStart.diver(3, 5)]
 		_expect_begin()
@@ -671,3 +680,47 @@ func _events_of(list: Array) -> Array[NightEvent]:
 	var out: Array[NightEvent] = []
 	out.assign(list)
 	return out
+
+
+func _test_the_lessons_cue_state() -> void:
+	# Story 2.7 D8: an entry can ask for one of the lesson's cue states; the sim's own entry keeps it
+	# and so does the DeadState. It changes nothing that sounds. Every maker leaves it at NONE.
+	var held: NightTypes.LessonCue = NightTypes.LessonCue.HELD
+	var revealed: NightTypes.LessonCue = NightTypes.LessonCue.REVEALED
+	var none: NightTypes.LessonCue = NightTypes.LessonCue.NONE
+	var makers: Array[Callable] = [func() -> WarningStart: return WarningStart.grappler(3, RIGHT, 30),
+			func() -> WarningStart: return WarningStart.diver(4, 30), func() -> WarningStart: return WarningStart.nest(TOWN, 30),
+			func() -> WarningStart: return WarningStart.returner(3, RIGHT, 30)]
+	for make: Callable in makers:
+		var plain: WarningStart = make.call()
+		var label: String = NightTypes.DeadKind.find_key(plain.kind)
+		_check("lesson cue: %s's maker leaves it at NONE, and so does at_rest()" % label, plain.lesson_cue == none
+				and DeadRules.at_rest(plain).lesson_cue == none)
+		for state: NightTypes.LessonCue in [held, revealed]:
+			var entry: WarningStart = make.call()
+			var same: WarningStart = entry.with_lesson_cue(state)
+			_check("lesson cue: %s: with_lesson_cue(%s) sets it and hands the same entry back; at_rest() keeps it"
+					% [label, NightTypes.LessonCue.find_key(state)], same == entry and entry.lesson_cue == state
+					and DeadRules.at_rest(entry).lesson_cue == state and DeadRules.at_rest(entry) != entry)
+			var asked: NightSim = _night([entry])
+			var bare: NightSim = _night([make.call()])
+			var texts: Array[PackedStringArray] = [[], []]
+			for i: int in 40:
+				for event: NightEvent in asked.advance():
+					texts[0].append(_event_text(event))
+				for event: NightEvent in bare.advance():
+					texts[1].append(_event_text(event))
+			_check("lesson cue: %s, %s: the DeadState has it, a plain one has NONE, and both sound the same" % [label,
+					NightTypes.LessonCue.find_key(state)], asked.dead.size() == 1 and asked.dead[0].lesson_cue == state
+					and bare.dead.size() == 1 and bare.dead[0].lesson_cue == none and texts[0] == texts[1] and texts[0].size() == 3,
+					str(texts[0].size()))
+	# A timetable entry never has it: its warning is a night's.
+	var def: NightDef = _def_with(StartState.new())
+	def.wave_s = 10.0
+	def.lull_from_s = 8.0
+	def.timetable = [TimetableEntry.grappler(1, 0.0, 3, LEFT), TimetableEntry.nest(1, 1.5, FAR)]
+	var timed: NightSim = _sim_with(def, 1)
+	var waiting_none: bool = timed.pending_warnings.all(func(entry: WarningStart) -> bool: return entry.lesson_cue == none)
+	_check("lesson cue: a timetable's warnings have NONE, waiting and started", timed.pending_warnings.size() == 2 and waiting_none
+			and _advance(timed, 91).size() > 0 and timed.dead.size() == 2
+			and timed.dead.all(func(dead: DeadState) -> bool: return dead.lesson_cue == none), str(timed.dead.size()))

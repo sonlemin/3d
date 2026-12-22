@@ -69,6 +69,7 @@ godot --path game -- --show=fall_under            # stand on section 4 and strip
 godot --path game -- --show=gaps                  # cross a gap and edge round an open section
 godot --path game -- --show=last_plank            # strip your last plank and edge off it, then re-lay it
 godot --path game -- --show=readout_walk          # the read-out's span on foot (see Planning)
+godot --path game -- --show=lantern_cues          # the signs of the cries (its own part below)
 godot --path game -- --show=list                  # list the show-me setups, then quit
 godot --path game -- --start=night --trace        # print every event of the night
 ```
@@ -76,6 +77,12 @@ godot --path game -- --start=night --trace        # print every event of the nig
 `--start=night` opens the one-night span as gray boxes, and you stand on the landing at the
 town end, facing the far pier: six sections of 5 m, each with its eight planks, two side beams,
 posts and two rail ropes, the far pier beyond and the town pier under you.
+
+**The night is dim since story 2.7** (your choice of 2026-12-22), in every setup below that opens the
+night. You carry a lantern, seen at the lower right of the view, which lights 4 m round you; behind
+the landing stands a plain gate whose lamp lights the landing and section 6; beyond the two lights
+the bridge's shapes can just be made out. What was judged on the older setups was judged in a plain
+light. "The lantern, the gate's light and the cues" below has the rest.
 
 The night is first person. Walk with **W A S D** (by key position, so the same keys on AZERTY
 and other layouts) at 3.5 m/s; there is no sprint and no jump. Look with the mouse, which the
@@ -172,6 +179,8 @@ For story 1.6: `gaps` (section 4 fallen and section 2 open, standing mid section
 pier: walk on and keep pushing, then come back) and `last_plank` (on section 3 at its last plank,
 1 m from section 2: strip the deck ahead, then re-lay it from section 4). For story 1.7: `readout`
 (the planning screen, not a night) and `readout_walk` (its span on foot); see Planning above.
+In each of them that is a night it is dim now and you carry the lantern (story 2.7), so planks are
+read close by, in its light: M14 of story 2.7 asks how far, on `walk_close`.
 
 With `--trace`, story 1.5 adds lines like these (one of each kind, not one run):
 
@@ -194,6 +203,152 @@ Story 1.6 adds the moves; an edging names the side beam it goes along:
   0.500 CROSSING_STARTED  warden s3
   8.500 CROSSING_ENDED    warden s3
 ```
+
+## The lantern, the gate's light and the cues
+
+Story 2.7. **A cue** is a sign on the bridge that shows where a warning cry comes from, for the
+eye beside the ear:
+
+| The cry comes from | Its sign |
+|---|---|
+| below (a whisper) | that rail's rope shakes |
+| below, the one who keeps coming back (the tune) | that rail's rope sways, slower and wider, in time with the tune |
+| above (a shriek) | pale slats turn over that section (they stand in for swirling fog) |
+| inside a pier (sobbing) | small pieces fall down that pier's wall, or in the gate's opening for the town pier (they stand in for dust) |
+
+The lantern's **flame leans** toward the nearest cry whose place is in the lantern's own light, and
+stands straight when there is none.
+
+A sign shows only where light falls: within 4 m of you, measured flat, while you carry the
+lantern, or anywhere on section 6 and the landing, which the gate's lamp lights. In the dark there
+is only the sound. A sign shows for as long as its warning runs, also in the quiet between two
+sobs, and goes at once when you walk its light away.
+
+In the editor, open *Debug > Customize Run Instances*, put one of these in *Main Run Args*, and
+press **F5**. In all three **the ally calls every warning** 2 s in (a short tone from the town pier
+and its words at the bottom of the view) and **the wind plays**. No clip is pinned. Each is five
+rounds of 75 s, about 6 minutes; then only the wind.
+
+```
+-- --show=lantern_cues
+```
+
+Run A. You stand mid-span with the lantern, facing the far pier. In each round:
+
+| Seconds into the round | What sounds | Where | How long |
+|---|---|---|---|
+| 1 | a whisper, then a straining rope | under the left rail just ahead (section 3) | 6 s |
+| 10 | two shrieks | over the section just ahead (section 3) | 8 s |
+| 21 | the tune, then a straining rope | under the right rail just ahead (section 3) | 6 s |
+| 30 | seven sobs that quicken | the far pier, 15 m ahead | 40 s |
+
+The first three are in your light where you stand. The far pier is not: walk to the far end (hold
+**W** about 4 seconds) while the sobbing lasts.
+
+- **M1:** while the whisper sounded, did the rope of the left rail ahead shake?
+- **M2:** when you stepped back a few steps toward the town during a whisper, did that rope stop
+  shaking?
+- **M3:** while the shriek sounded, did you see the pale slats turning over the section ahead?
+- **M4:** when you walked to the far end during the sobbing, did small pieces fall down the pier's
+  wall once you were close, and not before?
+- **M5:** during the tune, did the right rail's rope move differently from the left rail's shake?
+- **M6:** did the lantern's flame lean toward each cry near you: left for the whisper, ahead for
+  the shriek, right for the tune?
+- **M7:** did the flame stand straight when no cry was within your light?
+- **M8:** did anything flash, or flicker fast enough to bother you?
+
+```
+-- --show=gate_cues
+```
+
+Run B. You stand on the middle of section 6 with **no lantern**: the only light is the gate's lamp,
+behind you. The same four, at the same seconds: section 6's left rail, over section 6 (right over
+your head), section 6's right rail, and the town pier behind you. And 16 s into each round a whisper
+from under the left rail of section 5, which the gate's light does not reach. **Walk back onto the
+landing first** (hold **S** about a second) and look along the bridge: from the middle of section 6 you
+look at the dark sections, and the lit deck is under and behind you. For the sobbing, turn round to
+the gate.
+
+- **M9:** did the rope shake, the slats turn and the dust fall at the gate, with no lantern in your
+  hand?
+- **M10:** a whisper also comes from the next section toward the far pier. Did its rope stay still?
+
+```
+-- --show=cues_everywhere
+```
+
+Run C. You stand mid-span with the lantern, in the setting for players who cannot rely on hearing:
+every sign shows wherever it is, and one that no light falls on is drawn as a faint steady shape.
+The same four at the same seconds, all far off: the left rail of section 1, over section 5 (behind
+you), the right rail of section 1, the far pier. (The setting itself arrives with the settings
+screen, story 5.8.)
+
+- **M11:** could you see each far sign as a faint steady shape in the dark, with nothing else lit
+  around it? Did the flame lean toward the nearest cry though it was far away?
+
+In any run:
+
+- **M12:** is the lantern at the lower right of the view in a good place? (It is 4 cm higher and
+  farther right than on the page you chose from, to stay clear of the ally's words.)
+- **M13:** on your laptop, is the night's darkness right: can you find your way and see a gap before
+  you reach it? (`-- --show=gaps` has a gap and an open section.)
+- **M14:** run `-- --show=walk_close` once: how far ahead can you tell a section with missing planks
+  now? (In the plain light it was about 10 m.)
+
+What is built, so you know what you are looking at:
+
+- **Everything here is a gray box.** The slats, the falling pieces and the gate are stand-ins until
+  epic 7 brings fog, dust and stone (your choice of 2026-12-22), and the night's faint gray stands in
+  for the fog's glow. None of it is art.
+- **The three cue modes.** *In the light* (every night unless something says otherwise): signs show
+  where light falls. *Everywhere*: also in the dark, self-lit, and the flame leans to the nearest cry
+  anywhere. *Ears only*: no sign shows and the flame stands straight.
+- **The ten listening setups run in Ears only** (your choice of 2026-12-22): `cry_turn`, `cry_rooms`,
+  `cry_distance`, the four `warning_*`, `four_warnings`, `ambience` and `ally_calls`. They are there to
+  judge a sound by ear, so no rope shakes and nothing shows where a cry is. They are dim, and you
+  carry the lantern in them. What they sound like has not changed by an event.
+- A cry from below at a rail whose rope is gone, or on a fallen section, has no sign yet: there is
+  nothing to shake until the hook of epic 3 (DW-80).
+- The gate's light does not make the flame lean: only the lantern's own light counts for that.
+
+Measured on frames (1920 x 1080, `--seed=1`, a virtual display and a software renderer: Forward+ on
+llvmpipe), not seen by a person:
+
+- **The pool of light.** Down the middle of the deck, red channel of 0 to 255: 142 at 2.5 m from
+  your feet, 85 at 3 m, 53 at 3.5 m, and 24 from 4 m on, which is what the same deck has with the
+  lantern's light switched off.
+- **The gate's light**, from the landing: 123 at the span's town end, 101 at 2 m onto section 6, 48 at
+  4 m, 34 at 4.5 m, and 24, the dim night alone, at its far edge and beyond.
+- **The lantern** covers columns 1373 to 1479 and rows 686 to 857 with the flame at its full lean to
+  the left. The band kept for the ally's words (story 2.6; worked out, not measured here) begins on
+  row 892.
+- **The flame's lean on the screen is not the same to both sides.** For the whisper ahead to the left
+  its top stands 18 px left of its foot, for the shriek straight ahead 11 px left, and for the tune
+  ahead to the right only 3 px right. The lean is a direction in the world, and the lantern hangs at
+  the right of the view: a flame that leans away from you is drawn leaning toward the middle. So the
+  tune's lean may look almost upright. That is M6's to say.
+- **The far pier's dust**: from 3.9 m off the wall's end all twelve pieces are brighter than the wall
+  behind them, but only four of them by the lantern's light and the rest barely (23 against 1);
+  from 3.0 m all twelve plainly. The light ends sooner higher up.
+- **The far signs of run C**: the pier's dust is 331 pixels, and section 1's rope 208, that are
+  brighter than in the same frame in the mode In the light.
+- **Nothing repeats more than 3 times a second** (counted over 120 frames each): the shaking rope goes
+  out and back 2 to 2.5 times a second, the swaying one once in 2 s. The mean brightness of a window
+  round each sign never steps by more than 4.5% from one frame to the next.
+
+Empty *Main Run Args* again afterwards.
+
+**The lantern, the light and the cues (for an agent).** `NightDef.carried_lantern` says whether the
+warden has a lantern (false on a bare def; `NightDefs.one_night()` sets it). `LightRules`
+(`watch/sim/light_rules.gd`) answers what is lit, by flat distance, and where the flame leans;
+`CueRules` (`watch/sim/cue_rules.gd`) holds the table of what shows when (`show()`: `HIDDEN`, `SHOWN` or
+`SELF_LIT`) and lists the running warnings' cues (`pointers()`). Both are pure functions: nothing is
+stored, ticked or emitted, so a trace prints nothing new. The views: `LanternView` (the lantern in the
+hand and its light), `LandingView` (the gate and its lamp), `CueViews` (slats, dust, self-lit copies,
+and the ropes it moves through `SectionView.shift_rail()`). Each light's range is worked out from the
+rule's distance, never written. Every movement is a function of how many ticks the warning has run.
+The tune's beats are in `watch/content/tune_beats.gd`, read off the stand-in's script: the real tune
+brings its own (DW-69).
 
 ## Sound: the cries
 
@@ -290,6 +445,9 @@ What is built, so you know what you are listening to:
 
 Empty *Main Run Args* again afterwards.
 
+Since story 2.7 it is dim in these three nights and you carry the lantern, and no sign shows where a
+cry is (they run in the cue mode Ears only, your choice of 2026-12-22): they are judged by ear.
+
 With `--trace`, a warning prints lines like these:
 
 ```
@@ -369,6 +527,8 @@ whispers? Does it read as coming from below?
 Since story 2.6 the ally is in all four (your choice of 2026-12-16): 2 s into each warning a short
 tone comes from the town pier, behind you, with its words on screen (in `warning_tune` twice a
 round, once for each of its two warnings). Your headphone listens of 2026-12-10 did not have it.
+Since story 2.7 it is dim in all four and you carry the lantern, and no sign shows where a cry is
+(your choice of 2026-12-22): they are judged by ear.
 
 M5: do all four once on headphones and once on the laptop's speakers.
 
@@ -457,6 +617,10 @@ screen.
 
 M3: both once on the laptop's speakers, in the same sitting as the speaker listens still owed
 for stories 2.2 to 2.4 (DW-75).
+
+Since story 2.7 it is dim in both and you carry the lantern, and no sign shows where a cry is (your
+choice of 2026-12-22): they are judged by ear. In `ambience` the whisper's rail is on section 6, in
+the gate's light, and still shows nothing.
 
 What is built, so you know what you are listening to:
 
@@ -553,6 +717,9 @@ start with no key held; Tab lowers it and raises it again. About 4 minutes.
 **M10:** run A once more on the laptop's speakers, with M1 to M5 asked again, in the same sitting
 as the speaker listens still owed for stories 2.2 to 2.5 (DW-75).
 
+Since story 2.7 it is dim in both and you carry the lantern. In `ally_calls` no sign shows where a cry
+is (your choice of 2026-12-22); `caption` has no cry, so there is none to show.
+
 What is built, so you know what you are listening to and looking at:
 
 - **When a call comes.** In rounds (waves) 1 to 3 every warning is called 2 s after it starts. From
@@ -590,7 +757,8 @@ What is built, so you know what you are listening to and looking at:
   round (traced). The seven that played no wind still play none.
 - **The forearm sits 3 cm higher** in the view than it did (it reached into the words).
 - A night can also run with cues set to Everywhere, in which the ally calls every warning all
-  night. The setting itself arrives with the settings screen (story 5.8); the rule is built.
+  night (`cues_everywhere` does, story 2.7). The setting itself arrives with the settings screen
+  (story 5.8); the rule is built.
 
 Measured on renders and by tests, not heard and not read by a person:
 
@@ -979,8 +1147,8 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
   floor, and since story 2.6 of the ally's six lines (`measure_watch_loudness.gd -- --verify`: about 195 s for 22 clips, it prints the cries' spread in LU), the
   stereo check (`measure_watch_stereo.gd`: about 33 s, swap and mono), and 120-frame smoke runs
   of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
-  each show-me setup that `--show=list` prints (23 of them: the cry gallery, the three cry nights,
-  the four warning nights, `four_warnings`, `ambience`, `ally_calls` and `caption` among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
+  each show-me setup that `--show=list` prints (26 of them: the cry gallery, the three cry nights,
+  the four warning nights, `four_warnings`, `ambience`, `ally_calls`, `caption` and the three cue nights among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
   that leaves while a cry sounds (the engine's `--fixed-fps 60`, so that a frame is a tick, then
   `-- --frames=90 --show=cry_turn --trace --seed=1`): its output must hold the `CRY_STARTED` line
   and a `GAME_LEFT` line with at least one player sounding (`cry_turn` plays no wind, so that
@@ -1021,7 +1189,7 @@ than once, the first good value stands.
 | `--start=<value>` | Start on that screen instead of the title. Today the values are `night` and `planning` (the overhead read-out; `--seed` is accepted with it and not used); `lesson` and `round` (epic 2) follow |
 | `--trace` | Debug. Print every night event as one line: time, kind, who, where (`  0.000 NIGHT_STARTED     one_night seed=7`, `  4.000 RAIL_STRIPPED     warden s5 L`); a refusal ends with its reason. No value |
 | `--frames=N` | Leave after N drawn frames, a whole number of 1 or more: the game stops every sound, waits 0.3 s and quits. For smoke runs and renders; it works in every build. Without it the game runs until the window is closed |
-| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3, the four `warning_*` of story 2.4, `four_warnings` and `ambience` of story 2.5, `ally_calls` and `caption` of story 2.6), planning (`readout`), or the cry gallery (`cry_gallery`; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
+| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3, the four `warning_*` of story 2.4, `four_warnings` and `ambience` of story 2.5, `ally_calls` and `caption` of story 2.6, `lantern_cues`, `gate_cues` and `cues_everywhere` of story 2.7), planning (`readout`), or the cry gallery (`cry_gallery`; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
 
 The debug switches (`--trace`, `--show`) work when run from source and in playtest builds only;
 anywhere else they are a setup problem (`launch.no_debug`).

@@ -61,8 +61,8 @@ var next_dead_id: int = 1
 ## call was asked, the StartState's lines still to come. Only AllyRules changes them.
 var ally: AllyState = AllyState.new()
 ## UX-25's cue mode, a rule (story 2.6 D10): set by NightCommand.set_option(). In the light until
-## then; the setting and its copy into a new night are story 5.8's. The ally reads it (AllyRules),
-## and the drawn cues will (CueRules, story 2.7).
+## then; the setting and its copy into a new night are story 5.8's. The ally reads it (AllyRules), and
+## since story 2.7 so do the cues' rule and the flame's lean (CueRules, LightRules).
 var cue_mode: NightTypes.CueMode = NightTypes.CueMode.IN_THE_LIGHT
 
 ## The 13 steps of AD-34, in order.
@@ -176,8 +176,8 @@ func refuse(reason: NightTypes.Reason, target: LookTarget, action: NightTypes.Ha
 ## A hash of the tick, every part count, the warden's base facts (the feet, the timed move and,
 ## since story 1.6, its section, way, ends and length, and the push),
 ## the view, the hands (the hold and the forearm), the Holds option, the span's load facts (weights,
-## lifts to come, fallen, creak and groan, story 1.5), the dead, the cry slots, the warnings not yet
-## due and the next dead id (story 2.2), the gate's facts (the warnings held and the gap left, story
+## lifts to come, fallen, creak and groan, story 1.5), the dead (since story 2.7 with the lesson's hold on
+## each one's cue), the cry slots, the warnings not yet due and the next dead id (story 2.2), the gate's facts (the warnings held and the gap left, story
 ## 2.5), the cue mode and the ally's facts (the line and its ticks, the lines queued, the warnings
 ## asked, the lines to come; story 2.6), and the generator's state (AD-37): the determinism test
 ## now, the replay check in epic 6.
@@ -289,7 +289,9 @@ func _step_crossings_and_windows() -> void:
 	pass
 
 
-## 10. Lanterns, oil and what is lit (AD-34). No rule yet (epic 4).
+## 10. Lanterns, oil and what is lit (AD-34). Nothing to tick: what is lit, which cues show and where
+## the flame leans are worked out when asked and never stored (AD-35; LightRules, CueRules, story 2.7),
+## and no event is made of them. Oil, the shutter and hung lanterns arrive in epic 4.
 func _step_lanterns() -> void:
 	pass
 

@@ -489,3 +489,28 @@ func _test_checksum_covers_the_dead_and_the_slots() -> void:
 	_check("checksum: the dead's first_cry_only is in it on the tick after the warning starts",
 			a.pending_warnings.is_empty() and b.pending_warnings.is_empty() and a.dead.size() == 1 and b.dead.size() == 1
 			and a.checksum() != b.checksum())
+	# Story 2.7 D8: the lesson's hold on a warning's cue, of the entry still to come and of the dead.
+	a = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 500)])
+	b = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 500).with_lesson_cue(NightTypes.LessonCue.HELD)])
+	a.advance()
+	b.advance()
+	_check("checksum: an entry's lesson_cue is in it while the entry waits", a.pending_warnings.size() == 1
+			and b.pending_warnings.size() == 1 and a.checksum() != b.checksum())
+	a = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 0).with_lesson_cue(NightTypes.LessonCue.HELD)])
+	b = _warned([WarningStart.grappler(3, NightTypes.Side.LEFT, 0).with_lesson_cue(NightTypes.LessonCue.REVEALED)])
+	_advance(a, 2)
+	_advance(b, 2)
+	_check("checksum: the dead's lesson_cue is in it once the warning has started",
+			a.pending_warnings.is_empty() and b.pending_warnings.is_empty() and a.dead.size() == 1 and b.dead.size() == 1
+			and a.checksum() != b.checksum())
+
+
+func _test_the_carried_lantern_is_the_defs() -> void:
+	# Story 2.7 D4, D12: a bare def has no lantern, the one night has. Step 10 ticks nothing and emits
+	# nothing for it: 600 ticks of a night with the lantern give NIGHT_STARTED and no other event.
+	_check("lantern: a new NightDef has none; the one night has it", not NightDef.new().carried_lantern
+			and NightDefs.one_night().carried_lantern)
+	var sim: NightSim = _sim_with(NightDefs.one_night(), 1)
+	var kinds: Array[NightEvent.Kind] = _kinds(_advance(sim, 600))
+	_check("lantern: 600 ticks with it emit NIGHT_STARTED and nothing else", kinds == [NightEvent.Kind.NIGHT_STARTED]
+			and _faults.total() == 0, str(kinds))

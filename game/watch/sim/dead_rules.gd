@@ -103,7 +103,8 @@ static func warning_sounds(kind: NightTypes.DeadKind, ticks: NightTicks) -> Arra
 
 ## Pure: what is wrong with a StartState entry on a span of `section_count` sections; empty when
 ## it is good (story 2.2 D7). Only the fields its kind uses are looked at: a pier for a nest; a
-## section for the three others, and a side for a Grappler and the returner (story 2.4 D1).
+## section for the three others, and a side for a Grappler and the returner (story 2.4 D1). The
+## lesson's cue state (story 2.7 D8) is every kind's.
 static func start_problem(entry: WarningStart, section_count: int) -> String:
 	if entry == null:
 		return "a null warning"
@@ -111,6 +112,8 @@ static func start_problem(entry: WarningStart, section_count: int) -> String:
 		return "a warning of kind %d, which is no kind of the dead" % entry.kind
 	if entry.tick < 0:
 		return "a %s's warning due on tick %d (0 or later)" % [NightTypes.dead_kind_id(entry.kind), entry.tick]
+	if not NightTypes.LessonCue.values().has(entry.lesson_cue):
+		return "a %s with the lesson's cue state %d, which is none" % [NightTypes.dead_kind_id(entry.kind), entry.lesson_cue]
 	if entry.kind == NightTypes.DeadKind.NEST:
 		if not NightTypes.Pier.values().has(entry.pier):
 			return "a nest in pier %d, which is no pier" % entry.pier
@@ -125,7 +128,7 @@ static func start_problem(entry: WarningStart, section_count: int) -> String:
 
 ## Pure: a good entry as the sim keeps it: a copy, with every field its kind does not use at rest
 ## (section 0 for a nest, side LEFT for a Diver and a nest, pier FAR for all but a nest). What the
-## entry asks of its warning (first_cry_only, story 2.4 D6) is kept.
+## entry asks of its warning (first_cry_only, story 2.4 D6; lesson_cue, story 2.7 D8) is kept.
 static func at_rest(entry: WarningStart) -> WarningStart:
 	var kept: WarningStart = null
 	match entry.kind:
@@ -138,6 +141,7 @@ static func at_rest(entry: WarningStart) -> WarningStart:
 		NightTypes.DeadKind.RETURNER:
 			kept = WarningStart.returner(entry.section, entry.side, entry.tick)
 	kept.first_cry_only = entry.first_cry_only
+	kept.lesson_cue = entry.lesson_cue
 	return kept
 
 
@@ -159,6 +163,7 @@ static func start_warning(entry: WarningStart, sim: NightSim) -> void:
 	dead.pier = entry.pier
 	dead.slot = VoiceRules.take(dead.id, sim)
 	dead.first_cry_only = entry.first_cry_only
+	dead.lesson_cue = entry.lesson_cue
 	sim.dead.append(dead)
 	sim.emit(_event(NightEvent.Kind.WARNING_STARTED, dead, sim))
 	_emit_sound(cry_sound(dead.kind), dead, sim)

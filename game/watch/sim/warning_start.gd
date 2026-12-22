@@ -27,6 +27,9 @@ var tick: int = 0
 ## one; its length and its slot are unchanged. For tests and for the show-me setups that were timed
 ## around single cries (cry_turn, cry_rooms, cry_distance). A timetable entry never has it.
 var first_cry_only: bool = false
+## Story 2.7 D8: the lesson's hold on the warning's cue: NONE (a night's), HELD or REVEALED. For tests
+## and show-me setups until story 2.9's lesson rules set it. A timetable entry never has it.
+var lesson_cue: NightTypes.LessonCue = NightTypes.LessonCue.NONE
 
 
 ## A Grappler under the `side` rail of `section`, due on `tick`.
@@ -74,6 +77,13 @@ func with_first_cry_only() -> WarningStart:
 	return self
 
 
+## Sets lesson_cue and hands this same entry back, as with_first_cry_only() does (story 2.7 D8). A
+## value that is no LessonCue makes the entry a bad one (DeadRules.start_problem()).
+func with_lesson_cue(state: NightTypes.LessonCue) -> WarningStart:
+	lesson_cue = state
+	return self
+
+
 ## For NightSim.checksum(): every fact, in a fixed order.
 func values() -> Array:
-	return [kind, section, side, pier, tick, first_cry_only]
+	return [kind, section, side, pier, tick, first_cry_only, lesson_cue]

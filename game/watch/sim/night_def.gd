@@ -23,3 +23,8 @@ var timetable: Array[TimetableEntry] = []
 ## 2.9) and the listening round (2.10) are defs that leave it false. A StartState's own lines
 ## (StartState.lines) are said whatever this holds.
 var ally_calls: bool = false
+## Story 2.7 D4: whether the warden carries a lantern this night. It is lit whenever it is carried, at
+## the warden's feet for every rule (LightRules). False on a bare def; NightDefs.one_night() sets it, so
+## every night the game can open has it but a def that says otherwise (`gate_cues`; the listening round
+## of story 2.10). Epic 4 replaces this switch with the lanterns' own state (oil, the shutter, poles).
+var carried_lantern: bool = false

@@ -209,6 +209,17 @@ func _show_rail(side: NightTypes.Side, standing: bool) -> void:
 		_rails.erase(side)
 
 
+## Moves the rope of the standing `side` rail `x` metres sideways from its place (0 puts it back), for
+## a cue that shakes or sways it (CueViews, story 2.7 D18). Returns whether there is a rope to move:
+## a stripped rail and a fallen section have none, and the plan look's lines never move. The rope
+## stays where it is put: show_state() makes and drops ropes and never moves one.
+func shift_rail(side: NightTypes.Side, x: float) -> bool:
+	if _look == SpanView.Look.PLAN or not _rails.has(side):
+		return false
+	_rails[side].position.x = _geometry.rail_box(_section, side).get_center().x + x
+	return true
+
+
 func _show_weights(count: int) -> void:
 	while _weights.size() > maxi(count, 0):
 		_drop(_weights.pop_back())

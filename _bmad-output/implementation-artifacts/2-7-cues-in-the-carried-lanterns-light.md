@@ -1,9 +1,13 @@
+---
+baseline_commit: ec92c97c1e7819ed66d1fcff0e33a7cc9c8cde71
+---
+
 <!-- Story 2.7 of epic 2 (The ear). Written by gds-create-story on 2026-12-22 from epics.md draft 0.9. -->
 <!-- Validation is optional. Run validate-create-story for a quality check before dev-story. -->
 
 # Story 2.7: The bridge shows where, inside the carried lantern's light, and the flame leans
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -169,41 +173,41 @@ Readings taken while writing the story, where the documents leave room. Each is 
 
 Build order (AD-46): the failing tests first; then the constants, the types, the state and the rules; the sim part passes before anything is drawn; then the geometry, the scene's light and the views; then the bot path and the show-me setups.
 
-- [ ] **T0. Baseline** (all ACs)
-  - [ ] `pgrep -fa "ci.sh|run_tests|godot"` first: never two engines on this tree. (Another project on this server also runs Godot; leave its processes alone.)
-  - [ ] Run `tools/ci.sh` on the untouched tree, in the background (about 19 min). Record in the Debug Log: tests, expected, show-me setups, the loudness spread, the time. Expect 5174 tests and 23 setups, as `734c7db` had.
-  - [ ] Before any code changes, save the traces of all 21 night setups (every setup but `readout`, which opens planning, and `cry_gallery`) (`godot --headless --path game --fixed-fps 60 -- --frames=<n> --show=<name> --trace --seed=1`, the ten listening setups long enough for two rounds) for T12. Compare event lines only: a trace's `GAME_LEFT sounding=N` line varies with the wall clock.
-  - [ ] While CI runs, build in a scratch copy of `game/` with its own `XDG_DATA_HOME` (copy once the CI's import step is past). Build the whole story there and `rsync -rc --exclude .godot/` it over at the end. The scratch tools of earlier sessions may still be in `/tmp/claude-1000/s/*/scratchpad/scripts/` (`runner.gd`, `t.sh`, `undo.py`, `warn_check.sh`, `load_all.gd`, `smoke.sh`): look before writing them again.
-- [ ] **T1. Failing tests first, and the list of tests the change moves** (AC 1 to 4)
-  - [ ] `test_light.gd` and `test_cues.gd` (new), with their spec values written out ("Tests"). Run them from a scratch runner, see them fail or not load, and record which. Say on this line for which other test files this order was kept and for which not.
-  - [ ] Make a throwaway copy in which `NightDefs.one_night()` also pushes a warning, and another in which `DeadRules.start_warning()` does: the runner's logger check fails exactly the files that open a real night or start a warning. Those lists, in the Debug Log, are what "Tests that pin what changes" must cover.
-- [ ] **T2. Constants, types and data** (AC 1, 2; D4, D5, D7, D8): `watch/sim/light_constants.gd`; `NightTypes.Cue` (two values more), `CueShow`, `LessonCue`, with the header comment; `NightDef.carried_lantern` and `NightDefs.one_night()`; `DeadState.lesson_cue` in `values()`; `WarningStart.with_lesson_cue()` in `values()`; `DeadRules.start_problem()`, `at_rest()`, `start_warning()`; `watch/sim/cue_pointer.gd`.
-- [ ] **T3. The geometry** (AC 1, 3; D6, D17, D18): `SpanGeometry.cue_point()`, `fog_swirl_place()`, `dust_line()`, `gate_post_boxes()`, `gate_beam_box()`, `gate_lamp_place()`, each with its named constants and its `##` line.
-- [ ] **T4. The rules** (AC 1 to 4; D5, D7, D9 to D12): `watch/sim/light_rules.gd` (`in_carried_light()`, `in_gate_light()`, `lit()`, `lean_target()`, `lean_bearing()`); `watch/sim/cue_rules.gd` (`show()`, `is_shown()`, `pointers()`); `night_sim.gd`: the comments of step 10 and of `cue_mode`; the comments that say cues are "story 2.7's" (`sound_cues.gd`, `night_types.gd`, `span_geometry.gd`).
-- [ ] **The sim part is green here** (`test_light`, `test_cues`, `test_dead`, `test_night_sim`, `test_span_geometry`, `test_sound_cues`), before T5.
-- [ ] **T5. The night's light** (AC 1; D1): `night.tscn` (the directional light out, ambient energy 0.06); `night.gd`'s header comment, which still says "plain light"; the test of the scene.
-- [ ] **T6. The gate** (AC 1; D17): `watch/night/landing_view.gd`; `night.gd` adds it after the span view.
-- [ ] **T7. The lantern** (AC 1, 4; D16): `watch/night/lantern_view.gd`; `night.gd` (made only when the def has the lantern; `lantern_view()`).
-- [ ] **T8. The cue views** (AC 2, 3, 5, 8; D13, D14, D15, D18, D19, D20): `watch/content/tune_beats.gd`; `SectionView.shift_rail()` and `SpanView`'s way to a section's view; `watch/night/cue_views.gd`; `night.gd` (`cue_views()`, the order of consumers); `caption.gd` asks `CueRules`.
-- [ ] **T9. The bot** (AC 7; D22): `NightBot.cues` in `paths()`; `tests/watch/cue_check.gd`; in `test_bot_nights.gd` the per-tick check on every path, its can-fail tests, the reach test of the new path with its ticks written out, `_seeds_of()` and the two-seeds test. Record the bot file's run time before and after (a sim tick costs about 0.3 ms: the new path is 2600 ticks on each of two defs).
-- [ ] **T10. The show-me setups** (AC 9; D3, D21): the three rows and builders with named constants; `ShowSetups.EARS_ONLY`; `DebugTools.prepare_night()` (Ears only for the ten, Everywhere for `cues_everywhere`); the test that says which nights have the lantern (D4).
-- [ ] **T11. Docs**
-  - [ ] `game/WATCH.md`: a section "The lantern, the gate's light and the cues" (what a cue is; the 4 m and the gate's light as rules; the three cue modes and what each shows; that the night is dim and why; the gray-box stand-ins and that they are not art); the three setups in the form Sonlm uses (*Debug > Customize Run Instances > Main Run Args*: `-- --show=lantern_cues`), what each plays, tick by tick, **everything that sounds in it** (the ally's tones and words, the wind), and the questions M1 to M14, one plain question each; every older setup's paragraph: it is dim now and the warden carries a lantern, and for the ten listening setups that no sign shows in them; the show list; CI's time (point to `project-context.md`, do not quote it twice).
-  - [ ] `_bmad-output/project-context.md`: light and cues (`NightDef.carried_lantern`, `LightRules`, the cue point, `CueRules.show()` and its three answers, `pointers()` and `CuePointer`, the lean, `DeadState.lesson_cue` and `with_lesson_cue()`, that nothing is stored or emitted); the night's look (dim, the two lights and how each range is worked out from its rule); `LanternView`, `LandingView`, `CueViews` and that every movement is a function of the warning's run; `TuneBeats`; `ShowSetups.EARS_ONLY`; `CueCheck` and the cues bot path; "No HUD at night" (the lantern in the hand is an object of the world, not a HUD); "Gray boxes until gate 2" (the dim night and the stand-ins are gray boxes); CI's time and counts; "Last Updated".
-  - [ ] `tools/ci.sh`: only its comments on how many setups it smoke-runs. No step changes.
-  - [ ] `deferred-work.md`: DW-62 gains the wording owed below; DW-31 gains what the dim night does to its reading; DW-6 gains where the gray-box lantern is and what M6, M7 and M12 said or still owe; DW-69 gains the tune's beats; DW-75 gains that the speaker listens are made in the dim night, with a lantern, in Ears only; **DW-80** (new: a cry from below at a rail with no rope, or on a fallen section, has no drawn sign until the deck hook of epic 3; owner stories 3.1 and 3.2; low); **DW-81** (new: the dim night's 0.06 of ambient light stands in for the fog's glow and was chosen from the server's renders; epic 7's fog replaces it; owner story 7.5; low).
-- [ ] **T12. Undo each rule** (project-context.md, Testing Rules). Compare the editor's warnings first (raised to errors in two scratch copies' `project.godot`, every script loaded): a headless run does not show them, and a rename afterwards makes an undo round worthless. Then, in copies of `game/` in the scratchpad, each with its own `XDG_DATA_HOME`, break one thing at a time from a script and run the named test files. The list is under "Undo list". Every catch must be a failed check by the runner's own FAIL line, never a file that did not load. Fix every survivor. Write "undone N, caught N" in the Debug Log.
-  - [ ] **No trace moved:** the traces saved in T0 against the same runs on the final tree. Every event line must be the same, in all 21 night setups (D3, D12).
-- [ ] **T13. Measured checks, then `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed. Before the commit: `grep` this file for placeholders, and smoke-run the three new setups as `ci.sh` does.
-  - [ ] **Frames at 1080p** (story 1.7's way, as story 2.6's T15 used it: a scratch scene in a scratch copy that instances `res://watch/main.tscn`, waits, saves `get_viewport().get_texture().get_image()` and calls the child's `leave()`; `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path <copy> res://<that scene> --resolution 1920x1080 --fixed-fps 60 -- --show=<name> --seed=1`; inputs fed through `Input.parse_input_event` where the warden must stand elsewhere). Say beside every result that the renderer is Forward+ on llvmpipe.
+- [x] **T0. Baseline** (all ACs)
+  - [x] `pgrep -fa "ci.sh|run_tests|godot"` first: never two engines on this tree. (Another project on this server also runs Godot; leave its processes alone.)
+  - [x] Run `tools/ci.sh` on the untouched tree, in the background (about 19 min). Record in the Debug Log: tests, expected, show-me setups, the loudness spread, the time. Expect 5174 tests and 23 setups, as `734c7db` had.
+  - [x] Before any code changes, save the traces of all 21 night setups (every setup but `readout`, which opens planning, and `cry_gallery`) (`godot --headless --path game --fixed-fps 60 -- --frames=<n> --show=<name> --trace --seed=1`, the ten listening setups long enough for two rounds) for T12. Compare event lines only: a trace's `GAME_LEFT sounding=N` line varies with the wall clock.
+  - [x] While CI runs, build in a scratch copy of `game/` with its own `XDG_DATA_HOME` (copy once the CI's import step is past). Build the whole story there and `rsync -rc --exclude .godot/` it over at the end. The scratch tools of earlier sessions may still be in `/tmp/claude-1000/s/*/scratchpad/scripts/` (`runner.gd`, `t.sh`, `undo.py`, `warn_check.sh`, `load_all.gd`, `smoke.sh`): look before writing them again.
+- [x] **T1. Failing tests first, and the list of tests the change moves** (AC 1 to 4) Order kept for `test_light.gd` and `test_cues.gd` (seen not loading before the code). Not kept for the others: `test_tune_beats`, `test_night_look`, `test_lantern_view`, `test_cue_views`, `cue_check.gd` and the added tests of older files were written after their code; the undo pass is what shows they can fail.
+  - [x] `test_light.gd` and `test_cues.gd` (new), with their spec values written out ("Tests"). Run them from a scratch runner, see them fail or not load, and record which. Say on this line for which other test files this order was kept and for which not.
+  - [x] Make a throwaway copy in which `NightDefs.one_night()` also pushes a warning, and another in which `DeadRules.start_warning()` does: the runner's logger check fails exactly the files that open a real night or start a warning. Those lists, in the Debug Log, are what "Tests that pin what changes" must cover.
+- [x] **T2. Constants, types and data** (AC 1, 2; D4, D5, D7, D8): `watch/sim/light_constants.gd`; `NightTypes.Cue` (two values more), `CueShow`, `LessonCue`, with the header comment; `NightDef.carried_lantern` and `NightDefs.one_night()`; `DeadState.lesson_cue` in `values()`; `WarningStart.with_lesson_cue()` in `values()`; `DeadRules.start_problem()`, `at_rest()`, `start_warning()`; `watch/sim/cue_pointer.gd`.
+- [x] **T3. The geometry** (AC 1, 3; D6, D17, D18): `SpanGeometry.cue_point()`, `fog_swirl_place()`, `dust_line()`, `gate_post_boxes()`, `gate_beam_box()`, `gate_lamp_place()`, each with its named constants and its `##` line.
+- [x] **T4. The rules** (AC 1 to 4; D5, D7, D9 to D12): `watch/sim/light_rules.gd` (`in_carried_light()`, `in_gate_light()`, `lit()`, `lean_target()`, `lean_bearing()`); `watch/sim/cue_rules.gd` (`show()`, `is_shown()`, `pointers()`); `night_sim.gd`: the comments of step 10 and of `cue_mode`; the comments that say cues are "story 2.7's" (`sound_cues.gd`, `night_types.gd`, `span_geometry.gd`).
+- [x] **The sim part is green here** (`test_light`, `test_cues`, `test_dead`, `test_night_sim`, `test_span_geometry`, `test_sound_cues`), before T5.
+- [x] **T5. The night's light** (AC 1; D1): `night.tscn` (the directional light out, ambient energy 0.06); `night.gd`'s header comment, which still says "plain light"; the test of the scene.
+- [x] **T6. The gate** (AC 1; D17): `watch/night/landing_view.gd`; `night.gd` adds it after the span view.
+- [x] **T7. The lantern** (AC 1, 4; D16): `watch/night/lantern_view.gd`; `night.gd` (made only when the def has the lantern; `lantern_view()`).
+- [x] **T8. The cue views** (AC 2, 3, 5, 8; D13, D14, D15, D18, D19, D20): `watch/content/tune_beats.gd`; `SectionView.shift_rail()` and `SpanView`'s way to a section's view; `watch/night/cue_views.gd`; `night.gd` (`cue_views()`, the order of consumers); `caption.gd` asks `CueRules`.
+- [x] **T9. The bot** (AC 7; D22): `NightBot.cues` in `paths()`; `tests/watch/cue_check.gd`; in `test_bot_nights.gd` the per-tick check on every path, its can-fail tests, the reach test of the new path with its ticks written out, `_seeds_of()` and the two-seeds test. Record the bot file's run time before and after (a sim tick costs about 0.3 ms: the new path is 2600 ticks on each of two defs).
+- [x] **T10. The show-me setups** (AC 9; D3, D21): the three rows and builders with named constants; `ShowSetups.EARS_ONLY`; `DebugTools.prepare_night()` (Ears only for the ten, Everywhere for `cues_everywhere`); the test that says which nights have the lantern (D4).
+- [x] **T11. Docs**
+  - [x] `game/WATCH.md`: a section "The lantern, the gate's light and the cues" (what a cue is; the 4 m and the gate's light as rules; the three cue modes and what each shows; that the night is dim and why; the gray-box stand-ins and that they are not art); the three setups in the form Sonlm uses (*Debug > Customize Run Instances > Main Run Args*: `-- --show=lantern_cues`), what each plays, tick by tick, **everything that sounds in it** (the ally's tones and words, the wind), and the questions M1 to M14, one plain question each; every older setup's paragraph: it is dim now and the warden carries a lantern, and for the ten listening setups that no sign shows in them; the show list; CI's time (point to `project-context.md`, do not quote it twice).
+  - [x] `_bmad-output/project-context.md`: light and cues (`NightDef.carried_lantern`, `LightRules`, the cue point, `CueRules.show()` and its three answers, `pointers()` and `CuePointer`, the lean, `DeadState.lesson_cue` and `with_lesson_cue()`, that nothing is stored or emitted); the night's look (dim, the two lights and how each range is worked out from its rule); `LanternView`, `LandingView`, `CueViews` and that every movement is a function of the warning's run; `TuneBeats`; `ShowSetups.EARS_ONLY`; `CueCheck` and the cues bot path; "No HUD at night" (the lantern in the hand is an object of the world, not a HUD); "Gray boxes until gate 2" (the dim night and the stand-ins are gray boxes); CI's time and counts; "Last Updated".
+  - [x] `tools/ci.sh`: only its comments on how many setups it smoke-runs. No step changes.
+  - [x] `deferred-work.md`: DW-62 gains the wording owed below; DW-31 gains what the dim night does to its reading; DW-6 gains where the gray-box lantern is and what M6, M7 and M12 said or still owe; DW-69 gains the tune's beats; DW-75 gains that the speaker listens are made in the dim night, with a lantern, in Ears only; **DW-80** (new: a cry from below at a rail with no rope, or on a fallen section, has no drawn sign until the deck hook of epic 3; owner stories 3.1 and 3.2; low); **DW-81** (new: the dim night's 0.06 of ambient light stands in for the fog's glow and was chosen from the server's renders; epic 7's fog replaces it; owner story 7.5; low).
+- [x] **T12. Undo each rule** (project-context.md, Testing Rules). Compare the editor's warnings first (raised to errors in two scratch copies' `project.godot`, every script loaded): a headless run does not show them, and a rename afterwards makes an undo round worthless. Then, in copies of `game/` in the scratchpad, each with its own `XDG_DATA_HOME`, break one thing at a time from a script and run the named test files. The list is under "Undo list". Every catch must be a failed check by the runner's own FAIL line, never a file that did not load. Fix every survivor. Write "undone N, caught N" in the Debug Log.
+  - [x] **No trace moved:** the traces saved in T0 against the same runs on the final tree. Every event line must be the same, in all 21 night setups (D3, D12).
+- [x] **T13. Measured checks, then `tools/ci.sh`** on the final tree (background), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed. Before the commit: `grep` this file for placeholders, and smoke-run the three new setups as `ci.sh` does.
+  - [x] **Frames at 1080p** (story 1.7's way, as story 2.6's T15 used it: a scratch scene in a scratch copy that instances `res://watch/main.tscn`, waits, saves `get_viewport().get_texture().get_image()` and calls the child's `leave()`; `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path <copy> res://<that scene> --resolution 1920x1080 --fixed-fps 60 -- --show=<name> --seed=1`; inputs fed through `Input.parse_input_event` where the warden must stand elsewhere). Say beside every result that the renderer is Forward+ on llvmpipe.
     - `lantern_cues`, tick 300 (the Grappler's warning is running): the rope of section 3's left rail is off its rest place; the lantern's rows and columns in screen px against D16's (columns 1382 to 1480, rows 684 to 858 at 1080p); the flame leans left of upright.
     - The pool on the deck: the deck's brightness at 3 m, 4 m and 5 m ahead of the feet, from a frame looking down the span. Target: 4 m is at most a tenth of 3 m, and 5 m is no brighter than a frame with no lantern.
     - `lantern_cues`, a tick inside the Diver's warning: the slats' pixels against the same view one tick after the warning has ended.
     - `gate_cues`: section 6 and the landing lit with no lantern; the deck's brightness one metre each side of section 6's far edge.
     - `cues_everywhere`: the far pier's dust seen from mid-span, as pixels brighter than the same frame with the mode In the light.
     - The far pier's dust from 3.9 m and from 3.0 m off the span's end: how many of the twelve pieces are brighter than the wall behind them at each (D18: the light ends sooner higher up; a count, not a pass mark).
-  - [ ] **The 3-a-second rule on frames** (criterion 5, read as D18 reads it): from 120 frames of `lantern_cues` at `--fixed-fps 60` over a shaking rope, and 120 of `cues_everywhere` over a self-lit one. (1) Whole cycles: follow the rope's place (the middle of its bright pixels across the rail) and count how often in a second it passes its middle going the same way. More than 3 fails; 2 or 3 is the 2.5 Hz shake. (2) No flash: the mean brightness of a window that holds the rope's whole sweep, frame by frame; record its largest step between two frames as a part of its mean. Record both for the slats and for the dust too.
-  - [ ] These are measurements on a software renderer. What a frame can judge, the chores record as "verified on a virtual display" with its frame; **list as NOT verified what a frame cannot judge**: whether a sign is noticed, whether shake and sway look different, whether the lean can be read, whether the night is too dark or too bright on the laptop, whether the lantern's place looks right. M1 to M14 stay Sonlm's.
+  - [x] **The 3-a-second rule on frames** (criterion 5, read as D18 reads it): from 120 frames of `lantern_cues` at `--fixed-fps 60` over a shaking rope, and 120 of `cues_everywhere` over a self-lit one. (1) Whole cycles: follow the rope's place (the middle of its bright pixels across the rail) and count how often in a second it passes its middle going the same way. More than 3 fails; 2 or 3 is the 2.5 Hz shake. (2) No flash: the mean brightness of a window that holds the rope's whole sweep, frame by frame; record its largest step between two frames as a part of its mean. Record both for the slats and for the dust too.
+  - [x] These are measurements on a software renderer. What a frame can judge, the chores record as "verified on a virtual display" with its frame; **list as NOT verified what a frame cannot judge**: whether a sign is noticed, whether shake and sway look different, whether the lean can be read, whether the night is too dark or too bright on the laptop, whether the lantern's place looks right. M1 to M14 stay Sonlm's.
 
 ## Dev Notes
 
@@ -487,12 +491,135 @@ Not asked, and open to being overruled: the lantern's place in the view, moved f
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), in Claude Code.
+
 ### Debug Log References
+
+- **T0, baseline** (`ec92c97`, untouched tree): `tools/ci.sh` passed: 5174 tests, 104 expected, 23 show-me setups, loudness spread 0.11 LU, 1164 s (19 min 24 s). The time is inflated: scratch engines ran beside it. The traces of the 21 night setups were saved before any code changed, all with exit 0.
+- **T1, red first.** `test_light.gd` and `test_cues.gd` did not load on the untouched code (types and classes missing), as wanted.
+- **T1, what the change moves.** A warning pushed in `NightDefs.one_night()` was logged by: `test_main_flow`, `test_cry_audio`, `test_span`, `test_night_sim`, `test_trace`, `test_warden`, `test_ally`, `test_show_setups`, `test_waves`, `test_bot_nights`. One pushed in `DeadRules.start_warning()`, by: `test_cry_audio`, `test_sfx_audio`, `test_night_sim`, `test_trace`, `test_voices`, `test_dead`, `test_ally`, `test_show_setups`, `test_waves`, `test_bot_nights`. Of those, checks that pinned something had to change in six: `test_show_setups` (23 to 26 names, 22 to 25 nights, who gets a command), `test_cry_audio` (24 to 27 names tried by the pin test: not on the story's list), `test_bot_nights` (ten to eleven paths, in three places), `test_waves` (22 to 25 nights looked at for a timetable problem: not on the story's list), `test_dead` and `test_sound_cues` (three cue classes to five). `test_caption` also changed (seven consumers to eight). No trace, no other sound test and no other sim test moved.
+- **D5, read a hair wider.** "Exactly 4.0 m is lit" cannot be held by `<=` alone: places are single-precision numbers, and a point exactly 4 m off on a diagonal came out dark. `LightRules.REACH_SLACK` is a tenth of a millimetre; 4.0 m is lit in all 360 directions tried and 4.001 m in none. `CueCheck` has the same slack written out, and a test holds the two together. The undo list's "`<=` made `<`" is no change of the rule any more, and was replaced by three undos of the slack.
+- **D16's trial columns.** The story has 921.5 to 986.8 for the lantern at 1280x720; the built boxes with every corner of the flame at full lean give 917.1 to 989.7 (the rows agree: 456.1 to 572.1). The test holds the built numbers. Every limit is met at the three canvas sizes.
+- **D22's ticks.** All twelve changes of what shows and where the flame leans came on the ticks worked out by hand, on both spans, in the first run.
+- **`CueCheck` and the lesson.** The check follows a night by its events, and `WARNING_STARTED` does not carry a lesson's cue state. So it covers warnings with none, says so in its header, and the suite notes any bot path that has one.
+- **Guards deleted, their state cannot happen:** a cry with no row in `SoundCues` (in `lean_target()` and `pointers()`), and an unknown cue id in `CueViews`.
+- **Editor's warnings** (all raised to errors, every script loaded, before and after): 72 and 72, the same but for one line number. One new one (a shadowed variable in `test_bot_nights.gd`) was fixed before the undo pass.
+- **T12, undo:** undone 128, caught 128. Four were not caught in the first round: one named the wrong test file; three were gaps, now closed (the view's question whether there is a lantern, the guard for a lean of zero, `section_view()` of the last section). The table of `CueRules.show()`: its 90 cells were flipped one by one, caught 90 of 90.
+- **T12, traces:** all 21 night setups give the same event lines before and after (`GAME_LEFT` left out, which varies with the wall clock).
+- **The bot file:** 512 s of engine time before the story and 528 s after it, both dealt over six engines at once with other runs beside them: about 16 s more.
+- **The whole suite in the scratch copy, before the files were copied over:** every test file run, the bot's in six parts; three files had a check that still counted the old number of setups or paths (`test_cry_audio`, `test_waves`, `test_bot_nights`), corrected and run again, and then nothing failed. The game's smoke runs as `ci.sh` makes them, the three new setups among them: 30 runs, none with an error or a warning; 26 setups listed. All files but the bot's were then run once more in one engine, as CI runs them: 5220 checks, none failed. The whole CI on the final tree is the commit's own hook.
+- `tools/ci.sh`: not changed. Its comments name no number of setups. No loudness run was needed: no sound was added, and the four `loudness.json` files are byte for byte the same.
+
+**Frames at 1080p** (T13; a scratch scene in a scratch copy that opens `main.tscn` and saves the frame of a given sim tick; `--fixed-fps 60 --seed=1`; Xvfb, Forward+ on llvmpipe, not a real graphics card; red channel, 0 to 255):
+
+| What | Measured |
+|---|---|
+| The pool, `lantern_cues` tick 500, straight ahead | 142 at 2.5 m, 85 at 3 m, 53 at 3.5 m, 24 at 4, 4.5, 5 and 6 m; the same frame with the lantern's light off: 24 everywhere |
+| The target "4 m at most a tenth of 3 m" | holds for the lantern's own light (0 of 61 over the dim night's 24); the raw numbers are 24 and 85, because the night is not black |
+| Lantern, tick 300 | body in columns 1382 to 1479 and rows 743 to 857; with the flame leaning left, columns 1373 to 1479, rows 686 to 857 |
+| Lean, the flame's top against its foot | none: -1 px; Grappler ahead left: -18; Diver ahead: -11; returner ahead right: +3 (see Completion Notes) |
+| Left rope of section 3, ticks 300 and 303 | drawn at column 256 and 264, its rest place being 256: tick 300, which the story names, is 240 ticks into the warning, exactly ten shakes, so the rope passes its middle there. The shift is seen on 303 |
+| Slats, one of the Diver's last ticks against the tick after it ended | 54,070 pixels differ in the upper part of the view |
+| Gate's light, `gate_cues` from the landing | 123 at z 0, 101 at -2, 77 at -3, 48 at -4, 34 at -4.5, 24 at -5 (the far edge) and beyond |
+| `gate_cues`, section 5's left rope while its whisper runs (ticks 966, 978) | at its rest place on both |
+| `cues_everywhere` against In the light | the far pier's dust 331 px brighter, section 1's rope 208 px |
+| The far pier's dust, 3.92 m and 2.98 m off the span's end | 12 of 12 pieces brighter than the wall at both; at 3.92 m four of them by the lantern (39 to 59) and eight only by the dim night's own light (23 against 1) |
+
+**The 3-a-second rule**, 120 frames each: whole cycles in 2 s: shake 4 (lit) and 5 (self-lit), sway 1. Largest step of a window's mean brightness between two frames, as a part of its mean: shake 3.4%, self-lit rope 4.5%, sway 1.9%, slats 0.4%, dust 2.5%.
 
 ### Completion Notes List
 
+- **What was built.** The warden carries a lantern that lights 4 m; the town gate's lamp lights the last section and the landing. While a warning runs and its place is lit, its sign shows: the rail's rope shakes, or sways with the tune; pale slats turn over the section; pieces fall down the pier. The flame leans to the nearest cry in the lantern's own light. The night is dim. Everything seen comes from two pure rule scripts (`LightRules`, `CueRules`); nothing is stored but the lesson's state, and no event is added.
+- **Three setups:** `lantern_cues`, `gate_cues`, `cues_everywhere`. The ten listening setups run in Ears only, as Sonlm chose.
+- **For M6 and DW-6: the lean to the right is hard to see.** It is a true direction in the world, and the lantern hangs at the right of the view, so a flame that leans away from the eye is drawn leaning toward the middle. For a cry ahead to the right that takes away nearly all of the lean: 3 px, against 18 to the left. Built as the story says and not changed; written into DW-6 with the levers.
+- **For M9: `gate_cues` starts on the middle of section 6, where a level look shows only the last 35 cm of that section's deck,** and the slats turn right overhead. `WATCH.md` tells Sonlm to step back onto the landing first. The setup is as the story's D21 has it.
+- **While the warden climbs up or crosses a gap** the feet are 1.4 or 2.4 m under the deck and the drawn light hangs over the feet, so the pool leaves the deck though the flat rule still calls it lit. As D5 and D16 have it; written into DW-62.
+- **DW-80 and DW-81 opened;** DW-6, DW-31, DW-62, DW-69 and DW-75 have a line each.
+
+**Screen checks on a virtual display** (Forward+ on llvmpipe, CPU Vulkan, not a real graphics card; frames in the session's scratchpad under `shots/`, not in the repository). They were taken with T13's scratch scene, not with `--write-movie`: it saves the frame of a named sim tick.
+
+- **M1: verified on a virtual display** (`lc_00300.png`, `lc_00303.png`, 120 frames `wshake_*`): the rope of section 3's left rail moves from side to side. Whether it is noticed: NOT verified, needs Sonlm.
+- **M2: NOT verified, needs Sonlm** (it is a walk). By test: 20 ticks of walking back hide the sign.
+- **M3: verified on a virtual display** (`lc_00700.png`): five slats over the section ahead, gone on tick 1081. Whether they read as a sign overhead: NOT verified, needs Sonlm.
+- **M4: verified on a virtual display** (`dust_02150.png` at 3.9 m, `dust_02185.png` at 3.0 m; `m4_01900.png`, from mid-span while the sobbing runs: not one pixel at the far pier differs from a frame with no cry): pieces fall down the far pier's wall when close. The walk itself: NOT verified, needs Sonlm.
+- **M5: NOT verified, needs Sonlm** (whether two movements look different). Measured: the sway makes 1 whole cycle in the 2 s in which the shake makes 4.
+- **M6: NOT verified, needs Sonlm** (whether a lean is read). Drawn: left for the whisper, slightly left for the shriek ahead, hardly right for the tune (`lc_00300.png`, `lc_00700.png`, `lc_01311.png`).
+- **M7: verified on a virtual display** (`lc_00500.png`): the flame stands straight with no cry.
+- **M8: NOT verified, needs Sonlm** (whether anything bothers the eye). Measured above: no more than 2.5 cycles a second, no step of brightness over 4.5%.
+- **M9: verified on a virtual display** (`m9_00300.png` and `m9_00306.png`, `gateland_00700.png`, `gatedust_01950.png`): from the landing, with no lantern, section 6's left rope is lit by the gate's lamp and moves (at its rest place on tick 300, 4.5 px of the 1280-wide canvas off it on 306), and the slats and the falling pieces are lit too. Whether they are noticed: NOT verified, needs Sonlm.
+- **M10: verified on a virtual display** (`m10_00966.png`, `m10_00978.png`): while the whisper under section 5 runs, its rope is drawn exactly at its rest place on both, and nothing is listed for it. What the ear and eye make of it: NOT verified, needs Sonlm.
+- **M11: NOT verified, needs Sonlm** (whether a faint shape 15 m off is seen). Drawn: `every_00300.png` (a thin pale line, 208 px) and `every_02600.png` (twelve small points). They are small.
+- **M12, M13, M14: NOT verified, need Sonlm** (the lantern's place, the darkness and how far planks are read, on the laptop's screen).
+
+Agent time: 2026-12-22 13:31 +0700 to 2026-12-22 14:31 +0700, when the commit was started (1 h 0 min), measured by the agent.
+
 ### File List
+
+- `_bmad-output/implementation-artifacts/2-7-cues-in-the-carried-lanterns-light.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/project-context.md`
+- `game/tests/watch/cue_check.gd`
+- `game/tests/watch/cue_check.gd.uid`
+- `game/tests/watch/test_bot_nights.gd`
+- `game/tests/watch/test_caption.gd`
+- `game/tests/watch/test_cry_audio.gd`
+- `game/tests/watch/test_cues.gd`
+- `game/tests/watch/test_cues.gd.uid`
+- `game/tests/watch/test_cue_views.gd`
+- `game/tests/watch/test_cue_views.gd.uid`
+- `game/tests/watch/test_dead.gd`
+- `game/tests/watch/test_lantern_view.gd`
+- `game/tests/watch/test_lantern_view.gd.uid`
+- `game/tests/watch/test_light.gd`
+- `game/tests/watch/test_light.gd.uid`
+- `game/tests/watch/test_night_look.gd`
+- `game/tests/watch/test_night_look.gd.uid`
+- `game/tests/watch/test_night_sim.gd`
+- `game/tests/watch/test_show_setups.gd`
+- `game/tests/watch/test_sound_cues.gd`
+- `game/tests/watch/test_span_geometry.gd`
+- `game/tests/watch/test_span_view.gd`
+- `game/tests/watch/test_tune_beats.gd`
+- `game/tests/watch/test_tune_beats.gd.uid`
+- `game/tests/watch/test_waves.gd`
+- `game/watch/content/sound_cues.gd`
+- `game/watch/content/tune_beats.gd`
+- `game/watch/content/tune_beats.gd.uid`
+- `game/watch/debug/bot/night_bot.gd`
+- `game/watch/debug/debug_tools.gd`
+- `game/watch/debug/show/show_setups.gd`
+- `game/WATCH.md`
+- `game/watch/night/caption.gd`
+- `game/watch/night/cue_views.gd`
+- `game/watch/night/cue_views.gd.uid`
+- `game/watch/night/landing_view.gd`
+- `game/watch/night/landing_view.gd.uid`
+- `game/watch/night/lantern_view.gd`
+- `game/watch/night/lantern_view.gd.uid`
+- `game/watch/night/night.gd`
+- `game/watch/night/night.tscn`
+- `game/watch/night/section_view.gd`
+- `game/watch/night/span_view.gd`
+- `game/watch/sim/cue_pointer.gd`
+- `game/watch/sim/cue_pointer.gd.uid`
+- `game/watch/sim/cue_rules.gd`
+- `game/watch/sim/cue_rules.gd.uid`
+- `game/watch/sim/dead_rules.gd`
+- `game/watch/sim/dead_state.gd`
+- `game/watch/sim/light_constants.gd`
+- `game/watch/sim/light_constants.gd.uid`
+- `game/watch/sim/light_rules.gd`
+- `game/watch/sim/light_rules.gd.uid`
+- `game/watch/sim/night_def.gd`
+- `game/watch/sim/night_defs.gd`
+- `game/watch/sim/night_sim.gd`
+- `game/watch/sim/night_types.gd`
+- `game/watch/sim/span_geometry.gd`
+- `game/watch/sim/start_state.gd`
+- `game/watch/sim/warning_start.gd`
 
 ## Change Log
 
 - 2026-12-22: story created (gds-create-story), with trials in a scratch copy of `game/` at `32fed19`: a lantern light and a gate lamp on a virtual display, the deck's brightness by distance for each, three levels of dark rendered from five places, gray-box stand-ins for fog and dust as moving loops, and the lantern's place projected onto three canvas sizes. Sonlm chose from the pictures: the dim night, the gray pieces with a gate, and no cue in the ten listening setups.
+- 2026-12-22: story implemented (gds-dev-story), T0 to T13. The carried lantern and the gate's light as rules, `CueRules`, the lean; the dim night, the lantern in the hand, the gate, the slats, the dust and the moving ropes; the cues bot path with `CueCheck`; three show-me setups, and the ten listening setups in Ears only. Status: review. M1 to M14 are owed by Sonlm.

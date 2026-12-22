@@ -5,7 +5,9 @@
 ## A consumer of the night that reconciles with state every tick (AD-49): it shows the words of the
 ## line AllyRules.caption() gives for the sim's state, or nothing. It keeps no timer and counts no
 ## events, so a missed event cannot leave a caption up, and a pause freezes it with the sim. Cues
-## come from sim state, never from whether a sound is playing (AD-45).
+## come from sim state, never from whether a sound is playing (AD-45). A caption is a cue like any
+## other, of the class its line's row names (shown in every cue mode), so CueRules is asked (story 2.7
+## D13): the table of what shows when is written there alone.
 ##
 ## Its place comes from the view's own size (DESIGN.md, Layout, Caption): the baseline
 ## `spacing.5` above the bottom safe margin, the line centred, the text's start on an even canvas
@@ -45,6 +47,8 @@ func _ready() -> void:
 ## set only when the line changes.
 func on_tick(_events: Array[NightEvent], sim: NightSim) -> void:
 	var line: StringName = AllyRules.caption(sim.ally, sim.ticks)
+	if line != &"" and not CueRules.is_shown(SoundCues.row(line)[SoundCues.CUE_CLASS], false, sim.cue_mode, NightTypes.LessonCue.NONE):
+		line = &""
 	if line == _line:
 		return
 	_line = line

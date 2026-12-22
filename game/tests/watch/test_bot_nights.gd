@@ -35,6 +35,9 @@
 ## not start on its due tick, on that tick (GateCheck, handed plain values by _gate_problems()). The
 ## due list is this side's own arithmetic from the def, never WaveRules'. That every warning ends
 ## its full length after it starts is story 2.2's check above.
+## Story 2.7 AC 7, on every tick of every path: a warning's cue is listed exactly when the table says,
+## and the flame leans only to the nearest cry that is sounding and in the lantern's light (CueCheck, by
+## its own arithmetic and its own table).
 extends WatchTest
 
 ## GDD Game Mechanics 2: the edging and the crossing, in ticks.
@@ -136,6 +139,12 @@ var _ally: AllyCheck = null
 ## Story 2.6: how many ticks the ally's check has looked at in this run. Raised inside
 ## _ally_problems(), on the line before the check.
 var _ally_checked: int = 0
+## Story 2.7: the cues' check for this run, made on the run's first tick from the night's own def
+## (whether the warden has a lantern, and how long the span is). Null between runs.
+var _cues: CueCheck = null
+## Story 2.7: how many ticks the cues' check has looked at in this run. Raised inside _cue_problems(),
+## on the line before the check.
+var _cues_checked: int = 0
 
 
 func _reset_run() -> void:
@@ -151,6 +160,8 @@ func _reset_run() -> void:
 	_gate_checked = 0
 	_ally = null
 	_ally_checked = 0
+	_cues = null
+	_cues_checked = 0
 	_forget_move()
 
 
@@ -240,6 +251,17 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	problems.append_array(_ally_problems(tick, AllyCheck.starts_of(events, sim.def.section_count),
 			AllyCheck.lines_of(events, NightEvent.Kind.ALLY_CALLED), AllyCheck.lines_of(events, NightEvent.Kind.ALLY_CALL_DROPPED),
 			sim.warden.position, sim.yaw, sim.cue_mode == NightTypes.CueMode.EVERYWHERE))
+	# Story 2.7 AC 7: the cues and the lean, as the rules give them after this tick. No bot path asks for
+	# one of the lesson's cue states, which the check does not know.
+	if _cues == null:
+		_cues = CueCheck.new(sim.def.carried_lantern, sim.def.section_count)
+	problems.append_array(_cue_problems(tick, CueCheck.starts_of(events, sim.def.section_count), CueCheck.ends_of(events),
+			CueCheck.facts_of(CueRules.pointers(sim.dead, sim.warden.position, sim.def.carried_lantern, sim.cue_mode, sim.geometry, sim.ticks)),
+			LightRules.lean_target(sim.dead, sim.warden.position, sim.def.carried_lantern, sim.cue_mode, sim.geometry),
+			sim.warden.position, sim.cue_mode))
+	for one: DeadState in sim.dead:
+		if one.lesson_cue != NightTypes.LessonCue.NONE:
+			problems.append("dead %d has a cue state of the lesson" % one.id)
 	# Story 2.3 AC 4: the distance loss of every warning that is sounding, as the rule gives it and
 	# as the mix gives it.
 	for row: Array in _distance_gains(sim):
@@ -281,6 +303,19 @@ func _ally_problems(tick: int, starts: Array[Array], calls: Array[Array], drops:
 		everywhere: bool) -> PackedStringArray:
 	_ally_checked += 1
 	return _ally.problems(tick, starts, calls, drops, feet, yaw, everywhere)
+
+
+## Story 2.7 AC 7, one tick against the cues' check, in plain values so a test can hand in wrong ones:
+## `starts` are that tick's WARNING_STARTED as [dead id, kind, point] and `ends` its WARNING_ENDED as dead
+## ids; `pointers` what CueRules.pointers() lists after the tick, as [dead id, cue, how, run]; `target`
+## what LightRules.lean_target() gives; `feet` and `mode` where the warden stands and the cue mode. Wrong
+## (CueCheck.problems()): a cue that should show and is not listed, one that is listed and should not be, one
+## listed as another cue, another look or another run, one of nobody who is sounding; a lean to a cry
+## that is not sounding within reach, past a nearer one, or with no lantern.
+func _cue_problems(tick: int, starts: Array[Array], ends: Array[int], pointers: Array[Array], target: int, feet: Vector3,
+		mode: int) -> PackedStringArray:
+	_cues_checked += 1
+	return _cues.problems(tick, starts, ends, pointers, target, feet, mode)
 
 
 ## Story 2.2 AC 7, the events of one tick. `warned` is this run's record (dead id -> [start tick,
@@ -618,8 +653,10 @@ func _inside(sim: NightSim) -> bool:
 ## Criterion 7's "many seeds" is test_waves.gd's 80 seeded timetables (story 2.5 D15).
 ## Story 2.6 (D21): NightBot.calls on seed 1 alone too, for the same reason and with its own test
 ## (_test_calls_is_the_same_on_every_seed); the ally's "many seeds" are test_ally.gd's 40 seeded nights.
+## Story 2.7 (D22): and NightBot.cues, with _test_cues_is_the_same_on_every_seed; the light rule's "many"
+## are test_light.gd's 2,000 seeded places, and every other path runs its 20 seeds past the cues' check.
 func _seeds_of(path: Callable) -> Array[int]:
-	if path == NightBot.crowd or path == NightBot.calls:
+	if path == NightBot.crowd or path == NightBot.calls or path == NightBot.cues:
 		return [1]
 	var seeds: Array[int] = []
 	seeds.assign(range(1, 21))
@@ -641,7 +678,7 @@ func _run_paths(sections: int, planks: int, ropes: int) -> void:
 
 func _run_all(sections: int, planks: int, ropes: int) -> void:
 	_run_paths(sections, planks, ropes)
-	_check("bot: every path, seeds 1 to 20 (crowd and calls: seed 1), %d sections: %d planks and %d ropes on every tick, no fault"
+	_check("bot: every path, seeds 1 to 20 (crowd, calls and cues: seed 1), %d sections: %d planks and %d ropes on every tick, no fault"
 			% [sections, planks, ropes], _broken.is_empty(), " | ".join(_broken))
 
 
@@ -1668,7 +1705,7 @@ func _test_warnings_reaches_its_cases() -> void:
 			_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
 	# The path is among those every bot test runs (the per-tick checks over 20 seeds, the same seed
 	# twice, every kind produced).
-	_check("bot: warnings is one of the ten paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 10,
+	_check("bot: warnings is one of the eleven paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 11,
 			str(NightBot.paths().size()))
 	# The cries path's two nests go through the same check: 2 Grapplers (a cry and a rope each), 2
 	# Divers (two cries each), 2 nests (seven sobs each): 22 sounds.
@@ -2033,7 +2070,7 @@ func _test_crowd_reaches_its_cases() -> void:
 		# each: 21): 49.
 		_check("%s: the score check looked at its 49 sounds" % label, _score_checked == 49, str(_score_checked))
 		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
-	_check("bot: crowd is one of the ten paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 10,
+	_check("bot: crowd is one of the eleven paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 11,
 			str(NightBot.paths().size()))
 
 
@@ -2241,7 +2278,7 @@ func _test_calls_reaches_its_cases() -> void:
 				_ally_checked == 5700 and _ally != null and _ally.called() == 11 and _ally.dropped() == 1 and _ally.judged() == 4
 				and _ally.faced() == 2, "%d %d %d %d %d" % [_ally_checked, _ally.called(), _ally.dropped(), _ally.judged(), _ally.faced()])
 		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
-	_check("bot: calls is one of the ten paths", NightBot.paths().has(NightBot.calls) and NightBot.paths().size() == 10,
+	_check("bot: calls is one of the eleven paths", NightBot.paths().has(NightBot.calls) and NightBot.paths().size() == 11,
 			str(NightBot.paths().size()))
 	# The older paths' warnings are called too on the one night, and go through the same check: the
 	# cries path's six warnings are all called (all in wave 1 of 2 minutes), none judged at 4 s.
@@ -2586,3 +2623,230 @@ func _test_every_tick_is_checked_for_the_ally() -> void:
 	_check("ally check: a StartState's line said on its tick is no problem on a bot tick, and the check saw it", _broken.is_empty()
 			and _ally_checked == 20 and _ally != null and _ally.lines_said() == 1, "%s %d" % [_broken, _ally_checked])
 	_reset_run()
+
+
+## What the cues path shows on a tick, in words: the listed cues, then the flame's target.
+func _cue_words(sim: NightSim) -> String:
+	var parts: PackedStringArray = []
+	for one: CuePointer in CueRules.pointers(sim.dead, sim.warden.position, sim.def.carried_lantern, sim.cue_mode, sim.geometry, sim.ticks):
+		parts.append("%s_%d%s" % [one.cue, one.dead_id, " self-lit" if one.show == NightTypes.CueShow.SELF_LIT else ""])
+	parts.append("lean %d" % LightRules.lean_target(sim.dead, sim.warden.position, sim.def.carried_lantern, sim.cue_mode, sim.geometry))
+	return ", ".join(parts)
+
+
+func _test_cues_reaches_its_cases() -> void:
+	# Story 2.7 AC 7, D22: the cues path, on both nights, worked out by hand: every tick on which what is
+	# listed or the lean's target changes. Section 2's middle is along 7.5; the warden stands at along 10
+	# and walks 3.5 / 60 m a tick.
+	var want: Array[Array] = [
+		[0, "lean 0"],
+		# The Grappler under section 2's left rail, 3.54 m off.
+		[30, "ropes_shake_1, lean 1"],
+		# The nest starts on 120, 10 m off: nothing. The Diver over the last section, by the gate's light.
+		[210, "ropes_shake_1, fog_swirls_3, lean 1"],
+		# The returner under the right rail, as near as the Grappler: the lower id keeps the flame.
+		[300, "ropes_shake_1, fog_swirls_3, ropes_sway_4, lean 1"],
+		# The Grappler's warning is over (30 + 360).
+		[390, "fog_swirls_3, ropes_sway_4, lean 4"],
+		# Walking from tick 450: past along 4.378 the right rail is over 4 m off (on tick 546, at 4.342);
+		# from along 4.0 the far pier's end is lit (on 552, at 3.992).
+		[546, "fog_swirls_3, lean 0"],
+		[552, "dust_falls_2, fog_swirls_3, lean 2"],
+		# The Diver's warning is over (210 + 480). Everywhere from 700 changes nothing for the lit nest.
+		[690, "dust_falls_2, lean 2"],
+		# The Grappler far off is self-lit in Everywhere; the nest is nearer.
+		[780, "dust_falls_2, ropes_shake_5 self-lit, lean 2"],
+		# Ears only from 1000 to 1199: nothing, though two are sounding; then In the light.
+		[1000, "lean 0"],
+		[1200, "dust_falls_2, lean 2"],
+		# Walking back from 1263 (at along 2): over 4 m from the end on 1297, at 4.042.
+		[1297, "lean 0"],
+	]
+	for sections: int in [6, 4]:
+		var got: Array[Array] = []
+		var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4)
+		var faults: WatchFaults = WatchFaults.new()
+		_reset_run()
+		_broken = []
+		_want_planks = sections * 8
+		_want_ropes = sections * 2
+		_length = sections * 5.0
+		var sim: NightSim = NightBot.cues(def, 1, faults,
+				func(events: Array[NightEvent], night: NightSim) -> void:
+					_each_tick(events, night)
+					var words: String = _cue_words(night)
+					if got.is_empty() or got.back()[1] != words:
+						got.append([night.tick - 1, words]))
+		var label: String = "bot: cues, %d sections" % sections
+		_check("%s: what is shown and where the flame leans change on their ticks" % label, got == want, str(got))
+		_check("%s: it runs 2600 ticks and ends where it began, with nobody sounding" % label, sim.tick == 2600 and sim.dead.is_empty()
+				and absf(sim.warden.position.z + _length - 10.0) < TOL and sim.cue_mode == NightTypes.CueMode.IN_THE_LIGHT, str(sim.tick))
+		_check("%s: every tick's checks found nothing, and no fault" % label, _broken.is_empty() and faults.total() == 0,
+				"%s %s" % [" | ".join(_broken), faults.codes()])
+		# The check's own counts, by hand. Shown: 360 (the Grappler) + 480 (the Diver) + 246 (the returner,
+		# 300 to 545) + 448 + 97 (the nest, 552 to 999 and 1200 to 1296). Self-lit: 780 to 999. Hidden: the
+		# nest 432 + 200 + 1223, the returner 114, the far Grappler 140. Leaned: 360 + 156 + 448 + 97.
+		_check("%s: the check looked at 2600 ticks: 1631 cues shown, 220 self-lit, 2109 hidden, 1061 ticks of lean" % label,
+				_cues_checked == 2600 and _cues != null and _cues.shown() == 1631 and _cues.self_lit() == 220 and _cues.hidden() == 2109
+				and _cues.leaned() == 1061, "%d %d %d %d %d" % [_cues_checked, _cues.shown(), _cues.self_lit(), _cues.hidden(), _cues.leaned()])
+	_check("bot: cues is one of the paths", NightBot.paths().has(NightBot.cues))
+	# The older paths go through the same check with cues to see: the cries path on the one night (its
+	# warden has the lantern), and on the test def, which has none, by the gate's light alone.
+	for sections: int in [6, 4]:
+		_reset_run()
+		_broken = []
+		_want_planks = sections * 8
+		_want_ropes = sections * 2
+		_length = sections * 5.0
+		NightBot.cries(NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4), 1, WatchFaults.new(), _each_tick)
+		_check("bot: cries, %d sections: 3060 ticks went past the cues' check, some shown and some hidden, %s" % [sections,
+				"with a lean" if sections == 6 else "and no lean with no lantern"], _cues_checked == 3060 and _cues.shown() > 100
+				and _cues.hidden() > 100 and _cues.self_lit() == 0 and (_cues.leaned() > 100) == (sections == 6) and _broken.is_empty(),
+				"%d %d %d %s" % [_cues.shown(), _cues.hidden(), _cues.leaned(), _broken])
+	_reset_run()
+
+
+func _test_cues_is_the_same_on_every_seed() -> void:
+	# Why cues runs on one seed (_seeds_of()): on seeds 1 and 7 it gives the same events, field for field,
+	# but for the seed NIGHT_STARTED carries.
+	var lines: Dictionary[int, PackedStringArray] = {1: PackedStringArray(), 7: PackedStringArray()}
+	var seeds_seen: Array[int] = []
+	for night_seed: int in [1, 7]:
+		NightBot.cues(NightDefs.one_night(), night_seed, WatchFaults.new(),
+				func(events: Array[NightEvent], _sim: NightSim) -> void:
+					for event: NightEvent in events:
+						if event.kind == NightEvent.Kind.NIGHT_STARTED:
+							seeds_seen.append(event.seed)
+						else:
+							lines[night_seed].append(_event_text(event)))
+	# 5 warnings: each a start, a first cry and an end (15); 3 ropes, a second shriek and 6 sobs (10); each
+	# called once, 2 s in (5): 30 events.
+	_check("bot: cues on seeds 1 and 7 gives the same events but for the seed NIGHT_STARTED names", seeds_seen == [1, 7]
+			and lines[1] == lines[7] and lines[1].size() == 30, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
+	_check("bot: so cues is run on seed 1 alone", _seeds_of(NightBot.cues) == [1])
+
+
+## One tick handed to a fresh cues' check (the lantern in hand unless `carried` is false) on a 30 m span,
+## the warden mid-span: dead 1 a Grappler under section 3's left rail (3.54 m off), dead 2 a Diver over
+## section 1 (12.5 m off), both begun on tick 10; `tick` is looked at after them.
+func _cue_tick(pointers: Array, target: int, mode: NightTypes.CueMode = NightTypes.CueMode.IN_THE_LIGHT, carried: bool = true,
+		ends: Array = [], tick: int = 15) -> PackedStringArray:
+	_reset_run()
+	_cues = CueCheck.new(carried, 6)
+	var feet: Vector3 = Vector3(0.0, 0.0, -15.0)
+	var starts: Array[Array] = [[1, NightTypes.DeadKind.GRAPPLER, Vector3(-2.5, 0.0, -17.5)], [2, NightTypes.DeadKind.DIVER, Vector3(0.0, 0.0, -27.5)]]
+	var first: Array[Array] = [[1, &"ropes_shake", "SHOWN", 0]]
+	var none: Array[Array] = []
+	var no_ends: Array[int] = []
+	var clean: PackedStringArray = _cue_problems(10, starts, no_ends, first if carried else none, 1 if carried else 0, feet,
+			NightTypes.CueMode.IN_THE_LIGHT)
+	_check("cue check: the night before the wrong tick is no problem", clean.is_empty(), str(clean))
+	var typed_pointers: Array[Array] = []
+	typed_pointers.assign(pointers)
+	var typed_ends: Array[int] = []
+	typed_ends.assign(ends)
+	return _cue_problems(tick, none, typed_ends, typed_pointers, target, feet, mode)
+
+
+func _test_the_cue_checks_can_fail() -> void:
+	# D22: each line of the cues' check, handed a wrong value by hand through _cue_problems(), the
+	# function _each_tick() calls.
+	var shake: Array = [1, &"ropes_shake", "SHOWN", 5]
+	var everywhere: NightTypes.CueMode = NightTypes.CueMode.EVERYWHERE
+	var ears: NightTypes.CueMode = NightTypes.CueMode.EARS_ONLY
+	_check("cue check: the lit Grappler shown and leaned to is no problem", _cue_tick([shake], 1).is_empty() and _cues_checked == 2
+			and _cues.shown() == 2 and _cues.hidden() == 2 and _cues.leaned() == 2)
+	_check("cue check: Everywhere, the far Diver self-lit is none either", _cue_tick([shake, [2, &"fog_swirls", "SELF_LIT", 5]], 1, everywhere).is_empty()
+			and _cues.self_lit() == 1)
+	var cases: Array[Array] = [
+		["a lit cue that is not listed", "missing:", _cue_tick([], 1)],
+		["Everywhere, a dark cue that is not listed", "missing:", _cue_tick([shake], 1, everywhere)],
+		["a dark cue that is listed", "extra:", _cue_tick([shake, [2, &"fog_swirls", "SHOWN", 5]], 1)],
+		["a cue listed in Ears only", "extra:", _cue_tick([shake], 0, ears)],
+		["a cue listed twice", "extra:", _cue_tick([shake, shake], 1)],
+		["another cue than its kind's", "wrong:", _cue_tick([[1, &"ropes_sway", "SHOWN", 5]], 1)],
+		["a lit cue drawn self-lit", "wrong:", _cue_tick([[1, &"ropes_shake", "SELF_LIT", 5]], 1)],
+		["a run that is one tick out", "wrong:", _cue_tick([[1, &"ropes_shake", "SHOWN", 4]], 1)],
+		["a cue of one who never started", "stale:", _cue_tick([shake, [9, &"fog_swirls", "SHOWN", 5]], 1)],
+		["a cue on the tick its warning ended", "stale:", _cue_tick([shake], 0, NightTypes.CueMode.IN_THE_LIGHT, true, [1])],
+		["a lean to one who is out of reach", "lean:", _cue_tick([shake], 2)],
+		["a lean to one whose warning ended", "lean:", _cue_tick([], 1, NightTypes.CueMode.IN_THE_LIGHT, true, [1])],
+		["a lean in Ears only", "lean:", _cue_tick([], 1, ears)],
+		["no lean though one is in reach", "nearer:", _cue_tick([shake], 0)],
+		["Everywhere, a lean to the farther one", "nearer:", _cue_tick([shake, [2, &"fog_swirls", "SELF_LIT", 5]], 2, everywhere)],
+		["a lean with no lantern", "no_lantern:", _cue_tick([], 1, NightTypes.CueMode.IN_THE_LIGHT, false)],
+	]
+	for case: Array in cases:
+		var told: PackedStringArray = case[2]
+		_check("cue check: %s is one problem, `%s`" % [case[0], case[1]], told.size() == 1 and told[0].begins_with(case[1]), str(told))
+	# Two as near as each other: the lower id must win. Rails left and right of the feet.
+	_reset_run()
+	_cues = CueCheck.new(true, 6)
+	var pair: Array[Array] = [[3, NightTypes.DeadKind.GRAPPLER, Vector3(-2.5, 0.0, -17.5)], [4, NightTypes.DeadKind.RETURNER, Vector3(2.5, 0.0, -17.5)]]
+	var both: Array[Array] = [[3, &"ropes_shake", "SHOWN", 0], [4, &"ropes_sway", "SHOWN", 0]]
+	var no_ends: Array[int] = []
+	var found: PackedStringArray = _cue_problems(0, pair, no_ends, both, 4, Vector3(0.0, 0.0, -15.0), NightTypes.CueMode.IN_THE_LIGHT)
+	_check("cue check: a lean to the higher id of two as near is `nearer:`", found.size() == 1 and found[0].begins_with("nearer:"), str(found))
+	# Its own numbers a hair either side of 4 m and of the last section's far edge agree with the rule's.
+	var geometry: SpanGeometry = _sim_with(_def_with(StartState.new()), 1).geometry
+	var differ: PackedStringArray = []
+	var feet: Vector3 = Vector3(0.7, 0.0, -14.3)
+	for degree: int in 360:
+		var way: Vector2 = Vector2.from_angle(deg_to_rad(degree))
+		for metres: float in [3.9999, 4.0, 4.00009, 4.00011, 4.001]:
+			var point: Vector3 = feet + Vector3(way.x * metres, 0.0, way.y * metres)
+			if CueCheck._in_reach(point, feet) != LightRules.in_carried_light(point, feet, true):
+				differ.append("%d degrees, %f" % [degree, metres])
+	_check("cue check: its reach and the rule's give the same answer a hair either side of 4 m", differ.is_empty(), str(differ.slice(0, 3)))
+	# Its points for a warning's facts are the sim's own, for every kind on both spans.
+	var same: bool = true
+	for sections: int in [6, 4]:
+		geometry = _sim_with(_def_with(StartState.new(), sections), 1).geometry
+		for case: Array in [[0, NightTypes.Side.LEFT, 2, NightTypes.Pier.FAR], [0, NightTypes.Side.RIGHT, 3, NightTypes.Pier.FAR],
+				[1, NightTypes.Side.LEFT, 2, NightTypes.Pier.FAR], [2, NightTypes.Side.LEFT, 0, NightTypes.Pier.FAR],
+				[2, NightTypes.Side.LEFT, 0, NightTypes.Pier.TOWN]]:
+			same = same and CueCheck.point_of(case[0], case[1], geometry.cry_along(case[0], case[2], case[3]), sections).is_equal_approx(
+					geometry.cue_point(case[0], case[2], case[1], case[3]))
+	_check("cue check: its points are the sim's cue points on both spans", same)
+	_reset_run()
+
+
+func _test_every_tick_is_checked_for_the_cues() -> void:
+	# The cues' check really runs on every tick of a bot night: _each_tick() given a tick whose events
+	# say another warning ended than the sim's notes it: the check then holds the dead's cue for stale.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	var start: StartState = StartState.new()
+	start.warden_along = 15.0
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0)]
+	var def: NightDef = _def_with(start)
+	def.carried_lantern = true
+	var sim: NightSim = _sim_with(def, 1)
+	for i: int in 50:
+		_each_tick(sim.advance(), sim)
+	_check("cue check: 50 good ticks note nothing, and the check looked at each and saw the cue", _broken.is_empty() and _cues_checked == 50
+			and _cues != null and _cues.shown() == 50 and _cues.leaned() == 50, "%s %d" % [_broken, _cues_checked])
+	var ended: NightEvent = NightEvent.make(NightEvent.Kind.WARNING_ENDED)
+	ended.dead_id = 1
+	ended.dead_kind = NightTypes.DeadKind.GRAPPLER
+	var stray: Array[NightEvent] = [ended]
+	sim.advance()
+	_each_tick(stray, sim)
+	_check("cue check: a tick on which its warning ended while its cue is still listed is noted, for the cue and the lean", _broken.size() == 1
+			and _broken[0].contains("stale:") and _broken[0].contains("lean:") and _cues_checked == 51, str(_broken))
+	_broken = []
+	# A lesson's cue state on a bot night is noted: the check does not know it.
+	start = StartState.new()
+	start.warden_along = 15.0
+	start.warnings = [WarningStart.grappler(3, NightTypes.Side.LEFT, 0).with_lesson_cue(NightTypes.LessonCue.HELD)]
+	def = _def_with(start)
+	_reset_run()
+	sim = _sim_with(def, 1)
+	_each_tick(sim.advance(), sim)
+	_check("cue check: a lesson's cue state on a bot night is noted", _broken.size() == 1 and _broken[0].contains("a cue state of the lesson"), str(_broken))
+	_broken = []
+	_reset_run()
+	_check("cue check: a run's reset forgets the cues' check", _cues == null and _cues_checked == 0)

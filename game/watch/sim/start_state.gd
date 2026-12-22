@@ -34,7 +34,8 @@ var fallen: Array[int] = []
 ## DeadKind, a section outside 1 to n for a Grappler, a Diver or the returner, a side that is not a
 ## Side for a Grappler or the returner, a pier that is not a Pier for a nest, a tick below 0. A field
 ## its kind does not use is ignored. An entry can ask for its warning's first cry only
-## (WarningStart.with_first_cry_only(), story 2.4 D6).
+## (WarningStart.with_first_cry_only(), story 2.4 D6), and for one of the lesson's cue states
+## (with_lesson_cue(), story 2.7 D8; a value that is none is a bad entry too).
 var warnings: Array[WarningStart] = []
 ## Story 2.6 D9: lines the ally is to say, each on its tick (AllyLineStart.at()). A test's and a
 ## show-me setup's tool: the lesson's lines are said by story 2.9's rules. On its tick a line joins

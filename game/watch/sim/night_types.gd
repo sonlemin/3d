@@ -2,7 +2,8 @@
 ## `Pier` and `Cue` arrived with story 2.2, each with only the values that story uses; story 2.4
 ## added the fourth kind of the dead, story 2.5 the cue class of the wind's row, story 2.6 the cue
 ## mode (all three values: the setting is one three-way value, and each has its rule for the ally)
-## and the cue class of the ally's lines.
+## and the cue class of the ally's lines; story 2.7 the last two cue classes (CueRules' table needs all
+## five), its three answers and the lesson's cue states.
 class_name NightTypes
 extends RefCounted
 
@@ -26,9 +27,22 @@ enum Pier { FAR, TOWN }
 ## A visual cue's class, the last column of content/sound_cues.gd (AD-45, AD-16). POINTER: it
 ## points at where a cry comes from. PHYSICAL (story 2.5 D8): the event itself, seen where light
 ## falls (the wind's row: the fog's own drift). ALWAYS (story 2.6 D11): shown in every cue mode
-## (the ally's lines: their captions). The other classes of the architecture arrive with their first
-## rows; nothing but the caption draws a cue until story 2.7.
-enum Cue { POINTER, PHYSICAL, ALWAYS }
+## (the ally's lines: their captions). PHYSICAL_GLOW (story 2.7 D7): the event itself, which also glows
+## by itself in the cue mode Everywhere (a deck hook's rattling planks, footsteps: epics 3 and 8).
+## EVERYWHERE_ONLY: drawn in that mode alone. No row has either of the last two yet. When each class
+## shows is CueRules.show()'s table, and written nowhere else.
+enum Cue { POINTER, PHYSICAL, ALWAYS, PHYSICAL_GLOW, EVERYWHERE_ONLY }
+
+## What CueRules.show() answers for a cue (story 2.7 D7): not drawn; drawn as an ordinary shaded
+## object, which the light that falls on it shows; or drawn self-lit, an unshaded copy in one steady
+## colour that is seen where no light falls.
+enum CueShow { HIDDEN, SHOWN, SELF_LIT }
+
+## The lesson's hold on one warning's cue (story 2.7 D8; R12). NONE: a night's warning, the cue mode
+## and the light decide. HELD: no cue, whatever they say (the lesson lets the ear work alone).
+## REVEALED: the cue is shown self-lit, whatever they say. Story 2.9's lesson rules will set the last
+## two; until then a StartState's entry does (WarningStart.with_lesson_cue()).
+enum LessonCue { NONE, HELD, REVEALED }
 
 ## The warden's left and right when facing the far pier; LEFT is -X (architecture, "The span's
 ## numbers"), in planning too.

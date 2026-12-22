@@ -1,7 +1,7 @@
 ## The sound-and-cue table (AD-45): every sound the game can play is a row here, and every row
 ## names its visual cue, so no sound exists without one. A sound that is not a row cannot be
-## played: the audio nodes check before they play. Cues are drawn from sim state by CueRules
-## (story 2.7), never from whether audio is playing; nothing draws one until then.
+## played: the audio nodes check before they play. A cry's cue comes from sim state, never from
+## whether audio is playing: CueRules says when it shows and CueViews draws it (story 2.7).
 ##
 ## Story 2.2 brought the first rows, the three cries; story 2.4 the tune and the straining rope;
 ## story 2.5 the wind; story 2.6 the ally's six lines. Every other sound joins with its story. Bus

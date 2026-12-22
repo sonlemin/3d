@@ -408,3 +408,40 @@ func _test_a_fall_not_seen_still_clears() -> void:
 			first.position.distance_to(Vector3(0.0, -0.172, -14.75)) < 0.0001
 			and fifth.position.distance_to(Vector3(0.0, -0.492, -12.75)) < 0.0001, "%s %s" % [first.position, fifth.position])
 	view.free()
+
+
+func _test_a_rope_can_be_shifted_and_put_back() -> void:
+	# Story 2.7 D18: the cue views move a standing rail's rope sideways through its section's view.
+	var start: StartState = StartState.new()
+	start.stripped_rails = [Vector2i(3, RIGHT)]
+	start.fallen = [5]
+	var sim: NightSim = _sim_with(_def_with(start), 1)
+	var bare: SpanView = SpanView.new()
+	_check("shift: before the span was first shown there is no section to ask for", bare.section_view(3) == null)
+	bare.free()
+	var view: SpanView = _view_of(sim)
+	_check("shift: section_view(1), (3) and (6) are those sections'; 0 and 7 of 6 are none", view.section_view(3) == view.get_node("Section3")
+			and view.section_view(1) == view.get_node("Section1") and view.section_view(6) == view.get_node("Section6")
+			and view.section_view(0) == null and view.section_view(7) == null)
+	var section: SectionView = view.section_view(3)
+	var rope: MeshInstance3D = section.get_node("RailL") as MeshInstance3D
+	var rest: Vector3 = sim.geometry.rail_box(3, LEFT).get_center()
+	_check("shift: the left rope goes 0.05 m to the right of its place, and nowhere else", section.shift_rail(LEFT, 0.05)
+			and rope.position.is_equal_approx(rest + Vector3(0.05, 0.0, 0.0)), str(rope.position))
+	view.on_tick([], sim)
+	_check("shift: the span view's own tick leaves it there", rope.position.is_equal_approx(rest + Vector3(0.05, 0.0, 0.0)))
+	_check("shift: from its place, not from where it was", section.shift_rail(LEFT, -0.02)
+			and rope.position.is_equal_approx(rest - Vector3(0.02, 0.0, 0.0)))
+	_check("shift: 0 puts it back", section.shift_rail(LEFT, 0.0) and rope.position.is_equal_approx(rest))
+	_check("shift: a stripped rail and a fallen section have no rope to move", not section.shift_rail(RIGHT, 0.05)
+			and not view.section_view(5).shift_rail(LEFT, 0.05))
+	view.free()
+	# The plan look's lines never move.
+	var plan: SpanView = SpanView.new()
+	plan.use_plan_look(Color.WHITE, Color.WHITE, Color.WHITE, Color.BLACK)
+	root.add_child(plan)
+	plan.show_span(sim.geometry, sim.span, 1)
+	var line: Node3D = plan.section_view(3).get_node("RailL") as Node3D
+	var at: Vector3 = line.position
+	_check("shift: the plan look's line is not moved", not plan.section_view(3).shift_rail(LEFT, 0.05) and line.position == at)
+	plan.free()

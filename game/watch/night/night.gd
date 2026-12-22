@@ -1,12 +1,14 @@
 ## The night screen (AD-2, AD-30): builds the night's NightSim and its views, ticks the sim once
 ## per physics tick and hands every tick's events, in order, to each consumer. It holds no rule.
-## The scene is thin (AD-62): the warden (with its camera), a light and the environment;
+## The scene is thin (AD-62): the warden (with its camera) and the environment;
 ## everything on the span is built in code and placed by asking SpanGeometry.
 ##
 ## Each tick (architecture, Novel Pattern 3): the warden's move wish and view go in, the sim
 ## advances, and the consumers read what came out: the span view, the warden's node, which
-## follows the sim's position through its TickBlend, then the forearm (HandsView), then the ally's
-## caption (NightCaption, story 2.6: the one line drawn over the view, from the sim's state), then the cries
+## follows the sim's position through its TickBlend, then the forearm (HandsView), then the lantern in
+## the hand (LanternView, story 2.7: only in a night whose def has one), then the ally's
+## caption (NightCaption, story 2.6: the one line drawn over the view, from the sim's state), then the
+## cues of the warnings (CueViews, story 2.7: after the span view, whose ropes it moves), then the cries
 ## (CryAudio, story 2.2: it plays each CRY_STARTED in its slot and mixes it as the warden turns),
 ## then the placed sounds that are not cries (SfxAudio, story 2.4: the straining rope of a warning;
 ## story 2.6: the ally's line, from the landing),
@@ -15,8 +17,12 @@
 ## before them among the night's children; the bed has no place and reads no camera.
 ## Between ticks,
 ## each night button's press and release goes in as a NightCommand: button states, never
-## meanings (the sim decides what a press does). Gray boxes, plain light and a black sky (gaps
-## read as the abyss) until epics 2 and 7.
+## meanings (the sim decides what a press does).
+##
+## The night is dim (story 2.7 D1; Sonlm, 2026-12-22): a black sky, so gaps read as the abyss, and an
+## ambient light of 0.06 by which the bridge's shapes can just be made out, standing in for the glow
+## of epic 7's fog (DW-81). Only the carried lantern and the town gate's lamp (LandingView) light
+## anything more. Gray boxes until epic 7.
 extends Node3D
 
 var _session: WatchSession
@@ -25,6 +31,8 @@ var _sim: NightSim
 var _consumers: Array[Callable] = []
 var _warden: Warden
 var _hands: HandsView
+var _lantern: LanternView
+var _cue_views: CueViews
 var _caption: NightCaption
 var _cry_audio: CryAudio
 var _sfx_audio: SfxAudio
@@ -40,6 +48,10 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 	span_view.name = "SpanView"
 	add_child(span_view)
 	add_consumer(span_view.on_tick)
+	# Story 2.7: the town gate and its lamp. Nothing on it changes, so it is no consumer.
+	var landing_view: LandingView = LandingView.new(_sim.geometry)
+	landing_view.name = "LandingView"
+	add_child(landing_view)
 	_warden = $Warden as Warden
 	_warden.start_at(_sim)
 	add_consumer(_warden.on_tick)
@@ -47,12 +59,26 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 	_hands.name = "Hands"
 	$Warden/Camera3D.add_child(_hands)
 	add_consumer(_hands.on_tick)
+	# Story 2.7: the lantern, when the warden carries one: in the hand under the camera, as the
+	# forearm; its light under the warden's node, over the feet.
+	if def.carried_lantern:
+		_lantern = LanternView.new()
+		_lantern.name = "Lantern"
+		$Warden/Camera3D.add_child(_lantern)
+		$Warden.add_child(_lantern.light())
+		add_consumer(_lantern.on_tick)
 	# Story 2.6: the ally's caption, after the forearm and before the sounds: a layer over the view
 	# that shows what the sim's state says.
 	_caption = NightCaption.new()
 	_caption.name = "Caption"
 	add_child(_caption)
 	add_consumer(_caption.on_tick)
+	# Story 2.7: the cues of the warnings, a child at the night's origin, so its places are the
+	# world's. It moves the span view's ropes, so it comes after it.
+	_cue_views = CueViews.new(span_view)
+	_cue_views.name = "CueViews"
+	add_child(_cue_views)
+	add_consumer(_cue_views.on_tick)
 	# Story 2.2: the cries. A child of the night at its origin, so a player's position is a world
 	# place; it gets the session's library, this night's seed (its clip choice) and this night's
 	# faults.
@@ -79,6 +105,17 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 ## The ally's caption (story 2.6); null before setup(). Tests and the debug tools read it.
 func caption() -> NightCaption:
 	return _caption
+
+
+## The lantern in the warden's hand (story 2.7); null before setup() and in a night with none. Tests
+## and the debug tools read it.
+func lantern_view() -> LanternView:
+	return _lantern
+
+
+## The cues of the warnings (story 2.7); null before setup(). Tests and the debug tools read it.
+func cue_views() -> CueViews:
+	return _cue_views
 
 
 ## Queues one command into the night's sim, as a button press is queued (story 2.6 D22): for the

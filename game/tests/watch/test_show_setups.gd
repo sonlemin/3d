@@ -6,6 +6,9 @@ const NightScene := preload("res://watch/night/night.tscn")
 ## listens are in (DW-75).
 const NO_BED: Array[StringName] = [&"cry_turn", &"cry_rooms", &"cry_distance", &"warning_grappler", &"warning_diver",
 		&"warning_nest", &"warning_tune"]
+## Story 2.7 D3, written out: the ten listening setups that run in Ears only, so no sign shows.
+const EARS_ONLY: Array[StringName] = [&"cry_turn", &"cry_rooms", &"cry_distance", &"warning_grappler", &"warning_diver",
+		&"warning_nest", &"warning_tune", &"four_warnings", &"ambience", &"ally_calls"]
 ## AD-17: the warden's wounds. Empty until epic 4.
 const NO_WOUNDS: Array[NightTypes.Side] = []
 
@@ -42,12 +45,12 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune, four_warnings, ambience, ally_calls, caption",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune, four_warnings, ambience, ally_calls, caption, lantern_cues, gate_cues, cues_everywhere",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
 			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_turn",
 			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune",
-			"four_warnings", "ambience", "ally_calls", "caption"])
-			and tools.show_names().size() == 23,
+			"four_warnings", "ambience", "ally_calls", "caption", "lantern_cues", "gate_cues", "cues_everywhere"])
+			and tools.show_names().size() == 26,
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -915,13 +918,14 @@ func _test_which_nights_play_the_wind() -> void:
 		root.remove_child(port)
 		port.free()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
-	_check("bed: twenty-two nights were opened: one with no setup, and the twenty-one setups that open the night", cases.size() == 22,
+	_check("bed: twenty-five nights were opened: one with no setup, and the twenty-four setups that open the night", cases.size() == 25,
 			str(cases.size()))
 	_check("bed: the seven listening setups play no wind after their first tick", silent == PackedStringArray(["cry_turn", "cry_rooms",
 			"cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune"]), str(silent))
-	_check("bed: the other fifteen play it: a night with no setup, the ten older nights, four_warnings, ambience, ally_calls and caption",
+	_check("bed: the other eighteen play it: a night with no setup, the ten older nights, four_warnings, ambience, ally_calls, caption and the three cue setups",
 			with_bed == PackedStringArray(["", "span_counts", "walk", "walk_close", "strip", "forearm", "overload", "fall_under", "gaps",
-			"last_plank", "readout_walk", "four_warnings", "ambience", "ally_calls", "caption"]), str(with_bed))
+			"last_plank", "readout_walk", "four_warnings", "ambience", "ally_calls", "caption", "lantern_cues", "gate_cues",
+			"cues_everywhere"]), str(with_bed))
 	_check("bed: nothing plays before a night's first tick, and what plays is the wind on Ambience", wrong.is_empty(), str(wrong))
 
 
@@ -1057,8 +1061,9 @@ func _test_caption_setup() -> void:
 func _test_the_caption_night_starts_with_the_forearm_raised() -> void:
 	# D20: the debug tools queue two commands for `caption`: Holds to Press once, then a press of the
 	# forearm's button. After the night's first two ticks the forearm is raised with no input held;
-	# Tab (a press in Press once) lowers it and raises it again. For any other setup, and for no
-	# setup, no command is queued.
+	# Tab (a press in Press once) lowers it and raises it again. Since story 2.7 (D3, D21) eleven other
+	# setups get one command, their cue mode (_test_which_cue_mode_each_night_opens_in); the rest, and
+	# a night with no setup, get none.
 	InputActions.register()
 	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), null,
 			FakeSounds.good())
@@ -1101,11 +1106,12 @@ func _test_the_caption_night_starts_with_the_forearm_raised() -> void:
 		root.remove_child(port)
 		port.free()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
-	_check("caption night: twenty-two nights were opened", cases.size() == 22, str(cases.size()))
+	_check("caption night: twenty-five nights were opened", cases.size() == 25, str(cases.size()))
 	_check("caption night: only caption starts with the forearm raised", raised == PackedStringArray(["caption"]), str(raised))
 	_check("caption night: only caption is a Press once night", press_once == PackedStringArray(["caption"]), str(press_once))
-	_check("caption night: only caption was sent a command by the debug tools", commanded == PackedStringArray(["caption"]),
-			str(commanded))
+	_check("caption night: caption, the ten listening setups and cues_everywhere were sent a command by the debug tools, and no other",
+			commanded == PackedStringArray(["cry_turn", "cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest",
+			"warning_tune", "four_warnings", "ambience", "ally_calls", "caption", "cues_everywhere"]), str(commanded))
 
 
 func _test_every_night_the_game_can_open_has_the_ally() -> void:
@@ -1121,7 +1127,7 @@ func _test_every_night_the_game_can_open_has_the_ally() -> void:
 		nights.append(show_name)
 		if not def.ally_calls:
 			without.append(show_name)
-	_check("ally: 22 setups have a night (every one but the cry gallery)", nights.size() == 22 and not nights.has("cry_gallery"),
+	_check("ally: 25 setups have a night (every one but the cry gallery)", nights.size() == 25 and not nights.has("cry_gallery"),
 			str(nights.size()))
 	_check("ally: every setup's night has the ally", without.is_empty(), str(without))
 	for show_name: StringName in [&"cry_turn", &"cry_rooms", &"cry_distance", &"warning_grappler", &"warning_diver", &"warning_nest",
@@ -1142,3 +1148,167 @@ func _test_every_night_the_game_can_open_has_the_ally() -> void:
 	_check("ally: in four_warnings' first wave the calls come on 150, 288, 426, 564 and 702: below, above, inside, below, below",
 			first_wave == [[150, &"ally_below"], [288, &"ally_above"], [426, &"ally_inside"], [564, &"ally_below"], [702, &"ally_below"]],
 			str(first_wave))
+
+
+## The entries of one of the three cue setups (story 2.7 D21), written out: five rounds of 4500 ticks,
+## each a Grappler (60) and the returner (1260) under the left and right rails of `rails`, a Diver (600)
+## over `deck` and a nest (1800) in `pier`.
+func _cue_entries(rails: int, deck: int, pier: int) -> Array[Array]:
+	var out: Array[Array] = []
+	for round_start: int in [0, 4500, 9000, 13500, 18000]:
+		out.append([NightTypes.DeadKind.GRAPPLER, rails, NightTypes.Side.LEFT, NightTypes.Pier.FAR, round_start + 60])
+		out.append([NightTypes.DeadKind.DIVER, deck, NightTypes.Side.LEFT, NightTypes.Pier.FAR, round_start + 600])
+		out.append([NightTypes.DeadKind.RETURNER, rails, NightTypes.Side.RIGHT, NightTypes.Pier.FAR, round_start + 1260])
+		out.append([NightTypes.DeadKind.NEST, 0, NightTypes.Side.LEFT, pier, round_start + 1800])
+	return out
+
+
+## Every change of what is shown and of the flame's target over `ticks` ticks of `def` with nobody
+## moving, in the cue mode `mode`: [tick, the cues, the lean's dead id].
+func _run_cues(def: NightDef, ticks: int, mode: NightTypes.CueMode) -> Array[Array]:
+	var sim: NightSim = _sim_with(def, 1)
+	sim.command(NightCommand.set_option(NightTypes.Option.CUE_MODE, mode))
+	var out: Array[Array] = []
+	for i: int in ticks:
+		sim.advance()
+		var words: PackedStringArray = []
+		for one: CuePointer in CueRules.pointers(sim.dead, sim.warden.position, sim.def.carried_lantern, sim.cue_mode, sim.geometry, sim.ticks):
+			words.append("%s_%d %s" % [one.cue, one.dead_id, NightTypes.CueShow.find_key(one.show)])
+		var line: Array = [i, ", ".join(words), LightRules.lean_target(sim.dead, sim.warden.position, sim.def.carried_lantern,
+				sim.cue_mode, sim.geometry)]
+		if out.is_empty() or out.back()[1] != line[1] or out.back()[2] != line[2]:
+			out.append(line)
+	return out
+
+
+## What the three cue setups have in common: a night of its own name with the ally, a full span, no
+## timetable, whole warnings and no fault. Null when there is no such setup.
+func _check_cue_setup(show_name: StringName, checks: String, along: float) -> NightDef:
+	var def: NightDef = ShowSetups.def_of(show_name)
+	_check("show: %s is a show-me setup that opens the night" % show_name, def != null and ShowSetups.screen_of(show_name) == &"night")
+	if def == null:
+		return null
+	_check("show: %s's line names its checks and says that the ally calls and the wind plays" % show_name,
+			ShowSetups.list_line(show_name).contains(checks) and ShowSetups.list_line(show_name).contains("ally")
+			and ShowSetups.list_line(show_name).contains("wind"), ShowSetups.list_line(show_name))
+	_check("show: %s has a full span, no timetable, whole warnings and the ally" % show_name, def.timetable.is_empty()
+			and def.start.planks.is_empty() and def.start.fallen.is_empty() and def.start.weights.is_empty()
+			and def.start.stripped_rails.is_empty() and def.section_count == 6 and _first_cry_only_count(def) == 0 and def.ally_calls)
+	var no_state: bool = def.start.warnings.all(func(entry: WarningStart) -> bool:
+		return entry.lesson_cue == NightTypes.LessonCue.NONE)
+	_check("show: no warning of %s has a cue state of the lesson" % show_name, no_state)
+	var sim: NightSim = _sim_with(def, 1)
+	_check("show: %s starts at along %.1f, facing the far pier" % [show_name, along],
+			sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, along - 30.0)) and sim.yaw == 0.0 and sim.pitch == 0.0,
+			str(sim.warden.position))
+	return def
+
+
+func _test_lantern_cues_setup() -> void:
+	# M1 to M8 of story 2.7: mid-span with the lantern; section 3's rails (3.54 m), its deck (2.5 m) and
+	# the far pier (15 m).
+	var def: NightDef = _check_cue_setup(&"lantern_cues", "M1 to M8 of story 2.7", 15.0)
+	if def == null:
+		return
+	_check("show: lantern_cues has the lantern", def.carried_lantern)
+	_check("show: lantern_cues' 20 warnings: four in each of five rounds of 75 s", _entries(def) == _cue_entries(3, 3, NightTypes.Pier.FAR),
+			str(_entries(def)))
+	# Standing still: the first three show and the flame leans to each; the nest, 15 m off, does neither.
+	var got: Array[Array] = _run_cues(def, 4570, NightTypes.CueMode.IN_THE_LIGHT)
+	_check("show: lantern_cues, one round with no step taken: the rope shakes, the slats turn, the rope sways, and the flame leans to each",
+			got == [[0, "", 0], [60, "ropes_shake_1 SHOWN", 1], [420, "", 0], [600, "fog_swirls_2 SHOWN", 2], [1080, "", 0],
+			[1260, "ropes_sway_3 SHOWN", 3], [1620, "", 0], [4560, "ropes_shake_5 SHOWN", 5]], str(got))
+	# A step or two back (0.62 m) puts the rails out of the light: 20 ticks of walking are 1.17 m.
+	var sim: NightSim = _sim_with(ShowSetups.def_of(&"lantern_cues"), 1)
+	_advance(sim, 100)
+	sim.set_move(Vector2(0.0, 1.0))
+	_advance(sim, 20)
+	_check("show: lantern_cues: a few steps back toward the town during the whisper hide its sign", sim.dead.size() == 1
+			and CueRules.pointers(sim.dead, sim.warden.position, true, sim.cue_mode, sim.geometry, sim.ticks).is_empty())
+	_check("show: lantern_cues ran with no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_gate_cues_setup() -> void:
+	# M9 and M10 of story 2.7: on the middle of section 6 with no lantern.
+	var def: NightDef = _check_cue_setup(&"gate_cues", "M9 and M10 of story 2.7", 27.5)
+	if def == null:
+		return
+	_check("show: gate_cues has no lantern", not def.carried_lantern)
+	var want: Array[Array] = _cue_entries(6, 6, NightTypes.Pier.TOWN)
+	for round_start: int in [0, 4500, 9000, 13500, 18000]:
+		want.append([NightTypes.DeadKind.GRAPPLER, 5, NightTypes.Side.LEFT, NightTypes.Pier.FAR, round_start + 960])
+	_check("show: gate_cues' 25 warnings: section 6's four and the town pier's, and one under section 5 in each round", _entries(def) == want,
+			str(_entries(def)))
+	var got: Array[Array] = _run_cues(def, 4570, NightTypes.CueMode.IN_THE_LIGHT)
+	_check("show: gate_cues, one round: all four show by the gate's light, the whisper under section 5 (dead 3) never, and nothing leans",
+			got == [[0, "", 0], [60, "ropes_shake_1 SHOWN", 0], [420, "", 0], [600, "fog_swirls_2 SHOWN", 0], [1080, "", 0],
+			[1260, "ropes_sway_4 SHOWN", 0], [1620, "", 0], [1800, "dust_falls_5 SHOWN", 0], [4200, "", 0], [4560, "ropes_shake_6 SHOWN", 0]],
+			str(got))
+	_check("show: gate_cues ran with no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_cues_everywhere_setup() -> void:
+	# M11 of story 2.7: mid-span with the lantern and every sign far off: section 1's rails (12.5 m
+	# along), section 5's deck (7.5 m behind), the far pier (15 m).
+	var def: NightDef = _check_cue_setup(&"cues_everywhere", "M11 of story 2.7", 15.0)
+	if def == null:
+		return
+	_check("show: cues_everywhere has the lantern", def.carried_lantern)
+	_check("show: cues_everywhere's 20 warnings: section 1's rails, section 5's deck, the far pier",
+			_entries(def) == _cue_entries(1, 5, NightTypes.Pier.FAR), str(_entries(def)))
+	var got: Array[Array] = _run_cues(def, 4570, NightTypes.CueMode.EVERYWHERE)
+	_check("show: cues_everywhere, one round: every sign is self-lit, and the flame leans to each", got == [[0, "", 0],
+			[60, "ropes_shake_1 SELF_LIT", 1], [420, "", 0], [600, "fog_swirls_2 SELF_LIT", 2], [1080, "", 0],
+			[1260, "ropes_sway_3 SELF_LIT", 3], [1620, "", 0], [1800, "dust_falls_4 SELF_LIT", 4], [4200, "", 0],
+			[4560, "ropes_shake_5 SELF_LIT", 5]], str(got))
+	# In the light the same night shows nothing from mid-span: every sign is out of the lantern's reach.
+	_check("show: in the mode In the light nothing would show from mid-span", _run_cues(ShowSetups.def_of(&"cues_everywhere"), 4570,
+			NightTypes.CueMode.IN_THE_LIGHT) == [[0, "", 0]])
+	_check("show: cues_everywhere ran with no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_which_cue_mode_each_night_opens_in() -> void:
+	# Story 2.7 D3, D21: after its first tick each of the ten listening setups is in Ears only,
+	# cues_everywhere in Everywhere, and every other night, one with no setup too, In the light. As real
+	# night screens prepared by the debug tools. And D4: who has a lantern, in the def and in the hand.
+	_check("mode: the setups that run in Ears only are the ten listening setups", ShowSetups.EARS_ONLY == EARS_ONLY, str(ShowSetups.EARS_ONLY))
+	InputActions.register()
+	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), null,
+			FakeSounds.good())
+	var modes: Dictionary[int, Array] = {NightTypes.CueMode.IN_THE_LIGHT: [], NightTypes.CueMode.EVERYWHERE: [], NightTypes.CueMode.EARS_ONLY: []}
+	var no_lantern: PackedStringArray = []
+	var wrong: PackedStringArray = []
+	var cases: Array[StringName] = [&""]
+	for show_name: String in ShowSetups.names():
+		if ShowSetups.screen_of(StringName(show_name)) == &"night":
+			cases.append(StringName(show_name))
+	for show_name: StringName in cases:
+		EngineGlobals.apply()
+		var port: SubViewport = SubViewport.new()
+		root.add_child(port)
+		var night: Node = NightScene.instantiate()
+		var def: NightDef = ShowSetups.def_of(show_name) if show_name != &"" else NightDefs.one_night()
+		night.call(&"setup", session, def, 1)
+		DebugTools.new().prepare_night(night, show_name)
+		port.add_child(night)
+		night.call(&"_physics_process", 1.0 / 60.0)
+		var sim: NightSim = night.get(&"_sim") as NightSim
+		modes[sim.cue_mode].append(String(show_name))
+		if not def.carried_lantern:
+			no_lantern.append(show_name)
+		if (night.call(&"lantern_view") != null) != def.carried_lantern:
+			wrong.append(show_name)
+		root.remove_child(port)
+		port.free()
+	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
+	_check("mode: twenty-five nights were opened", cases.size() == 25, str(cases.size()))
+	_check("mode: the ten listening setups are in Ears only after their first tick", modes[NightTypes.CueMode.EARS_ONLY] == ["cry_turn",
+			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune", "four_warnings", "ambience",
+			"ally_calls"], str(modes))
+	_check("mode: cues_everywhere alone is in Everywhere", modes[NightTypes.CueMode.EVERYWHERE] == ["cues_everywhere"], str(modes))
+	_check("mode: the other fourteen are In the light", modes[NightTypes.CueMode.IN_THE_LIGHT] == ["", "span_counts", "walk",
+			"walk_close", "strip", "forearm", "overload", "fall_under", "gaps", "last_plank", "readout_walk", "caption", "lantern_cues",
+			"gate_cues"], str(modes))
+	_check("lantern: every night but gate_cues has one in its def", no_lantern == PackedStringArray(["gate_cues"]), str(no_lantern))
+	_check("lantern: and it is in the hand exactly in those", wrong.is_empty(), str(wrong))
+	_check("lantern: readout's def has one too (its span is walked as readout_walk)", ShowSetups.def_of(&"readout").carried_lantern)

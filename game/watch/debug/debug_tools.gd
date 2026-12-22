@@ -58,13 +58,20 @@ func make_gallery(session: WatchSession) -> Node:
 ## (DW-75). For `caption` (story 2.6 D20) two commands are queued into the night, taken by its first
 ## tick: the Holds option set to Press once, then a press of the forearm's button. In Press once
 ## that press raises the forearm and it stays up with no key held, so the caption is seen beside
-## it; Tab lowers and raises it. For any other name, nothing: every other night plays the wind and
-## gets no command. Main calls it by name for every night it opens; `night` is the night screen
+## it; Tab lowers and raises it. For the ten listening setups (ShowSetups.EARS_ONLY; story 2.7 D3) one
+## command: the cue mode Ears only, so no sign shows in a night that is judged by ear. For
+## `cues_everywhere` (story 2.7 D21) one: the cue mode Everywhere. Both are in force from the first
+## tick, before it starts any warning. For any other name, nothing: every other night plays the wind,
+## gets no command and is In the light. Main calls it by name for every night it opens; `night` is the night screen
 ## (asked by call, as Main is not named here).
 func prepare_night(night: Node, show_name: StringName) -> void:
 	if show_name == ShowSetups.CAPTION:
 		night.call(&"command", NightCommand.set_option(NightTypes.Option.HOLDS, NightTypes.Holds.PRESS_ONCE))
 		night.call(&"command", NightCommand.press(NightTypes.HandInput.FOREARM))
+	if ShowSetups.EARS_ONLY.has(show_name):
+		night.call(&"command", NightCommand.set_option(NightTypes.Option.CUE_MODE, NightTypes.CueMode.EARS_ONLY))
+	elif show_name == ShowSetups.CUES_EVERYWHERE:
+		night.call(&"command", NightCommand.set_option(NightTypes.Option.CUE_MODE, NightTypes.CueMode.EVERYWHERE))
 	if show_name == ShowSetups.CRY_TURN:
 		_pin(night, [NightTypes.Level.BELOW])
 	elif show_name == ShowSetups.CRY_DISTANCE:

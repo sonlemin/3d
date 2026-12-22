@@ -75,6 +75,12 @@ func show_span(geometry: SpanGeometry, span: SpanState, groan_ticks: int) -> voi
 		_sections[i].show_state(span, i + 1, groan_ticks)
 
 
+## Section `n`'s own view (1 to the def's count), for the cue views, which move its ropes (story 2.7
+## D18). Null before the span was first shown.
+func section_view(n: int) -> SectionView:
+	return _sections[n - 1] if n >= 1 and n <= _sections.size() else null
+
+
 func _build(geometry: SpanGeometry, section_count: int) -> void:
 	_built = true
 	var materials: Dictionary[StringName, StandardMaterial3D] = {}

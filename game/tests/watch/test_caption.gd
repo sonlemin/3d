@@ -240,8 +240,11 @@ func _test_the_night_has_it_after_the_forearm() -> void:
 	_check("night: the caption is a consumer, after the forearm and before the cries", at >= 0 and hands != null
 			and cry_audio != null and consumers.find(hands.on_tick) >= 0 and consumers.find(hands.on_tick) < at
 			and at < consumers.find(cry_audio.on_tick), str(at))
-	_check("night: the night has seven consumers: span view, warden, forearm, caption, cries, placed sounds, bed",
-			consumers.size() == 7 and at == 3, str(consumers.size()))
+	# Story 2.7 D20: the cue views come after the caption and before the cries; a night whose def has no
+	# lantern has no consumer for one (test_night_look.gd has the order with it).
+	var cues: CueViews = night.call(&"cue_views") as CueViews
+	_check("night: this night has eight consumers: span view, warden, forearm, caption, cue views, cries, placed sounds, bed",
+			consumers.size() == 8 and at == 3 and cues != null and consumers.find(cues.on_tick) == 4, str(consumers.size()))
 	for i: int in 3:
 		night.call(&"_physics_process", 1.0 / 60.0)
 	_check("night: through tick 2 the caption is hidden", not caption.label().visible)
@@ -261,3 +264,20 @@ func _test_the_night_has_it_after_the_forearm() -> void:
 	var night_faults: WatchFaults = night.get(&"_faults") as WatchFaults
 	_check("night: no fault", night_faults != null and night_faults.total() == 0)
 	_close()
+
+
+func _test_it_shows_in_every_cue_mode() -> void:
+	# Story 2.7 D13: a caption is a cue of the class "shown in every cue mode", and CueRules is asked.
+	# Each mode is set by a command before the line begins, and once more while it shows.
+	for mode_key: String in NightTypes.CueMode.keys():
+		var caption: NightCaption = _open()
+		var sim: NightSim = _night([AllyLineStart.at(&"ally_below", 2)])
+		sim.command(NightCommand.set_option(NightTypes.Option.CUE_MODE, NightTypes.CueMode[mode_key]))
+		_feed(caption, sim, 3)
+		_check("mode: %s: the caption shows on the tick its line begins" % mode_key, sim.cue_mode == NightTypes.CueMode[mode_key]
+				and caption.label().visible and caption.label().text == "Below!" and caption.shown_line() == &"ally_below")
+		_feed(caption, sim, 119)
+		_check("mode: %s: and for its 120 ticks" % mode_key, caption.label().visible)
+		_feed(caption, sim, 1)
+		_check("mode: %s: and is gone after them" % mode_key, not caption.label().visible)
+		_close()

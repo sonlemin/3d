@@ -76,13 +76,26 @@ const CALLS_LULL_FROM_S: float = 10.0
 const CALLS_TURN_TICK: int = 4900
 const CALLS_TURN_BACK_TICK: int = 5450
 const CALLS_TICKS: int = 5700
+## Story 2.7's cues path: where the warden stands, in metres from the far pier: the edge between
+## sections 2 and 3, 3.54 m from section 2's rails; and 2 m from the far pier's end.
+const CUES_STAND_ALONG: float = 10.0
+const CUES_FAR_ALONG: float = 2.0
+## The ticks it walks off and back on.
+const CUES_WALK_TICK: int = 450
+const CUES_BACK_TICK: int = 1263
+## The ticks the cue mode goes to Everywhere, to Ears only and back to In the light.
+const CUES_EVERYWHERE_TICK: int = 700
+const CUES_EARS_ONLY_TICK: int = 1000
+const CUES_IN_THE_LIGHT_TICK: int = 1200
+## How long it runs: past the end of the nest's warning (120 + 2400).
+const CUES_TICKS: int = 2600
 
 
 ## Every path, each `(def, seed, faults, each_tick) -> NightSim`: it builds its night on `def`
 ## (the one night or a shorter test def), runs it and returns the sim.
 static func paths() -> Array[Callable]:
 	return [NightBot.span_counts, NightBot.walk, NightBot.strip, NightBot.overload, NightBot.gaps, NightBot.beams,
-			NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls]
+			NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls, NightBot.cues]
 
 
 ## Story 1.2: the span_counts show's StartState, then 600 ticks with a changing move wish,
@@ -635,6 +648,43 @@ static func calls(def: NightDef, night_seed: int, faults: WatchFaults, each_tick
 		elif i == CALLS_TURN_BACK_TICK:
 			sim.set_view(0.0, 0.0)
 		each_tick.call(sim.advance(), sim)
+	return sim
+
+
+## Story 2.7 (AD-63): the cues of the warnings and the flame's lean, with the lantern in hand. Section
+## `a` is 2. The warden stands at CUES_STAND_ALONG until CUES_WALK_TICK, walks to CUES_FAR_ALONG, and
+## back from CUES_BACK_TICK. Warnings: a Grappler under a's left rail on tick 30 (in the light); a nest
+## in the far pier on 120 (dark until the warden comes near); a Diver over the last section on 210 (the
+## gate's light); the returner under a's right rail on 300 (in the light, until the warden walks off);
+## a Grappler under the left rail of the last section but one on 780 (never lit). The cue mode goes to
+## Everywhere, Ears only and In the light again on the three ticks above. So it reaches a cue lit by the
+## lantern, one lit by the gate alone, one that goes and one that comes as the warden walks, a self-lit
+## one, none at all in Ears only, and a lean from the Grappler to the returner, to nobody, to the nest.
+## No seed changes it. It runs CUES_TICKS.
+static func cues(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
+	var a: int = 2
+	var last: int = def.section_count
+	def.carried_lantern = true
+	def.start = StartState.new()
+	def.start.warden_along = CUES_STAND_ALONG
+	def.start.warnings = [
+		WarningStart.grappler(a, NightTypes.Side.LEFT, 30),
+		WarningStart.nest(NightTypes.Pier.FAR, 120),
+		WarningStart.diver(last, 210),
+		WarningStart.returner(a, NightTypes.Side.RIGHT, 300),
+		WarningStart.grappler(last - 1, NightTypes.Side.LEFT, 780),
+	]
+	var sim: NightSim = NightSim.new(def, night_seed, faults)
+	_ticks(sim, CUES_WALK_TICK, each_tick)
+	_go_to(sim, 0.0, CUES_FAR_ALONG, each_tick)
+	var modes: Array[Array] = [[CUES_EVERYWHERE_TICK, NightTypes.CueMode.EVERYWHERE], [CUES_EARS_ONLY_TICK, NightTypes.CueMode.EARS_ONLY],
+			[CUES_IN_THE_LIGHT_TICK, NightTypes.CueMode.IN_THE_LIGHT]]
+	for change: Array in modes:
+		_ticks(sim, (change[0] as int) - sim.tick, each_tick)
+		sim.command(NightCommand.set_option(NightTypes.Option.CUE_MODE, change[1]))
+	_ticks(sim, CUES_BACK_TICK - sim.tick, each_tick)
+	_go_to(sim, 0.0, CUES_STAND_ALONG, each_tick)
+	_ticks(sim, CUES_TICKS - sim.tick, each_tick)
 	return sim
 
 

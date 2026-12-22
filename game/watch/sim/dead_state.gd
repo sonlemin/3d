@@ -29,8 +29,11 @@ var pier: NightTypes.Pier = NightTypes.Pier.FAR
 var slot: int = 0
 ## Story 2.4 D6: its warning sounds its first cry and nothing after it (its WarningStart asked).
 var first_cry_only: bool = false
+## Story 2.7 D8: the lesson's hold on its cue (its WarningStart asked). NONE in a night. Whether the
+## cue shows is worked out from this, the light and the cue mode (CueRules), and never stored.
+var lesson_cue: NightTypes.LessonCue = NightTypes.LessonCue.NONE
 
 
 ## For NightSim.checksum(): every base fact, in a fixed order.
 func values() -> Array:
-	return [id, kind, phase, ticks_left, began, section, side, pier, slot, first_cry_only]
+	return [id, kind, phase, ticks_left, began, section, side, pier, slot, first_cry_only, lesson_cue]

@@ -309,3 +309,83 @@ func _test_the_allys_place() -> void:
 	var short: SpanGeometry = _geometry(4)
 	_check("geometry: on four sections the same distances: (2.0, 1.6, 3.5)", short.ally_place().is_equal_approx(Vector3(2.0, 1.6, 3.5))
 			and short.landing_box().has_point(Vector3(short.ally_place().x, 0.0, short.ally_place().z)), str(short.ally_place()))
+
+
+func _test_the_cue_points() -> void:
+	# Story 2.7 D6 (R3): the point on the span at or under a cry, at deck level. Section 3's middle is
+	# along 12.5: z -17.5 of 30 m and -7.5 of 20 m. A nest's is the span's end at its pier.
+	var below: NightTypes.Level = NightTypes.Level.BELOW
+	var above: NightTypes.Level = NightTypes.Level.ABOVE
+	var inside: NightTypes.Level = NightTypes.Level.INSIDE
+	var far: NightTypes.Pier = NightTypes.Pier.FAR
+	var town: NightTypes.Pier = NightTypes.Pier.TOWN
+	for sections: int in [6, 4]:
+		var g: SpanGeometry = _geometry(sections)
+		var length: float = sections * 5.0
+		var label: String = "cue point, %d sections" % sections
+		_check("%s: below section 3's left rail is the deck's left edge, (-2.5, 0, along 12.5)" % label,
+				g.cue_point(below, 3, LEFT, far).is_equal_approx(Vector3(-2.5, 0.0, 12.5 - length)), str(g.cue_point(below, 3, LEFT, far)))
+		_check("%s: below its right rail (2.5, 0, along 12.5)" % label,
+				g.cue_point(below, 3, RIGHT, far).is_equal_approx(Vector3(2.5, 0.0, 12.5 - length)))
+		_check("%s: above section 3 the deck's middle, (0, 0, along 12.5), whatever the side says" % label,
+				g.cue_point(above, 3, RIGHT, town).is_equal_approx(Vector3(0.0, 0.0, 12.5 - length)))
+		_check("%s: inside the far pier the span's far end, (0, 0, %.0f), not the pier's centre" % [label, -length],
+				g.cue_point(inside, 0, LEFT, far).is_equal_approx(Vector3(0.0, 0.0, -length)), str(g.cue_point(inside, 0, LEFT, far)))
+		_check("%s: inside the town pier the span's town end, (0, 0, 0)" % label,
+				g.cue_point(inside, 0, LEFT, town).is_equal_approx(Vector3.ZERO), str(g.cue_point(inside, 0, LEFT, town)))
+		_check("%s: the last section is %d" % [label, sections], g.last_section() == sections)
+
+
+func _test_where_the_fog_and_the_dust_are_drawn() -> void:
+	# Story 2.7 D18, gray-box places. The slats' ring: over the deck's middle, 2.4 m up.
+	for sections: int in [6, 4]:
+		var g: SpanGeometry = _geometry(sections)
+		var length: float = sections * 5.0
+		var label: String = "%d sections" % sections
+		_check("fog, %s: over section 2's middle, 2.4 m up" % label,
+				g.fog_swirl_place(2).is_equal_approx(Vector3(0.0, 2.4, 7.5 - length)), str(g.fog_swirl_place(2)))
+		# The far pier's dust: 12 places 0.4 m apart, from x -2.2 to 2.2, at the top of the wall (3 m), 0.1 m
+		# in front of its face (the span's far end).
+		var dust: Array[Vector3] = g.dust_line(NightTypes.Pier.FAR)
+		var steps: bool = true
+		for i: int in range(1, dust.size()):
+			steps = steps and is_equal_approx(dust[i].x - dust[i - 1].x, 0.4)
+		_check("dust, %s: the far pier's 12 places, 0.4 m apart, 3.0 m up, 0.1 m in front of the wall" % label, dust.size() == 12 and steps
+				and dust[0].is_equal_approx(Vector3(-2.2, 3.0, 0.1 - length)) and dust[11].is_equal_approx(Vector3(2.2, 3.0, 0.1 - length)),
+				str(dust))
+		_check("dust, %s: all inside the pier's 7 m" % label, dust.all(func(place: Vector3) -> bool: return absf(place.x) < 3.5))
+		# The town's: 8 places 0.63 m apart under the gate's beam (3.2 m up), 0.1 m in front of its face
+		# (z 3.4), between the posts (their inner faces at x -2.5 and 2.5).
+		dust = g.dust_line(NightTypes.Pier.TOWN)
+		steps = true
+		for i: int in range(1, dust.size()):
+			steps = steps and is_equal_approx(dust[i].x - dust[i - 1].x, 0.63)
+		_check("dust, %s: the town pier's 8 places, 0.63 m apart, under the beam, 0.1 m in front of the gate" % label, dust.size() == 8
+				and steps and dust[0].is_equal_approx(Vector3(-2.205, 3.2, 3.3)) and dust[7].is_equal_approx(Vector3(2.205, 3.2, 3.3)),
+				str(dust))
+		_check("dust, %s: all between the gate's posts" % label, dust.all(func(place: Vector3) -> bool: return absf(place.x) < 2.5))
+
+
+func _test_the_gate() -> void:
+	# Story 2.7 D17, gray boxes: two posts 0.6 x 3.2 x 0.6 centred at x -2.8 and 2.8, their town-side
+	# faces on the landing's town edge (z 4); a beam 6.2 x 0.5 x 0.6 on their tops; the lamp at (0, 2.9, 3.1).
+	for sections: int in [6, 4]:
+		var g: SpanGeometry = _geometry(sections)
+		var label: String = "gate, %d sections" % sections
+		var posts: Array[AABB] = g.gate_post_boxes()
+		_check("%s: two posts, the left first" % label, posts.size() == 2
+				and _aabb_is(posts[0], Vector3(-3.1, 0.0, 3.4), Vector3(-2.5, 3.2, 4.0))
+				and _aabb_is(posts[1], Vector3(2.5, 0.0, 3.4), Vector3(3.1, 3.2, 4.0)), str(posts))
+		var beam: AABB = g.gate_beam_box()
+		_check("%s: the beam across their tops, its middle 3.45 m up" % label,
+				_aabb_is(beam, Vector3(-3.1, 3.2, 3.4), Vector3(3.1, 3.7, 4.0)) and is_equal_approx(beam.get_center().y, 3.45), str(beam))
+		var pier: AABB = g.town_pier_box()
+		var landing: AABB = g.landing_box()
+		for box: AABB in [posts[0], posts[1], beam]:
+			_check("%s: a box stands wholly on the town pier, flat" % label, box.position.x >= pier.position.x and box.end.x <= pier.end.x
+					and box.position.z >= pier.position.z and box.end.z <= pier.end.z + 0.0001, str(box))
+		_check("%s: the posts are outside the landing's walkable 5 m" % label, posts[0].end.x <= landing.position.x + 0.0001
+				and posts[1].position.x >= landing.end.x - 0.0001)
+		var lamp: Vector3 = g.gate_lamp_place()
+		_check("%s: the lamp hangs at (0, 2.9, 3.1), over the landing" % label, lamp.is_equal_approx(Vector3(0.0, 2.9, 3.1))
+				and landing.has_point(Vector3(lamp.x, 0.0, lamp.z)), str(lamp))
