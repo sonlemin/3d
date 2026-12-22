@@ -1,25 +1,49 @@
 # Start here, Sonlm
 
-This folder is what you give to Claude to build the base game's models in Blender. You need Blender 5.2 LTS or 5.3 (the tools were tested on both).
+This folder is what you give to Claude to build the base game's models in Blender. You need Blender 5.2 LTS (the tools were also tested on 5.3).
 
 1. Get the code: `git clone -b ear-test-prototype https://github.com/sonlemin/3d.git`, or `git pull` in a clone you have.
-2. Give Claude this folder. Claude Code: open it in the `3d` folder. Claude connected to an open Blender: put the full path of the `blender` folder into the prompt.
-3. Paste one of the prompts below.
+2. Choose how Claude reaches Blender. Details are in `CONNECT.md`.
+   - **Best for building:** Claude Code, opened in the `3d` folder. It runs Blender in the background and looks at the pictures itself. No add-on.
+   - **Best for looking and changing things together:** Claude Desktop with the official Blender connector. You see every step in the open Blender window.
+3. Paste one of the prompts below. In Claude Desktop also give the full path of the `blender` folder.
 4. Your part: look at the pictures and pick. Everything that is a matter of taste comes to you as pictures with letters.
 
 Models stay in this folder for now. Your own rule says no art in the game before gate 2 passes.
 
-## Prompt 1: the first model
+## What is in here
 
-> Read blender/BRIEF.md completely, then the entry of side_beam in blender/assets.json and blender/examples/make_plank.py. Build side_beam_a and side_beam_b with blender/tools/kit.py. After each kit.finish open every picture it wrote, name three faults and mend them, until the check says PASS and the picture is good. Then show me the pictures. Change nothing in game/.
+| File | For |
+|---|---|
+| `BRIEF.md` | the rules, the look, the way of working. Claude reads it first |
+| `packages/` | one sheet for each group of assets: what each thing does, how it is seen, the traps |
+| `assets.json` | the contract: sizes, budgets, parts, clips. The check reads it |
+| `DECISIONS.md` | what you have picked, and what is still open |
+| `BLENDER5.md` | old Blender calls that no longer work, and the new ones |
+| `SOURCES.md`, `CREDITS.md` | free models and animations with checked licences; what was used |
+| `tools/`, `examples/` | the kit that checks and draws every model, the shared forms, a worked figure and a worked pair of arms |
+| `GAME.md` | what the game will have to do for these models, later |
+| `make/`, `out/`, `pictures/` | the scripts, the finished .glb files, the pictures |
 
-## Prompt 2: a look round (lantern, hammer, hook, the dead, the gate ...)
+## Your picks come first
 
-> Read blender/BRIEF.md completely and blender/DECISIONS.md. Do the look round of section 8 for: lantern. Three really different ideas, side by side in one picture. Say which one you would take and why, then wait for my pick. Write my pick into blender/DECISIONS.md and build the final model.
+Everything that needed no pick is made: the bridge, the piers, the ropes, the tally board (`pictures/look_span.png` shows it all together). The rest waits for you. The pictures are drawn, three ideas each, with letters:
 
-## Prompt 3: the swarm (Claude Code in a terminal)
+`look_lantern.png`, `look_hammer.png`, `look_hook.png`, `look_trapdoor.png`, `look_swingbeam.png`, `look_pole.png`, `look_town.png`, `look_gate.png`, `look_dead.png` in `pictures/`.
 
-> Read blender/BRIEF.md completely. You are the orchestrator of section 9. Use subagents, at most four at once, one asset each, each with its own background Blender. First the span: side_beam, rail_rope, rail_post, gap_rope, far_pier, town_pier, landing, tally_board, chalk_stroke. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Then prepare the look rounds for lantern, hammer and hook, and bring me the comparison pictures. Never pick a look for me. Change nothing in game/.
+`DECISIONS.md` says in one line what each letter is and which one Claude would take. You need not pick all at once. Lantern and hammer help most, because the warden's arms are built around them. "None of these, more like ..." is a good answer too.
+
+## Prompt 1: build what I picked
+
+> My picks: lantern A, hammer B. Read blender/BRIEF.md and blender/BLENDER5.md completely. Write the picks into blender/DECISIONS.md and blender/assets.json. Then read everything `kit.order("lantern")` prints and the draft in blender/make/look_lantern.py, and build the final lantern in blender/make/lantern.py. After each kit.finish open every picture it wrote, name three faults and mend them, until the check says PASS and the picture is good. Show me the pictures. Then do the same for the hammer. Change nothing in game/.
+
+## Prompt 2: a look round, for what has no board yet (ally, bell, oil flask, wedge, the warden's arms)
+
+> Read blender/BRIEF.md completely and blender/DECISIONS.md. Do the look round of section 8 for: the warden's arms. Three really different ideas, side by side in one picture. Say which one you would take and why, then wait for my pick. Write my pick into blender/DECISIONS.md and build the final model.
+
+## Prompt 3: the swarm (Claude Code)
+
+> Read blender/BRIEF.md completely. You are the orchestrator of section 9. My picks: lantern A, hammer B, hook B, trapdoor C. Write them into blender/DECISIONS.md and blender/assets.json. Use subagents, at most four at once, one asset each, each with its own background Blender: they build the final models of what I picked. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Meanwhile prepare the look rounds for ally, bell and arms, and bring me the comparison pictures. Never pick a look for me. Change nothing in game/.
 
 ## Prompt 4: mending
 

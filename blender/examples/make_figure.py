@@ -41,10 +41,14 @@ def build():
     rig = figure.skeleton(collection)
     figure.hang(body, rig)
     figure.walk(rig, "walk-loop", seconds=1.0, speed=1.2, extra=lambda phase: {"head": (14.0, 6.0 * math.sin(math.tau * phase), 0.0)})
-    hands = {"pin hand.L": (0.24, 0.45, 1.04), "pin hand.R": (-0.24, 0.45, 1.04)}  # on the rail it has climbed over (the box in "with")
+    # It comes from outside (+y), over the rail's rope. The rope hangs right over the side beam's outer face, so below
+    # the deck there is nothing to stand on: it hangs by its hands, legs in the air, and pulls itself up.
+    hands = {"pin hand.L": (0.24, 0.47, 1.05), "pin hand.R": (-0.24, 0.47, 1.05)}  # on the rope (the box in "with")
     figure.act(rig, "over_the_rail", 2.0, {
-        0.0: {"at": (0.0, 0.62, -0.10), "spine": (20, 0, 0), "head": (-15, 0, 0), "foot.L": (0, 0, 0), "thigh.L": (20, 0, 0), "shin.L": (-40, 0, 0), "thigh.R": (10, 0, 0), "shin.R": (-20, 0, 0), **hands},
-        0.9: {"at": (0.0, 0.42, 0.42), "hips": (35, 0, 0), "spine": (20, 0, 0), "thigh.L": (60, 10, 0), "shin.L": (-80, 0, 0), "thigh.R": (-10, 0, 0), "shin.R": (-30, 0, 0), **hands},
+        0.0: {"at": (0.0, 0.68, -0.92), "spine": (-6, 0, 0), "head": (-30, 0, 0), "thigh.L": (12, 0, 0), "shin.L": (-24, 0, 0), "thigh.R": (-4, 0, 0), "shin.R": (-12, 0, 0), **hands},
+        0.6: {"at": (0.0, 0.66, -0.38), "hips": (8, 0, 0), "spine": (12, 0, 0), "head": (-22, 0, 0), "thigh.L": (-6, 0, 0), "shin.L": (-55, 0, 0), "thigh.R": (-14, 0, 0), "shin.R": (-20, 0, 0), **hands},
+        1.1: {"at": (0.0, 0.52, 0.26), "hips": (48, 0, 0), "spine": (18, 0, 0), "head": (-30, 0, 0), "thigh.L": (20, 22, 0), "shin.L": (-70, 0, 0), "thigh.R": (-30, 0, 0), "shin.R": (-25, 0, 0), **hands},
+        1.5: {"at": (0.0, 0.30, 0.30), "hips": (30, 0, 0), "spine": (22, 0, 0), "head": (-15, 0, 0), "thigh.L": (62, 14, 0), "shin.L": (-70, 0, 0), "thigh.R": (-28, 6, 0), "shin.R": (-60, 0, 0), **hands},
         2.0: {"at": (0.0, 0.0, 0.0), "arm.L": (0, -24, 0), "arm.R": (0, -24, 0)}})
     figure.act(rig, "fall", 1.5, {
         0.0: {"arm.L": (0, -24, 0), "arm.R": (0, -24, 0)},

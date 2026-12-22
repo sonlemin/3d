@@ -1,0 +1,59 @@
+# 6. The dead
+
+Everything about their bodies is open: height, build, face, clothes, how changed they are. What is known is what they do. Start with the look round for the three together, because the three outlines must differ from each other before they differ in detail.
+
+What holds for all:
+
+- They were people once, and they want to get home to the town, not to hurt the warden. "Eerie at first, heavy once the warden knows who they were." No gore, no fangs, no jump scare. (No gore is a proposal; the documents never mention any.)
+- Colourless: only `dead_skin`, `dead_cloth`, `dead_dark`. Nothing glows, not even eyes: in the dark they are heard, never seen.
+- They are seen by one lantern, mostly 1 to 4 m away, and 4 m is where its light ends. What reads there is the pale: head, shoulders, hands. What reads against the lit deck is the dark: legs and hem. So light above, dark below.
+- At 4 m a figure is about 300 pixels high and a hand 35 (1080p). Three or four large shapes, one odd detail. No faces that need to be read.
+- Up to 18 at once in the last wave (6 Grapplers, 3 Divers, 8 hatchlings, one who keeps coming back). Same bones for all where possible (`figure.skeleton`), so moves can be shared.
+- Nothing kills them: they fall. A fall in the light is the reward for a well-sprung trap, so `fall-loop` is worth as much care as the walk. Two other ways to go are written, and nobody has picked their look: the one whose name is called "passes in peace" ("One figure lets go of the rail"), and at dawn those still on the span "sink back below".
+- When a name is called, all of them stop where they are for 20 s: walking, hanging, edging, in mid-shove. Any frame may be held that long, so none may look broken.
+- Given by the GDD: walking speeds, haul 6 s, drop 1 s, recovery 2 s, crossing times. All other lengths are proposals, also the 0.5 s of `land`: the GDD only says that the landing weighs five times as much for 0.5 s.
+- The game will move them. Every loop plays on the spot; the planted foot goes back at the walking speed. `haul`, `burst` and `take_off` do travel: `haul` starts under the deck and ends at the origin. A wrong ring of the bell makes them walk half as fast again: the clip is simply played faster.
+- In every loop the left foot lands at the start and the right foot at the middle, because the game hangs footsteps on them.
+
+Clips meet like this, so that nothing jumps: `hang-loop` leads to `haul`, `haul` ends in the first pose of `walk-loop`; `slip` ends in `hang-loop`; `shove` starts and ends in `walk-loop`; `dive-loop` leads to `land`, `land` to `recover`, `recover` to `walk-loop`; `burst` ends in `run-loop`.
+
+## `grappler`
+
+Comes from below: throws a hook over a rail, hauls itself up in 6 s, walks for the town. "Straining rope" is its sound. 23 in a night, the one the player learns first.
+
+- Proposal for the outline: bent forward like its own hook, a head that hangs lower than the shoulders, arms down to the knees, thick forearms, big hands. About 1.6 m tall as it stands. Clothes torn off at the knee, so the legs are free to climb.
+- `walk-loop`, 1.2 m/s: heavy, hands swinging late, as if it still pulled on something.
+- `haul`, 6 s, from below the deck to standing. The boxes in the strip are the rail's rope (1.0 m up), the deck and the side beam under its edge: the rope hangs right over the beam's outer face, so below the deck there is only air to stand on. Beats: three long pulls on the line, hand over hand; a hand on the beam; both hands on the rope, the head comes up over the deck's edge at about half of the time; a knee on the deck; a leg over the rope; stands up in the last second.
+- When no rail is left, the hook bites into the deck's edge and there is no rope to hold on to. `haul` does not cover that yet: a second clip, once the first is liked.
+- `slip`, when its hook is struck: drops half a metre, jerks to a stop on the line, both hands locked. Then it hauls again from the start.
+- `hang-loop`: hangs by both hands, turning a little.
+- `cross-loop`: along a line over a gap; 5 m in 12 s, so 67 cm for each loop. Proposal: hand over hand, legs dragging behind.
+- `edge-loop`: sideways along a side beam; 5 m in 12 s, so 67 cm for each loop. Proposal: face to the rope, both hands on it. If the rope was stripped there is nothing to hold: open.
+- `shove`: one arm sweeps the warden aside without looking at them.
+- `fall-loop`: arms still reaching for the rope that is gone; turns slowly over.
+- The one who keeps coming back is a Grappler with a tune. Whether it looks different is open; the documents say that only its tune and a swaying rope show it.
+
+## `diver`
+
+Comes from above: circles unseen and shrieks for 8 s, drops onto a section in 1 s, lands hard enough to break a weak one, gets up, walks for the town. Three at most.
+
+- Proposal for the outline: tall and narrow, about 2 m, everything pointing down: long neck, narrow shoulders, a cloak of rags that hangs like folded wings. In the dive the cloak opens: the only moment when it is wide.
+- "A section collapsing under a Diver" is one of the three moments that must work in a ten-second clip.
+- `dive-loop`: head first, arms back along the body, rags streaming up. Seen from below and from the side, against black, lit from under.
+- `land`, 0.5 s: feet and one hand strike together; the whole body folds over them; the rags fall down last.
+- `recover`, 2 s: stays folded for the first half, then unfolds from the back, the head last. This is the moment when the warden can spring a trap: it must read as "not yet up".
+- `take_off`: folds and is pulled upward by the shoulders, feet last. It happens when it is stranded beyond a gap.
+- `walk-loop`, 1.0 m/s: small, stiff steps, head thrown back, looking up where it came from.
+- `edge-loop`: 5 m in 12 s, like the Grappler.
+- Whether anyone ever sees it circle is open. The GDD says "8 s circling overhead"; the architecture gives it a body only when it dives (AD-8).
+
+## `hatchling`
+
+Four at a time break out of a nest in a pier and run for the town: 3 m/s, 10 s from end to end. "Small, fast." Eight at most.
+
+- Proposal for the outline: a low bundle, no higher than the warden's hip, all cloth and long pale hands. It runs on feet and hands. **No child's body and no child's face.**
+- `run-loop` has two gallops a second and a half: very low, the back nearly level, the hands reach far ahead.
+- `burst`: comes out of a crack folded small, both hands first, and opens as it lands.
+- `edge-loop`: along the beam on all fours, twice as quick as the others: 5 m in 6 s, 67 cm for each loop.
+- `fall-loop`: a ball of cloth, two hands out of it.
+- Four side by side must not look copied: the game starts each at another moment of the loop. If the budget allows, a second one with another bundle.

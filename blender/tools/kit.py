@@ -10,9 +10,13 @@ Then, for each asset:
     ...build the model into the collection "plank_a"...
     kit.finish("plank_a")    # saves, exports, checks, draws the pictures. Read the answer, open the pictures.
     kit.compare(["hook_a", "hook_b", "hook_c"], "hooks.png")   # variants side by side, for Sonlm to pick from
-In a terminal, one background Blender for each asset (several can run side by side):
-    blender --background --factory-startup --python blender/tools/kit.py -- finish plank_a
-    blender --background --factory-startup --python blender/tools/kit.py -- compare hook_a hook_b hook_c hooks.png
+    kit.order("lantern")     # everything that is written about one asset
+In a terminal, one background Blender for each asset (several can run side by side). The exit code goes
+first: without it a script that crashed still reports success.
+    blender --background --factory-startup --python-exit-code 1 --python blender/make/plank.py -- plank_a
+    blender --background --factory-startup --python-exit-code 1 --python blender/tools/kit.py -- finish plank_a
+    ... -- pictures arms:hammer_strike,idle-loop          (only these strips)
+    ... -- compare hook_a hook_b hook_c hooks.png
 The check alone needs only Python and numpy:
     python blender/tools/kit.py check plank_a
     python blender/tools/kit.py check all
@@ -49,6 +53,11 @@ def spec(name):
     if base not in SPEC["assets"]:
         raise KeyError("no asset called %r in assets.json. Known: %s" % (name, ", ".join(SPEC["assets"])))
     return SPEC["assets"][base]
+
+
+def draft(name):
+    """Whether `name` is a draft for a look round: a letter ("hook_b") of something that has no letters of its own."""
+    return name not in SPEC["assets"] and "variants" not in spec(name)
 
 
 # ---------------------------------------------------------------------------------------- colours
@@ -153,8 +162,8 @@ def start(name, reference=True):
     guides.hide_render = True
     layer = bpy.context.view_layer.layer_collection.children[name]
     bpy.context.view_layer.active_layer_collection = layer
-    print("start: %s. Build into the collection %r. Box %s to %s, origin %s, at most %d triangles, materials %s."
-          % (name, name, low.tolist(), high.tolist(), entry["origin"], entry["triangles"], entry["materials"]))
+    print("start: %s. Build into the collection %r. Box %s to %s, origin %s, at most %d triangles, materials %s. kit.order(%r) prints all that is written about it."
+          % (name, name, low.tolist(), high.tolist(), entry["origin"], entry["triangles"], entry["materials"], name))
     return collection
 
 
@@ -180,15 +189,59 @@ def volume(item):
     return out
 
 
+def islands(shape):
+    """The separate pieces of a bmesh, each a list of its points."""
+    left, pieces = set(shape.verts), []
+    for start in shape.verts:
+        if start not in left:
+            continue
+        left.remove(start)
+        stack, piece = [start], []
+        while stack:
+            spot = stack.pop()
+            piece.append(spot)
+            for edge in spot.link_edges:
+                other = edge.other_vert(spot)
+                if other in left:
+                    left.remove(other)
+                    stack.append(other)
+        pieces.append(piece)
+    return pieces
+
+
+def _loose(item, count):
+    """How many separate pieces the object has; chips beyond `count` that are under 1 % of it are swept away."""
+    import bmesh
+    shape = bmesh.new()
+    shape.from_mesh(item.data)
+    pieces = []
+    for piece in islands(shape):
+        faces = {f for v in piece for f in v.link_faces}
+        pieces.append((abs(sum(f.verts[0].co.dot(f.verts[i].co.cross(f.verts[i + 1].co)) for f in faces for i in range(1, len(f.verts) - 1))) / 6.0, piece))
+    pieces.sort(key=lambda p: p[0])
+    whole, chips = sum(p[0] for p in pieces), []
+    while count is not None and len(pieces) > count and pieces[0][0] < 0.01 * whole:
+        chips += pieces.pop(0)[1]
+    if chips:
+        bmesh.ops.delete(shape, geom=chips, context="VERTS")
+        shape.to_mesh(item.data)
+    shape.free()
+    return len(pieces)
+
+
 def cut(target, tool, most=0.25):
     """Cuts the closed solid `tool` out of the closed solid `target` and removes the tool. Stops with an
-    error when nothing was cut or more than `most` of the target went: a boolean can fail without a word."""
-    before = volume(target)
+    error when nothing was cut or more than `most` of the target went: a boolean can fail without a word.
+    Small chips that the cut sets loose are swept away."""
+    before, pieces = volume(target), _loose(target, None)
     change = target.modifiers.new("cut", "BOOLEAN")
     change.operation, change.solver, change.object = "DIFFERENCE", "MANIFOLD", tool
     bpy.context.view_layer.update()
     bpy.context.view_layer.objects.active = target
     bpy.ops.object.modifier_apply(modifier=change.name)
+    now = _loose(target, pieces)
+    if now > pieces:
+        print("cut: %r is now in %d pieces, not %d. Was that meant?" % (target.name, now, pieces))
     lost = 1.0 - volume(target) / before
     tool_name = tool.name
     bpy.data.objects.remove(tool, do_unlink=True)
@@ -285,6 +338,9 @@ def _import(path):
     """Imports a .glb and returns the objects it brought, without the importer's own bone shapes."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=str(path))
+    for item in set(bpy.data.objects) - before:
+        if "_Rail" in item.name:  # a gray rope ends in the plane of its posts: 5 mm back, or the two flicker
+            item.scale.y *= 0.998
     helpers = bpy.data.collections.get("glTF_not_exported")
     skip = set(helpers.all_objects) if helpers is not None else set()
     return [o for o in bpy.data.objects if o not in before and o not in skip]
@@ -455,7 +511,7 @@ def _solid_facts(corners):
     good, solid = faces[~point], corners[~point]  # a face drawn out to a line still closes the surface; one drawn in to a point does not
     out = {"flat": int((point | (np.linalg.norm(normal, axis=1) < 1e-10)).sum()), "holes": 0, "seams": 0}
     if len(good) == 0:
-        return {**out, "doubled": 0, "fins": 0, "turned": 0, "inside_out": 0, "pieces": 0}
+        return {**out, "doubled": 0, "fins": 0, "turned": 0, "inside_out": 0, "pieces": 0, "of": np.full(len(corners), -1)}
 
     edges = np.concatenate([good[:, [0, 1]], good[:, [1, 2]], good[:, [2, 0]]])
     pairs, which, counts = np.unique(np.sort(edges, axis=1), axis=0, return_inverse=True, return_counts=True)
@@ -488,7 +544,162 @@ def _solid_facts(corners):
     piece = label[good[:, 0]]
     whole = np.bincount(piece, weights=np.einsum("ij,ij->i", solid[:, 0], np.cross(solid[:, 1], solid[:, 2])) / 6.0)
     out["pieces"], out["inside_out"] = len(np.unique(piece)), int((whole[np.unique(piece)] < -1e-9).sum())
+    out["of"] = np.full(len(corners), -1)
+    out["of"][~point] = piece  # the piece each triangle belongs to
     return out
+
+
+NEAR = 0.001  # two pieces less than a millimetre apart touch
+
+
+def _crossing(edges, faces):
+    """Whether any of the edges (n, 2, 3) goes through any of the triangles (m, 3, 3)."""
+    start, way = edges[:, 0], edges[:, 1] - edges[:, 0]
+    one, two = faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0]
+    some = max(1, 200000 // len(faces))
+    for i in range(0, len(edges), some):
+        along = way[i:i + some, None]
+        side = np.cross(along, two[None])
+        size = (one[None] * side).sum(-1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            off = start[i:i + some, None] - faces[None, :, 0]
+            u = (off * side).sum(-1) / size
+            turn = np.cross(off, one[None])
+            v, share = (along * turn).sum(-1) / size, (two[None] * turn).sum(-1) / size
+            if ((np.abs(size) > 1e-14) & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (share >= 0.0) & (share <= 1.0)).any():
+                return True
+    return False
+
+
+def _reach(points, faces, enough=0.0):
+    """The shortest way from any of the points (n, 3) to any of the triangles (m, 3, 3); stops at `enough`."""
+    corner, one, two = faces[:, 0], faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0]
+    normal = np.cross(one, two)
+    size, best, some = np.maximum((normal ** 2).sum(-1), 1e-30), np.inf, max(1, 200000 // len(faces))
+    for i in range(0, len(points), some):
+        p = points[i:i + some, None]
+        off = p - corner
+        u, v = (np.cross(off, two[None]) * normal).sum(-1) / size, (np.cross(one[None], off) * normal).sum(-1) / size
+        far = np.where((u >= 0.0) & (v >= 0.0) & (u + v <= 1.0), np.abs((off * normal).sum(-1)) / np.sqrt(size), np.inf)
+        for k in range(3):
+            way = faces[:, (k + 1) % 3] - faces[:, k]
+            share = np.clip(((p - faces[:, k]) * way).sum(-1) / np.maximum((way ** 2).sum(-1), 1e-30), 0.0, 1.0)
+            far = np.minimum(far, np.linalg.norm(p - faces[:, k] - share[..., None] * way, axis=-1))
+        best = min(best, float(far.min()))
+        if best <= enough:
+            break
+    return best
+
+
+def _shared(one, two):
+    """The area two triangles in one plane share, given in that plane's axes, both running left about."""
+    shape = [tuple(p) for p in one]
+    for k in range(3):
+        (ax, ay), (bx, by) = two[k], two[(k + 1) % 3]
+        kept, sides = [], [(bx - ax) * (y - ay) - (by - ay) * (x - ax) for x, y in shape]
+        for i, p in enumerate(shape):
+            q, s, r = shape[(i + 1) % len(shape)], sides[i], sides[(i + 1) % len(shape)]
+            if s >= 0.0:
+                kept.append(p)
+            if s * r < 0.0:
+                kept.append((p[0] + (q[0] - p[0]) * s / (s - r), p[1] + (q[1] - p[1]) * s / (s - r)))
+        shape = kept
+        if len(shape) < 3:
+            return 0.0
+    return abs(sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(shape, shape[1:] + shape[:1]))) / 2.0
+
+
+def _on_each_other(a, b):
+    """Of two pieces (n, 3, 3) and (m, 3, 3): the area where they lie in one plane and look the same way (which of
+    the two is drawn changes from picture to picture), and whether they lie on each other at all."""
+    def ways(c):
+        normal = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+        return normal / np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-30)
+
+    na, nb, same, lies = ways(a), ways(b), 0.0, False
+    facing = na @ nb.T
+    away = np.abs(np.einsum("ik,jk->ij", na, b[:, 0]) - (a[:, 0] * na).sum(-1)[:, None])
+    for i, j in zip(*np.nonzero((np.abs(facing) > 0.9999) & (away < NEAR))):
+        x = (a[i, 1] - a[i, 0]) / max(float(np.linalg.norm(a[i, 1] - a[i, 0])), 1e-12)
+        axes = np.stack([x, np.cross(na[i], x)], axis=1)
+        other = b[j] @ axes
+        area = _shared(a[i] @ axes, other if facing[i, j] > 0.0 else other[::-1])
+        lies = lies or area > 1e-8
+        same += area if facing[i, j] > 0.0 and away[i, j] < 2e-4 else 0.0
+    return same, lies
+
+
+def _folded(c):
+    """Where triangles of one piece (n, 3, 3) lie on each other in one plane: (area, a place). A lid whose outline has
+    notches comes out so when it was cut into triangles the wrong way."""
+    normal = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+    size = np.linalg.norm(normal, axis=1)
+    c, normal = c[size > 1e-9], normal[size > 1e-9] / size[size > 1e-9, None]
+    lows, highs, whole, place = c.min(axis=1), c.max(axis=1), 0.0, None
+    for i in range(len(c) - 1):
+        rest = slice(i + 1, None)
+        near = (np.abs(normal[rest] @ normal[i]) > 0.9999) & (np.abs((c[rest, 0] - c[i, 0]) @ normal[i]) < 2e-4)
+        near &= (lows[rest] <= highs[i] + 1e-6).all(axis=1) & (highs[rest] >= lows[i] - 1e-6).all(axis=1)
+        for j in np.nonzero(near)[0] + i + 1:
+            x = (c[i, 1] - c[i, 0]) / np.linalg.norm(c[i, 1] - c[i, 0])
+            axes = np.stack([x, np.cross(normal[i], x)], axis=1)
+            other = c[j] @ axes
+            area = _shared(c[i] @ axes, other if normal[i] @ normal[j] > 0.0 else other[::-1])
+            if area > 2e-6:
+                whole, place = whole + area, c[i].mean(axis=0)
+    return whole, place
+
+
+def _hang_together(pieces):
+    """Of [(object, triangles)]: the groups of pieces that touch, and [(i, j, area)] of those that flicker."""
+    lows, highs = np.array([p.min(axis=(0, 1)) for _n, p in pieces]), np.array([p.max(axis=(0, 1)) for _n, p in pieces])
+    group, flicker = list(range(len(pieces))), []
+
+    def root(i):
+        while group[i] != i:
+            i = group[i]
+        return i
+
+    for i in range(len(pieces)):
+        for j in np.nonzero((lows[i] <= highs + NEAR).all(axis=1) & (highs[i] >= lows - NEAR).all(axis=1))[0].tolist():
+            if j <= i:
+                continue
+            low, high = np.maximum(lows[i], lows[j]) - NEAR, np.minimum(highs[i], highs[j]) + NEAR
+            a, b = (c[(c.max(axis=1) >= low).all(axis=1) & (c.min(axis=1) <= high).all(axis=1)] for c in (pieces[i][1], pieces[j][1]))
+            if len(a) == 0 or len(b) == 0:
+                continue
+            same, lies = _on_each_other(a, b)
+            if same > 1e-5:
+                flicker.append((i, j, same))
+            if root(i) != root(j) and (lies or _crossing(np.stack([a, np.roll(a, -1, axis=1)], axis=2).reshape(-1, 2, 3), b)
+                                       or _crossing(np.stack([b, np.roll(b, -1, axis=1)], axis=2).reshape(-1, 2, 3), a)
+                                       or _reach(np.unique(a.reshape(-1, 3), axis=0), b, NEAR) <= NEAR or _reach(np.unique(b.reshape(-1, 3), axis=0), a, NEAR) <= NEAR):
+                group[root(i)] = root(j)
+    out = {}
+    for i in range(len(pieces)):
+        out.setdefault(root(i), []).append(i)
+    return sorted(out.values(), key=lambda g: -sum(len(pieces[i][1]) for i in g)), flicker
+
+
+def _flat_top(corners, low, high):
+    """How far anything stands over z = high[2], and which share of the top, looked at from above in steps of
+    about a fiftieth, lies within 10 mm of it."""
+    a, b, c = (corners[:, i] for i in range(3))
+    turn = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    up = turn > 1e-9
+    a, b, c, turn = a[up], b[up], c[up], turn[up]
+    count = 50
+    xs, ys = (low[k] + (np.arange(count) + 0.5) / count * (high[k] - low[k]) for k in (0, 1))
+    near = 0
+    for x in xs:
+        reach = (np.minimum(np.minimum(a[:, 0], b[:, 0]), c[:, 0]) <= x) & (np.maximum(np.maximum(a[:, 0], b[:, 0]), c[:, 0]) >= x)
+        p, q, r, area = a[reach], b[reach], c[reach], turn[reach]
+        u = ((q[:, 0] - x) * (r[:, 1] - ys[:, None]) - (q[:, 1] - ys[:, None]) * (r[:, 0] - x)) / area
+        v = ((r[:, 0] - x) * (p[:, 1] - ys[:, None]) - (r[:, 1] - ys[:, None]) * (p[:, 0] - x)) / area
+        w = 1.0 - u - v
+        height = np.where((u >= -1e-9) & (v >= -1e-9) & (w >= -1e-9), u * p[:, 2] + v * q[:, 2] + w * r[:, 2], -np.inf)
+        near += int((height.max(axis=1, initial=-np.inf) >= high[2] - 0.01).sum())
+    return float(corners[..., 2].max() - high[2]), near / count ** 2
 
 
 def _walk_facts(glb, clip, about):
@@ -504,15 +715,18 @@ def _walk_facts(glb, clip, about):
 
 def check(name, quiet=False):
     """Checks out/<name>.glb against assets.json. Returns True when nothing is wrong. WARN lines are
-    for your eye and judgement; a FAIL must be mended."""
-    entry = spec(name)
+    for your eye and judgement; a FAIL must be mended. A draft of a look round ("hook_b") may still go without
+    its moving parts, bones and clips: they are LATER lines, and count from the final model on."""
+    entry, early = spec(name), draft(name)
     path = OUT / (name + ".glb")
     lines, bad = [], 0
 
     def say(ok, text, warn=False):
         nonlocal bad
-        lines.append("  %s %s" % ("ok  " if ok else ("WARN" if warn else "FAIL"), text))
+        lines.append("  %s %s" % ("ok  " if ok else ("LATER" if warn == "later" else "WARN" if warn else "FAIL"), text))
         bad += 0 if ok or warn else 1
+
+    later = "later" if early else False
 
     if not path.exists():
         print("check: %s: FAIL, there is no %s" % (name, path))
@@ -550,9 +764,16 @@ def check(name, quiet=False):
     else:
         inside = (low >= want_low - slack).all() and (high <= want_high + slack).all()
         tall = entry.get("space") == "camera" or high[2] - low[2] >= 0.85 * (want_high[2] - want_low[2])
-        say(inside and tall, "it stays inside its box%s: %s" % ("" if entry.get("space") == "camera" else " and is nearly as tall", size_text))
+        say(inside, "it stays inside its box: %s" % size_text)
+        say(tall, "it is at least 85 %% as tall as its box (%.3f of %.3f m)" % (high[2] - low[2], want_high[2] - want_low[2]), warn=later)
+    if "top" in entry:
+        rises, level = _flat_top(corners, want_low, want_high)
+        say(rises <= entry["top"] and level >= 0.8, "its top is flat: nothing stands more than %.0f mm over z %.2f (%.0f mm), and %.0f %% of it lies within 10 mm of that (at least 80)"
+            % (entry["top"] * 1000.0, want_high[2], max(rises, 0.0) * 1000.0, level * 100.0))
     say(len(corners) <= entry["triangles"], "%d triangles (at most %d)" % (len(corners), entry["triangles"]))
     say(used <= set(entry["materials"]), "materials %s (allowed: %s)" % (sorted(used), entry["materials"]))
+    unused = sorted(set(entry["materials"]) - used)
+    say(early or not unused, "every material of the entry is used%s" % (": not %s. Is something missing?" % unused if unused and not early else ""), warn=True)
     images = glb.json.get("images", [])
     say(len(images) <= entry.get("images", 0), "%d pictures inside the file (at most %d)" % (len(images), entry.get("images", 0)))
     say(no_uv == 0, "every surface has UVs")
@@ -563,13 +784,19 @@ def check(name, quiet=False):
     for part, where in parts.items():
         found = [i for i in glb.world if glb.nodes[i].get("name") == part]
         if not found:
-            say(False, "the moving part %r is an object of its own" % part)
+            say(False, "the moving part %r is an object of its own" % part, warn=later)
             continue
         origin = to_blender(glb.world[found[0]][:3, 3])
         say(where is None or np.abs(origin - np.array(where)).max() <= 0.01, "the part %r turns about %s%s"
             % (part, np.round(origin, 3).tolist(), "" if where is None else " (asked %s)" % where))
+        if part in entry.get("foot", []):  # the game leans or scales it there
+            mine = np.concatenate([c for n, c in shapes if n == part] or [np.zeros((1, 3, 3))]).reshape(-1, 3)
+            foot = np.array([(mine[:, 0].min() + mine[:, 0].max()) / 2.0, (mine[:, 1].min() + mine[:, 1].max()) / 2.0, mine[:, 2].min()])
+            say(np.abs(origin - foot).max() <= 0.01, "the part %r has its origin in the middle of its foot, %s" % (part, np.round(foot, 3).tolist()))
+    pieces = []
     for node_name, faces in shapes:
         facts = _solid_facts(faces)
+        pieces += [(node_name, faces[facts["of"] == k]) for k in np.unique(facts["of"]) if k >= 0]
 
         def none(key, good, wrong, warn=False):
             say(facts[key] == 0, "%s: %s" % (node_name, good if facts[key] == 0 else wrong % facts[key]), warn)
@@ -582,15 +809,53 @@ def check(name, quiet=False):
             none("holes", "closed, no holes", "%d edges stand open")
             none("seams", "no open seams", "%d open edges along a straight line", warn=True)
             none("inside_out", "none of its %d pieces is inside out" % facts["pieces"], "%d pieces are inside out")
-    small = 0.001 if entry.get("space") == "camera" else 0.0045  # about two pixels where the warden stands
+    pieces = [p for p in pieces if p[0] not in entry.get("off", [])]  # what is hidden at first may hang where it will be seen later
+    folds = [(area, node_name, place) for node_name, faces in pieces for area, place in [_folded(faces)] if place is not None]
+    whole = sum(f[0] for f in folds)
+    say(whole <= 1e-4, "no lid is folded over itself%s" % ("" if whole <= 1e-4 else ": %.1f square cm lie double, near %s of %s (cut an outline with notches into triangles only after normal_update())" % (whole * 1e4, np.round(max(folds, key=lambda f: f[0])[2], 3).tolist(), max(folds, key=lambda f: f[0])[1])))
+    groups, flicker = _hang_together(pieces)
+    fine = 3 if entry.get("space") == "camera" or max(np.ptp(np.array(entry["box"]), axis=0)) < 0.5 else 2  # places in mm for small things
+    say(not flicker, "no two pieces have faces in one plane%s" % ("" if not flicker else ": %d times (they flicker: move one by 1 to 2 mm)" % len(flicker)))
+    for i, j, area in flicker[:8]:
+        a, b = (pieces[k][1] for k in (i, j))
+        low, high = np.maximum(a.min(axis=(0, 1)), b.min(axis=(0, 1))), np.minimum(a.max(axis=(0, 1)), b.max(axis=(0, 1)))
+        print("       %s and %s, %.1f square cm between %s and %s" % (pieces[i][0], pieces[j][0], area * 1e4, np.round(low, fine).tolist(), np.round(high, fine).tolist()))
+    if entry.get("groups", 1):  # 0: it is made of things that stand apart
+        for group in groups[entry.get("groups", 1):][:8]:
+            mine = np.concatenate([pieces[i][1] for i in group])
+            rest = np.concatenate([p for i, (_n, p) in enumerate(pieces) if i not in group])
+            gap = min(_reach(np.unique(mine.reshape(-1, 3), axis=0), rest), _reach(np.unique(rest.reshape(-1, 3), axis=0), mine))
+            say(False, "%s: a piece near %s (%d triangles) touches nothing: %.1f mm from the next one" % (pieces[group[0]][0], np.round(mine.mean(axis=(0, 1)), fine).tolist(), len(mine), gap * 1000.0),
+                warn=all(pieces[i][0] != name for i in group))
+        say(len(groups) <= entry.get("groups", 1), "all %d pieces hang together%s" % (len(pieces), "" if len(groups) <= entry.get("groups", 1) else ": no, there are %d groups" % len(groups)), warn=True)
+    round_over, whole = 0.0, 1e-12
+    for index in glb.world:
+        for primitive in glb.json["meshes"][glb.nodes[index]["mesh"]]["primitives"] if "mesh" in glb.nodes[index] else []:
+            key = primitive["attributes"]
+            if "NORMAL" in key:
+                spots, normals = glb.values(key["POSITION"]), glb.values(key["NORMAL"])
+                order = (glb.values(primitive["indices"]).astype(np.int64).ravel() if "indices" in primitive else np.arange(len(spots))).reshape(-1, 3)
+                way = np.cross(spots[order[:, 1]] - spots[order[:, 0]], spots[order[:, 2]] - spots[order[:, 0]])
+                size = np.linalg.norm(way, axis=1)
+                lean = (normals[order] * (way / np.maximum(size, 1e-30)[:, None])[:, None]).sum(-1).min(axis=1)
+                round_over, whole = round_over + float(size[lean < math.cos(math.radians(45.0))].sum()), whole + float(size.sum())
+    soft = entry.get("smooth", False)
+    say(soft or round_over <= 0.03 * whole, "%.0f %% of the surface is shaded round over a hard corner%s" % (100.0 * round_over / whole, ", on purpose" if soft else "" if round_over <= 0.03 * whole else " (kit.crisp cures it)"), warn=True)
+    small = 0.001 if fine == 3 else 0.0045  # about two pixels: in the hand, or from where the warden stands
     longest = np.max([np.linalg.norm(corners[:, i] - corners[:, i - 1], axis=1) for i in range(3)], axis=0)
     say((longest < small).mean() <= 0.15, "%.0f %% of the triangles are too small to see (under %.1f mm)" % ((longest < small).mean() * 100.0, small * 1000.0), warn=True)
 
     wanted = entry.get("animations", {})
     found = {a.get("name", "?"): a for a in glb.json.get("animations", [])}
+    held = []  # [(the grip's node, the points of what it holds, in the file's axes)]
+    for bone, asset in entry.get("holds", {}).items():
+        grip = next((i for i in glb.world if glb.nodes[i].get("name") == bone), None)
+        if grip is not None and (OUT / (asset + ".glb")).exists():
+            spots = np.concatenate([c for _n, c in Glb(OUT / (asset + ".glb")).shapes()]).reshape(-1, 3)
+            held.append((grip, asset, np.c_[spots[:, 0], spots[:, 2], -spots[:, 1], np.ones(len(spots))]))
     if wanted or found:
         missing, extra = sorted(set(wanted) - set(found)), sorted(set(found) - set(wanted))
-        say(not missing, "all %d animations are there%s" % (len(wanted), "" if not missing else ": missing %s" % missing))
+        say(not missing, "all %d animations are there%s" % (len(wanted), "" if not missing else ": missing %s" % missing), warn=later)
         say(not extra, "no other animations%s" % ("" if not extra else ": %s" % extra), warn=True)
         for key in sorted(set(wanted) & set(found)):
             ends, gap = 0.0, 0.0
@@ -606,12 +871,16 @@ def check(name, quiet=False):
             if wanted[key].get("clear_of_caption"):
                 inside, last = 0, round(wanted[key]["seconds"] * FPS)
                 for f in range(last + 1) if wanted[key]["clear_of_caption"] == "all" else [last]:
-                    c = np.concatenate([c for _n, c in glb.shapes(glb.pose(found[key], f / FPS))])
-                    p = np.concatenate([c.reshape(-1, 3), c.mean(axis=1), (c + np.roll(c, 1, axis=1)).reshape(-1, 3) / 2.0])
+                    now = glb.pose(found[key], f / FPS)
+                    c = np.concatenate([c for _n, c in glb.shapes(now)] + [to_blender((spots @ now[grip].T)[:, :3]).reshape(-1, 3, 3) for grip, _a, spots in held])
+                    a, b = c, np.roll(c, 1, axis=1)
+                    wide = np.linalg.norm(a - b, axis=-1) > 0.03  # a long edge can cross the band between its ends
+                    p = np.concatenate([c.reshape(-1, 3), c.mean(axis=1), (a + b).reshape(-1, 3) / 2.0] + [a[wide] + (b - a)[wide] * share for share in (0.125, 0.25, 0.375, 0.625, 0.75, 0.875)])
                     p = p[p[:, 1] > 0.01]
                     row, col = 360.0 - p[:, 2] / p[:, 1] * _ROWS, 640.0 + p[:, 0] / p[:, 1] * _ROWS
                     inside = max(inside, int(((row > 589.0) & (row < 648.0) & (col > 256.0) & (col < 1024.0)).sum()))
-                say(inside == 0, "%s: out of the caption's band (rows 589 to 648, columns 256 to 1024 of 1280 x 720; looked at: %s)" % (key, wanted[key]["clear_of_caption"]))
+                say(inside == 0, "%s: out of the caption's band%s (rows 589 to 648, columns 256 to 1024 of 1280 x 720; looked at: %s)" % (
+                    key, ", with the " + " and the ".join(a for _g, a, _s in held) if held else "", wanted[key]["clear_of_caption"]))
             ground, speed = wanted[key].get("ground"), wanted[key].get("speed")
             if ground or speed:
                 lows, slide = _walk_facts(glb, found[key], wanted[key])
@@ -624,18 +893,18 @@ def check(name, quiet=False):
     skins = glb.json.get("skins", [])
     if "bones" in entry:
         joints = max((len(s["joints"]) for s in skins), default=0)
-        say(0 < joints <= entry["bones"], "%d bones (at most %d)" % (joints, entry["bones"]))
+        say(0 < joints <= entry["bones"], "%d bones (at most %d)" % (joints, entry["bones"]), warn=later if joints == 0 else False)
         say(weights_off == 0, "every point's bone weights add up to 1%s" % ("" if weights_off == 0 else ": %d do not" % weights_off))
         bones = [glb.nodes[j].get("name", "?") for s in skins for j in s["joints"]]
         for bone in entry.get("holds", {}):
-            say(bone in bones, "the bone %r is there, for what the hand holds" % bone)
+            say(bone in bones, "the bone %r is there, for what the hand holds" % bone, warn=later)
             if bone in bones:
                 index = next(j for s in skins for j in s["joints"] if glb.nodes[j].get("name") == bone)
                 say(np.abs(glb.world[index][:3, :3] - np.eye(3)).max() <= 0.02, "%s points straight up at rest, roll 0 (so a tool stands in the hand as in its own file)" % bone)
         say("neutral_bone" not in bones, "every point hangs on a bone%s" % ("" if "neutral_bone" not in bones else ": some do not (the exporter added 'neutral_bone' for them)"))
         tops = [i for i in glb.world if any(c in s["joints"] for s in skins for c in glb.nodes[i].get("children", [])) and not any(i in s["joints"] for s in skins)]
         say(all(np.abs(glb.world[i] - np.eye(4)).max() <= 1e-3 for i in tops), "the armature stands at the origin, with no turn or scale")
-    print("check: %s: %s" % (name, "PASS" if bad == 0 else "%d FAIL" % bad))
+    print("check: %s: %s%s" % (name, "PASS" if bad == 0 else "%d FAIL" % bad, " (as a draft for a look round)" if early else ""))
     if not quiet or bad:
         print("\n".join(lines))
     return bad == 0
@@ -649,14 +918,16 @@ def check(name, quiet=False):
 # looks like, on any machine and without a graphics card. Faces that look away are left out, as Godot does.
 
 if bpy is not None:
+    from mathutils import Euler as _Euler
     from mathutils import Matrix as _Matrix
     _TO_CAMERA = _Matrix.Rotation(math.radians(-90.0), 4, "X")  # from the view space of the files to a Blender camera's
 SKY = np.array([0.0, 0.0, 0.0])
 AMBIENT = linear([0.6, 0.6, 0.65]) * 0.06
 WARM = linear([1.0, 0.78, 0.5])
-LANTERN = {"range": 4.1620307, "energy": 1.6, "decay": 0.5, "up": 1.15}
+LANTERN = {"range": 4.1620307, "energy": 1.6, "decay": 0.5, "up": 1.15, "hung": 5.2}
 GATE = {"at": [0.0, -3.1, 2.9], "range": 8.603488, "energy": 4.0, "decay": 1.0}
 EYE_UP = 1.6
+CLEAR = {key for key, about in SPEC["materials"].items() if about.get("clear")}  # materials one looks through
 VIEW_ANGLE = math.radians(75.0)  # up and down, as the game's camera
 
 
@@ -666,6 +937,9 @@ def _pass_material(kind, source=None):
         made.use_nodes = True
     nodes, links = made.node_tree.nodes, made.node_tree.links
     nodes.clear()
+    if kind == "clear":
+        links.new(nodes.new("ShaderNodeBsdfTransparent").outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs["Surface"])
+        return made
     out, mix = nodes.new("ShaderNodeOutputMaterial"), nodes.new("ShaderNodeMixShader")
     shine, clear, geometry = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeBsdfTransparent"), nodes.new("ShaderNodeNewGeometry")
     links.new(geometry.outputs["Backfacing"], mix.inputs[0])
@@ -691,8 +965,9 @@ def _pass_material(kind, source=None):
         shader = next((n for n in source.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if source.node_tree else None
         value = shader.inputs["Base Color"].default_value if shader is not None else (0.5, 0.5, 0.5, 1.0)
         glows = shader is not None and shader.inputs["Emission Strength"].default_value > 0.0 and max(shader.inputs["Emission Color"].default_value[:3]) > 0.0
-        # A glowing colour is sent as itself plus 2: the light step below reads that as "lit by itself".
-        shine.inputs["Color"].default_value = tuple(c + (2.0 if glows else 0.0) for c in value[:3]) + (1.0,)
+        # A glowing colour is sent as itself plus 2, one that light shines through as itself plus 4: buffers() reads that.
+        through = SPEC["materials"].get(source.name.split(".")[0], {}).get("shines_through")
+        shine.inputs["Color"].default_value = tuple(c + (2.0 if glows else 4.0 if through else 0.0) for c in value[:3]) + (1.0,)
     return made
 
 
@@ -725,45 +1000,73 @@ class Stage:
         self.camera = bpy.data.objects.new("eye", data)
         scene.collection.objects.link(self.camera)
         scene.camera = self.camera
-        self.passes = {}
+        self.passes, self.window = {}, None  # window: (left, top, right, bottom), the shares of the screen to draw
 
-    def look(self, eye, at, angle=VIEW_ANGLE, flat_width=None):
+    def look(self, eye, at, angle=VIEW_ANGLE, flat_height=None):
         from mathutils import Vector
         data = self.camera.data
         self.camera.location = eye
         way = Vector(at) - Vector(eye)
         self.camera.rotation_euler = way.to_track_quat("-Z", "Y" if abs(way.normalized().z) < 0.999 else "X").to_euler()
-        if flat_width is None:
+        if flat_height is None:
             data.type, data.angle = "PERSP", angle
         else:
-            data.type, data.ortho_scale = "ORTHO", flat_width
+            data.type, data.ortho_scale = "ORTHO", flat_height
         self.eye = np.array(eye, dtype=np.float64)
 
     def _render(self, width, height):
         scene = self.scene
         scene.render.resolution_x, scene.render.resolution_y = width, height
+        if self.window is not None:
+            scene.render.use_border = scene.render.use_crop_to_border = True
+            scene.render.border_min_x, scene.render.border_max_x = self.window[0], self.window[2]
+            scene.render.border_min_y, scene.render.border_max_y = 1.0 - self.window[3], 1.0 - self.window[1]
         file = PICTURES / ("_pass_%d.exr" % os.getpid())  # several Blenders may draw side by side
         scene.render.filepath = str(file)
-        bpy.ops.render.render(write_still=True)
+        sys.stdout.flush()
+        voice, silence = os.dup(1), os.open(os.devnull, os.O_WRONLY)  # Blender tells of each of the many small renders
+        os.dup2(silence, 1)
+        try:
+            bpy.ops.render.render(write_still=True)
+        finally:
+            os.dup2(voice, 1)
+            os.close(voice)
+            os.close(silence)
         image = bpy.data.images.load(str(file), check_existing=False)
         image.colorspace_settings.name = "Non-Color"
+        width, height = image.size
         pixels = np.empty(width * height * 4, dtype=np.float32)
         image.pixels.foreach_get(pixels)
         bpy.data.images.remove(image)
         file.unlink()
         return pixels.reshape(height, width, 4)[::-1].astype(np.float64)
 
-    def buffers(self, width, height, kinds=("colour", "normal", "place"), ss=2):
-        """The passes at `ss` times the size: {kind: (h, w, 3)} and the mask of what is hit."""
-        layer, out = bpy.context.view_layer, {}
+    def glass(self):
+        """Whether anything of a clear material is in sight."""
+        return any(slot.material is not None and slot.material.name.split(".")[0] in CLEAR
+                   for item in self.scene.objects if item.type == "MESH" and not item.hide_render for slot in item.material_slots)
+
+    def buffers(self, width, height, kinds=("colour", "normal", "place"), ss=2, only_glass=False):
+        """The passes at `ss` times the size: {kind: (h, w, 3)} and the mask of what is hit. Clear glass is not
+        seen, except in the wires; `only_glass`: nothing but the glass is seen."""
+        layer, out, clear = bpy.context.view_layer, {}, self.glass()
         for kind in kinds:
-            swapped = []
-            if kind == "colour":
+            swapped, done = [], set()  # copies of a model share one mesh, and its materials must be changed only once
+            if kind == "colour" or (clear and kind != "wire"):
                 for item in self.scene.objects:
-                    for slot in item.material_slots if item.type == "MESH" else []:
+                    if item.type != "MESH" or (item.data.name in done and all(slot.link == "DATA" for slot in item.material_slots)):
+                        continue
+                    done.add(item.data.name)
+                    if not item.material_slots:
+                        item.data.materials.append(None)
+                    for slot in item.material_slots:
                         key = slot.material.name if slot.material else "(none)"
+                        if (key.split(".")[0] in CLEAR) != only_glass:
+                            key = "(clear)"
+                        elif kind != "colour":
+                            key = "(%s)" % kind
                         if key not in self.passes:
-                            self.passes[key] = _pass_material("colour", slot.material)
+                            self.passes[key] = _pass_material(key.strip("()") if key.startswith("(") and key != "(none)" else "colour", slot.material)
                         swapped.append((slot, slot.link, slot.material))
                         slot.material = self.passes[key]
             else:
@@ -782,7 +1085,24 @@ class Stage:
             elif kind == "place":
                 value = (value - 0.5) * 200.0
             out[kind], out["hit"] = np.where(hit[..., None], value, 0.0), hit
+            if kind == "colour":
+                out["through"] = hit & (value.max(-1) >= 4.0)
+                out[kind] = np.where(out["through"][..., None], out[kind] - 4.0, out[kind])
         return out
+
+
+def _seen(stage, width, height, shade, kinds=("colour", "normal", "place")):
+    """The picture that `shade(buffers)` gives, with clear glass laid over it, and its buffers."""
+    passes = stage.buffers(width, height, kinds)
+    image = shade(passes)
+    if stage.glass():
+        pane = stage.buffers(width, height, kinds, only_glass=True)
+        near, far = np.linalg.norm(pane["place"] - stage.eye, axis=-1), np.where(passes["hit"], np.linalg.norm(passes["place"] - stage.eye, axis=-1), 1e9)
+        slant = 1.0 - np.abs((pane["normal"] * _unit(pane["place"] - stage.eye)).sum(-1))
+        share = np.where(pane["hit"] & (near < far), np.clip(0.07 + 0.5 * slant ** 3 + 0.3 * _edges(pane, stage.eye), 0.0, 0.8), 0.0)[..., None]
+        image = image * (1.0 - share) + shade(pane) * share
+        passes["pane"] = pane["hit"]
+    return image, passes
 
 
 def _smaller(image, ss):
@@ -805,33 +1125,38 @@ def _lamp(buffers, eye, at, reach, energy, decay):
     ninety = 2.0 * l_h * l_h - 0.5
     burley = (1.0 + ninety * (1.0 - n_v) ** 5) * (1.0 + ninety * (1.0 - n_l) ** 5)
     fall = np.clip(1.0 - (far / reach) ** 4, 0.0, 1.0) ** 2 * far ** -decay
+    if "through" in buffers:  # oil: light from behind comes through (Godot: "backlight" of the material)
+        n_l = np.where(buffers["through"], 0.55, n_l)
     return n_l * burley * fall * energy
 
 
-def game_light(buffers, eye, feet=None, gate=True):
-    """The linear colour of every pixel in the game's own light: the dim night, the gate's lamp, and the
-    carried lantern when `feet` says where the warden stands."""
+def game_light(buffers, eye, feet=None, gate=True, hung=None):
+    """The linear colour of every pixel in the game's own light: the dim night, the gate's lamp, the carried
+    lantern when `feet` says where the warden stands, and a lantern on a pole with its flame at `hung`."""
     colour, glows = buffers["colour"], buffers["colour"].max(-1) >= 2.0
     light = np.zeros(colour.shape) + AMBIENT
     if feet is not None:
         at = np.array(feet, dtype=np.float64) + [0.0, 0.0, LANTERN["up"]]
         light += _lamp(buffers, eye, at, LANTERN["range"], LANTERN["energy"], LANTERN["decay"])[..., None] * WARM
+    if hung is not None:
+        light += _lamp(buffers, eye, hung, LANTERN["hung"], LANTERN["energy"], LANTERN["decay"])[..., None] * WARM
     if gate:
         light += _lamp(buffers, eye, GATE["at"], GATE["range"], GATE["energy"], GATE["decay"])[..., None] * WARM
     out = np.where(glows[..., None], colour - 2.0, colour * light)
     return np.where(buffers["hit"][..., None], out, SKY)
 
 
-def hand_light(buffers, matrix=None):
+def hand_light(buffers, matrix=None, flame=(0.42, 0.60, -0.16)):
     """The light on the warden's own hands, lantern and forearm: the flame in the lantern, low at the right of
     the view, and a floor under it, for they must be readable with every lantern dark. A stand-in: the
-    game's own floor is not chosen yet."""
-    flame = np.array([0.42, 0.60, -0.16, 1.0])
-    flame = flame[:3] if matrix is None else (np.array(matrix) @ flame)[:3]
+    game's own floor is not chosen yet. `flame`: where it burns in the space of the view (None: it is out)."""
+    if flame is not None:
+        flame = np.array(flame) if matrix is None else (np.array(matrix) @ np.append(flame, 1.0))[:3]
     colour, glows = buffers["colour"], buffers["colour"].max(-1) >= 2.0
     eye = np.zeros(3) if matrix is None else np.array(matrix)[:3, 3]
     light = 0.16 * (0.55 + 0.45 * np.clip(-(buffers["normal"] * _unit(buffers["place"] - eye)).sum(-1), 0.0, 1.0))[..., None] * np.ones(3)
-    light = light + _lamp(buffers, eye, flame, 1.6, 0.30, 0.8)[..., None] * WARM
+    if flame is not None:
+        light = light + _lamp(buffers, eye, flame, 1.6, 0.30, 0.8)[..., None] * WARM
     return np.where(buffers["hit"][..., None], np.where(glows[..., None], colour - 2.0, colour * light), 0.0)
 
 
@@ -914,16 +1239,23 @@ def _bounds(items):
     return points.min(axis=0), points.max(axis=0)
 
 
-def _draw(name):
-    """Background only: pictures/<name>.png, <name>_game.png, and one strip for each animation."""
+def _draw(name, clips=None):
+    """Background only: pictures/<name>.png, <name>_game.png, and one strip for each animation. With `clips`
+    only the strips of those."""
     entry = spec(name)
     PICTURES.mkdir(exist_ok=True)
+    if clips is not None:
+        print("pictures: " + ", ".join(str(PICTURES / f) for f in _strips(name, entry, clips)))
+        return
     stage = Stage()
     model = _import(OUT / (name + ".glb"))
     if not any(o.type == "MESH" for o in model):
         print("pictures: none, there is no mesh in %s.glb" % name)
         return
+    clips_there = [c for c in entry.get("animations", {}) if any(t.name == c for o in model if o.animation_data for t in o.animation_data.nla_tracks)]
     _play(model, None)
+    for item in model:  # what the game shows only later, such as the glowing seams of a shut lantern
+        item.hide_render = item.name.split(".")[0] in entry.get("off", [])
     low, high = _bounds(model)
     middle, size = (low + high) / 2.0, float(np.linalg.norm(high - low))
     width, height, tiles = 512, 384, []
@@ -947,22 +1279,55 @@ def _draw(name):
         up = np.cross(side, way)
         corners = np.array([[x, y, z] for x in (box_low[0], box_high[0]) for y in (box_low[1], box_high[1]) for z in (box_low[2], box_high[2])]) - at
         wide, tall = np.ptp(corners @ side), np.ptp(corners @ up)
-        stage.look(at + way * distance, at, flat_width=max(tall, wide * height / width) * 1.1)
+        stage.look(at + way * distance, at, flat_height=max(tall, wide * height / width) * 1.1)
 
-    for way in ([0, -1, 0], [1, 0, 0], [0, 0, 1]):  # from the town's side, from the right, from above
-        shot(way)
-        passes = stage.buffers(width, height)
-        tiles.append(_smaller(_clay(passes, stage.eye), 2))
+    seen = np.array(entry.get("seen", [0, -1, 0] if longest != 1 else [1, 0, 0]), dtype=np.float64)
+    if longest == int(np.argmax(np.abs(seen))):
+        seen = np.array([0.0, -1.0, 0.0])
+
+    def rows(way, shade):
+        """A long thing's whole length in one tile, lying, cut into rows that follow each other from top to bottom."""
+        right = np.eye(3)[longest]
+        up = np.cross(way, right)
+        if up[2] < -1e-6 or (abs(up[2]) < 1e-6 and up.sum() < 0 and longest != 1):
+            right, up = -right, -up
+        corners = np.array([[x, y, z] for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])]) - middle
+        long, thick = np.ptp(corners @ right) * 1.02, np.ptp(corners @ up) * 1.15
+        count = max(1, min(4, int(math.sqrt(height * long / (width * thick)))))
+        made = []
+        for k in range(count):
+            at = middle + right * long * ((k + 0.5) / count - 0.5)
+            stage.look(at + way * size * 2.2, at, flat_height=long / count * (height // count) / width)
+            stage.camera.matrix_world = _Matrix(np.block([[np.stack([right, up, way], axis=1), (at + way * size * 2.2)[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]]).tolist())
+            made.append(shade(width, height // count))
+        image = np.concatenate(made)
+        return np.concatenate([image, np.zeros((height - len(image), width, 3))])
+
+    def clay(wide, tall):
+        return _smaller(_seen(stage, wide, tall, lambda p: _clay(p, stage.eye))[0], 2)
+
+    def outline(wide, tall):
+        return _smaller(np.where(stage.buffers(wide, tall, kinds=("wire",))["hit"][..., None], np.zeros(3), linear(0.62)), 2)
+
+    if slender:
+        tiles += [rows(seen, clay), rows(np.array([0.0, 0.0, 1.0]) if seen[2] < 0.5 and longest != 2 else np.array([1.0, 0.0, 0.0]) if longest != 0 else np.array([0.0, -1.0, 0.0]), clay)]
+        shot(np.eye(3)[longest] * (-1.0 if longest == 1 else 1.0))  # its end
+        tiles.append(clay(width, height))
+    else:
+        for way in ([0, -1, 0], [1, 0, 0], [0, 0, 1]):  # from the town's side, from the right, from above
+            shot(way)
+            tiles.append(clay(width, height))
     for way in ([-0.7, -1.0, 0.65], [0.8, -0.9, -0.35]):  # from above and from below, in its own colours
         shot(way, close=True)
-        passes = stage.buffers(width, height)
-        tiles.append(_smaller(_clay(passes, stage.eye, passes["colour"]), 2))
+        tiles.append(_smaller(_seen(stage, width, height, lambda p: _clay(p, stage.eye, p["colour"]))[0], 2))
     shot([-0.7, -1.0, 0.65], close=True)
     wires = stage.buffers(width, height, kinds=("wire",))
     tiles.append(_smaller(np.where(wires["hit"][..., None], wires["wire"], linear(0.30)), 2))
-    shot([0, -1, 0])
-    shape = stage.buffers(width, height, kinds=("normal",))["hit"][..., None]
-    tiles.append(_smaller(np.where(shape, np.zeros(3), linear(0.62)), 2))
+    if slender:
+        tiles.append(rows(seen, outline))
+    else:
+        shot([0, -1, 0])
+        tiles.append(outline(width, height))
 
     camera = entry.get("space") == "camera"
     if "pose" in entry.get("game", {}):  # [clip, second]: how it stands in the game picture
@@ -973,19 +1338,10 @@ def _draw(name):
     if game is None:  # nowhere to stand yet: the model alone by lantern light, 2 m away
         stage.look((middle[0] - 0.4, middle[1] - 2.0, max(middle[2] + 0.4, EYE_UP)), tuple(middle))
         game = stage, (middle[0] - 0.4, middle[1] - 2.0, 0.0)
-    drawn = [o for o in stage.scene.objects if o.type == "MESH" and not o.hide_render]
-    mine = [o for o in drawn if o in model]
     if camera:
-        for item in mine:
-            item.hide_render = True
-    passes = stage.buffers(1280, 720)
-    lit = game_light(passes, stage.eye, game[1])
-    if camera:  # the hands are drawn over the world, as the game does it
-        for item in drawn:
-            item.hide_render = item not in mine
-        over = stage.buffers(1280, 720)
-        lit = np.where(over["hit"][..., None], hand_light(over, stage.camera.matrix_world @ _TO_CAMERA), lit)
-        passes = {key: np.where(over["hit"] if key == "hit" else over["hit"][..., None], over[key], passes[key]) for key in passes}
+        lit, passes = _with_hands(stage, model, game[1], 1280, 720)
+    else:
+        lit, passes = _seen(stage, 1280, 720, lambda p: game_light(p, stage.eye, game[1], hung=_flame(model)))
     _save(_marks(_smaller(lit, 2)) if camera else _smaller(lit, 2), PICTURES / (name + "_game.png"))
     cut = _woodcut(passes, stage.eye, lit)
     _save(_smaller(cut, 2), PICTURES / (name + "_woodcut.png"))
@@ -997,9 +1353,36 @@ def _draw(name):
         tiles.append(frame)
     _save(np.concatenate([np.concatenate(tiles[i:i + 3], axis=1) for i in (0, 3, 6)]), PICTURES / (name + ".png"))
     written = [name + ".png", name + "_game.png", name + "_woodcut.png"]
-    if entry.get("animations"):
-        written += _strips(name, entry)
+    if clips_there:
+        written += _strips(name, entry, clips_there)
     print("pictures: " + ", ".join(str(PICTURES / f) for f in written))
+
+
+def _flame(model):
+    """Where the model's own part "flame" burns (None: it has none, or it is out)."""
+    for item in model:
+        if item.name.split(".")[0] == "flame" and item.type == "MESH" and not item.hide_render:
+            low, high = _bounds([item])
+            return tuple((low + high) / 2.0)
+    return None
+
+
+def _with_hands(stage, model, feet, width, height, flame=(0.42, 0.60, -0.16), gate=True):
+    """The game's picture with `model` (hands, or what they hold) drawn over the world, as the game does it."""
+    drawn = [o for o in stage.scene.objects if o.type == "MESH" and not o.hide_render]
+    mine = [o for o in drawn if o in model]
+    for item in mine:
+        item.hide_render = True
+    lit, passes = _seen(stage, width, height, lambda p: game_light(p, stage.eye, feet, gate))
+    for item in drawn:
+        item.hide_render = item not in mine
+    way = stage.camera.matrix_world @ _TO_CAMERA
+    image, over = _seen(stage, width, height, lambda p: hand_light(p, way, flame))
+    behind = lit if "pane" not in over else np.where(over["pane"][..., None], lit * 0.9 + image, lit)  # through bare glass the world shows
+    image = np.where(over["hit"][..., None], image, behind)
+    for item in drawn:
+        item.hide_render = False
+    return image, {key: np.where(over["hit"] if key == "hit" else over["hit"][..., None], over[key], passes[key]) for key in ("colour", "normal", "place", "hit")}  # what the woodcut needs
 
 
 def _marks(image):
@@ -1053,17 +1436,20 @@ def _in_the_game(stage, entry, model):
     return stage, tuple(feet) if view.get("lantern", True) else None
 
 
-def _held(stage, entry, model):
-    """Imports what entry["holds"] puts into the grips ({bone: asset}, if that asset is exported already) and
-    returns a function that moves it along with the bones."""
+def _held(stage, entry, model, holds=None):
+    """Imports what entry["holds"] (or `holds`) puts into the grips ({bone: asset}, if that asset is exported
+    already) and returns a function that moves it along with the bones."""
     rig = next((o for o in model if o.type == "ARMATURE"), None)
     tools = []
-    for bone, asset in entry.get("holds", {}).items():
+    for bone, asset in (entry.get("holds", {}) if holds is None else holds).items():
         file = OUT / (asset + ".glb")
         if rig is None or bone not in rig.pose.bones or not file.exists():
             print("pictures: nothing in %s (%s)" % (bone, "no such bone" if file.exists() else "out/%s.glb is not made yet" % asset))
             continue
-        roots = [o for o in _import(file) if o.parent is None]
+        made = _import(file)
+        for item in made:
+            item.hide_render = item.name.split(".")[0] in spec(asset).get("off", [])
+        roots = [o for o in made if o.parent is None]
         tools.append((bone, [(o, o.matrix_world.copy()) for o in roots]))
 
     def follow():
@@ -1091,11 +1477,12 @@ def _play(model, clip):
                 bone.matrix_basis = _Matrix.Identity(4)
 
 
-def _strips(name, entry):
+def _strips(name, entry, clips=None):
     """One strip of eight moments for each animation, first to last, from entry["strip_from"]. First-person
     things: as the warden sees them, with the caption's band. The boxes of an animation's "with" are blue."""
     written, camera = [], entry.get("space") == "camera"
-    for clip, about in entry["animations"].items():
+    for clip in clips or entry["animations"]:
+        about = entry["animations"][clip]
         stage = Stage()
         model = _import(OUT / (name + ".glb"))
         _play(model, clip)
@@ -1125,7 +1512,7 @@ def _strips(name, entry):
             if camera:
                 stage.look((0.0, 0.0, 0.0), (0.0, 1.0, 0.0))
             else:
-                stage.look(tuple(middle + way * size * 2.0), tuple(middle), flat_width=size * 1.02)
+                stage.look(tuple(middle + way * size * 2.0), tuple(middle), flat_height=size * 1.02)
             passes = stage.buffers(*((448, 252) if camera else (400, 400)), kinds=("normal", "place"))
             image = _clay(passes, stage.eye)
             for box in about.get("with", []):
@@ -1160,21 +1547,113 @@ def _compare(names, file):
         tiles = [sheet[:384, :512], sheet[384:768, :512], sheet[768:, :512], game[::2, 64:-64:2][:360, :512]]  # its front, from above in its own colours, its outline, the game
         tiles[3] = np.pad(tiles[3], ((12, 384 - 12 - tiles[3].shape[0]), (0, 512 - tiles[3].shape[1]), (0, 0)))
         column = np.concatenate(tiles)
-        for row, bits in enumerate(FONT["ABCDEF"[index]].split()):
-            for col, bit in enumerate(bits):
-                if bit == "1":
-                    column[14 + row * 7:21 + row * 7, 14 + col * 7:21 + col * 7] = linear([1.0, 0.82, 0.45])
+        _letter(column, index)
         column[:, -2:] = 0.0
         columns.append(column)
     _save(np.concatenate(columns, axis=1), PICTURES / file)
     print("pictures: %s (%s)" % (PICTURES / file, ", ".join("%s = %s" % (l, n) for l, n in zip("ABCDEF", names))))
 
 
+def view(name, style="lit", where="game", size=(448, 336), place=(0.36, 0.58, -0.08), turn=(0.0, 0.0, 0.0), move=None, hide=None, crop=None, lantern=True, pose=("idle-loop", 0.0), grip="grip.L", at=None):
+    """Background only. One picture of out/<name>.glb as an array, for the column() of a look round.
+    `where`: "game": at its place on the bridge; "hand": before the warden's eye, its origin at `place` (x right,
+    y ahead, z up), turned by `turn` degrees; "arms": in the hand `grip` of out/arms.glb (or of the example arms,
+    as long as there are no others) at the moment `pose` (clip, second); (eye, target): alone, in its own axes.
+    `at`: another point (x, y, z) of the bridge for the warden to look at.
+    `style`: "lit", "woodcut", "clay", "own" (clay in its own colours) or "outline".
+    `move`: {part: a matrix, applied where the part stands: shape.at(turn=(0, 35, 0))}; `hide`: parts that are gone
+    (None: those that are "off" in assets.json).
+    `crop`: left, top, right, bottom as shares of the screen; `lantern`: False when the warden carries no light."""
+    entry, stage = spec(name), Stage()
+    if where == "arms":
+        arms = "arms" if (OUT / "arms.glb").exists() else "example_arms"
+        entry = {**spec(arms), "game": {"at": at} if at else {}}
+        model = _import(OUT / (arms + ".glb"))
+        _play(model, pose[0])
+        stage.scene.frame_set(int(round(pose[1] * FPS)))
+        model += _held(stage, entry, model, {grip: name})[1]
+    else:
+        model = _import(OUT / (name + ".glb"))
+        _play(model, None)
+    for item in model:
+        part = item.name.split(".")[0]
+        if part in (move or {}):
+            item.matrix_world = item.matrix_world @ move[part]
+        item.hide_render = part in (spec(name).get("off", []) if hide is None else hide)
+    bpy.context.view_layer.update()
+    if at is not None and where == "game":
+        entry = {**entry, "game": {**entry["game"], "at": at}}
+    wide, tall = size
+    if where not in ("game", "hand", "arms"):
+        eye, target = (np.array(p, dtype=np.float64) for p in where)
+        stage.look(tuple(eye), tuple(target), angle=math.radians(24.0))
+        if style == "outline":
+            return _smaller(np.where(stage.buffers(wide, tall, ("wire",))["hit"][..., None], np.zeros(3), linear(0.62)), 2)
+        return _smaller(_seen(stage, wide, tall, lambda p: _clay(p, stage.eye, p["colour"] if style == "own" else None))[0], 2)
+    if where == "hand":
+        entry = {**entry, "space": "camera", "game": {}}
+        for item in [o for o in model if o.parent is None]:
+            item.matrix_world = _Matrix.Translation(place) @ _Euler([math.radians(a) for a in turn]).to_matrix().to_4x4() @ item.matrix_world
+        bpy.context.view_layer.update()
+        flame = _flame(model)
+    stage, feet = _in_the_game(stage, entry, model)
+    left, top, right, bottom = crop or (0.0, 0.0, 1.0, 1.0)
+    whole = (int(round(wide / (right - left))), int(round(tall / (bottom - top))))
+    stage.window = crop
+    if abs(whole[0] * 9 - whole[1] * 16) > 32:
+        print("view: that crop does not have the screen's shape: sizes %s of a whole of %s" % (size, whole))
+    feet = feet if lantern else None
+    if where in ("hand", "arms"):
+        image, passes = _with_hands(stage, model, feet, *whole, **({"flame": flame} if where == "hand" else {}))
+    else:
+        image, passes = _seen(stage, *whole, lambda p: game_light(p, stage.eye, feet, hung=_flame(model)))
+    if style == "woodcut":
+        image = _woodcut(passes, stage.eye, image)
+    return _smaller(image[:tall * 2, :wide * 2], 2)
+
+
+def column(name, views):
+    """Keeps the pictures `views` (from view()) of one idea for board(). Each idea draws its own column, in its own
+    Blender, side by side with the others."""
+    WORK.mkdir(exist_ok=True)
+    np.savez_compressed(WORK / ("_column_%s.npz" % name), *[np.asarray(v, dtype=np.float32) for v in views])
+
+
+def board(names, file):
+    """One picture for Sonlm to pick from: the columns of `names` side by side, lettered A, B, C ..."""
+    columns = []
+    for name in names:
+        with np.load(WORK / ("_column_%s.npz" % name)) as kept:
+            columns.append([kept[key] for key in kept.files])
+    lines = []
+    for row in range(max(len(c) for c in columns)):
+        tiles, tall = [], max(c[row].shape[0] for c in columns if row < len(c))
+        for index, c in enumerate(columns):
+            tile = np.zeros((tall + 4, max(v.shape[1] for v in c) + 4, 3))
+            if row < len(c):
+                tile[2:2 + c[row].shape[0], 2:2 + c[row].shape[1]] = c[row]
+            if row == 0:
+                _letter(tile, index)
+            tiles.append(tile)
+        lines.append(np.concatenate(tiles, axis=1))
+    _save(np.concatenate(lines), PICTURES / file)
+    print("pictures: %s (%s)" % (PICTURES / file, ", ".join("%s = %s" % (l, n) for l, n in zip("ABCDEF", names))))
+
+
+def _letter(tile, index):
+    """Writes A, B, C ... into the tile's upper left corner."""
+    for row, bits in enumerate(FONT["ABCDEF"[index]].split()):
+        for col, bit in enumerate(bits):
+            if bit == "1":
+                tile[14 + row * 7:21 + row * 7, 14 + col * 7:21 + col * 7] = linear([1.0, 0.82, 0.45])
+
+
 def _background(words):
     """Runs this file in a Blender of its own and prints what matters of its answer."""
-    done = subprocess.run([bpy.app.binary_path, "--background", "--factory-startup", "--python", str(pathlib.Path(__file__).resolve()), "--", *words],
+    done = subprocess.run([bpy.app.binary_path, "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(pathlib.Path(__file__).resolve()), "--", *words],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
-    print("\n".join(l for l in done.stdout.splitlines() if l.startswith(("pictures:", "Error", "Traceback"))) or (done.stdout + done.stderr)[-2000:])
+    told = "\n".join(l for l in done.stdout.splitlines() if l.startswith("pictures:"))
+    print(told if told and done.returncode == 0 else "pictures: that went wrong:\n" + (done.stdout + done.stderr)[-2000:])
 
 
 def compare(names, file="compare.png"):
@@ -1182,23 +1661,73 @@ def compare(names, file="compare.png"):
     _background(["compare", *names, file])
 
 
-def pictures(name):
-    """Draws the pictures of out/<name>.glb in a background Blender, so an open session is not touched."""
+def pictures(name, clips=None):
+    """Draws the pictures of out/<name>.glb in a background Blender, so an open session is not touched.
+    clips=["haul"]: only the strips of these animations, which is much quicker."""
     if bpy.app.background and "--" in sys.argv:
-        _draw(name)
+        _draw(name, clips)
         return
-    _background(["pictures", name])
+    _background(["pictures", name + (":" + ",".join(clips) if clips else "")])
 
 
-def finish(name):
+def finish(name, clips=None):
     """Saves, exports, checks and draws. Returns whether the check passed; the pictures are yours to judge.
+    `clips`: draw only the strips of these animations, while you work on them.
     pictures/<name>.png, nine views. Top: from the town's side, from the right, from above. Middle: from above
-    and from below in its own colours (a long thing: its near end), its wires. Bottom: its outline, in the game
-    by lantern light, and a rough woodcut print. <name>_game.png and <name>_woodcut.png are the last two, large."""
+    and from below in its own colours, its wires. Bottom: its outline, in the game by lantern light, and a rough
+    woodcut print. A long thing: its whole length from the side it is seen from, and from above, cut into rows;
+    its end; its near end in colours; the whole outline in rows. <name>_game.png and <name>_woodcut.png are the
+    last two, large. In a background Blender the scene is empty afterwards."""
     export(name)
     passed = check(name)
-    pictures(name)
+    pictures(name, clips)
+    print("finish: %s: %s" % (name, "PASS. That means legal, not good: now open the pictures" if passed else "FAIL, see the check's lines above"))
     return passed
+
+
+# --------------------------------------------------------------- for a Claude that cannot open files
+
+
+def read(file, part=1, long=9000):
+    """Prints one part of a text file of this folder: read("BRIEF.md", 1), then 2, and so on to the end."""
+    text = (ROOT / file).read_text(encoding="utf-8")
+    parts = max(1, -(-len(text) // long))
+    print(text[(part - 1) * long:part * long])
+    print("--- %s, part %d of %d%s" % (file, part, parts, ". Go on with read(%r, %d)" % (file, part + 1) if part < parts else ", the end"))
+
+
+def order(name):
+    """Prints everything that is written about one asset: its entry in assets.json and its part of packages/."""
+    entry = spec(name)
+    base = name if name in SPEC["assets"] else name[:-2]
+    print("%s: %s" % (base, json.dumps(entry, ensure_ascii=False, indent=1)))
+    for key in entry["materials"]:
+        print("material %s: %s" % (key, json.dumps(SPEC["materials"][key], ensure_ascii=False)))
+    sheet = ROOT / "packages" / (entry["package"] + ".md")
+    if sheet.exists():
+        parts = sheet.read_text(encoding="utf-8").split("\n## ")
+        print("\n" + parts[0].strip())
+        for part in parts[1:]:
+            if "`%s`" % base in part.split("\n")[0]:
+                print("\n## " + part.strip())
+
+
+def show(picture=None):
+    """In an open Blender: puts a picture of pictures/ on the screen in the place of the 3D view, so that a
+    screenshot of the window shows it to you: show("plank_a_game"). show() brings the 3D view back."""
+    window = bpy.context.window_manager.windows[0]
+    area = max(window.screen.areas, key=lambda a: (a.type in ("VIEW_3D", "IMAGE_EDITOR"), a.width * a.height))
+    if picture is None:
+        area.type = "VIEW_3D"
+        return
+    file = PICTURES / (picture if picture.endswith(".png") else picture + ".png")
+    image = bpy.data.images.load(str(file), check_existing=True)
+    image.reload()
+    area.type = "IMAGE_EDITOR"
+    area.spaces.active.image = image
+    with bpy.context.temp_override(window=window, area=area, region=next(r for r in area.regions if r.type == "WINDOW")):
+        bpy.ops.image.view_all(fit_view=True)
+    print("show: %s is on the screen. Take a screenshot of the window, then call show() for the 3D view." % file.name)
 
 
 def _main(words):
@@ -1213,7 +1742,7 @@ def _main(words):
             wanted = [key + "_" + letter for letter in entry["variants"]] if "variants" in entry else [key]
             drafts = [key + "_" + letter for letter in "abcdef" if "variants" not in entry and (OUT / (key + "_" + letter + ".glb")).exists()]
             print("%-16s %-12s %-22s %s%s" % (key, entry["package"], "done" if all((OUT / (n + ".glb")).exists() for n in wanted) else "to make: " + ", ".join(
-                n for n in wanted if not (OUT / (n + ".glb")).exists()), "Sonlm picks " + entry["ask"] if "ask" in entry else "", "; drafts: " + ", ".join(drafts) if drafts else ""))
+                n for n in wanted if not (OUT / (n + ".glb")).exists()), "picked: " + entry["picked"] if "picked" in entry else "Sonlm picks " + entry["ask"] if "ask" in entry else "", "; drafts: " + ", ".join(drafts) if drafts else ""))
         return 0
     if task == "compare":
         files = [n for n in names if n.endswith(".png")]
@@ -1224,10 +1753,12 @@ def _main(words):
         if task == "check":
             good = check(name, quiet=len(names) > 1) and good
         elif task == "pictures":
-            _draw(name)
+            name, _colon, clips = name.partition(":")
+            _draw(name, clips.split(",") if clips else None)
         elif task in ("export", "finish"):
+            name, _colon, clips = name.partition(":")
             bpy.ops.wm.open_mainfile(filepath=str(WORK / (name + ".blend")))
-            good = (finish(name) if task == "finish" else bool(export(name))) and good
+            good = (finish(name, clips.split(",") if clips else None) if task == "finish" else bool(export(name))) and good
         else:
             raise SystemExit("kit.py knows: list, check, pictures, export, finish, compare")
     return 0 if good else 1

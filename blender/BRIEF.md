@@ -1,8 +1,8 @@
 # BRIEF: the models of The Mourning Watch (base game)
 
-For the Claude that builds them in Blender. Read all of this once, then your asset's entry in `assets.json`, then the example nearest to it. Facts come from the game's code and documents (2026-12-22). What is only an idea says "proposal".
+For the Claude that builds them in Blender. Read all of this once. Then `kit.order("<asset>")` prints everything that is written about your asset: its contract and its part of `packages/`. Facts come from the game's code and documents (2026-12-22). What is only an idea says "proposal". `<folder>` below is the full path of this `blender` folder.
 
-No tool that reads files? Read through Blender's Python, in parts: `print(open(r"<folder>\BRIEF.md", encoding="utf-8").read()[0:9000])`, then `[9000:18000]`, and so on.
+No tool that reads files? Load the kit (section 5) and read through it: `kit.read("BRIEF.md", 1)`, then 2, and so on. `kit.show("side_beam_a")` puts a picture on the open Blender's screen, so that a screenshot shows it to you.
 
 ## 1. The game
 
@@ -13,127 +13,156 @@ First person, one night, one bridge. The player is the warden, an unarmed engine
 Decided:
 - "Stylized, leaning to woodcut." A later full-screen treatment of ink and hatching makes all models read as one engraving. Its technique is not chosen. So, as a proposal, models carry NO hatching, no drawn lines and no textures: clean shapes, plain shared materials.
 - "Near-black world; warm living things; colorless dead; a true black abyss." Realism and low-poly gloom were both turned down.
-- Order from light to dark: ropes, planks, beams and posts, piers (near-black, or the gaps stop reading as black), abyss.
-- No document names a period, a country or a building style. Proposal: old mountain carpentry (hewn timber, pegs, lashings, dry stone, iron only at pins, hooks, nails and the lantern).
+- Near-black piers, or the gaps between the planks stop reading as black.
+
+Proposals:
+- From light to dark, as in the gray box: ropes, planks, beams and posts, piers, abyss.
+- Old mountain carpentry: hewn timber, pegs, lashings, dry stone, iron only at pins, hooks, nails and the lantern. No document names a period, a country or a building style.
 
 The test it must pass: three people who see one screenshot lit by one lantern can point to the deck's edge, to a Grappler 4 m away and to a rig; and no model looks as if it came from another game.
 
 ## 3. Rules that always hold
 
-1. **A look nobody has picked goes to Sonlm as pictures** (section 8). Silence is not permission to choose. `DECISIONS.md` says what is open.
+1. **A look nobody has picked goes to Sonlm as pictures** (section 8). Silence is not permission to choose. `DECISIONS.md` says what is open. Where no pick is asked, build in the proposed style and list what you invented.
 2. **Models stay in this folder.** The project's rule is "gray boxes until gate 2 passes"; nothing goes into `game/` before that.
-3. **Sizes are the game's.** The box, the origin and the pivots in `assets.json` are exact. If one seems wrong, say so; do not change it alone.
-4. **Licences:** the repository is public, so only CC0 or CC BY 4.0 files, each with a line in `CREDITS.md`. No Mixamo, no store files. `SOURCES.md` lists checked finds.
+3. **Sizes.** `sizes` in the contract says whether they are the game's (exact) or a proposal of this pack. Keep to both, so that things fit. If one is wrong or hinders a good form, say so; only the orchestrator changes it.
+4. **Licences:** the repository is public, so only CC0 or CC BY 4.0 files, each with a line in `CREDITS.md`. No Mixamo, no store files. `SOURCES.md` lists checked finds. Reference photos: look, save nothing.
 5. Nothing on the dead glows. Nothing flickers faster than 3 times a second. No text and no names on anything: the six names are not written yet.
-6. Only the materials in `assets.json`, by `kit.material(name)`. The game recolours by these names.
+6. Only the materials in `assets.json`, by `kit.material(name)`: the game will recolour by these names.
 7. Never two agents in one open Blender (section 9).
 
-## 4. Axes and places
+## 4. Places and light
 
-Metres. Blender x = the warden's right, y = toward the far pier (ahead), z = up; deck top is z 0. Section 6 is y 0 to 5 (at the town), section 1 is y 25 to 30 (at the far pier). The landing is y -4 to 0. Figures face -y, toward the town, feet on z 0. The warden's eye is 1.6 m up; the view is 75 degrees high. The carried lantern lights 4 m, a hung one 5 m; the gate's lamp lights section 6 and the landing. `reference/game_*.png` show the gray-box game as it is today.
+Metres. Blender x = the warden's right, y = toward the far pier (ahead), z = up; deck top is z 0. Section 6 is y 0 to 5 (at the town), section 1 is y 25 to 30 (at the far pier). The landing is y -4 to 0. Figures face -y, toward the town, feet on z 0. The warden's eye is 1.6 m up; the view is 75 degrees high. `reference/game_*.png` show the gray-box game as it is today.
+
+**The light decides which forms are seen.** The carried lantern lights 4 m from a point 1.15 m up, right under the eye. It throws no shadow. So:
+- Two planes that turn less than about 20 degrees from each other look the same. Few, deep, steep cuts; no gentle waves.
+- The direction of a cut counts more than its depth. Calculated for a cut in the deck 2 m ahead, against the flat wood beside it (131 of 255):
+
+  | The cut's slope turns | 10 degrees | 20 | 30 | 45 |
+  |---|---|---|---|---|
+  | toward the lantern | +12 | +23 | +32 | +40 |
+  | away from it | -12 | -25 | black | black |
+  | to the left or right | -1 | -2 | -5 | -9 |
+
+  So cuts that run across the line of sight are seen, and cuts that run along it are not. The eye may stand on either side: give each important cut one slope each way.
+- A hole does not go dark: it is lit to the bottom. Depth shows by a dark material, an undercut or the outline.
+- The print draws a fold only where the surface turns by more than 37 degrees.
+- The gate's lamp lights section 6 and the landing; a lantern on a pole lights 5 m around it.
 
 ## 5. The loop for each asset
 
 ```python
-import sys; sys.path.insert(0, r"<folder>\blender\tools"); import kit
+import sys; sys.path.insert(0, r"<folder>/tools"); import kit, shape
+kit.order("side_beam")       # all that is written about it
 kit.start("side_beam_a")     # empties the scene (saves what was open first), shows the guide box and the gray-box bridge
 # ... build into the collection "side_beam_a" ...
 kit.finish("side_beam_a")    # saves, exports, checks, draws
 ```
 
-1. Read the entry. Collect two or three references. Say in two sentences what the thing does in the game and how it is held together.
+The master copy of a model is its script. `make/<asset>.py` builds all letters of its asset, each by name, in a Blender of its own:
+
+```
+blender --background --factory-startup --python-exit-code 1 --python <folder>/make/side_beam.py -- side_beam_a
+```
+
+`--python-exit-code 1` stands before `--python`: without it a script that crashed still reports success. The names after `--` are the letters to build. An open Blender is for looking and deciding. On Windows use the full path, usually `"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"`.
+
+**Before you write a line of Blender code, read `BLENDER5.md`.** Nine of ten first failures are calls from older versions.
+
+1. Read the order. Say in two sentences what the thing does in the game and how it is held together. List its parts with sizes, and for each part what it touches.
 2. Rough blocks first. Judge the outline before any detail.
 3. Main forms, then joints, then a few marks of use where the warden stands close.
-4. `kit.finish`. A FAIL must be mended; a WARN needs your eye.
-5. **Open every picture it wrote.** Name three faults before you call it good. Mend, repeat. Three rounds are normal.
-6. Keep the building script as `make/<name>.py`, so it can be mended later.
+4. `kit.finish`. A FAIL must be mended; a WARN needs your eye. **PASS only means legal:** bare blocks pass too.
+5. **Open every picture it wrote.** Name three faults before you call it good. Mend, repeat. Three rounds are normal. Then see it among its neighbours: `make/look_span.py` draws the whole bridge from everything in `out/`, `make/look_close.py` the joints from near.
+6. After three rounds stop and let somebody else look (section 9). More rounds of your own rarely help.
 
-If your connection gives up while pictures are drawn (a plank takes about 13 s), call `kit.export`, `kit.check` and `kit.pictures` one by one.
+One call may last 300 s through the official Blender connector, 180 s through the community one, 2 minutes in Claude Code's shell unless you ask for more (10 at most). A plank takes about 13 s in all, a rig with many clips several minutes: then call `kit.export`, `kit.check` and `kit.pictures` one by one, and draw single clips: `kit.pictures("arms", ["hammer_strike"])`.
 
-Helpers: `kit.cut` (a boolean that stops when it went wrong), `kit.lump` and `kit.fuse` (clay barrels melted into one closed skin), `kit.join`, `kit.crisp` (hard edges where ink lines belong), `kit.unwrap` (UVs in metres along the grain), `kit.compare` (variants side by side). Examples: `examples/make_plank.py`, `make_figure.py`, `make_arms.py`. The figure and the arms show the way of working, not the look.
+| Tool | For |
+|---|---|
+| `shape.py` | the forms all models share, so that they look cut by one hand: hewn timber and stone, straps, turned things, tubes, laid ropes, and cuts (`Face.scoop`, `split`, `cone`). Its first lines are the guide |
+| `kit.cut`, then `shape.tidy` | a boolean that stops when it went wrong; melts the scraps cutting leaves |
+| `kit.lump`, `kit.fuse` | clay barrels melted into one closed skin, for bodies and hands |
+| `kit.join`, `kit.crisp`, `kit.unwrap` | one object; hard edges where ink lines belong; UVs in metres along the grain |
+| `figure.py` | skeletons, weights and moves from poses |
+
+Worked examples: `examples/make_figure.py`, `make_arms.py`; in `make/`: `side_beam.py` and `plank.py` (timber and joints), `rail_rope.py` (ropes), `far_pier.py` with `masonry.py` (stone), `tally_board.py` (a thing of many parts), `look_lantern.py` (a look round). The figure and the arms show the way of working, not the look. A bone that holds something points straight up at rest with roll 0 (tested in Godot).
 
 ## 6. What good means here
 
 - It reads as a black outline first, then by lantern light, then as a woodcut print. The sheet shows all three.
-- Forms as if cut with a gouge: few, large, uneven planes. Bevels of 1 to 2 cm on timber. No long edge perfectly straight, no two ends alike.
-- Every joint shows what holds it: peg, notch, lashing, nail. Nothing floats or only touches.
-- Big, middle and small shapes, in that order. Detail within 2 m of the warden; nothing under about 5 mm.
-- Typical faults: bare primitives, everything the same size, mirrored damage, noise instead of form, detail on hidden sides, faces lying on each other.
+- Forms as if cut with a gouge: few, large, uneven planes. No long edge perfectly straight, no two broken ends alike. Only ends that must fit any neighbour are the same (side beams).
+- Every joint shows what holds it: peg, notch, lashing, nail. The check finds parts that touch nothing; whether it would hold is yours to judge.
+- Big, middle and small shapes, in that order. Detail within 2 m of the warden.
+- Every mark has a cause: a split runs out of a nail, a swelling has a branch in it, wear is where hands and ropes go.
+- Typical faults: bare primitives, everything the same size, mirrored damage, noise instead of form, detail on hidden sides, things laid on instead of let in.
+
+**Build for ink.** The later ink treatment draws a line where the surface turns sharply or steps back. Measured in Godot with a plain filter, not with the game's own (that is not chosen yet):
+
+| Shape | What happens |
+|---|---|
+| Hard edge between flat planes | one clean line at any distance: the normal case |
+| Broken corner, one flat cut | two lines, near each other; wants 1 cm or more within 2 m |
+| Smooth rounded edge | the line vanishes as the warden comes near; keep it under 1 cm, or use none |
+| Round things (rope, handle, belly) | smooth, with a sharp edge only where the form turns by more than 30 to 40 degrees (`kit.crisp`) |
+| 8 to 16 flat facets round a pole | every facet gets a line: only where hewn wood is meant |
+| Two parts whose faces are flush | no line between them. Set one back by 2 cm, or leave a gap |
+| Gap or groove | needs 7 mm at 2 m from the eye, 18 mm at 5 m, 36 mm at 10 m |
+| Rope or rod | needs 4 mm at 2 m, 9 mm at 5 m, 18 mm at 10 m |
+
+Two faces in one plane flicker: let parts sink into each other by 5 mm or more.
 
 ## 7. The assets
 
-Sizes, budgets, parts and clips are in `assets.json`. Triangle and bone budgets are proposals. Here is what each must do.
+Sizes, budgets, parts and clips are in `assets.json`. The budgets for triangles and bones are proposals, but the check holds you to them: ask if a form needs more. What each thing does, how it is seen, and the traps, is in `packages/`.
 
-**Span** (no look pick needed; start here)
-- `plank` a, b, c: made, as the first example. Eight to a section; they leave in the order 3, 7, 5, 1, 8, 2, 6, 4, counted from the far pier. Their count is read by eye, so the 12.5 cm slots must stay black and the outline close to 5.0 x 0.5 m.
-- `side_beam` a, b: carries the plank ends, and is the ledge that people and the dead edge along when planks are gone. Seen from right above. Ends flush, so that six in a row read as one.
-- `rail_rope`: one piece for each section and side, taken away alone when stripped, so nothing of it stays on the post. Grapplers hook it. It shakes and sways as a warning, and Sonlm found that hard to see: make it thick and pale, three modelled strands.
-- `rail_post` a, b: two stand side by side at every joint and stay when the rope is gone, so show the notch or peg that held it.
-- `gap_rope`: hangs across a fallen section. The warden hangs under it, eye 0.8 m below the deck.
-- `far_pier`: the wall seen from 0.3 m away. Near-black. A nest sobs inside it; the crack's look is open, so leave the stone whole for now.
-- `town_pier`, `landing`: the same stone; the landing's paving is lighter and is the safe place.
+State of 2026-12-23. `python <folder>/tools/kit.py list` prints the state of today.
 
-**Landing**
-- `gate`: keep the opening of 5.0 x 3.2 m clear, because the town is seen through it. The lamp is a part and is never shut.
-- `tally_board`, `chalk_stroke` a, b, c: the size is Sonlm's pick. Strokes in fives, the fifth across four.
-- `ally`: a silhouette about 1.74 m tall, read by outline in the gate's light. No lit lantern: it was tried and reads as the warden's own flame.
-- `bell`: the warden's own, pulled by its rope with the right hand. The town's big bell is never seen; do not model it.
-- `oil_flask`: full or empty must be told from 2 m, so the oil is a part.
-- `practice_pin`: a copy of the trapdoor's pin on a stump, for the lesson.
-- `town`: dark houses with 12 lit windows, the player's score. Each window is a part, because one goes dark for every crossing. Countable at a glance through the gate, from the whole bridge.
+| Sheet | Made | Ideas are drawn, Sonlm picks | Nothing drawn yet |
+|---|---|---|---|
+| `1_span` | plank, side_beam, rail_rope, rail_post, gap_rope, far_pier, town_pier, landing | | |
+| `2_landing` | tally_board, chalk_stroke | gate, town | ally, bell, oil_flask; practice_pin comes after the trapdoor |
+| `3_tools` | | lantern, hammer, lantern_pole | wedge, together with the nest's crack |
+| `4_rigs` | hook_line, name_timber, dust | trap_pin (the trapdoor), swing_beam, hook | |
+| `5_warden` | | | arms, after lantern and hammer |
+| `6_dead` | | grappler, diver, hatchling, all three together | |
 
-**Tools**
-- `lantern`: one model for the hand and for the poles. Parts: shutter, glass, oil (its level is read up close), flame, seams (they glow when it is shut). The flame leans up to 35 degrees about its foot, dips and shrinks. Sonlm says normal people do not notice the lean: make the flame tall and its window wide.
-- `hammer`: one tool that must believably strike a pin, cut a rope, lever up a plank and drive a wedge.
-- `wedge`: hammered into the cracked stone in 3 s.
-- `lantern_pole`: stands on a side beam and holds the lantern over the section's middle, no higher than about 3.6 m. Falling planks and the swing-beam must miss it.
+The made ones set the house style, and Sonlm has not judged it yet: `pictures/look_span.png` shows them together. New models must look as if the same hands had built them. Look at that picture and at a made neighbour's script before you start.
 
-**Rigs**
-- `trap_pin`: the pin that drops a section's planks within 0.3 s. Struck from the next section toward the town, so it sits at the town-side edge, at deck level. It must work with 8 down to 4 planks.
-- `swing_beam`: a hung timber that sweeps the whole section in 1.5 s when its holding rope is cut. A timber hung only from the 1 m high rope rail cannot reach the whole deck: that has to be solved in the look round.
-- `hook`, `hook_line`: what a Grappler climbs by; struck by the warden from under 2 m.
-- `name_timber`: lies under plank place 1 only, so it shows at 4 planks or fewer. Leave it blank.
-- `dust` a, b, c: chips that fall from a pier. Small dust was hard to see; these are large on purpose.
-
-**The warden's arms** (`arms`, space of the view: the eye is the origin)
-- Left hand hammer (the documents only imply it), right hand rope and lantern. Bare forearms: tallies are inked on the skin.
-- Ready poses show what a click will do: hammer raised to a pin, open hand to a rope, lantern hand to a pole, plank held to a gap, lantern to the flask, tool out at a build spot.
-- Holds are read by their progress: a countable rhythm that ends on a heavier last beat. A strike lands at the end of its 0.5 s.
-- `let_go`: the hand opens and drops. `cannot_*`: it reaches, stops short and opens empty.
-- Forearm and lantern stay out of the caption's band, the blue frame in the pictures.
-- Open: the lantern stays in the hand, lit, through every hold, yet that same hand hauls ropes. Proposal: it hangs by its bail over the wrist, flame in view.
-
-**The dead** (colourless; nothing else about their bodies is decided)
-- They only fall. There is no burial and no death on the deck. The game moves them, so every clip plays on the spot; the planted foot must not slide. When a name is called they freeze for 20 s, so no pose may look broken when stopped.
-- `grappler`, 1.2 m/s: `haul` is 6 s, from hanging below the deck, over the rope at 1.0 m, to standing. `slip` is the jerk when its hook is struck. `cross-loop` goes along a line over a gap, `edge-loop` along a side beam.
-- `diver`, 1.0 m/s: drops in 1 s (`dive-loop`), lands hard in 0.5 s, recovers for 2 s, can take off again.
-- `hatchling`, 3.0 m/s: "small, fast", four at once. Proposal: no child's body.
-- Proposal: three outlines that differ alone: Grappler low and bent like a hook, long arms; Diver tall and narrow, a ragged cloak that opens in the dive; hatchling a low bundle with long hands. Pale head and hands against the black, dark legs against the lit deck.
-
-Lengths the documents give: walk speeds, haul, drop, landing, recovery, strikes and holds. All other lengths are proposals.
-
-`figure.py` makes skeletons, weights and moves from poses; its first lines explain the words. A bone that holds something points straight up at rest with roll 0 (tested in Godot).
+What holds everywhere: nothing kills the dead, there is no burial and no death on the deck. The hands and the lantern are the interface; nothing may cover the caption's band, the blue frame in the pictures.
 
 ## 8. The look round, for everything marked "ask" in assets.json
 
-1. Three quick variants, `<asset>_a`, `_b`, `_c`: really different ideas, not three sizes of one. Outline and main forms only.
-2. `kit.finish` each, then `kit.compare(["hook_a", "hook_b", "hook_c"], "hooks.png")`.
+1. Three quick drafts, `<asset>_a`, `_b`, `_c`, in one script `make/look_<asset>.py`: really different ideas, not three sizes of one. Outline and main forms only. The check knows a draft by its letter: moving parts, bones and clips may still be missing (LATER lines).
+2. Show each idea in the moments that matter: in the hand, in use, spent, from afar. `kit.column(name, [kit.view(...), ...])` draws one idea's column of pictures, each idea in its own Blender; `kit.board([...], "look_<asset>.png")` puts them side by side with letters. `make/look_lantern.py` is the pattern for a thing, `make/look_trapdoor.py` for a mechanism: it draws states on the whole bridge (`look_span.Bridge`) and makes no files in `out/`. `kit.compare` is the short way: the nine views of each.
 3. Show Sonlm that picture with one plain sentence for each letter and say which you would take and why. Wait for the answer.
-4. Write the pick and the date into `DECISIONS.md`. Then build the final model under the plain name (`hook`).
+4. Write the pick and the date into `DECISIONS.md` and as `"picked"` into the asset's entry. If the picked idea needs another box or another part, change the entry first. Then build the final model under the plain name (`hook`).
 
 ## 9. Several agents at once
 
-- One orchestrator, one worker for each asset. Each worker runs its own background Blender: `blender --background --factory-startup --python blender/make/<name>.py`. Three or four at once are enough for a laptop.
+- One orchestrator, one worker for each asset. Each worker runs its own background Blender, with the full command of section 5. Three or four at once are enough for a laptop.
 - A worker writes only its own `make/`, `work/`, `out/` and `pictures/` files. Only the orchestrator writes `DECISIONS.md`, `CREDITS.md` and `assets.json`.
-- A worker's order holds: the asset's name, "read BRIEF.md", the picks that concern it, and what to report: the check's answer, the pictures' paths, what is still weak.
+- A worker's order holds: the asset's name, "read BRIEF.md, BLENDER5.md and `kit.order`", the picks that concern it, and what to report: the check's answer, the pictures' paths, what it invented, what is still weak.
 - A second agent that did not build the model looks at its pictures and names faults. The builder mends. Two rounds at most, then it goes to Sonlm.
-- Order: span; then look rounds for lantern, hammer and hook; then arms; then the dead; rigs, landing and town beside them.
-- `python blender/tools/kit.py list` (needs numpy) shows what is made and what waits for a pick.
+- Order from here: the picked lantern and hammer; then a look round and the model for the arms; then the dead; rigs, gate and town beside them.
+- `python <folder>/tools/kit.py list` (needs numpy) shows what is made and what waits for a pick.
 
 ## 10. The fields of assets.json
 
-`box` low and high corner; `fit` exact, or inside (and at least 85 % of the height); `origin` in words; `parts` moving objects with their pivots (null: free); `variants` letters that must all exist; `ask` what Sonlm picks first; `animations` with `seconds`, `speed`, `ground`, `with` (boxes to touch), `look` (the view's pitch), `clear_of_caption`; `holds` bone to asset; `game` where the test picture stands and which gray boxes it hides.
+| Field | Meaning |
+|---|---|
+| `sizes` | the game's, or a proposal |
+| `box`, `fit`, `tolerance` | low and high corner; exact, or inside it (then at least 85 % of its height); how far off it may be |
+| `top`, `seen`, `smooth` | the top is flat to this many metres; the side a long thing is seen from; round shading is meant (ropes) |
+| `origin`, `space` | in words; "camera": the origin is the warden's eye |
+| `variants`, `ask`, `picked` | letters that must all exist; what Sonlm picks first; the pick |
+| `parts`, `foot`, `off` | moving objects with their pivots (null: free); those whose origin is the middle of their foot; those hidden at first |
+| `groups` | how many pieces may stand apart (1 if it is not there, 0 for any number) |
+| `animations` | `seconds`; `speed` over the ground; `ground` when something must stand on it; `look`, the view's pitch; `clear_of_caption`; `with`, where the other things are: on the last frame the hand or tool covers them in the picture (only ropes are really in reach) |
+| `bones`, `holds` | the budget; which bone carries which asset |
+| `game` | where the test picture stands, what it hides, which pose. The places of things the game does not have yet are proposals |
 
 ## 11. Done means
 
-The check says PASS; every picture was opened and judged; a fresh pair of eyes saw it; the look was picked by Sonlm where `ask` stands; `make/<name>.py` rebuilds it; sources are in `CREDITS.md`.
+The check says PASS; every picture was opened and judged; a fresh pair of eyes saw it; the look was picked by Sonlm where `ask` stands; `make/<asset>.py` rebuilds it; sources are in `CREDITS.md`.

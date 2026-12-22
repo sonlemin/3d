@@ -1,0 +1,90 @@
+# 1. The span
+
+All of these are made. No picture had to be picked for one of them alone, but together they set the house style, and Sonlm has not judged it yet: `pictures/look_span.png`. If something is built again, these are the rules it has to keep.
+
+One section is 5 x 5 m: a frame that stays (two side beams, four rail posts) and parts that go one by one (eight planks, two rail ropes). Six sections stand in a row. So every piece must look right next to a neighbour that is missing.
+
+What happens to a section, and what it asks of the models:
+
+| Event | Time | Seen |
+|---|---|---|
+| A plank is levered up | 2 s | that one plank is gone |
+| A rail rope is taken | 3 s | the rope is gone, its two posts stay |
+| Creak | while the load lasts | the planks bow 5 cm at mid-section. Each plank only sinks straight down; none tilts or bends. So no peg or strap may tie a plank to a beam |
+| Groan | 2 s | the bow deepens to 25 cm |
+| Fall | 1.5 s | every piece of the section drops straight down together and is gone; one rope stays across the gap. So nothing may reach over a joint |
+
+Where the eye comes close:
+
+| Moment | Eye | What fills the view |
+|---|---|---|
+| Walking | 1.6 m up, never nearer than 0.3 m to an edge | tops of planks, inner sides of ropes and posts |
+| At the far pier | up to 0.3 m from the wall | bare stone at arm's length |
+| Hanging after a fall, 5 s | 0.2 m over the deck, looking along it toward the town | plank ends and edges |
+| Edging round an open section, 4 s | right above a side beam | the beam's top and inner side |
+| Crossing a gap, 8 s | 0.8 m below the deck | undersides, beam ends, pier faces |
+
+Six times one model must not look copied. The game turns every second plank by half a turn and mixes the letters; so make the letters differ in outline, not only on the surface.
+
+## `plank`
+
+- Made (a, b, c): `make/plank.py`.
+- Eight to a section, 12.5 cm apart. Counted from the far pier they leave in the order 3, 7, 5, 1, 8, 2, 6, 4. The player reads the section's strength from how many are left, so each slot must stay a clean black line: nothing may stick out into it.
+- The plan view from above draws the plank as a plain bar of 5.0 x 0.5 m. Nothing sticks out of that; chips and bites may go in.
+- The rail posts stand in the corners of planks 1 and 8 (5 x 4 cm). Let them run through each other: it looks like a notch cut round the post.
+- 12.5 cm of slot are 8 pixels high on a 1080p screen at 4 m and only 1 pixel at 10 m. Chips and bites at the long edges under 2 cm are seen only right at the feet.
+
+## `side_beam`
+
+- Carries the plank ends. When the planks are gone, the warden and the dead walk along it sideways, so it must look strong enough to stand on: about 25 cm wide, hewn, heavy.
+- Made (a, b): `make/side_beam.py`. Local -x faces the deck in both rows, +x the abyss. The planks lie across it at y -2.1875 + 0.625 k (k = 0 to 7), each 0.5 m wide.
+- Twelve at once, two letters, in any order: so all ends must be alike, flush and square, and any one must fit any other. Each joint lies in an open slot between two planks, so it is always seen: show what locks the two. Each section falls alone, so nothing may reach over into the next one (no scarf across the joint).
+- Proposal: pit-sawn on two sides and hewn with an axe on the others, corners broken 2 to 3 cm, one long drying crack along the grain on its inner side, an iron strap near one end, plank nails' holes on top where the planks lie.
+- The rail posts take the outer 5 cm of the beam at both ends (y 2.4 to 2.5): a notch there would be hidden.
+
+## `rail_rope`
+
+- One piece for each section and side, 5 m long, 1.0 m above the deck. It is stripped alone in 3 s; the Grapplers' hooks sit on it; the swing-beam hangs from it.
+- **It is also a warning sign.** It shakes 6 cm to each side when a cry sounds below that rail and sways 10 cm in time with a tune. Sonlm, on the gray box (5 cm thick): "hard to see or understand". Which of the two was not asked. A thicker or paler rope is one of the cures written down (DW-83, story 2.9), and Sonlm picks it from pictures. At 4 m, 5 cm are 9 pixels and 8 cm are 14.
+- Proposal: straight and at rest, 8 cm thick, pale, three strands laid as real geometry (one turn in 30 cm). u of its UVs runs along it in metres, 0 to 5, at every corner, so that the game can bend it later while its ends stay tied. `kit.unwrap` alone gets that wrong at the cut ends: use `measure()` of `make/rail_rope.py`. All ropes take their lay and shading from that script.
+- Today the game moves the whole rope as one stiff piece, ends too, 6 to 10 cm past the posts. So for now nothing of it goes round a post, and it runs on through both posts. When the game bends it instead (planned, see `GAME.md`), lashings at y -2.45 and 2.45 can be added; they belong to the rope and vanish with it.
+- Made: `make/rail_rope.py`.
+
+## `rail_post`
+
+- One just inside each end of a section on both sides, so two stand side by side at every joint with 10 cm between their middles. 10 cm square and 1.1 m high are the game's. They stay when the rope is gone.
+- So a bare post must say "a rope was here": a worn saddle at 1.0 m height and a peg. The saddle has a wall toward the abyss, where the pull comes from. While the game still moves the rope as one stiff piece, a shaking rope passes 6 to 10 cm through peg and wall: `GAME.md` asks for the bend.
+- Proposal (the game's post ends at the deck): it goes on down and is let 5 cm into the side beam's outer face, held by a peg or an iron bolt. That is what makes it believable that a hook and a climbing body hang on it.
+- Made (a, b): `make/rail_post.py`.
+
+## `gap_rope`
+
+- Strung from section to section where one has fallen: tied 10 cm under the deck's top, sagging 40 cm in the middle. Sonlm on it: "It feels like hanging now."
+- The warden hangs under it for 8 s, hand over hand, with the rope 30 to 70 cm above the eye. So its underside matters: thick, taut, dark with use.
+- Whether it is a rail rope or the bridge's own line is open; make it look like a sister of the rail rope, a little thinner.
+- The game's gray rope ends 6 cm before the next plank, in the air. So the model runs on 12 cm under the planks on both sides, where a staple holds it.
+- Made: `make/gap_rope.py`.
+
+## `far_pier`
+
+- The end of the world the warden may see: a wall 7 m wide that rises 3 m above the deck, 4 m deep, 2 m down. The Far Side behind it is never seen, so nothing shows over or through it.
+- **It must stay near-black.** Sonlm picked it that dark, and only 2 m deep, because a lighter or deeper pier turns the gaps between the planks gray.
+- Big blocks, dry-laid, three or four courses to a metre at most; joints as real grooves of 2 to 4 cm, because only shapes survive in the ink. The face bows out a little; no two blocks the same width.
+- Beams, posts and ropes end exactly in the plane of its face (y -2). Behind them no stone may stand out; elsewhere up to 6 cm.
+- The carried lantern reaches 4 m, so the wall is black until the warden is on the last planks. It is judged from 1 to 2 m.
+- Dust falls from the top of this wall (12 places, 0.4 m apart) while a nest sobs inside. A little ledge along the top gives the dust a place to come from.
+- The nest's crack is not decided. The stone is whole; one larger block at (0, face, 1.2) can be swapped for a cracked one later.
+- Made: `make/far_pier.py`, laid from a drawing in letters by `make/masonry.py`. `build(name, without="N")` leaves the nest's block out, and `stones(collection)["N"]` is that block.
+
+## `town_pier`
+
+- The same stone. Its top is flat, to 1 cm, because the paving lies on it. It is 7 m wide and the paving only 5, so a bare metre of it shows on each side in the gate's light: there stand the gate's posts, the tally board and the ally. Give that metre as much care as the face.
+- Made: `make/town_pier.py`. Under the paving its top lies half a millimetre lower, so that it shows as a dark line in the paving's joints.
+- The face is seen from below the deck when the warden crosses or hangs, and past section 6.
+- A nest can sob in this pier too, and nobody has decided where its crack is. Leave it whole.
+
+## `landing`
+
+- The paving on the town pier: 5 x 4 m, the one safe place, lit by the gate's lamp. Large worn slabs, lighter than the pier. The feet stand on it, so its surface stays between 0 and +1 cm; what lies lower is hidden by the pier's top at 0. So a joint shows 1 cm deep at most, with the pier's dark stone at its bottom.
+- Made: `make/landing.py`.
+- Nothing stands on it. The game has no collisions, so whatever the warden could walk through stands beside it, beyond x 2.5, on the pier's own stone.

@@ -179,12 +179,14 @@ Three more for darkness and distance, checked the same way:
 - Rembrandt, *The Star of Kings: A Night Piece*, c. 1651, https://www.clevelandart.org/art/1993.40 : one lantern in near-black.
 - *Nuremberg Chronicle: Topographical View of Basle*, 1493, https://www.clevelandart.org/art/1942.539 : a whole walled town seen from outside.
 
+Also worth a look, found while the side beam was made (2026-12-23, look only): the Historic American Buildings Survey photo HABS MONT,47-MEL.V,1T-5 on Wikimedia Commons, a hewn log corner close up.
+
 ## 7. Do not use
 
 | Source | Why |
 |---|---|
 | **Newer Quaternius packs under "QAL"**, for example Characters - Fantasy Races and Bestiary - Dungeon Monsters Kit | The Quaternius Asset License (updated 28 August 2026) says you "can't resell or redistribute the assets themselves as assets" https://quaternius.com/license.html . Older packs are still CC0. **Read the licence on each pack's page.** |
-| Mixamo | No sharing of the raw files (from your brief; not checked again). |
+| Mixamo | No sharing of the raw files (a project rule; not checked again). |
 | INKXO, Low-poly FPS Arms (Rigged), on Sketchfab | CC BY-NC. Other models by the same author carry other licences. |
 | Elbolilloduro, Characters PSX https://elbolilloduro.itch.io/characters-psx | "you may not re-upload this asset". A copy sits in Mesh2Motion as `psx-lowpoly`, labelled CC0. |
 | Male City Zombie by Rikindle3D; LonesomeDucky PSX skeleton; Blend Swap 19157 "1st person arms rig" | Labelled as free, but the source of the mesh or animation is unclear. |
@@ -212,7 +214,7 @@ Three more for darkness and distance, checked the same way:
 
 No browser check was bypassed.
 
-- **One departure from the brief:** to count triangles, five of the Godot XR Tools hand .gltf files were read in memory. Nothing was saved. No other model, animation or texture file was fetched.
+- To count triangles, five of the Godot XR Tools hand .gltf files were read. No other model, animation or texture file was opened, so look at each one before you trust it.
 - Small previews of the prints, and preview pictures from some pack pages, were saved in the scratch folder to look at them.
 - Licences can change. Save a copy of the licence page next to each file you add, with the date.
 
