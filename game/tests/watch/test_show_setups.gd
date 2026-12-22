@@ -9,6 +9,9 @@ const NO_BED: Array[StringName] = [&"cry_turn", &"cry_rooms", &"cry_distance", &
 ## Story 2.7 D3, written out: the ten listening setups that run in Ears only, so no sign shows.
 const EARS_ONLY: Array[StringName] = [&"cry_turn", &"cry_rooms", &"cry_distance", &"warning_grappler", &"warning_diver",
 		&"warning_nest", &"warning_tune", &"four_warnings", &"ambience", &"ally_calls"]
+## Story 2.8: what a night whose first wave tolls emits on its first tick, and then nothing more on a setup
+## that nobody touches: its start, the first stroke, and the tally that comes with it.
+const FIRST_TICK: Array[NightEvent.Kind] = [NightEvent.Kind.NIGHT_STARTED, NightEvent.Kind.BELL_STRUCK, NightEvent.Kind.TALLY_CHALKED]
 ## AD-17: the warden's wounds. Empty until epic 4.
 const NO_WOUNDS: Array[NightTypes.Side] = []
 
@@ -45,12 +48,12 @@ func _test_span_counts_def() -> void:
 
 func _test_debug_tools_list() -> void:
 	var tools: DebugTools = DebugTools.new()
-	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune, four_warnings, ambience, ally_calls, caption, lantern_cues, gate_cues, cues_everywhere",
+	_check("show: the debug tools list span_counts, walk, walk_close, strip, forearm, overload, fall_under, gaps, last_plank, readout, readout_walk, cry_gallery, cry_turn, cry_rooms, cry_distance, warning_grappler, warning_diver, warning_nest, warning_tune, four_warnings, ambience, ally_calls, caption, lantern_cues, gate_cues, cues_everywhere, toll",
 			tools.show_names() == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm", "overload",
 			"fall_under", "gaps", "last_plank", "readout", "readout_walk", "cry_gallery", "cry_turn",
 			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune",
-			"four_warnings", "ambience", "ally_calls", "caption", "lantern_cues", "gate_cues", "cues_everywhere"])
-			and tools.show_names().size() == 26,
+			"four_warnings", "ambience", "ally_calls", "caption", "lantern_cues", "gate_cues", "cues_everywhere", "toll"])
+			and tools.show_names().size() == 27,
 			str(tools.show_names()))
 	_check("show: the debug tools give its def", tools.show_def(&"span_counts") is NightDef)
 	_check("show: and null for an unknown name", tools.show_def(&"nope") == null)
@@ -71,7 +74,8 @@ func _test_names() -> void:
 				def != null and def.name == StringName(show_name), str(def.name) if def != null else "null")
 	var sim: NightSim = _sim_with(ShowSetups.def_of(&"span_counts"), 9)
 	var first: Array[NightEvent] = sim.advance()
-	_check("show: span_counts' NIGHT_STARTED says span_counts", first.size() == 1 and first[0].id == &"span_counts")
+	_check("show: span_counts' NIGHT_STARTED says span_counts", _kinds(first) == FIRST_TICK and first[0].id == &"span_counts",
+			str(_kinds(first)))
 
 
 func _counts(sim: NightSim) -> Array[int]:
@@ -132,7 +136,7 @@ func _test_overload_and_fall_under_setups() -> void:
 				and sim.span.weights(3) == 0 and sim.span.weights(5) == 0)
 		_check("show: %s has the 4 planks taken off in hand" % show_name, sim.span.in_hand(NightTypes.Part.PLANK) == 4)
 		var events: Array[NightEvent] = _advance(sim, 120)
-		_check("show: %s, 120 ticks untouched: only NIGHT_STARTED" % show_name, _kinds(events) == [NightEvent.Kind.NIGHT_STARTED],
+		_check("show: %s, 120 ticks untouched: only the night's start and its first toll" % show_name, _kinds(events) == FIRST_TICK,
 				str(_kinds(events)))
 		_check("show: building and running %s reports no fault" % show_name, _faults.total() == 0, str(_faults.codes()))
 	# M1 on section 5 at along 20.4 (z -9.6); M2 on section 4 at along 19.2 (z -10.8).
@@ -187,7 +191,7 @@ func _test_gaps_and_last_plank_setups() -> void:
 	_check("show: gaps starts mid section 5, facing the far pier", sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, -7.5))
 			and sim.yaw == 0.0 and sim.pitch == 0.0, str(sim.warden.position))
 	var events: Array[NightEvent] = _advance(sim, 120)
-	_check("show: gaps, 120 ticks untouched: only NIGHT_STARTED, no fault", _kinds(events) == [NightEvent.Kind.NIGHT_STARTED]
+	_check("show: gaps, 120 ticks untouched: only the night's start and its first toll, no fault", _kinds(events) == FIRST_TICK
 			and _faults.total() == 0, "%s %s" % [_kinds(events), _faults.codes()])
 	# M1's first move: walk toward the far pier and keep pushing: the gap of section 4 is crossed (8 s)
 	# onto section 3, then open section 2 is edged (4 s) onto section 1.
@@ -220,7 +224,7 @@ func _test_gaps_and_last_plank_setups() -> void:
 	_check("show: last_plank starts at along 11.0, facing the far pier",
 			sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, -19.0)) and sim.yaw == 0.0, str(sim.warden.position))
 	events = _advance(sim, 120)
-	_check("show: last_plank, 120 ticks untouched: only NIGHT_STARTED, no fault", _kinds(events) == [NightEvent.Kind.NIGHT_STARTED]
+	_check("show: last_plank, 120 ticks untouched: only the night's start and its first toll, no fault", _kinds(events) == FIRST_TICK
 			and _faults.total() == 0, "%s %s" % [_kinds(events), _faults.codes()])
 	# M2: strip the deck ahead: GD-68 from along 11.0, 4 m left: 192 ticks (3.2 s) onto section 4.
 	sim = _sim_with(ShowSetups.def_of(&"last_plank"), 1)
@@ -267,8 +271,8 @@ func _test_readout_setups() -> void:
 		_check("show: %s starts on the landing" % show_name, sim.warden.position.is_equal_approx(Vector3(0.0, 0.0, 2.0)),
 				str(sim.warden.position))
 		var events: Array[NightEvent] = _advance(sim, 120)
-		_check("show: %s, 120 ticks untouched: only NIGHT_STARTED, no fault" % show_name,
-				_kinds(events) == [NightEvent.Kind.NIGHT_STARTED] and _faults.total() == 0,
+		_check("show: %s, 120 ticks untouched: only the night's start and its first toll, no fault" % show_name,
+				_kinds(events) == FIRST_TICK and _faults.total() == 0,
 				"%s %s" % [_kinds(events), _faults.codes()])
 	# On a shorter night only the sections it has (as span_counts_start()).
 	var four: StartState = ShowSetups.readout_start(4)
@@ -918,14 +922,14 @@ func _test_which_nights_play_the_wind() -> void:
 		root.remove_child(port)
 		port.free()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
-	_check("bed: twenty-five nights were opened: one with no setup, and the twenty-four setups that open the night", cases.size() == 25,
+	_check("bed: twenty-six nights were opened: one with no setup, and the twenty-five setups that open the night", cases.size() == 26,
 			str(cases.size()))
 	_check("bed: the seven listening setups play no wind after their first tick", silent == PackedStringArray(["cry_turn", "cry_rooms",
 			"cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune"]), str(silent))
-	_check("bed: the other eighteen play it: a night with no setup, the ten older nights, four_warnings, ambience, ally_calls, caption and the three cue setups",
+	_check("bed: the other nineteen play it: a night with no setup, the ten older nights, four_warnings, ambience, ally_calls, caption, the three cue setups and toll",
 			with_bed == PackedStringArray(["", "span_counts", "walk", "walk_close", "strip", "forearm", "overload", "fall_under", "gaps",
 			"last_plank", "readout_walk", "four_warnings", "ambience", "ally_calls", "caption", "lantern_cues", "gate_cues",
-			"cues_everywhere"]), str(with_bed))
+			"cues_everywhere", "toll"]), str(with_bed))
 	_check("bed: nothing plays before a night's first tick, and what plays is the wind on Ambience", wrong.is_empty(), str(wrong))
 
 
@@ -1021,6 +1025,8 @@ func _test_caption_setup() -> void:
 	if def == null:
 		return
 	_check("show: caption has no warning and no timetable", def.start.warnings.is_empty() and def.timetable.is_empty())
+	_check("show: its line says that the wind plays and the town's bell rings", ShowSetups.list_line(&"caption").contains("wind")
+			and ShowSetups.list_line(&"caption").contains("bell"), ShowSetups.list_line(&"caption"))
 	var lines: Array[Array] = []
 	for entry: AllyLineStart in def.start.lines:
 		lines.append([entry.line, entry.tick])
@@ -1106,7 +1112,7 @@ func _test_the_caption_night_starts_with_the_forearm_raised() -> void:
 		root.remove_child(port)
 		port.free()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
-	_check("caption night: twenty-five nights were opened", cases.size() == 25, str(cases.size()))
+	_check("caption night: twenty-six nights were opened", cases.size() == 26, str(cases.size()))
 	_check("caption night: only caption starts with the forearm raised", raised == PackedStringArray(["caption"]), str(raised))
 	_check("caption night: only caption is a Press once night", press_once == PackedStringArray(["caption"]), str(press_once))
 	_check("caption night: caption, the ten listening setups and cues_everywhere were sent a command by the debug tools, and no other",
@@ -1127,7 +1133,7 @@ func _test_every_night_the_game_can_open_has_the_ally() -> void:
 		nights.append(show_name)
 		if not def.ally_calls:
 			without.append(show_name)
-	_check("ally: 25 setups have a night (every one but the cry gallery)", nights.size() == 25 and not nights.has("cry_gallery"),
+	_check("ally: 26 setups have a night (every one but the cry gallery)", nights.size() == 26 and not nights.has("cry_gallery"),
 			str(nights.size()))
 	_check("ally: every setup's night has the ally", without.is_empty(), str(without))
 	for show_name: StringName in [&"cry_turn", &"cry_rooms", &"cry_distance", &"warning_grappler", &"warning_diver", &"warning_nest",
@@ -1188,9 +1194,10 @@ func _check_cue_setup(show_name: StringName, checks: String, along: float) -> Ni
 	_check("show: %s is a show-me setup that opens the night" % show_name, def != null and ShowSetups.screen_of(show_name) == &"night")
 	if def == null:
 		return null
-	_check("show: %s's line names its checks and says that the ally calls and the wind plays" % show_name,
+	_check("show: %s's line names its checks and says that the ally calls, the wind plays and the town's bell rings" % show_name,
 			ShowSetups.list_line(show_name).contains(checks) and ShowSetups.list_line(show_name).contains("ally")
-			and ShowSetups.list_line(show_name).contains("wind"), ShowSetups.list_line(show_name))
+			and ShowSetups.list_line(show_name).contains("wind") and ShowSetups.list_line(show_name).contains("bell"),
+			ShowSetups.list_line(show_name))
 	_check("show: %s has a full span, no timetable, whole warnings and the ally" % show_name, def.timetable.is_empty()
 			and def.start.planks.is_empty() and def.start.fallen.is_empty() and def.start.weights.is_empty()
 			and def.start.stripped_rails.is_empty() and def.section_count == 6 and _first_cry_only_count(def) == 0 and def.ally_calls)
@@ -1301,14 +1308,76 @@ func _test_which_cue_mode_each_night_opens_in() -> void:
 		root.remove_child(port)
 		port.free()
 	EngineGlobals.enter_screen(root.get_tree(), EngineGlobals.ScreenKind.MENU)
-	_check("mode: twenty-five nights were opened", cases.size() == 25, str(cases.size()))
+	_check("mode: twenty-six nights were opened", cases.size() == 26, str(cases.size()))
 	_check("mode: the ten listening setups are in Ears only after their first tick", modes[NightTypes.CueMode.EARS_ONLY] == ["cry_turn",
 			"cry_rooms", "cry_distance", "warning_grappler", "warning_diver", "warning_nest", "warning_tune", "four_warnings", "ambience",
 			"ally_calls"], str(modes))
 	_check("mode: cues_everywhere alone is in Everywhere", modes[NightTypes.CueMode.EVERYWHERE] == ["cues_everywhere"], str(modes))
-	_check("mode: the other fourteen are In the light", modes[NightTypes.CueMode.IN_THE_LIGHT] == ["", "span_counts", "walk",
+	_check("mode: the other fifteen are In the light", modes[NightTypes.CueMode.IN_THE_LIGHT] == ["", "span_counts", "walk",
 			"walk_close", "strip", "forearm", "overload", "fall_under", "gaps", "last_plank", "readout_walk", "caption", "lantern_cues",
-			"gate_cues"], str(modes))
+			"gate_cues", "toll"], str(modes))
 	_check("lantern: every night but gate_cues has one in its def", no_lantern == PackedStringArray(["gate_cues"]), str(no_lantern))
 	_check("lantern: and it is in the hand exactly in those", wrong.is_empty(), str(wrong))
 	_check("lantern: readout's def has one too (its span is walked as readout_walk)", ShowSetups.def_of(&"readout").carried_lantern)
+
+
+func _test_toll_setup() -> void:
+	# M1 to M3 of story 2.8 (D13): mid-span facing the far pier, four waves of 20 s (1200 ticks), each tolled, and
+	# nothing else: no warning and no line of the ally's, so nothing but the bell is counted.
+	var def: NightDef = _check_warning_setup(&"toll", "M1 to M3 of story 2.8")
+	if def == null:
+		return
+	_check("show: toll's line names what sounds in it, the bell and the wind, and the board", ShowSetups.list_line(&"toll").contains("bell")
+			and ShowSetups.list_line(&"toll").contains("wind") and ShowSetups.list_line(&"toll").contains("board"),
+			ShowSetups.list_line(&"toll"))
+	_check("show: toll has four tolled waves of 20 s with the lull from 10 s, which is no problem", def.tolled_waves == 4
+			and def.wave_s == 20.0 and def.lull_from_s == 10.0 and WaveRules.toll_problem(def).is_empty(),
+			"%d %s %s" % [def.tolled_waves, def.wave_s, def.lull_from_s])
+	_check("show: toll has no warning, no timetable and no line of the ally's", def.start.warnings.is_empty()
+			and def.timetable.is_empty() and def.start.lines.is_empty())
+	# Five waves' worth of night: four tolls, and nothing in the fifth. [tick, kind, its number].
+	var struck: int = NightEvent.Kind.BELL_STRUCK
+	var chalked: int = NightEvent.Kind.TALLY_CHALKED
+	var got: Array[Array] = []
+	var sim: NightSim = _sim_with(def, 1)
+	for i: int in 6000:
+		for event: NightEvent in sim.advance():
+			if event.kind != NightEvent.Kind.NIGHT_STARTED:
+				got.append([i, event.kind, roundi(event.amount)])
+	_check("show: it tolls 1, 2, 3 and 4 as its waves begin, with a tally each, and nothing else happens in 100 s", got == [
+			[0, struck, 1], [0, chalked, 1],
+			[1200, struck, 1], [1290, struck, 2], [1290, chalked, 2],
+			[2400, struck, 1], [2490, struck, 2], [2580, struck, 3], [2580, chalked, 3],
+			[3600, struck, 1], [3690, struck, 2], [3780, struck, 3], [3870, struck, 4], [3870, chalked, 4]], str(got))
+	_check("show: toll ran with no fault", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_which_nights_toll() -> void:
+	# Story 2.8 D3 (Sonlm, 2026-12-22: "Keep the bell out of them"): the ten listening setups toll nothing, as
+	# their speaker listens are owed (DW-75). Every other night the game can open tolls: the one night and
+	# fifteen setups its six waves (GD-23), and `toll` its four. By the def, and by the night's first tick.
+	var six: PackedStringArray = []
+	var none: PackedStringArray = []
+	var other: Array[Array] = []
+	var wrong: PackedStringArray = []
+	for show_name: String in ShowSetups.names():
+		var def: NightDef = ShowSetups.def_of(StringName(show_name))
+		if def == null:
+			continue
+		if def.tolled_waves == 6:
+			six.append(show_name)
+		elif def.tolled_waves == 0:
+			none.append(show_name)
+		else:
+			other.append([show_name, def.tolled_waves])
+		var first: Array[NightEvent.Kind] = _kinds(_sim_with(def, 1).advance())
+		if first.has(NightEvent.Kind.BELL_STRUCK) != (def.tolled_waves > 0) or first.has(NightEvent.Kind.TALLY_CHALKED) != (def.tolled_waves > 0) \
+				or not WaveRules.toll_problem(def).is_empty() or _faults.total() != 0:
+			wrong.append("%s: %s %s" % [show_name, first, _faults.codes()])
+	_check("tolls: the one night tolls its six waves", NightDefs.one_night().tolled_waves == 6)
+	_check("tolls: the ten listening setups toll nothing", none == PackedStringArray(EARS_ONLY), str(none))
+	_check("tolls: toll tolls its four waves", other == [["toll", 4]], str(other))
+	_check("tolls: the other fifteen toll six", six == PackedStringArray(["span_counts", "walk", "walk_close", "strip", "forearm",
+			"overload", "fall_under", "gaps", "last_plank", "readout", "readout_walk", "caption", "lantern_cues", "gate_cues",
+			"cues_everywhere"]), str(six))
+	_check("tolls: each night rings on its first tick exactly when it tolls, with no fault", wrong.is_empty(), str(wrong))

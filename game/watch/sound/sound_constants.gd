@@ -228,8 +228,14 @@ const SOUND_TABLE_FILE: String = "loudness.json"
 ## through the Ally bus on a placed player straight ahead. With no distance loss
 ## (NO_DISTANCE_LOSS_BUSES) a line keeps that loudness anywhere on the span, so a cry 25 m away and
 ## behind is up to 17 dB under it.
+##
+## One stroke of the town bell (story 2.8 D10; Sonlm heard it at this level, 2026-12-22): -28.5. The
+## floor is the wind's (ambience_floor_lu(): 23 LU), and it is held at the loudest 3 s of the longest
+## toll, not at one stroke: a stroke rings for 4 s and the next comes 1.5 s later, so a toll of six is
+## about 4.8 LU louder than one stroke. At -28.5 it sits about 23.7 under the cries' target. The
+## loudness tool fails if a toll comes closer than the floor.
 const SOUND_LEVEL_LU: Dictionary[StringName, float] = {
-	&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0,
+	&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0, &"town_bell": -28.5,
 	&"ally_below": 0.0, &"ally_above": 0.0, &"ally_inside": 0.0, &"lesson_open": 0.0, &"lesson_yes": 0.0, &"lesson_again": 0.0,
 }
 ## GDD Game Mechanics 1 (during the night; FR26): ambience sits at least this many dB under the
@@ -245,14 +251,16 @@ const UNPLACED_BUSES: Array[StringName] = [AMBIENCE]
 ## Story 2.6 D12: the buses whose placed sounds lose nothing with distance. The ally's voice comes
 ## from the town pier and turns with the head, at the same loudness anywhere on the span (Sonlm,
 ## 2026-12-16): SfxAudio leaves CryMix.distance_db() out for a sound whose row's bus is here. The
-## town bell joins with story 2.8 (R6: "it loses nothing with distance").
-const NO_DISTANCE_LOSS_BUSES: Array[StringName] = [ALLY]
+## town bell's bus since story 2.8 (R6: "it loses nothing with distance"): a stroke is as loud at the
+## far pier as on the landing.
+const NO_DISTANCE_LOSS_BUSES: Array[StringName] = [ALLY, TOWN]
 ## Story 2.5 D12: a sound with no place plays one stream at a time on its player (the engine's
 ## default, written out: a second play() starts it over).
 const UNPLACED_PLAYER_POLYPHONY: int = 1
-## Story 2.4 D10: how many placed players SfxAudio has for the sounds that are not cries. Four cry
-## slots mean at most four ropes at once (one per warning); eight leaves room for the placed
-## sounds of later stories. When all are sounding, the one that started first is reused.
+## Story 2.4 D10: how many placed players SfxAudio has for the sounds that are not cries. At most six
+## sound at once: two ropes (each 1.7 s, and warnings start 1.5 s apart), one line of the ally's, and
+## three strokes of the town bell (each rings for 4 s, 1.5 s apart: story 2.8 D9); eight leaves room
+## for the placed sounds of later stories. When all are sounding, the one that started first is reused.
 const SFX_PLAYER_COUNT: int = 8
 
 # --- What each bus holds ------------------------------------------------------------------------------

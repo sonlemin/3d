@@ -8,6 +8,10 @@
 ## Diver's 8 s (480), a nest's 40 s (2400); a Diver's second shriek 222 ticks in, a rope 258, a
 ## nest's second sob 456; the one night's wave is 2 minutes (7200 ticks) and its lull starts at 75 s
 ## (4500). A slot freed on a warning's last tick T + N can be taken on T + N + 1 (story 2.2 D10).
+##
+## Story 2.8 (AC 1, 3; D5, D6): the toll and the tally, worked out from the def's wave length and how
+## many waves toll: wave n rings n times, 1.5 s (90 ticks) apart, the first on the wave's first tick,
+## and its tally is chalked on the last. In a night they are test_night_sim.gd's and the bot's.
 extends WatchTest
 
 const LEFT: NightTypes.Side = NightTypes.Side.LEFT
@@ -30,6 +34,17 @@ const SOUNDED: NightEvent.Kind = NightEvent.Kind.SOUNDED
 const LENGTHS: Dictionary[int, int] = {
 	NightTypes.DeadKind.GRAPPLER: 360, NightTypes.DeadKind.DIVER: 480, NightTypes.DeadKind.NEST: 2400,
 	NightTypes.DeadKind.RETURNER: 360,
+}
+
+## Story 2.8 AC 1, written out: every stroke of six tolls over waves of 10 s (600 ticks), as tick -> the
+## stroke's number.
+const TOLLS_OF_SIX: Dictionary[int, int] = {
+	0: 1,
+	600: 1, 690: 2,
+	1200: 1, 1290: 2, 1380: 3,
+	1800: 1, 1890: 2, 1980: 3, 2070: 4,
+	2400: 1, 2490: 2, 2580: 3, 2670: 4, 2760: 5,
+	3000: 1, 3090: 2, 3180: 3, 3270: 4, 3360: 5, 3450: 6,
 }
 
 
@@ -620,8 +635,9 @@ func _test_no_def_of_the_game_has_a_timetable_problem() -> void:
 			with_entries.append(show_name)
 		if not WaveRules.timetable_problems(def).is_empty():
 			bad.append("%s: %s" % [show_name, WaveRules.timetable_problems(def)])
-	# Twenty-six setups (story 2.7 added three), one of them the cry gallery, which has no night.
-	_check("defs: no show-me setup's night has a timetable problem (25 nights looked at)", bad.is_empty() and checked == 25,
+	# Twenty-seven setups (story 2.7 added three, story 2.8 one), one of them the cry gallery, which has no
+	# night.
+	_check("defs: no show-me setup's night has a timetable problem (26 nights looked at)", bad.is_empty() and checked == 26,
 			"%d looked at; %s" % [checked, bad])
 	_check("defs: two of them have a timetable, so the walk looked at entries: four_warnings and ally_calls",
 			with_entries == PackedStringArray(["four_warnings", "ally_calls"]), str(with_entries))
@@ -868,3 +884,131 @@ func _test_wave_of() -> void:
 	_check("wave of: a wave of NAN s gives 1", WaveRules.wave_of(99999, bare) == 1)
 	bare.wave_s = 1.0 / 60.0
 	_check("wave of: a wave exactly a tick long counts: tick 5 is wave 6", WaveRules.wave_of(5, bare) == 6)
+
+
+## A def of `tolled` tolled waves, each `wave_s` seconds long, with nothing else in it.
+func _tolled(tolled: int, wave_s: float) -> NightDef:
+	var def: NightDef = _def_with(StartState.new())
+	def.wave_s = wave_s
+	def.tolled_waves = tolled
+	return def
+
+
+func _test_the_tolls_numbers() -> void:
+	# Story 2.8 D4, D5 (GD-24): strokes 1.5 s apart, 90 ticks; the one night tolls its six waves; a bare
+	# def tolls none.
+	_check("toll: the strokes of a toll are 1.5 s apart", WaveConstants.TOLL_GAP_S == 1.5, str(WaveConstants.TOLL_GAP_S))
+	_check("toll: in ticks it is 90", NightTicks.new().toll_gap == 90, str(NightTicks.new().toll_gap))
+	_check("toll: a new NightDef tolls no wave", NightDef.new().tolled_waves == 0, str(NightDef.new().tolled_waves))
+	_check("toll: the one night tolls six", NightDefs.one_night().tolled_waves == 6, str(NightDefs.one_night().tolled_waves))
+
+
+func _test_stroke_at() -> void:
+	# AC 1: every tick of eight waves of 10 s, six of them tolled, against the written list: the 21
+	# strokes on their ticks with their numbers, nothing on any other tick (so not a tick early or late),
+	# and nothing in the seventh and eighth waves.
+	var def: NightDef = _tolled(6, 10.0)
+	var wrong: PackedStringArray = []
+	var strokes: int = 0
+	for at_tick: int in 4800:
+		var got: int = WaveRules.stroke_at(at_tick, def)
+		if got != TOLLS_OF_SIX.get(at_tick, 0):
+			wrong.append("tick %d: %d, not %d" % [at_tick, got, TOLLS_OF_SIX.get(at_tick, 0)])
+		if got > 0:
+			strokes += 1
+	_check("stroke: six waves of 10 s: each stroke on its tick with its number, and none on any other tick of eight waves",
+			wrong.is_empty(), "%d wrong; the first: %s" % [wrong.size(), wrong[0] if not wrong.is_empty() else ""])
+	_check("stroke: 21 of them (1 + 2 + 3 + 4 + 5 + 6)", strokes == 21, str(strokes))
+	# The one night: waves of two minutes (7200 ticks). Wave 2 rings on 7200 and 7290; wave 6 from 36000,
+	# six times, the last on 36450; a seventh wave (43200) does not ring.
+	var one: NightDef = NightDefs.one_night()
+	_check("stroke: on the one night wave 1 rings once, on tick 0", [WaveRules.stroke_at(0, one), WaveRules.stroke_at(1, one),
+			WaveRules.stroke_at(89, one), WaveRules.stroke_at(90, one), WaveRules.stroke_at(180, one)] == [1, 0, 0, 0, 0])
+	_check("stroke: wave 2 rings on 7200 and 7290 and not on 7199, 7201 or 7380", [WaveRules.stroke_at(7199, one),
+			WaveRules.stroke_at(7200, one), WaveRules.stroke_at(7201, one), WaveRules.stroke_at(7290, one),
+			WaveRules.stroke_at(7380, one)] == [0, 1, 0, 2, 0])
+	_check("stroke: wave 6 rings from 36000, its sixth on 36450, and no seventh on 36540", [WaveRules.stroke_at(36000, one),
+			WaveRules.stroke_at(36090, one), WaveRules.stroke_at(36180, one), WaveRules.stroke_at(36270, one),
+			WaveRules.stroke_at(36360, one), WaveRules.stroke_at(36450, one), WaveRules.stroke_at(36540, one)] == [1, 2, 3, 4, 5, 6, 0])
+	_check("stroke: a seventh wave does not ring", WaveRules.stroke_at(43200, one) == 0 and WaveRules.stroke_at(43290, one) == 0)
+	# How many waves toll is the def's: with two, the third is silent.
+	var two: NightDef = _tolled(2, 10.0)
+	_check("stroke: with two tolled waves the third is silent", WaveRules.stroke_at(690, two) == 2 and WaveRules.stroke_at(1200, two) == 0
+			and WaveRules.stroke_at(1290, two) == 0)
+
+
+func _test_tallies_at() -> void:
+	# AC 3: one tally a wave, chalked on the last stroke of its toll. In waves of 10 s those are on ticks 0,
+	# 690, 1380, 2070, 2760 and 3450. The question is asked with how many ticks have run, so the tally
+	# of tick 690 is on the board once 691 have.
+	var def: NightDef = _tolled(6, 10.0)
+	_check("tallies: before the first tick there is none; once it has run, one", WaveRules.tallies_at(0, def) == 0
+			and WaveRules.tallies_at(1, def) == 1, "%d %d" % [WaveRules.tallies_at(0, def), WaveRules.tallies_at(1, def)])
+	var last_strokes: Array[int] = [0, 690, 1380, 2070, 2760, 3450]
+	for i: int in range(1, 6):
+		var at: int = last_strokes[i]
+		_check("tallies: tick %d chalks the board's tally %d: %d before it has run, %d after" % [at, i + 1, i, i + 1],
+				[WaveRules.tallies_at(at - 1, def), WaveRules.tallies_at(at, def), WaveRules.tallies_at(at + 1, def),
+				WaveRules.tallies_at(at + 2, def)] == [i, i, i + 1, i + 1],
+				"%d %d %d" % [WaveRules.tallies_at(at, def), WaveRules.tallies_at(at + 1, def), WaveRules.tallies_at(at + 2, def)])
+	# Every tick of eight waves, counted off the written strokes: a wave's last is the one whose number is
+	# the wave's own.
+	var wrong: PackedStringArray = []
+	var chalked: int = 0
+	for at_tick: int in 4800:
+		if WaveRules.tallies_at(at_tick, def) != chalked:
+			wrong.append("%d ticks run: %d, not %d" % [at_tick, WaveRules.tallies_at(at_tick, def), chalked])
+		if last_strokes.has(at_tick):
+			chalked += 1
+	_check("tallies: over eight waves of 10 s the board holds one for each toll that has ended, and never a seventh",
+			wrong.is_empty() and chalked == 6 and WaveRules.tallies_at(1000000, def) == 6, "%d wrong; the first: %s" % [wrong.size(),
+			wrong[0] if not wrong.is_empty() else ""])
+	# The one night: wave 2's last stroke on 7290, wave 6's on 36450.
+	var one: NightDef = NightDefs.one_night()
+	_check("tallies: on the one night the second comes with tick 7290 and the sixth with tick 36450", [WaveRules.tallies_at(7290, one),
+			WaveRules.tallies_at(7291, one), WaveRules.tallies_at(36450, one), WaveRules.tallies_at(36451, one)] == [1, 2, 5, 6])
+	var two: NightDef = _tolled(2, 10.0)
+	_check("tallies: with two tolled waves the board stops at two", WaveRules.tallies_at(4800, two) == 2)
+
+
+func _test_toll_problem() -> void:
+	# D6: a def that tolls nothing has no problem, whatever its wave; nor has the one night.
+	_check("toll problem: none for a def that tolls nothing, its wave at 0 s", WaveRules.toll_problem(_def_with(StartState.new())).is_empty()
+			and WaveRules.toll_problem(_tolled(0, NAN)).is_empty(), WaveRules.toll_problem(_tolled(0, NAN)))
+	_check("toll problem: none for the one night", WaveRules.toll_problem(NightDefs.one_night()).is_empty(),
+			WaveRules.toll_problem(NightDefs.one_night()))
+	# Six tolls need waves of more than 5 x 90 ticks, so that the sixth ends inside its wave: 450 ticks
+	# (7.5 s) is a problem and 451 is none. One toll needs a wave of a tick.
+	_check("toll problem: none for six waves of 451 ticks", WaveRules.toll_problem(_tolled(6, 451.0 / 60.0)).is_empty(),
+			WaveRules.toll_problem(_tolled(6, 451.0 / 60.0)))
+	_check("toll problem: none for one wave of one tick", WaveRules.toll_problem(_tolled(1, 1.0 / 60.0)).is_empty(),
+			WaveRules.toll_problem(_tolled(1, 1.0 / 60.0)))
+	# Each bad def, and the words its problem ends with: named for what it is.
+	var bad: Dictionary[String, Array] = {
+		"-1 tolled waves": [_tolled(-1, 10.0), "-1 tolled waves (0 or more)"],
+		"a wave of 0 s": [_tolled(6, 0.0), "of waves 0.0 s long (a tick or longer)"],
+		"a wave of a negative length": [_tolled(6, -10.0), "of waves -10.0 s long (a tick or longer)"],
+		"a wave under half a tick long": [_tolled(1, 0.005), "of waves 0.005 s long (a tick or longer)"],
+		"a wave of endless length": [_tolled(6, INF), "not a finite number"],
+		"a wave that is not a number": [_tolled(6, NAN), "not a finite number"],
+		"six waves of 7.5 s": [_tolled(6, 7.5), "the last toll does not end inside its wave"],
+		"two waves of 1.5 s": [_tolled(2, 1.5), "the last toll does not end inside its wave"],
+	}
+	for label: String in bad:
+		var def: NightDef = bad[label][0]
+		var problem: String = WaveRules.toll_problem(def)
+		_check("toll problem: %s is one, and says which" % label, problem.begins_with("test_night: ")
+				and problem.ends_with(bad[label][1] as String), problem)
+		# Such a def rings nothing and has no tally, whenever it is asked.
+		var rung: int = 0
+		for at_tick: int in [0, 1, 90, 450, 451, 540, 600, 690, 3600]:
+			rung += absi(WaveRules.stroke_at(at_tick, def)) + absi(WaveRules.tallies_at(at_tick, def))
+		_check("toll problem: %s: no stroke and no tally on any tick" % label, rung == 0, str(rung))
+	# A def that tolls nothing is asked for a stroke and its tallies like any other: a bare def's wave is 0
+	# ticks long, and nothing is divided by it. (A division by 0 gives 0 here too, and an engine error: so the
+	# window lets none by.)
+	var bare: NightDef = _def_with(StartState.new())
+	_expect_begin()
+	_check("toll problem: a bare def, whose wave is 0 s long, gives no stroke and no tally", WaveRules.stroke_at(0, bare) == 0
+			and WaveRules.stroke_at(90, bare) == 0 and WaveRules.tallies_at(0, bare) == 0 and WaveRules.tallies_at(5000, bare) == 0)
+	_expect_end("toll problem: a bare def, whose wave is 0 s long, is not divided by", [])

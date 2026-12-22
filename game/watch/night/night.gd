@@ -4,14 +4,15 @@
 ## everything on the span is built in code and placed by asking SpanGeometry.
 ##
 ## Each tick (architecture, Novel Pattern 3): the warden's move wish and view go in, the sim
-## advances, and the consumers read what came out: the span view, the warden's node, which
-## follows the sim's position through its TickBlend, then the forearm (HandsView), then the lantern in
+## advances, and the consumers read what came out: the span view, then the landing (LandingView,
+## story 2.8: the tallies on the board by the gate), then the warden's node, which follows the sim's
+## position through its TickBlend, then the forearm (HandsView), then the lantern in
 ## the hand (LanternView, story 2.7: only in a night whose def has one), then the ally's
 ## caption (NightCaption, story 2.6: the one line drawn over the view, from the sim's state), then the
 ## cues of the warnings (CueViews, story 2.7: after the span view, whose ropes it moves), then the cries
 ## (CryAudio, story 2.2: it plays each CRY_STARTED in its slot and mixes it as the warden turns),
 ## then the placed sounds that are not cries (SfxAudio, story 2.4: the straining rope of a warning;
-## story 2.6: the ally's line, from the landing),
+## story 2.6: the ally's line, from the figure by the board; story 2.8: the town bell's strokes),
 ## then the bed (AmbienceAudio, story 2.5: the wind, from the night's first tick).
 ## The two placed audio nodes read the warden's camera each drawn frame, so the warden's node comes
 ## before them among the night's children; the bed has no place and reads no camera.
@@ -48,10 +49,12 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 	span_view.name = "SpanView"
 	add_child(span_view)
 	add_consumer(span_view.on_tick)
-	# Story 2.7: the town gate and its lamp. Nothing on it changes, so it is no consumer.
+	# Story 2.7: the town gate and its lamp. Story 2.8: the tally board and the ally beside it; a
+	# consumer, because a toll that ends leaves a stroke on the board.
 	var landing_view: LandingView = LandingView.new(_sim.geometry)
 	landing_view.name = "LandingView"
 	add_child(landing_view)
+	add_consumer(landing_view.on_tick)
 	_warden = $Warden as Warden
 	_warden.start_at(_sim)
 	add_consumer(_warden.on_tick)

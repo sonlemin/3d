@@ -287,7 +287,7 @@ def make_strain(rng):
 
 # ------------------------------------------------------------------------------------------ the bell
 
-BELL_PRIME_HZ = 174.6  # a large bell: its prime near F3, its hum an octave under
+BELL_PRIME_HZ = 349.2  # its prime near F4, its hum an octave under (Sonlm, 2026-12-22: the higher of two, for small speakers)
 # Each partial: [its name, its pitch against the prime, its level, the seconds it takes to fall by
 # 60 dB]. The ratios are a tower bell's and are not a harmonic series (a minor third, the tierce,
 # sits where a harmonic series has none). The hum rings longest.

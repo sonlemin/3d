@@ -18,6 +18,14 @@ var lull_from_s: float = 0.0
 ## good one becomes a warning due on its tick when the sim is built; a bad one is the fault
 ## `wave.bad_timetable` and is dropped.
 var timetable: Array[TimetableEntry] = []
+## Story 2.8 D4 (GD-24): how many of this night's waves the town's bell tolls, from the first: wave n
+## rings n times as it begins, and the ally then chalks its tally (WaveRules.stroke_at(),
+## tallies_at()). A count, because the toll must end with the last wave; not a count of the
+## timetable's waves, which nothing states yet (DW-76). 0 on a bare def, so nothing tolls in the lesson
+## (story 2.9), the listening round (2.10) or most tests; NightDefs.one_night() sets it. A def whose
+## waves are too short for its tolls is the fault `wave.bad_toll` and tolls nothing
+## (WaveRules.toll_problem()).
+var tolled_waves: int = 0
 ## Story 2.6 D1: whether the ally calls this night's warnings (AllyRules). False on a bare def;
 ## NightDefs.one_night() sets it, so every night the game can open has the ally. The lesson (story
 ## 2.9) and the listening round (2.10) are defs that leave it false. A StartState's own lines

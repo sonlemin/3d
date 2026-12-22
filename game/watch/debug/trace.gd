@@ -26,6 +26,9 @@ const DEAD_KINDS: Array[NightEvent.Kind] = [
 ## The ally's kinds (story 2.6 D8): their "who" is the line, followed by the warning the call is
 ## for, as that warning's own lines print it; a line with no warning prints the line alone.
 const ALLY_KINDS: Array[NightEvent.Kind] = [NightEvent.Kind.ALLY_CALLED, NightEvent.Kind.ALLY_CALL_DROPPED]
+## The toll's kinds (story 2.8 D7): the word each prints before its count. They have no "who" and no
+## "where": the town's bell and the board are one each.
+const TOLL_WORDS: Dictionary[NightEvent.Kind, String] = {NightEvent.Kind.BELL_STRUCK: "stroke", NightEvent.Kind.TALLY_CHALKED: "tally"}
 
 
 func on_tick(events: Array[NightEvent], _sim: NightSim) -> void:
@@ -52,10 +55,13 @@ func on_tick(events: Array[NightEvent], _sim: NightSim) -> void:
 ## `diver s5`, `grappler s2 R`, `nest far pier`. The ally (story 2.6 D8): the line, then the warning
 ## it calls, who and where: `ally_below grappler#1 s2 L`, `ally_inside nest#3 far pier`; a line with
 ## no warning (the event's `dead_id` is 0: a nest's section is 0 too, so the id decides) prints the
-## line alone, `lesson_open`. ALLY_CALL_DROPPED the same way.
+## line alone, `lesson_open`. ALLY_CALL_DROPPED the same way. The toll (story 2.8 D7): `stroke 2`, the
+## second of its toll; `tally 2`, the board now holds two (an event's amount is a float, printed whole).
 static func line(event: NightEvent) -> String:
 	var kind_name: String = NightEvent.Kind.find_key(event.kind)
 	var parts: PackedStringArray = []
+	if TOLL_WORDS.has(event.kind):
+		return "%7.3f %-17s %s %d" % [event.t, kind_name, TOLL_WORDS[event.kind], roundi(event.amount)]
 	if ALLY_KINDS.has(event.kind):
 		parts.append(String(event.id))
 		if event.dead_id != 0:

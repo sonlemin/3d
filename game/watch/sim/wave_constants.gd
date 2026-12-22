@@ -7,3 +7,6 @@ extends RefCounted
 ## other, so each start can be heard as its own. Counted from the last warning that started, not
 ## from the last that was due (WaveRules.tick()).
 const WARNING_GAP_S: float = 1.5
+## GD-24: the town bell's strokes in a toll come this far apart, in seconds, so they can be counted
+## (tuned at gate 2). The same number as WARNING_GAP_S and another rule: neither follows the other.
+const TOLL_GAP_S: float = 1.5

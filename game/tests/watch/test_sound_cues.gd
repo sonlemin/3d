@@ -4,7 +4,8 @@
 ## tune and the straining rope, and what the clips column means for a sound that is not a level's
 ## cry: `<folder>/<what>`. Story 2.5 (D8) added the wind, the first row whose cue is not a pointer.
 ## Story 2.6 (D2, D11, D14) added the ally's six lines: on the Ally bus, their cue the caption, of
-## the class "shown in every cue mode".
+## the class "shown in every cue mode". Story 2.8 (D9) added the town bell: on the Town bus, its cue
+## the tally the ally chalks, of that class too.
 extends TestCase
 
 ## D14: [sound id, clips, bus, cue id, cue class].
@@ -26,15 +27,17 @@ const ROWS: Array[Array] = [
 	[&"lesson_open", "ally/lesson_open", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
 	[&"lesson_yes", "ally/lesson_yes", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
 	[&"lesson_again", "ally/lesson_again", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
+	# Story 2.8 D9: one stroke of the town's bell; the lasting cue of a toll is the tally on the board.
+	[&"town_bell", "town/bell", &"Town", &"tally_chalked", NightTypes.Cue.ALWAYS],
 ]
 
 
 func _test_the_rows() -> void:
 	var ids: Array[StringName] = SoundCues.ids()
-	_check("cues: the table has cry_below, cry_above, cry_inside, tune, rope_strained, wind and the ally's six lines",
+	_check("cues: the table has cry_below, cry_above, cry_inside, tune, rope_strained, wind, the ally's six lines and town_bell",
 			ids == [&"cry_below", &"cry_above", &"cry_inside", &"tune", &"rope_strained", &"wind", &"ally_below", &"ally_above",
-			&"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"], str(ids))
-	_check("cues: the table has twelve rows", SoundCues.ROWS.size() == 12, str(SoundCues.ROWS.size()))
+			&"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again", &"town_bell"], str(ids))
+	_check("cues: the table has thirteen rows", SoundCues.ROWS.size() == 13, str(SoundCues.ROWS.size()))
 	for want: Array in ROWS:
 		var id: StringName = want[0]
 		_check("cues: %s has a row" % id, SoundCues.has(id))
@@ -109,13 +112,14 @@ func _test_every_sound_of_a_warning_has_a_row() -> void:
 		for entry: Array in DeadRules.warning_sounds(kind, ticks):
 			_check("cues: %s's later sound %s has a row" % [label, entry[1]], SoundCues.has(entry[1]))
 			named[entry[1]] = true
-	# The three cries, the tune and the rope: every row but the wind (story 2.5) and the ally's lines
-	# (story 2.6: the six ids written out) is a sound some warning names (until other sounds join the
-	# table with their stories).
+	# The three cries, the tune and the rope: every row but the wind (story 2.5), the ally's lines
+	# (story 2.6: the six ids written out) and the town bell (story 2.8) is a sound some warning names
+	# (until other sounds join the table with their stories).
 	var lines: Array[StringName] = [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"]
-	_check("cues: the warnings name five sounds: every row of the table but the wind and the ally's six lines", named.size() == 5
-			and not named.has(&"wind") and SoundCues.ids().all(
-			func(id: StringName) -> bool: return named.has(id) or id == &"wind" or lines.has(id)), str(named.keys()))
+	_check("cues: the warnings name five sounds: every row of the table but the wind, the ally's six lines and the town bell",
+			named.size() == 5 and not named.has(&"wind") and not named.has(&"town_bell") and SoundCues.ids().all(
+			func(id: StringName) -> bool: return named.has(id) or id == &"wind" or id == &"town_bell" or lines.has(id)),
+			str(named.keys()))
 	_check("cues: the returner's cry is the tune, through the level below's bus",
 			DeadRules.cry_sound(NightTypes.DeadKind.RETURNER) == &"tune"
 			and DeadRules.level_of(NightTypes.DeadKind.RETURNER) == NightTypes.Level.BELOW
@@ -184,20 +188,44 @@ func _test_the_allys_lines() -> void:
 		if SoundCues.row(id)[SoundCues.BUS] == &"Ally":
 			on_ally.append(id)
 	_check("cues: every row on the Ally bus is a line of the ally's", on_ally == AllyLines.ids(), str(on_ally))
-	_check("cues: the Ally bus loses nothing with distance, and is not a bus of sounds with no place",
-			SoundConstants.NO_DISTANCE_LOSS_BUSES == [&"Ally"] and not SoundConstants.UNPLACED_BUSES.has(&"Ally"),
-			str(SoundConstants.NO_DISTANCE_LOSS_BUSES))
+	# Story 2.8 D9 (R6): the town bell's bus joins it.
+	_check("cues: the Ally bus and the Town bus lose nothing with distance, and neither is a bus of sounds with no place",
+			SoundConstants.NO_DISTANCE_LOSS_BUSES == [&"Ally", &"Town"] and not SoundConstants.UNPLACED_BUSES.has(&"Ally")
+			and not SoundConstants.UNPLACED_BUSES.has(&"Town"), str(SoundConstants.NO_DISTANCE_LOSS_BUSES))
 	# D13 (Sonlm, 2026-12-16): a line is as loud as a near cry: 0 LU from a cry's loudness.
 	for line: StringName in [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"]:
 		_check("cues: %s sits 0 LU from a cry's loudness" % line, SoundConstants.SOUND_LEVEL_LU.get(line, -99.0) == 0.0,
 				str(SoundConstants.SOUND_LEVEL_LU.get(line, -99.0)))
 
 
+func _test_the_town_bell() -> void:
+	# Story 2.8 AC 2, AC 3; D9, D10: the bell the sim tolls has a row, on the Town bus; its cue is the
+	# tally chalked on the board, shown in all three cue modes; one stroke sits 28.5 LU under a cry.
+	_check("bell: the toll the sim rings is the row town_bell", WaveRules.TOLL_SOUND == &"town_bell" and SoundCues.has(WaveRules.TOLL_SOUND))
+	var row: Array = SoundCues.row(&"town_bell")
+	_check("bell: its row is whole", row.size() == 5, str(row))
+	if row.size() != 5:
+		return
+	_check("bell: its bus is Town, a bus of the game's layout and no level's", row[SoundCues.BUS] == &"Town"
+			and SoundConstants.TOWN == &"Town" and SoundConstants.BUS_ORDER.has(&"Town")
+			and not SoundConstants.LEVEL_BUSES.values().has(row[SoundCues.BUS]), str(row[SoundCues.BUS]))
+	_check("bell: its clips are town/bell", row[SoundCues.CLIPS] == "town/bell", str(row[SoundCues.CLIPS]))
+	_check("bell: its cue is tally_chalked", row[SoundCues.CUE] == &"tally_chalked", str(row[SoundCues.CUE]))
+	for mode: NightTypes.CueMode in [NightTypes.CueMode.IN_THE_LIGHT, NightTypes.CueMode.EVERYWHERE, NightTypes.CueMode.EARS_ONLY]:
+		_check("bell: its cue is shown in the cue mode %s, though no light were on it" % NightTypes.CueMode.find_key(mode),
+				CueRules.is_shown(row[SoundCues.CUE_CLASS], false, mode, NightTypes.LessonCue.NONE))
+	_check("bell: it is no level's cry, and no kind of the dead cries it", not SoundCues.is_level_cry(&"town_bell")
+			and NightTypes.DeadKind.values().all(func(kind: NightTypes.DeadKind) -> bool: return DeadRules.cry_sound(kind) != &"town_bell"))
+	_check("bell: one stroke sits 28.5 LU under a cry", SoundConstants.SOUND_LEVEL_LU.get(&"town_bell", 0.0) == -28.5,
+			str(SoundConstants.SOUND_LEVEL_LU.get(&"town_bell", 0.0)))
+
+
 func _test_who_draws_each_cue() -> void:
 	# Story 2.7: every cue id a row names is drawn by the cue views, or by another, or is in the list of
 	# those not drawn yet, written out. A new row whose cue nobody draws fails here.
 	var by_cue_views: Array[StringName] = [&"ropes_shake", &"ropes_sway", &"fog_swirls", &"dust_falls"]
-	var by_another: Array[StringName] = [&"caption"]
+	# The ally's lines by the caption's own node, the toll by the board on the landing (story 2.8).
+	var by_another: Array[StringName] = [&"caption", &"tally_chalked"]
 	# The fog's own drift: the fog is epic 7's.
 	var not_yet: Array[StringName] = [&"fog_drifts"]
 	var named: Dictionary[StringName, bool] = {}
@@ -206,7 +234,7 @@ func _test_who_draws_each_cue() -> void:
 		named[cue] = true
 		_check("cues: %s's cue %s has someone who draws it, or is known to be undrawn" % [id, cue],
 				by_cue_views.has(cue) or by_another.has(cue) or not_yet.has(cue))
-	_check("cues: and every cue on those lists is named by a row", named.size() == 6, str(named.keys()))
+	_check("cues: and every cue on those lists is named by a row", named.size() == 7, str(named.keys()))
 	_check("cues: the cue views say they draw those four", CueViews.CUES == by_cue_views, str(CueViews.CUES))
 	_check("cues: no row is of the classes PHYSICAL_GLOW and EVERYWHERE_ONLY yet", SoundCues.ids().all(func(id: StringName) -> bool:
 			return not [NightTypes.Cue.PHYSICAL_GLOW, NightTypes.Cue.EVERYWHERE_ONLY].has(SoundCues.row(id)[SoundCues.CUE_CLASS])))

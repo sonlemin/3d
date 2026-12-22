@@ -7,7 +7,7 @@ baseline_commit: ca422972655b962f92056e27eb08b1677a7b498b
 
 # Story 2.8: The town bell tolls from the town side, and the tally is chalked
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -109,36 +109,36 @@ Readings taken while writing the story, where the documents leave room. Each is 
 
 Build order (AD-46): failing tests, then constants, types and rules; the sim part passes before anything is drawn or heard; then sound, views, the bot, the setup.
 
-- [ ] **T0. Baseline**
-  - [ ] No CI run is needed: `game/` and `tools/` are unchanged since `a74fe02`, whose own hook ran the whole CI (5770 tests, 106 expected, 26 setups, spread 0.11 LU). Check that `git diff --name-only a74fe02..HEAD -- game tools` is still empty.
-  - [ ] Look for another engine on this tree first (`pgrep -fa "ci.sh|run_tests|godot"`); leave other projects' processes alone.
-  - [ ] Save the traces of all 24 night setups, as story 2.7's T0 did, for T11.
-  - [ ] Build in a scratch copy of `game/` with its own `XDG_DATA_HOME`, and `rsync -rc --exclude .godot/` it over at the end.
-- [ ] **T1. Failing tests first, and the list of tests the change moves** (AC 1, 5)
-  - [ ] The new tests of `test_waves.gd` and `test_night_sim.gd`, with spec values written out. See them fail, and record how.
-  - [ ] A throwaway copy with only the def's 6, the events and the row: run every test file and list what fails. That list is what "Tests that pin what changes" must cover.
-- [ ] **T2. Constants, types and rules** (AC 1; D4 to D7): `NightDef.tolled_waves`, `NightDefs.one_night()`; `WaveConstants.TOLL_GAP_S`; `NightTicks.toll_gap`; `NightEvent`'s two kinds; `WaveRules.TOLL_SOUND`, `stroke_at()`, `tallies_at()`, `toll_problem()`; `NightSim` (step 5 and `wave.bad_toll`); the header of `wave_rules.gd`, which still says no wave event is emitted.
-- [ ] **T3. The geometry** (AC 2, 3; D1, D8, D11): the bell's, the board's and the ally's places; `ALLY_INSET`'s comment and the constant itself.
-- [ ] **The sim part is green here** (`test_waves`, `test_night_sim`, `test_span_geometry`), before T4.
-- [ ] **T4. The stand-in and its sound** (AC 2; D2, D9, D10), in this order:
-  - [ ] `BELL_PRIME_HZ`; `uv run game/tools/make_watch_stand_ins.py`; `godot --headless --path game --import`; then `git status` shows no other sound file changed and the script's `--check` passes.
-  - [ ] The row, the level, `NO_DISTANCE_LOSS_BUSES`, `SfxAudio`'s arm, `fake_sounds.gd`'s `town` folder.
-  - [ ] The loudness tool: `toll_frames()`, the toll's line and verdict; its header.
-  - [ ] `godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write` (about 3.5 min), then the same with `-- --verify`. Commit `town/loudness.json`; if another table moved by a 0.1 dB rounding, put it back.
-  - [ ] `tools/ci.sh`: its comments only (the header's "the wind's floor"; the loudness step's "About 195 s for 22 clips"). The time is the one `--verify` just took.
-- [ ] **T5. The board and the ally** (AC 3; D1, D11, D12): `landing_view.gd`, `night.gd`; the comments in both that say nothing on the landing changes.
-- [ ] **T6. The trace** (D7): `NightTrace.line()` and `test_trace.gd`.
-- [ ] **T7. The bot** (AC 5; D14, D15): `NightBot.toll` in `paths()`; `toll_check.gd`, run on every path; its can-fail test, one case per line at least; the path's reach test; nights of one to six waves (`_test_the_toll_over_one_to_six_waves`: 10 s waves, 12,600 ticks, about 4 s).
-- [ ] **T8. The show-me setups** (AC 6; D3, D13): `toll` with named constants; `def_of()`; the test that writes out which setups toll. A setup's text names everything that sounds in it: `lantern_cues`, `gate_cues`, `cues_everywhere` and `caption` now have the bell (once as the night starts, twice at 2:00, three times at 4:00).
-- [ ] **T9. Docs**
-  - [ ] `game/WATCH.md`: a section "The town bell and the tally" (what each is; which bell; the setup and its three questions; what sounds in it: the wind and the bell); the command list; "Two things are new in every night" (the bell is one more, but not in the ten); "The bell and the wind are played by nothing yet" (the wind has been since story 2.5); "so not yet `town/` or `ambience/`"; "`tune/` and `bridge/` each hold a `loudness.json`"; the loudness tool's part (23 clips, the toll's line and numbers); where the ally's voice comes from; CI's part (27 setups, 23 clips); the cue nights' table and `caption` (the bell); the `--show` row of the launch switches. The ten listening setups' text does not change. It lies under `game/`, so its numbers go in before the story's commit, from T4's own runs.
-  - [ ] Comments in the code that say what story 2.8 will do, or that nothing does yet: `wave_rules.gd` (header), `span_geometry.gd` (`ALLY_INSET`), `landing_view.gd` (header), `night.gd` (its header on the ally's line, and where it adds the landing), `sfx_audio.gd` (header: "SOUNDED ... and ALLY_CALLED"), `sound_constants.gd` (`NO_DISTANCE_LOSS_BUSES`; the levels' text), `test_watch_sound_library.gd`.
-  - [ ] `_bmad-output/project-context.md`: `tolled_waves`, `stroke_at()`, `tallies_at()`, `wave.bad_toll`; "No wave event exists yet (story 2.8)"; the bell in `SfxAudio` ("today the straining rope") and `NO_DISTANCE_LOSS_BUSES`; the ally's place ("0.5 m in from its town edge and its right edge"); "the bell by nothing until story 2.8"; `LandingView` ("no consumer, nothing on it changes"); the toll's floor; `TollCheck` and the path; CI's numbers; "Last Updated".
-  - [ ] `deferred-work.md`: DW-31 (it stays done; one update line: from afar the wave is told by the count of rings, and from which section T12 could count the strokes on the board), DW-62 (the wording owed below), DW-68 (the fifth table beside the cries'), DW-69 (the bell is now an octave up, played and measured; `town/` is read; a real bell must pass the toll's floor, and how long it rings sets how far a toll is over one stroke; in 0.1 s steps the margin is 0.15 LU less), DW-75 (the bell is not in the ten; in all ten the ally's voice is 2 to 4 degrees to the side of what was heard on headphones, and a figure and an empty board stand at the town pier; M1 on speakers, if it was not), DW-76 (`tolled_waves` is there, the timetable's count is not), and a new **DW-85** (in waves 4, 5 and 6 a nest is due at second 0, so its first sob, 4.3 s long, falls over the toll's first three strokes and may hide them, in wave 5 from the town's own side; the board is then the lasting cue. And the other way round: the wind and a toll together are at worst 20.8 LU under a near cry, so 3.8 dB and not 6 under the quietest a cry can be, which in waves 4 and 6 can be that very sob from the far pier; owner story 5.2).
-- [ ] **T10. Undo each rule** ("Undo list"), after comparing the editor's warnings with the baseline's. Every catch a failed check. "undone N, caught N" in the Debug Log.
-- [ ] **T11. Traces.** The ten listening setups: the same, event line for event line. The other fourteen: the same once the lines of the two new kinds are taken out. Leave `GAME_LEFT` out of both: its count varies with the wall clock.
-- [ ] **T12. Frames at 1080p** (story 1.7's way): `toll` from the landing with four strokes on the board, from the middle of section 6 and of section 5; the board with six strokes (a scratch def with six waves of 10 s, run without drawing past tick 3,450: a `StartState` cannot start a night late). Count the strokes in each frame and say which cannot be counted. The renderer is Forward+ on llvmpipe.
-- [ ] **T13. `tools/ci.sh`** on the final tree (the commit's own hook), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed.
+- [x] **T0. Baseline**
+  - [x] No CI run is needed: `game/` and `tools/` are unchanged since `a74fe02`, whose own hook ran the whole CI (5770 tests, 106 expected, 26 setups, spread 0.11 LU). Check that `git diff --name-only a74fe02..HEAD -- game tools` is still empty.
+  - [x] Look for another engine on this tree first (`pgrep -fa "ci.sh|run_tests|godot"`); leave other projects' processes alone.
+  - [x] Save the traces of all 24 night setups, as story 2.7's T0 did, for T11.
+  - [x] Build in a scratch copy of `game/` with its own `XDG_DATA_HOME`, and `rsync -rc --exclude .godot/` it over at the end.
+- [x] **T1. Failing tests first, and the list of tests the change moves** (AC 1, 5)
+  - [x] The new tests of `test_waves.gd` and `test_night_sim.gd`, with spec values written out. See them fail, and record how.
+  - [x] A throwaway copy with only the def's 6, the events and the row: run every test file and list what fails. That list is what "Tests that pin what changes" must cover.
+- [x] **T2. Constants, types and rules** (AC 1; D4 to D7): `NightDef.tolled_waves`, `NightDefs.one_night()`; `WaveConstants.TOLL_GAP_S`; `NightTicks.toll_gap`; `NightEvent`'s two kinds; `WaveRules.TOLL_SOUND`, `stroke_at()`, `tallies_at()`, `toll_problem()`; `NightSim` (step 5 and `wave.bad_toll`); the header of `wave_rules.gd`, which still says no wave event is emitted.
+- [x] **T3. The geometry** (AC 2, 3; D1, D8, D11): the bell's, the board's and the ally's places; `ALLY_INSET`'s comment and the constant itself.
+- [x] **The sim part is green here** (`test_waves`, `test_night_sim`, `test_span_geometry`), before T4.
+- [x] **T4. The stand-in and its sound** (AC 2; D2, D9, D10), in this order:
+  - [x] `BELL_PRIME_HZ`; `uv run game/tools/make_watch_stand_ins.py`; `godot --headless --path game --import`; then `git status` shows no other sound file changed and the script's `--check` passes.
+  - [x] The row, the level, `NO_DISTANCE_LOSS_BUSES`, `SfxAudio`'s arm, `fake_sounds.gd`'s `town` folder.
+  - [x] The loudness tool: `toll_frames()`, the toll's line and verdict; its header.
+  - [x] `godot --headless --path game -s res://tools/measure_watch_loudness.gd -- --write` (about 3.5 min), then the same with `-- --verify`. Commit `town/loudness.json`; if another table moved by a 0.1 dB rounding, put it back.
+  - [x] `tools/ci.sh`: its comments only (the header's "the wind's floor"; the loudness step's "About 195 s for 22 clips"). The time is the one `--verify` just took.
+- [x] **T5. The board and the ally** (AC 3; D1, D11, D12): `landing_view.gd`, `night.gd`; the comments in both that say nothing on the landing changes.
+- [x] **T6. The trace** (D7): `NightTrace.line()` and `test_trace.gd`.
+- [x] **T7. The bot** (AC 5; D14, D15): `NightBot.toll` in `paths()`; `toll_check.gd`, run on every path; its can-fail test, one case per line at least; the path's reach test; nights of one to six waves (`_test_the_toll_over_one_to_six_waves`: 10 s waves, 12,600 ticks, about 4 s).
+- [x] **T8. The show-me setups** (AC 6; D3, D13): `toll` with named constants; `def_of()`; the test that writes out which setups toll. A setup's text names everything that sounds in it: `lantern_cues`, `gate_cues`, `cues_everywhere` and `caption` now have the bell (once as the night starts, twice at 2:00, three times at 4:00).
+- [x] **T9. Docs**
+  - [x] `game/WATCH.md`: a section "The town bell and the tally" (what each is; which bell; the setup and its three questions; what sounds in it: the wind and the bell); the command list; "Two things are new in every night" (the bell is one more, but not in the ten); "The bell and the wind are played by nothing yet" (the wind has been since story 2.5); "so not yet `town/` or `ambience/`"; "`tune/` and `bridge/` each hold a `loudness.json`"; the loudness tool's part (23 clips, the toll's line and numbers); where the ally's voice comes from; CI's part (27 setups, 23 clips); the cue nights' table and `caption` (the bell); the `--show` row of the launch switches. The ten listening setups' text does not change. It lies under `game/`, so its numbers go in before the story's commit, from T4's own runs.
+  - [x] Comments in the code that say what story 2.8 will do, or that nothing does yet: `wave_rules.gd` (header), `span_geometry.gd` (`ALLY_INSET`), `landing_view.gd` (header), `night.gd` (its header on the ally's line, and where it adds the landing), `sfx_audio.gd` (header: "SOUNDED ... and ALLY_CALLED"), `sound_constants.gd` (`NO_DISTANCE_LOSS_BUSES`; the levels' text), `test_watch_sound_library.gd`.
+  - [x] `_bmad-output/project-context.md`: `tolled_waves`, `stroke_at()`, `tallies_at()`, `wave.bad_toll`; "No wave event exists yet (story 2.8)"; the bell in `SfxAudio` ("today the straining rope") and `NO_DISTANCE_LOSS_BUSES`; the ally's place ("0.5 m in from its town edge and its right edge"); "the bell by nothing until story 2.8"; `LandingView` ("no consumer, nothing on it changes"); the toll's floor; `TollCheck` and the path; CI's numbers; "Last Updated".
+  - [x] `deferred-work.md`: DW-31 (it stays done; one update line: from afar the wave is told by the count of rings, and from which section T12 could count the strokes on the board), DW-62 (the wording owed below), DW-68 (the fifth table beside the cries'), DW-69 (the bell is now an octave up, played and measured; `town/` is read; a real bell must pass the toll's floor, and how long it rings sets how far a toll is over one stroke; in 0.1 s steps the margin is 0.15 LU less), DW-75 (the bell is not in the ten; in all ten the ally's voice is 2 to 4 degrees to the side of what was heard on headphones, and a figure and an empty board stand at the town pier; M1 on speakers, if it was not), DW-76 (`tolled_waves` is there, the timetable's count is not), and a new **DW-85** (in waves 4, 5 and 6 a nest is due at second 0, so its first sob, 4.3 s long, falls over the toll's first three strokes and may hide them, in wave 5 from the town's own side; the board is then the lasting cue. And the other way round: the wind and a toll together are at worst 20.8 LU under a near cry, so 3.8 dB and not 6 under the quietest a cry can be, which in waves 4 and 6 can be that very sob from the far pier; owner story 5.2).
+- [x] **T10. Undo each rule** ("Undo list"), after comparing the editor's warnings with the baseline's. Every catch a failed check. "undone N, caught N" in the Debug Log.
+- [x] **T11. Traces.** The ten listening setups: the same, event line for event line. The other fourteen: the same once the lines of the two new kinds are taken out. Leave `GAME_LEFT` out of both: its count varies with the wall clock.
+- [x] **T12. Frames at 1080p** (story 1.7's way): `toll` from the landing with four strokes on the board, from the middle of section 6 and of section 5; the board with six strokes (a scratch def with six waves of 10 s, run without drawing past tick 3,450: a `StartState` cannot start a night late). Count the strokes in each frame and say which cannot be counted. The renderer is Forward+ on llvmpipe.
+- [x] **T13. `tools/ci.sh`** on the final tree (the commit's own hook), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed.
 
 ## Dev Notes
 
@@ -323,14 +323,106 @@ Asked during `gds-create-story`, 2026-12-22, in one dialog, with pictures at 192
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), in Claude Code.
+
 ### Debug Log References
+
+- **T0, baseline.** `git diff --name-only a74fe02..HEAD -- game tools` was empty and no other engine ran on this tree. The traces of the 24 night setups were saved before any code changed, all with exit 0 (721 lines). Everything was built in a scratch copy of `game/` and copied over at the end.
+- **T1, red first.** On the untouched rules `test_waves` had 23 failed checks and `test_night_sim` 14.
+- **T1, what the change moves** (a throwaway copy with only the def's 6, the two events and the row): 51 failed checks in `test_ally_lines` 1, `test_ambience_audio` 3, `test_bot_nights` 9, `test_cry_audio` 1, `test_main_flow` 8, `test_measure_watch_loudness` 8, `test_night_sim` 3, `test_show_setups` 8, `test_sound_cues` 6, `test_trace` 1, `test_watch_sound_library` 3. Not on the story's list: `test_ally_lines`, `test_ambience_audio` and `test_main_flow` (all three only because the row was there before the bell's table and the fake `town` folder; `test_main_flow`'s own fake library needed the folder, the other two needed no change), in `test_bot_nights` the events of `warnings` (17 to 19) and of `cues` (30 to 32), and in `test_show_setups` the first tick of `span_counts`.
+- **The sim part was green before T4:** `test_span_geometry` 141 passed, `test_night_sim` 214, `test_waves` 230, none failed.
+- **T4, the stand-in.** Only `town/placeholder_bell_1.wav` changed. It is byte for byte the bell Sonlm heard (sha256 `1b7d3f33a9d5...`); the script's `--check` passes, and after the import no `.import` file had changed.
+- **T4, `--write`** (exit 0). The five older tables came out byte for byte as they were. One stroke reads -20.35 LUFS at 0 dB; a toll of six -15.58 at its loudest 3 s, 4.77 LU over it; the gain is -27.5 dB. All as the trial had them.
+- **T4, `--verify` failed a bell that is right, and why.** First run: exit 1, "With the other sounds: 2.42 LU apart (limit 1.0): FAIL". The bell read -45.52 LUFS at its gain, where -47.85 was due. The meter (BS.1770) leaves out every block under -70 LUFS. Played 27.5 dB down, the end of a stroke's own ring falls under that gate, so what is left reads louder. Seen again offline on the clip alone: +0.00 LU at 0 and -10 dB, +1.09 at -20, +2.02 at -27.5. The tool now reads such a sound with its gain taken off and adds the gain back (`lufs_at_gain()`).
+- **T4, the rule made narrower.** Read that way for every clip, two cries moved by 0.1 LU (the room's echo after a cry crosses the gate too), and the story asks that every number the tool prints today stays. So it is done only for a sound that is meant to lie under the cries and that ends (`is_far_down()`): today the bell alone.
+- **T4, `--verify`, last run** (exit 0, 212 s, 23 clips): the cries 0.11 LU apart, 0.12 with the ten other sounds; the wind 24.12 LU under the quietest cry; the toll 23.64 (at least 23.0). Against the first run only the bell's two lines and the line that failed differ, and the tune's by 0.01.
+- **T4 to T8, red first:** `test_sound_cues` 9 failed, `test_watch_sound_library` 6, `test_sfx_audio` 11, and `test_measure_watch_loudness` did not load; `test_landing_view` 6, `test_night_look` 3, `test_caption` 1, `test_trace` 3, `test_show_setups` with `test_cry_audio` and `test_waves` 9; `test_bot_nights` did not load without `NightBot.toll`.
+- **Editor's warnings** (raised to errors, every script loaded): 72 before and 72 after, the same but for a line number one of them names.
+- **T10, undo:** undone 63, caught 63, each by a failed check. In the first round two were not: without the guard for a def with no toll only the engine's log complained (a division by 0 gives 0), and nothing held that `_measure()` keeps its recording. Each has a check now. The like guard in `tallies_at()` is not in the count: it divides by the wave plus 90 ticks, never by 0, so taking it out changes nothing; it stays because D5 asks for it.
+- **A gap found while reading the criteria again:** no test held AC 3's "the board stands in the gate's light". `test_span_geometry` now asks `LightRules` for both ends of the board, and `test_landing_view` that the lamp is on the side of its front and reaches the whole slate. Its undos are in the 63.
+- **T11, traces:** the ten listening setups print the same 313 event lines before and after. The other fourteen print the same 360 once the two new kinds are taken out. `GAME_LEFT` left out.
+- **The whole suite in the scratch copy:** 6092 passed, 0 failed, 108 expected (237 s on six engines). The checks added after it are 8, in four files, each run again on its own. The game's smoke runs as `ci.sh` makes them: 31 runs, none with an error or a warning; 27 setups listed. The whole CI on the final tree is the commit's own hook.
+
+**Frames at 1080p** (T12; a scratch scene in a scratch copy: the real `night.tscn`, its ticks run without drawing, then the camera put at eye height at the middle of each place and turned to the board; Xvfb, Forward+ on llvmpipe, not a real graphics card). Strokes across the row through the board's middle, with four on it:
+
+| Seen from | Distance | A stroke is | From one to the next | Four strokes | Six strokes |
+|---|---|---|---|---|---|
+| the landing | 2.9 m | 13 to 14 px wide | 29 to 33 px | counted | counted: five and one |
+| the middle of section 6 | 4.8 m | 8 to 9 px | 23 to 26 px | counted | counted: five and one |
+| the middle of section 5 | 9.3 m | 3 px | 9 to 10 px | counted | counted: five and one |
+| the middle of section 4 (not asked for) | 14.1 m | 1 to 2 px | 5 to 6 px | counted only on the frame enlarged three times | the same |
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (gds-create-story, 2026-12-22).
+- **What was built.** As wave n begins the town's bell rings n times, 1.5 s apart, from a point in the town, and on the last ring a stroke is chalked on the board beside the gate, where the ally now stands as a gray figure. The rule is arithmetic on the def (`tolled_waves`, `stroke_at()`, `tallies_at()`); nothing is stored. The bell is one more sound of `SfxAudio`; the board is drawn from the clock and reads no event.
+- **`--show=toll`**, the 27th setup: four waves of 20 s from mid-span, the wind and the bell and nothing else.
+- **The story's D11 is wrong for one setup.** It says the ally's voice moves 2 to 4 degrees to the side in the ten listening setups. Measured on their own starts it is 1.8 to 3.6 in nine of them and **22 in `cry_distance`**, which is heard from the landing, beside the ally. Built as D11 says; `WATCH.md`'s text for that setup named the old place, so that one sentence of the ten changed, and DW-75 says it for the speaker listens.
+- **More in the loudness tool than D10 names.** Beside `toll_frames()`: `longest_toll()` and `toll_loudest_lufs()` (so that tests can hold what is judged and that a toll too short to read fails), `is_far_down()` and `lufs_at_gain()` (the meter's gate, above). The length handed to `loudest_window_lufs()` is half a frame short of D10's, so that rounding never asks for a frame the toll has not got.
+- **Small names of my own:** `SfxAudio.CARRIED_OUT` (the kinds it plays), `HandsView.ACROSS_LENGTH` (the 1.3 of the stroke across, now shared by the forearm and the board), `NightTrace`'s words for the two kinds.
+- **`TollCheck`** also checks the stroke's sound, and its `order:` means "the event right after its stroke". The bot path takes its number of waves from the one night's def, so no 6 is written there (AD-42).
+- **The cue nights last 6:15,** so whoever stays to the end also hears four rings at 6:00. The setups' lines name the first three tolls; `WATCH.md` names all four. The line of `caption` now names the wind too.
+- **Deferred work:** DW-85 opened (late waves: a nest's first sob over the toll, and the wind and a toll together; story 5.2); DW-31, DW-62, DW-68, DW-69, DW-75 and DW-76 have a line each.
+- **Tests changed because the rule changed:** the ones the story lists, and `test_main_flow` (its fake library).
+
+**Manual checks.** Frames are in the session's scratchpad, not in the repository; they were taken with T12's scratch scene, not with `--write-movie`.
+
+- **M1: NOT verified, needs Sonlm** (whether the rings can be counted at that level is for the ear). By trace: 1, 2, 3 and 4 strokes, at 0, 20, 40 and 60 s.
+- **M2: NOT verified, needs Sonlm** (whether a turn of the head tells where the town is). Known risk, measured in the story's trial: standing still on the centre line, a bell ahead and one behind are the same signal. If the answer is no, a new DW, and the choice goes to Sonlm.
+- **M3: NOT verified, needs Sonlm** (whether the lines are read when the board is walked up to). Drawn on a virtual display: four strokes, told apart from the landing and from sections 6 and 5 (`frames/out/toll_landing.png`, `toll_sec6.png`, `toll_sec5.png`).
+
+Agent time: 2026-12-22 20:00 +0700 to 2026-12-22 20:53 +0700, when the commit was started (0 h 53 min), measured by the agent.
 
 ### File List
+
+- `_bmad-output/implementation-artifacts/2-8-town-bell-and-tally.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/project-context.md`
+- `game/audio/watch/town/loudness.json`
+- `game/audio/watch/town/placeholder_bell_1.wav`
+- `game/tests/watch/fake_sounds.gd`
+- `game/tests/watch/test_bot_nights.gd`
+- `game/tests/watch/test_caption.gd`
+- `game/tests/watch/test_cry_audio.gd`
+- `game/tests/watch/test_landing_view.gd`
+- `game/tests/watch/test_landing_view.gd.uid`
+- `game/tests/watch/test_main_flow.gd`
+- `game/tests/watch/test_measure_watch_loudness.gd`
+- `game/tests/watch/test_night_look.gd`
+- `game/tests/watch/test_night_sim.gd`
+- `game/tests/watch/test_sfx_audio.gd`
+- `game/tests/watch/test_show_setups.gd`
+- `game/tests/watch/test_sound_cues.gd`
+- `game/tests/watch/test_span_geometry.gd`
+- `game/tests/watch/test_trace.gd`
+- `game/tests/watch/test_watch_sound_library.gd`
+- `game/tests/watch/test_waves.gd`
+- `game/tests/watch/toll_check.gd`
+- `game/tests/watch/toll_check.gd.uid`
+- `game/tools/make_watch_stand_ins.py`
+- `game/tools/measure_watch_loudness.gd`
+- `game/WATCH.md`
+- `game/watch/content/sound_cues.gd`
+- `game/watch/debug/bot/night_bot.gd`
+- `game/watch/debug/show/show_setups.gd`
+- `game/watch/debug/trace.gd`
+- `game/watch/night/hands.gd`
+- `game/watch/night/landing_view.gd`
+- `game/watch/night/night.gd`
+- `game/watch/sim/night_def.gd`
+- `game/watch/sim/night_defs.gd`
+- `game/watch/sim/night_event.gd`
+- `game/watch/sim/night_sim.gd`
+- `game/watch/sim/night_ticks.gd`
+- `game/watch/sim/span_geometry.gd`
+- `game/watch/sim/wave_constants.gd`
+- `game/watch/sim/wave_rules.gd`
+- `game/watch/sound/sfx_audio.gd`
+- `game/watch/sound/sound_constants.gd`
+- `tools/ci.sh`
 
 ## Change Log
 
 - 2026-12-22: story file written (gds-create-story); three decisions by Sonlm (D1 to D3).
+- 2026-12-22: story implemented (gds-dev-story), T0 to T13. The toll and the tally as rules on the def, two events, `wave.bad_toll`; the bell an octave up, on the `Town` bus from the town, measured and held under the cries by its longest toll; the tally board and the ally's figure on the landing, the voice at its head; the trace's lines; the toll bot path with `TollCheck`; `--show=toll`, and no toll in the ten listening setups. Status: review. M1 to M3 are owed by Sonlm.

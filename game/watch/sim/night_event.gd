@@ -32,6 +32,8 @@ enum Kind {
 	WARNING_HELD,  ## Step 5 (story 2.5 D4): a warning is due and cannot start on this tick (the 1.5 s since the last start are not over, or no cry slot is free); emitted once, on its due tick, and not again while it waits; no `dead_id`: the dead gets its id when the warning starts. Fields: t, dead_kind, level, section, side, along.
 	ALLY_CALLED,  ## Step 12 (story 2.6 D8): the ally began to speak a line; `id` is the line (content/ally_lines.gd) and `sound` the same id, its row in content/sound_cues.gd; the call of a warning also carries that warning's facts, which may have ended by now; a line with no warning leaves them unset (`dead_id` 0, `level` -1). Fields: t, id, sound, dead_id, dead_kind, level, section, side, along.
 	ALLY_CALL_DROPPED,  ## Step 12 (story 2.6 D8): a line that was due could not start within 4 s and will not be said; `id` is the line, with its warning's facts as ALLY_CALLED has them; nothing sounds. Fields: t, id, dead_id, dead_kind, level, section, side, along.
+	BELL_STRUCK,  ## Step 5 (story 2.8 D7): the town's bell rang one stroke of a wave's toll, the first on the wave's first tick; `sound` is its row of content/sound_cues.gd, `amount` the stroke's number in that toll, from 1. Fields: t, sound, amount.
+	TALLY_CHALKED,  ## Step 5 (story 2.8 D7): on the last stroke of a wave's toll, right after it, the ally chalked that wave's line on the board; `amount` is how many the board now holds. Fields: t, amount.
 }
 
 var kind: Kind = Kind.NIGHT_STARTED
@@ -56,6 +58,7 @@ var slot: int = 0
 var sound: StringName = &""
 ## Why a press was refused, on REFUSED; NONE on every other kind.
 var reason: NightTypes.Reason = NightTypes.Reason.NONE
+## A stroke's number on BELL_STRUCK, the board's count on TALLY_CHALKED; 0 on every other kind.
 var amount: float = 0.0
 ## A line, hint, name, night or fault code.
 var id: StringName = &""

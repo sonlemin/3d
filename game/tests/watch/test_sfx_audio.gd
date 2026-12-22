@@ -11,10 +11,15 @@
 ## of fakes whose rope clip has a gain of 1.7 dB.
 ##
 ## Story 2.6 (AC 5; D12): it also carries out ALLY_CALLED. The ally's line plays on the Ally bus
-## from the ally's place on the landing, (2.0, 1.6, 3.5) on six sections; its volume is its clip's
-## gain and nothing else, wherever the listener stands and faces (no distance loss, no rear
-## shadow, and no wound's cut when epic 4 brings one); its panning narrows within 2 m (flat) of the
-## ally. Nobody among the dead is looked up. The fake lines' clips have a gain of -0.4 dB.
+## from the ally's place on the landing, (2.9, 1.6, 2.75) on six sections (the figure's head, story
+## 2.8 D11); its volume is its clip's gain and nothing else, wherever the listener stands and faces
+## (no distance loss, no rear shadow, and no wound's cut when epic 4 brings one); its panning narrows
+## within 2 m (flat) of the ally. Nobody among the dead is looked up. The fake lines' clips have a
+## gain of -0.4 dB.
+##
+## Story 2.8 (AC 2; D8, D9): and BELL_STRUCK. A stroke of the town's bell plays on the Town bus from
+## one place in the town, (0, 1.6, 24) on every night: on the centre line, 20 m past the landing's town
+## edge. It loses nothing with distance and has no rear shadow (R6). The fake bell's gain is -26.3 dB.
 extends WatchTest
 
 const NightScene := preload("res://watch/night/night.tscn")
@@ -27,11 +32,18 @@ const ROPE_GAIN_DB: float = 1.7
 ## Under section 3's right rail on six sections: x 2.5, 2 m down, along 12.5 (z -17.5).
 const S3_RIGHT_BELOW: Vector3 = Vector3(2.5, -2.0, -17.5)
 const TOL: float = 0.001
-## Story 2.6: the ally's place on six sections (0.5 m in from the landing's town and right edges,
-## 1.6 m up), the Ally bus, and the fake lines' gain (FakeSounds.good()), written out.
-const ALLY_PLACE: Vector3 = Vector3(2.0, 1.6, 3.5)
+## Story 2.6: the ally's place on six sections (since story 2.8 the figure's head: 2.9 m to the right,
+## 1.25 m in from the landing's town edge, 1.6 m up), the Ally bus, and the fake lines' gain
+## (FakeSounds.good()), written out.
+const ALLY_PLACE: Vector3 = Vector3(2.9, 1.6, 2.75)
 const ALLY_BUS: StringName = &"Ally"
 const LINE_GAIN_DB: float = -0.4
+## Story 2.8: the town bell's place on every night, its bus, its clip and the fake clip's gain
+## (FakeSounds.good()), written out.
+const BELL_PLACE: Vector3 = Vector3(0.0, 1.6, 24.0)
+const TOWN_BUS: StringName = &"Town"
+const BELL_CLIP: String = "res://audio/watch/town/placeholder_bell_1.wav"
+const BELL_GAIN_DB: float = -26.3
 
 var _port: SubViewport
 var _sounds: WatchSoundLibrary
@@ -414,8 +426,8 @@ func _test_faults_and_what_plays_nothing() -> void:
 
 func _test_a_ninth_sound_takes_the_player_that_started_first() -> void:
 	# D10: with every player sounding, the one that started first is reused (its play() starts it
-	# over: a player plays one sound at a time). Four cry
-	# slots mean at most four ropes at once, so only events fed by hand reach it. Each sound is fed
+	# over: a player plays one sound at a time). A night has at most six sounds here at once (three
+	# strokes, two ropes, one line: story 2.8 D9), so only events fed by hand reach it. Each sound is fed
 	# from its own place along the span, so its player is known by its volume: the listener at the
 	# origin (z 0), six sections (30 m), a sound from `along` is 0.6 x (30 - along) dB down.
 	var sfx: SfxAudio = _open()
@@ -703,4 +715,104 @@ func _test_a_player_takes_the_rule_of_the_sound_it_plays() -> void:
 	_check("rule: a rope that starts after the line is mixed with its own rule at once", absf(first.volume_db - (ROPE_GAIN_DB - 6.0)) < TOL,
 			str(first.volume_db))
 	_check("rule: no fault", _audio_faults.total() == 0, str(_audio_faults.codes()))
+	_close()
+
+
+## A night whose first three waves toll, waves of 10 s (600 ticks), with the ally and `entries` as its
+## warnings: the third toll's strokes ring on ticks 1200, 1290 and 1380.
+func _tolling_night(entries: Array[WarningStart]) -> NightSim:
+	var start: StartState = StartState.new()
+	start.warnings = entries
+	var def: NightDef = _def_with(start)
+	def.wave_s = 10.0
+	def.tolled_waves = 3
+	def.ally_calls = true
+	return _sim_with(def, 1)
+
+
+func _test_the_town_bells_strokes() -> void:
+	# AC 2; D8, D9: the third toll of a real night, with a Grappler's call and rope beside it. The Grappler
+	# starts on tick 1122: its call (120 later) is on 1242, its rope (258 later) on 1380, the third stroke's
+	# own tick.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _tolling_night([WarningStart.grappler(3, RIGHT, 1122)])
+	_feed(sfx, sim, 1)
+	var playing: Array[AudioStreamPlayer3D] = _playing(sfx)
+	_check("bell: on the night's first tick one player plays: the first wave's one stroke", playing.size() == 1, str(playing.size()))
+	_feed(sfx, sim, 1199)
+	# No sound time passes here, so the strokes of the first two tolls still read as playing.
+	_check("bell: by the third wave three strokes have been played: one, then two", _playing(sfx).size() == 3 and sim.tick == 1200,
+			str(_playing(sfx).size()))
+	for player: AudioStreamPlayer3D in sfx.players():
+		player.stop()
+	var strokes: Array[AudioStreamPlayer3D] = []
+	# [the tick a stroke rings on, how many then sound]
+	for step: Array in [[1200, 1], [1290, 2], [1380, 3]]:
+		_feed(sfx, sim, (step[0] as int) - sim.tick)
+		strokes.assign(_playing(sfx).filter(func(player: AudioStreamPlayer3D) -> bool: return player.bus == TOWN_BUS))
+		_check("bell: before tick %d the next stroke has not rung" % step[0], strokes.size() == (step[1] as int) - 1, str(strokes.size()))
+		_feed(sfx, sim, 1)
+		strokes.assign(_playing(sfx).filter(func(player: AudioStreamPlayer3D) -> bool: return player.bus == TOWN_BUS))
+		_check("bell: on tick %d it has: %d strokes play, each on a player of its own" % step, strokes.size() == step[1], str(strokes.size()))
+	playing = _playing(sfx)
+	var line: Array[AudioStreamPlayer3D] = []
+	line.assign(playing.filter(func(player: AudioStreamPlayer3D) -> bool: return player.bus == ALLY_BUS))
+	var rope: Array[AudioStreamPlayer3D] = []
+	rope.assign(playing.filter(func(player: AudioStreamPlayer3D) -> bool: return player.bus == &"Bridge"))
+	_check("bell: beside them one line of the ally's and one rope, five players in all", playing.size() == 5 and line.size() == 1
+			and rope.size() == 1, "%d %d %d" % [playing.size(), line.size(), rope.size()])
+	if strokes.size() != 3 or line.size() != 1 or rope.size() != 1:
+		_close()
+		return
+	for stroke: AudioStreamPlayer3D in strokes:
+		_check("bell: a stroke comes from the town, (0, 1.6, 24), and plays the bell's clip", stroke.position.is_equal_approx(BELL_PLACE)
+				and sfx.clip_of(stroke) == BELL_CLIP and stroke.stream == _sounds.stream_for(BELL_CLIP) and stroke.stream != null,
+				"%s %s" % [stroke.position, sfx.clip_of(stroke)])
+	_check("bell: the line keeps the ally's place and the rope its rail's", line[0].position.is_equal_approx(ALLY_PLACE)
+			and rope[0].position.is_equal_approx(S3_RIGHT_BELOW), "%s %s" % [line[0].position, rope[0].position])
+	# R6: nothing lost with distance, and no rear shadow: from the landing (24 m from the bell), mid-span
+	# and the far pier's end (54 m), facing any way, a stroke is at its clip's gain; so is the line. The
+	# rope beside them loses 0.6 dB a metre along the span, up to 15.
+	for z: float in [0.0, -15.0, -30.0]:
+		for yaw: float in [0.0, PI / 2.0, PI, -PI / 2.0]:
+			sfx.mix_now(_listener(Vector3(0.0, 1.6, z), yaw))
+			var as_told: int = 0
+			for stroke: AudioStreamPlayer3D in strokes:
+				if absf(stroke.volume_db - BELL_GAIN_DB) < TOL and stroke.panning_strength == 1.0:
+					as_told += 1
+			_check("bell: from z %.0f, turned %.2f, all three strokes are at the clip's gain, and panned in full" % [z, yaw],
+					as_told == 3, "%f %f" % [strokes[0].volume_db, strokes[0].panning_strength])
+		_check("bell: from z %.0f the line is at its own gain and the rope at its distance" % z,
+				absf(line[0].volume_db - LINE_GAIN_DB) < TOL
+				and absf(rope[0].volume_db - (ROPE_GAIN_DB - minf(0.6 * absf(z + 17.5), 15.0))) < TOL,
+				"%f %f" % [line[0].volume_db, rope[0].volume_db])
+	_check("bell: no fault", _audio_faults.total() == 0 and _faults.total() == 0, "%s %s" % [_audio_faults.codes(), _faults.codes()])
+	_close()
+
+
+func _test_a_stroke_with_no_row_or_no_clip() -> void:
+	# AD-45: a stroke whose sound is no row is sound.no_row, named as a BELL_STRUCK's. With no clip in the
+	# library it plays nothing and reports nothing (a setup problem at start).
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _tolling_night([])
+	sim.advance()
+	var event: NightEvent = NightEvent.make(NightEvent.Kind.BELL_STRUCK)
+	event.sound = &"bell_nowhere"
+	event.amount = 1.0
+	_expect_begin()
+	sfx.on_tick(_events([event]), sim)
+	_expect_end("bell: a stroke whose sound is no row is sound.no_row", [["ERROR", "sound.no_row: BELL_STRUCK", 1]])
+	_check("bell: counted once; nothing plays", _audio_faults.count(&"sound.no_row") == 1 and _audio_faults.total() == 1
+			and _playing(sfx).is_empty(), str(_audio_faults.codes()))
+	# A chalked tally is not its business: the board draws it, and it has no sound.
+	var tally: NightEvent = NightEvent.make(NightEvent.Kind.TALLY_CHALKED)
+	tally.amount = 1.0
+	sfx.on_tick(_events([tally]), sim)
+	_check("bell: a TALLY_CHALKED plays nothing and reports nothing", _playing(sfx).is_empty() and _audio_faults.total() == 1)
+	_close()
+	sfx = _open(WatchSoundLibrary.new())
+	sim = _tolling_night([])
+	_feed(sfx, sim, 1)
+	_check("bell: with no clip a stroke plays nothing and reports nothing", _playing(sfx).is_empty() and _audio_faults.total() == 0,
+			str(_audio_faults.codes()))
 	_close()

@@ -38,6 +38,10 @@
 ## Story 2.7 AC 7, on every tick of every path: a warning's cue is listed exactly when the table says,
 ## and the flame leans only to the nearest cry that is sounding and in the lantern's light (CueCheck, by
 ## its own arithmetic and its own table).
+## Story 2.8 AC 5, on every tick of every path: the town's bell rings exactly the stroke the night owes on
+## that tick, by its number, and none where it owes none; the tally is chalked with a toll's last stroke and
+## right after it; and the board holds one tally for each toll that has rung out (TollCheck, by its own list
+## of what the night owes, never WaveRules').
 extends WatchTest
 
 ## GDD Game Mechanics 2: the edging and the crossing, in ticks.
@@ -145,6 +149,12 @@ var _cues: CueCheck = null
 ## Story 2.7: how many ticks the cues' check has looked at in this run. Raised inside _cue_problems(),
 ## on the line before the check.
 var _cues_checked: int = 0
+## Story 2.8: the toll's check for this run, made on the run's first tick from the night's own def (its
+## wave's length, and how many waves toll). Null between runs.
+var _toll: TollCheck = null
+## Story 2.8: how many ticks the toll's check has looked at in this run. Raised inside _toll_problems(),
+## on the line before the check.
+var _toll_checked: int = 0
 
 
 func _reset_run() -> void:
@@ -162,6 +172,8 @@ func _reset_run() -> void:
 	_ally_checked = 0
 	_cues = null
 	_cues_checked = 0
+	_toll = null
+	_toll_checked = 0
 	_forget_move()
 
 
@@ -262,6 +274,11 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	for one: DeadState in sim.dead:
 		if one.lesson_cue != NightTypes.LessonCue.NONE:
 			problems.append("dead %d has a cue state of the lesson" % one.id)
+	# Story 2.8 AC 5: the toll and its tally, and what the board would show after this tick.
+	if _toll == null:
+		_toll = TollCheck.new(roundi(sim.def.wave_s * 60.0), sim.def.tolled_waves)
+	problems.append_array(_toll_problems(tick, TollCheck.strokes_of(events), TollCheck.tallies_of(events),
+			WaveRules.tallies_at(sim.tick, sim.def)))
 	# Story 2.3 AC 4: the distance loss of every warning that is sounding, as the rule gives it and
 	# as the mix gives it.
 	for row: Array in _distance_gains(sim):
@@ -316,6 +333,17 @@ func _cue_problems(tick: int, starts: Array[Array], ends: Array[int], pointers: 
 		mode: int) -> PackedStringArray:
 	_cues_checked += 1
 	return _cues.problems(tick, starts, ends, pointers, target, feet, mode)
+
+
+## Story 2.8 AC 5, one tick against the toll's check, in plain values so a test can hand in wrong ones:
+## `strokes` are that tick's BELL_STRUCK as [place among the tick's events, number, sound], `tallies` its
+## TALLY_CHALKED as [place, number], and `on_board` what WaveRules.tallies_at() gives once the tick has run.
+## Wrong (TollCheck.problems()): another stroke than the one the night owes on this tick, by its number or
+## its sound, or one too many or too few; the same of the tally; a tally that is not the event right after
+## its stroke; a board that holds another count than the tolls that have rung out.
+func _toll_problems(tick: int, strokes: Array[Array], tallies: Array[Array], on_board: int) -> PackedStringArray:
+	_toll_checked += 1
+	return _toll.problems(tick, strokes, tallies, on_board)
 
 
 ## Story 2.2 AC 7, the events of one tick. `warned` is this run's record (dead id -> [start tick,
@@ -655,8 +683,10 @@ func _inside(sim: NightSim) -> bool:
 ## (_test_calls_is_the_same_on_every_seed); the ally's "many seeds" are test_ally.gd's 40 seeded nights.
 ## Story 2.7 (D22): and NightBot.cues, with _test_cues_is_the_same_on_every_seed; the light rule's "many"
 ## are test_light.gd's 2,000 seeded places, and every other path runs its 20 seeds past the cues' check.
+## Story 2.8 (D14): and NightBot.toll, with _test_toll_is_the_same_on_every_seed; its "many" are the nights of
+## one to six waves of _test_the_toll_over_one_to_six_waves.
 func _seeds_of(path: Callable) -> Array[int]:
-	if path == NightBot.crowd or path == NightBot.calls or path == NightBot.cues:
+	if path == NightBot.crowd or path == NightBot.calls or path == NightBot.cues or path == NightBot.toll:
 		return [1]
 	var seeds: Array[int] = []
 	seeds.assign(range(1, 21))
@@ -678,7 +708,7 @@ func _run_paths(sections: int, planks: int, ropes: int) -> void:
 
 func _run_all(sections: int, planks: int, ropes: int) -> void:
 	_run_paths(sections, planks, ropes)
-	_check("bot: every path, seeds 1 to 20 (crowd, calls and cues: seed 1), %d sections: %d planks and %d ropes on every tick, no fault"
+	_check("bot: every path, seeds 1 to 20 (crowd, calls, cues and toll: seed 1), %d sections: %d planks and %d ropes on every tick, no fault"
 			% [sections, planks, ropes], _broken.is_empty(), " | ".join(_broken))
 
 
@@ -1641,6 +1671,8 @@ func _test_warnings_reaches_its_cases() -> void:
 		var sounded: int = NightEvent.Kind.SOUNDED
 		var ended: int = NightEvent.Kind.WARNING_ENDED
 		var held: int = NightEvent.Kind.WARNING_HELD
+		var struck: int = NightEvent.Kind.BELL_STRUCK
+		var chalked: int = NightEvent.Kind.TALLY_CHALKED
 		# The returner: 30, its rope 258 ticks in (288), its end 360 in (390). The Grappler: 120, 378,
 		# 480. The Diver: 210, its second shriek 222 ticks in (432), its end 480 in (690).
 		var want: Array[Array] = [
@@ -1657,13 +1689,16 @@ func _test_warnings_reaches_its_cases() -> void:
 			[690, ended, 3, diver, 2, left, 3, &""],
 		]
 		# Story 2.6: on the one night, which has the ally, each warning is called 2 s after it starts
-		# and after the line before it: on 150, 288 (after that tick's rope) and 426. The 4-section
-		# test def has no ally, and its fourteen events are as they were.
+		# and after the line before it: on 150, 288 (after that tick's rope) and 426. Story 2.8: its first
+		# wave tolls on tick 0, a stroke and its tally, which are about none of the dead (dead id 0, no kind,
+		# no section). The 4-section test def has no ally and no toll, and its fourteen events are as they were.
 		if sections == 6:
 			var called: int = NightEvent.Kind.ALLY_CALLED
 			want.insert(6, [150, called, 1, returner, 2, right, 0, &"ally_below"])
 			want.insert(10, [288, called, 2, grappler, b, left, 0, &"ally_below"])
 			want.insert(13, [426, called, 3, diver, 2, left, 0, &"ally_above"])
+			want.insert(0, [0, struck, 0, -1, 0, left, 0, &"town_bell"])
+			want.insert(1, [0, chalked, 0, -1, 0, left, 0, &""])
 		for night_seed: int in [1, 2, 3]:
 			var got: Array[Array] = []
 			var levels: Dictionary[int, bool] = {}
@@ -1683,13 +1718,14 @@ func _test_warnings_reaches_its_cases() -> void:
 							if event.kind != NightEvent.Kind.NIGHT_STARTED:
 								got.append([night.tick - 1, event.kind, event.dead_id, event.dead_kind, event.section, event.side,
 										event.slot, event.sound])
-								levels[event.level] = true
+								if event.kind != struck and event.kind != chalked:
+									levels[event.level] = true
 						most[0] = maxi(most[0], night.dead.size())
 						alongs.append(night.warden.position.z + sections * 5.0))
 			var label: String = "bot: warnings, %d sections, seed %d" % [sections, night_seed]
 			_check("%s: its %d events come on their ticks: the tune, two warnings held, a whisper and a shriek, two ropes, a second shriek, three ends%s"
-					% [label, want.size(), ", and the ally's three calls" if sections == 6 else ""], got == want
-					and want.size() == (17 if sections == 6 else 14), str(got))
+					% [label, want.size(), ", the ally's three calls, and the first wave's stroke and tally" if sections == 6 else ""], got == want
+					and want.size() == (19 if sections == 6 else 14), str(got))
 			_check("%s: the returner and the Grappler are below, the Diver above" % label, levels.keys() == [NightTypes.Level.BELOW,
 					NightTypes.Level.ABOVE], str(levels.keys()))
 			_check("%s: three warnings are held at once, and it runs 720 ticks, past the last end" % label, most[0] == 3
@@ -1705,7 +1741,7 @@ func _test_warnings_reaches_its_cases() -> void:
 			_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
 	# The path is among those every bot test runs (the per-tick checks over 20 seeds, the same seed
 	# twice, every kind produced).
-	_check("bot: warnings is one of the eleven paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 11,
+	_check("bot: warnings is one of the twelve paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 12,
 			str(NightBot.paths().size()))
 	# The cries path's two nests go through the same check: 2 Grapplers (a cry and a rope each), 2
 	# Divers (two cries each), 2 nests (seven sobs each): 22 sounds.
@@ -2070,7 +2106,7 @@ func _test_crowd_reaches_its_cases() -> void:
 		# each: 21): 49.
 		_check("%s: the score check looked at its 49 sounds" % label, _score_checked == 49, str(_score_checked))
 		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
-	_check("bot: crowd is one of the eleven paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 11,
+	_check("bot: crowd is one of the twelve paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 12,
 			str(NightBot.paths().size()))
 
 
@@ -2080,7 +2116,8 @@ func _test_crowd_is_the_same_on_every_seed() -> void:
 	# ended, 4 held, and the 49 sounds of their scores). Another path is run on each seed: of its
 	# 20, eight are written out here.
 	# Story 2.6: on the one night each of the 17 warnings is also called by the ally (waves 1 and 2:
-	# every warning is called, and none of the calls is dropped): 104 events.
+	# every warning is called, and none of the calls is dropped): 104 events. Story 2.8: its two waves toll
+	# too, one stroke and two, with a tally each: 109.
 	var lines: Dictionary[int, PackedStringArray] = {1: PackedStringArray(), 7: PackedStringArray()}
 	var seeds_seen: Array[int] = []
 	for night_seed: int in [1, 7]:
@@ -2092,8 +2129,8 @@ func _test_crowd_is_the_same_on_every_seed() -> void:
 						else:
 							lines[night_seed].append(_event_text(event)))
 	_check("bot: crowd on seeds 1 and 7 gives the same events but for the seed NIGHT_STARTED names", seeds_seen == [1, 7]
-			and lines[1] == lines[7] and lines[1].size() == 104, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
-	_check("bot: so crowd is run on seed 1 alone, and every other path but calls on seeds 1 to 20", _seeds_of(NightBot.crowd) == [1]
+			and lines[1] == lines[7] and lines[1].size() == 109, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
+	_check("bot: so crowd is run on seed 1 alone, and every other path but calls, cues and toll on seeds 1 to 20", _seeds_of(NightBot.crowd) == [1]
 			and _seeds_of(NightBot.cries).size() == 20 and _seeds_of(NightBot.cries).slice(0, 8) == [1, 2, 3, 4, 5, 6, 7, 8]
 			and _seeds_of(NightBot.cries)[19] == 20 and _seeds_of(NightBot.warnings).size() == 20
 			and _seeds_of(NightBot.span_counts).size() == 20)
@@ -2278,7 +2315,7 @@ func _test_calls_reaches_its_cases() -> void:
 				_ally_checked == 5700 and _ally != null and _ally.called() == 11 and _ally.dropped() == 1 and _ally.judged() == 4
 				and _ally.faced() == 2, "%d %d %d %d %d" % [_ally_checked, _ally.called(), _ally.dropped(), _ally.judged(), _ally.faced()])
 		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
-	_check("bot: calls is one of the eleven paths", NightBot.paths().has(NightBot.calls) and NightBot.paths().size() == 11,
+	_check("bot: calls is one of the twelve paths", NightBot.paths().has(NightBot.calls) and NightBot.paths().size() == 12,
 			str(NightBot.paths().size()))
 	# The older paths' warnings are called too on the one night, and go through the same check: the
 	# cries path's six warnings are all called (all in wave 1 of 2 minutes), none judged at 4 s.
@@ -2316,9 +2353,10 @@ func _test_calls_is_the_same_on_every_seed() -> void:
 						else:
 							lines[night_seed].append(_event_text(event)))
 	# 14 warnings: each a start, a first cry and an end (42); 8 ropes, 5 second shrieks and 6 later
-	# sobs (19); 7 held in wave 1; 11 calls and a drop: 80 events.
+	# sobs (19); 7 held in wave 1; 11 calls and a drop: 80 events. Story 2.8: waves 1 to 5 toll within its 5700
+	# ticks, 1 + 2 + 3 + 4 + 5 strokes and five tallies: 100.
 	_check("bot: calls on seeds 1 and 7 gives the same events but for the seed NIGHT_STARTED names", seeds_seen == [1, 7]
-			and lines[1] == lines[7] and lines[1].size() == 80, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
+			and lines[1] == lines[7] and lines[1].size() == 100, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
 	_check("bot: so calls is run on seed 1 alone", _seeds_of(NightBot.calls) == [1])
 
 
@@ -2723,9 +2761,9 @@ func _test_cues_is_the_same_on_every_seed() -> void:
 						else:
 							lines[night_seed].append(_event_text(event)))
 	# 5 warnings: each a start, a first cry and an end (15); 3 ropes, a second shriek and 6 sobs (10); each
-	# called once, 2 s in (5): 30 events.
+	# called once, 2 s in (5): 30 events. Story 2.8: the first wave's one stroke and its tally: 32.
 	_check("bot: cues on seeds 1 and 7 gives the same events but for the seed NIGHT_STARTED names", seeds_seen == [1, 7]
-			and lines[1] == lines[7] and lines[1].size() == 30, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
+			and lines[1] == lines[7] and lines[1].size() == 32, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
 	_check("bot: so cues is run on seed 1 alone", _seeds_of(NightBot.cues) == [1])
 
 
@@ -2862,3 +2900,227 @@ func _test_every_tick_is_checked_for_the_cues() -> void:
 	_broken = []
 	_reset_run()
 	_check("cue check: a run's reset forgets the cues' check", _cues == null and _cues_checked == 0)
+
+
+## Every stroke and tally of six waves of 10 s (600 ticks), by hand: [tick, "stroke" or "tally", its number].
+## Wave n begins on (n - 1) x 600, its strokes are 90 ticks apart, and the tally comes with the last.
+const SIX_TOLLS: Array[Array] = [
+	[0, "stroke", 1], [0, "tally", 1],
+	[600, "stroke", 1], [690, "stroke", 2], [690, "tally", 2],
+	[1200, "stroke", 1], [1290, "stroke", 2], [1380, "stroke", 3], [1380, "tally", 3],
+	[1800, "stroke", 1], [1890, "stroke", 2], [1980, "stroke", 3], [2070, "stroke", 4], [2070, "tally", 4],
+	[2400, "stroke", 1], [2490, "stroke", 2], [2580, "stroke", 3], [2670, "stroke", 4], [2760, "stroke", 5], [2760, "tally", 5],
+	[3000, "stroke", 1], [3090, "stroke", 2], [3180, "stroke", 3], [3270, "stroke", 4], [3360, "stroke", 5], [3450, "stroke", 6],
+	[3450, "tally", 6],
+]
+## How many entries of SIX_TOLLS a night of that many waves has: the tolls of its waves and no more.
+const TOLLS_OF_WAVES: Dictionary[int, int] = {1: 2, 2: 5, 3: 9, 4: 14, 5: 20, 6: 27}
+
+
+## The strokes and tallies among `events`, as SIX_TOLLS writes them.
+func _toll_of(events: Array[NightEvent], tick: int) -> Array[Array]:
+	var out: Array[Array] = []
+	for event: NightEvent in events:
+		if event.kind == NightEvent.Kind.BELL_STRUCK:
+			out.append([tick, "stroke", roundi(event.amount)])
+		elif event.kind == NightEvent.Kind.TALLY_CHALKED:
+			out.append([tick, "tally", roundi(event.amount)])
+	return out
+
+
+func _test_toll_reaches_its_cases() -> void:
+	# Story 2.8 AC 5, D14: the toll path, on both nights: six waves of 10 s, one Grappler due 0.5 s into each, so
+	# the bell is checked beside the gate. Every stroke and tally is on its tick (SIX_TOLLS), and the six
+	# warnings start on theirs: none waits, and the toll moves none.
+	for sections: int in [6, 4]:
+		var got: Array[Array] = []
+		var starts: Array[int] = []
+		var held: Array[int] = [0]
+		var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4)
+		var faults: WatchFaults = WatchFaults.new()
+		_reset_run()
+		_broken = []
+		_want_planks = sections * 8
+		_want_ropes = sections * 2
+		_length = sections * 5.0
+		var sim: NightSim = NightBot.toll(def, 1, faults,
+				func(events: Array[NightEvent], night: NightSim) -> void:
+					_each_tick(events, night)
+					got.append_array(_toll_of(events, night.tick - 1))
+					for event: NightEvent in events:
+						if event.kind == NightEvent.Kind.WARNING_STARTED:
+							starts.append(night.tick - 1)
+						elif event.kind == NightEvent.Kind.WARNING_HELD:
+							held[0] += 1)
+		var label: String = "bot: toll, %d sections" % sections
+		_check("%s: its 21 strokes and 6 tallies come on their ticks, with their numbers" % label, got == SIX_TOLLS, str(got))
+		_check("%s: the six Grapplers start half a second into their waves, and none waits" % label,
+				starts == [30, 630, 1230, 1830, 2430, 3030] and held[0] == 0, "%s %d" % [starts, held[0]])
+		_check("%s: the night has six tolled waves of 10 s with the lull from 5 s, and neither its toll nor its timetable has a problem" % label,
+				def.tolled_waves == 6 and def.wave_s == 10.0 and def.lull_from_s == 5.0 and WaveRules.toll_problem(def).is_empty()
+				and WaveRules.timetable_problems(def).is_empty() and def.timetable.size() == 6)
+		_check("%s: it runs 3600 ticks, past the last tally, and ends with nobody sounding" % label, sim.tick == 3600 and sim.dead.is_empty(),
+				str(sim.tick))
+		_check("%s: every tick's checks found nothing, and no fault" % label, _broken.is_empty() and faults.total() == 0,
+				"%s %s" % [" | ".join(_broken), faults.codes()])
+		_check("%s: the toll's check looked at 3600 ticks: 21 strokes and 6 tallies" % label, _toll_checked == 3600 and _toll != null
+				and _toll.struck() == 21 and _toll.chalked() == 6, "%d %d %d" % [_toll_checked, _toll.struck(), _toll.chalked()])
+	_check("bot: toll is one of the twelve paths", NightBot.paths().has(NightBot.toll) and NightBot.paths().size() == 12,
+			str(NightBot.paths().size()))
+	# The older paths go through the same check: the one night's first wave on the cries path, and on the
+	# test def, which tolls nothing, no stroke at all.
+	for sections: int in [6, 4]:
+		_reset_run()
+		_broken = []
+		_want_planks = sections * 8
+		_want_ropes = sections * 2
+		_length = sections * 5.0
+		NightBot.cries(NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4), 1, WatchFaults.new(), _each_tick)
+		var each: int = 1 if sections == 6 else 0
+		_check("bot: cries, %d sections: 3060 ticks went past the toll's check, with %d stroke and %d tally" % [sections, each, each],
+				_toll_checked == 3060 and _toll.struck() == each and _toll.chalked() == each and _broken.is_empty(),
+				"%d %d %s" % [_toll.struck(), _toll.chalked(), _broken])
+	_reset_run()
+
+
+func _test_toll_is_the_same_on_every_seed() -> void:
+	# Why toll runs on one seed (_seeds_of()): on seeds 1 and 7 it gives the same events, field for field, but
+	# for the seed NIGHT_STARTED carries.
+	var lines: Dictionary[int, PackedStringArray] = {1: PackedStringArray(), 7: PackedStringArray()}
+	var seeds_seen: Array[int] = []
+	for night_seed: int in [1, 7]:
+		NightBot.toll(NightDefs.one_night(), night_seed, WatchFaults.new(),
+				func(events: Array[NightEvent], _sim: NightSim) -> void:
+					for event: NightEvent in events:
+						if event.kind == NightEvent.Kind.NIGHT_STARTED:
+							seeds_seen.append(event.seed)
+						else:
+							lines[night_seed].append(_event_text(event)))
+	# 21 strokes and 6 tallies (27); 6 warnings, each a start, a cry, a rope and an end (24); the ally calls
+	# those of waves 1 to 3 (3), and from wave 4 none, as each is ahead of the bot: 54 events.
+	_check("bot: toll on seeds 1 and 7 gives the same events but for the seed NIGHT_STARTED names", seeds_seen == [1, 7]
+			and lines[1] == lines[7] and lines[1].size() == 54, "%s %d %d" % [seeds_seen, lines[1].size(), lines[7].size()])
+	_check("bot: so toll is run on seed 1 alone", _seeds_of(NightBot.toll) == [1])
+
+
+func _test_the_toll_over_one_to_six_waves() -> void:
+	# Story 2.8 AC 5: nights over test timetables of one to six waves of 10 s, a Diver in each, every tick
+	# through every check: each wave has exactly its number of strokes and one tally, in order, by the list
+	# written out above, and by the per-tick check. 12,600 ticks in all.
+	var ticks: int = 0
+	for waves: int in range(1, 7):
+		var def: NightDef = _def_with(StartState.new(), 4)
+		def.wave_s = 10.0
+		def.lull_from_s = 9.0
+		def.tolled_waves = waves
+		for wave: int in range(1, waves + 1):
+			def.timetable.append(TimetableEntry.diver(wave, 0.0, 1 + wave % 4))
+		_reset_run()
+		_broken = []
+		_want_planks = 32
+		_want_ropes = 8
+		_length = 20.0
+		var sim: NightSim = _sim_with(def, waves)
+		var got: Array[Array] = []
+		for i: int in waves * 600:
+			var events: Array[NightEvent] = sim.advance()
+			_each_tick(events, sim)
+			got.append_array(_toll_of(events, i))
+			ticks += 1
+		var want: Array[Array] = SIX_TOLLS.slice(0, TOLLS_OF_WAVES[waves])
+		_check("tolls: %d waves: wave n rings n times and chalks one tally, on their ticks: %d strokes" % [waves, want.size() - waves],
+				got == want and want.back() == [(waves - 1) * 690, "tally", waves], str(got))
+		_check("tolls: %d waves: every tick's checks found nothing, over %d ticks, and no fault" % [waves, waves * 600], _broken.is_empty()
+				and _toll_checked == waves * 600 and _toll.struck() == want.size() - waves and _toll.chalked() == waves
+				and _faults.total() == 0, "%s %d %s" % [" | ".join(_broken), _toll_checked, _faults.codes()])
+	_check("tolls: 12,600 ticks were looked at", ticks == 12600, str(ticks))
+	_reset_run()
+
+
+## One tick handed to a fresh toll's check, for a night of three tolled waves of 10 s: `strokes` as [place,
+## number] or [place, number, sound], `tallies` as [place, number], `on_board` what tallies_at() would give.
+func _toll_tick(tick: int, strokes: Array, tallies: Array, on_board: int, tolled_waves: int = 3) -> PackedStringArray:
+	_reset_run()
+	_toll = TollCheck.new(600, tolled_waves)
+	var typed_strokes: Array[Array] = []
+	for stroke: Array in strokes:
+		typed_strokes.append([stroke[0], float(stroke[1]), stroke[2] if stroke.size() > 2 else &"town_bell"])
+	var typed_tallies: Array[Array] = []
+	for tally: Array in tallies:
+		typed_tallies.append([tally[0], float(tally[1])])
+	return _toll_problems(tick, typed_strokes, typed_tallies, on_board)
+
+
+func _test_the_toll_checks_can_fail() -> void:
+	# D15: each line of the toll's check, handed a wrong value by hand through _toll_problems(), the
+	# function _each_tick() calls. Wave 2 begins on tick 600 and its toll ends on 690; wave 3's on 1380.
+	var right: Array[PackedStringArray] = [_toll_tick(0, [[1, 1]], [[2, 1]], 1), _toll_tick(1, [], [], 1), _toll_tick(599, [], [], 1),
+			_toll_tick(600, [[0, 1]], [], 1), _toll_tick(690, [[0, 2]], [[1, 2]], 2), _toll_tick(1380, [[0, 3]], [[1, 3]], 3),
+			_toll_tick(1800, [], [], 3), _toll_tick(0, [], [], 0, 0)]
+	_check("toll check: a stroke, a tally right after a toll's last, a quiet tick and a night with no toll are no problem",
+			right.all(func(found: PackedStringArray) -> bool: return found.is_empty()), str(right))
+	_check("toll check: it counts what it is handed", _toll_tick(690, [[0, 2]], [[1, 2]], 2).is_empty() and _toll_checked == 1
+			and _toll.struck() == 1 and _toll.chalked() == 1)
+	var cases: Array[Array] = [
+		["no stroke on a wave's first tick", "stroke:", _toll_tick(600, [], [], 1)],
+		["a stroke a tick early", "stroke:", _toll_tick(599, [[0, 1]], [], 1)],
+		["a stroke a tick late", "stroke:", _toll_tick(601, [[0, 1]], [], 1)],
+		["a stroke 89 ticks after the first", "stroke:", _toll_tick(689, [[0, 2]], [], 1)],
+		["a third stroke in wave 2", "stroke:", _toll_tick(780, [[0, 3]], [], 2)],
+		["a stroke with another number", "stroke:", _toll_tick(600, [[0, 2]], [], 1)],
+		["a stroke with no number", "stroke:", _toll_tick(600, [[0, 0]], [], 1)],
+		["two strokes at once", "stroke:", _toll_tick(600, [[0, 1], [1, 1]], [], 1)],
+		["a stroke with no sound", "stroke:", _toll_tick(600, [[0, 1, &""]], [], 1)],
+		["a stroke with another sound", "stroke:", _toll_tick(600, [[0, 1, &"wind"]], [], 1)],
+		["a toll after the last tolled wave", "stroke:", _toll_tick(1800, [[0, 1]], [], 3)],
+		["a stroke on a night with no toll", "stroke:", _toll_tick(0, [[1, 1]], [], 0, 0)],
+		["no tally on a toll's last stroke", "tally:", _toll_tick(690, [[0, 2]], [], 2)],
+		["a tally on a toll's first stroke", "tally:", _toll_tick(600, [[0, 1]], [[1, 2]], 1)],
+		["a tally with no stroke", "tally:", _toll_tick(700, [], [[0, 2]], 2)],
+		["a tally with another number", "tally:", _toll_tick(690, [[0, 2]], [[1, 1]], 2)],
+		["two tallies at once", "tally:", _toll_tick(690, [[0, 2]], [[1, 2], [2, 2]], 2)],
+		["the tally before its stroke", "order:", _toll_tick(690, [[1, 2]], [[0, 2]], 2)],
+		["another event between the two", "order:", _toll_tick(690, [[0, 2]], [[2, 2]], 2)],
+		["a board that has not got its new tally yet", "board:", _toll_tick(690, [[0, 2]], [[1, 2]], 1)],
+		["a board that gets its tally a tick early", "board:", _toll_tick(689, [], [], 2)],
+		["a board with a tally too many", "board:", _toll_tick(1800, [], [], 4)],
+		["tallies on a night with no toll", "board:", _toll_tick(5, [], [], 1, 0)],
+	]
+	for case: Array in cases:
+		var told: PackedStringArray = case[2]
+		_check("toll check: %s is one problem, `%s`" % [case[0], case[1]], told.size() == 1 and told[0].begins_with(case[1]), str(told))
+	_reset_run()
+
+
+func _test_every_tick_is_checked_for_the_toll() -> void:
+	# The toll's check really runs on every tick of a bot night: _each_tick() given a tick whose stroke is
+	# missing, and one with a stroke the night does not owe, notes each. Two tolled waves of 10 s, no warnings.
+	_reset_run()
+	_broken = []
+	_want_planks = 48
+	_want_ropes = 12
+	_length = 30.0
+	var def: NightDef = _def_with(StartState.new())
+	def.wave_s = 10.0
+	def.tolled_waves = 2
+	var sim: NightSim = _sim_with(def, 1)
+	for i: int in 600:
+		_each_tick(sim.advance(), sim)
+	_check("toll check: 600 good ticks note nothing, and the check looked at each", _broken.is_empty() and _toll_checked == 600
+			and _toll != null and _toll.struck() == 1 and _toll.chalked() == 1, "%s %d" % [_broken, _toll_checked])
+	var none: Array[NightEvent] = []
+	sim.advance()
+	_each_tick(none, sim)
+	_check("toll check: a tick that lost its stroke is noted", _broken.size() == 1 and _broken[0].contains("stroke: on tick 600"), str(_broken))
+	_broken = []
+	var stray: NightEvent = NightEvent.make(NightEvent.Kind.BELL_STRUCK)
+	stray.sound = &"town_bell"
+	stray.amount = 2.0
+	var early: Array[NightEvent] = [stray]
+	sim.advance()
+	_each_tick(early, sim)
+	_check("toll check: a tick with a stroke the night does not owe is noted", _broken.size() == 1 and _broken[0].contains("stroke: on tick 601")
+			and _toll_checked == 602, str(_broken))
+	_broken = []
+	_reset_run()
+	_check("toll check: a run's reset forgets the toll's check", _toll == null and _toll_checked == 0)

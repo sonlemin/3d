@@ -243,8 +243,8 @@ func _test_the_night_has_it_after_the_forearm() -> void:
 	# Story 2.7 D20: the cue views come after the caption and before the cries; a night whose def has no
 	# lantern has no consumer for one (test_night_look.gd has the order with it).
 	var cues: CueViews = night.call(&"cue_views") as CueViews
-	_check("night: this night has eight consumers: span view, warden, forearm, caption, cue views, cries, placed sounds, bed",
-			consumers.size() == 8 and at == 3 and cues != null and consumers.find(cues.on_tick) == 4, str(consumers.size()))
+	_check("night: this night has nine consumers: span view, landing, warden, forearm, caption, cue views, cries, placed sounds, bed",
+			consumers.size() == 9 and at == 4 and cues != null and consumers.find(cues.on_tick) == 5, str(consumers.size()))
 	for i: int in 3:
 		night.call(&"_physics_process", 1.0 / 60.0)
 	_check("night: through tick 2 the caption is hidden", not caption.label().visible)

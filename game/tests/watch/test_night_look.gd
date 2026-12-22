@@ -143,10 +143,10 @@ func _test_nothing_changes_its_brightness() -> void:
 				break
 		_check("steady: %s: over 560 ticks no piece and no light changes its colour or strength" % NightTypes.CueMode.find_key(mode), wrong.is_empty(),
 				str(wrong))
-		# At once at the most: 5 slats, 8 pieces of dust, the lantern's 2 and the gate's 4 boxes; Everywhere the
-		# two ropes' copies as well.
+		# At once at the most: 5 slats, 8 pieces of dust, the lantern's 2, the gate's 4 boxes, and (story 2.8) the
+		# tally board's 4 and the ally's 2; Everywhere the two ropes' copies as well. This night tolls nothing.
 		_check("steady: %s: and it looked at every piece, %d at once, and at two lights" % [NightTypes.CueMode.find_key(mode), most],
-				most == (19 if mode == NightTypes.CueMode.IN_THE_LIGHT else 21) and lights.size() == 2, "%d %s" % [most, lights])
+				most == (25 if mode == NightTypes.CueMode.IN_THE_LIGHT else 27) and lights.size() == 2, "%d %s" % [most, lights])
 		_close()
 
 
@@ -184,22 +184,23 @@ func _test_the_gate_is_drawn_from_the_geometry() -> void:
 
 
 func _test_the_order_of_the_nights_consumers() -> void:
-	# D20: span view, warden, forearm, the lantern, caption, the cue views, cries, placed sounds, bed; and
-	# among the night's children the warden still before the two audio nodes that read its camera.
+	# D20: span view, (story 2.8 D12) the landing, warden, forearm, the lantern, caption, the cue views,
+	# cries, placed sounds, bed; and among the night's children the warden still before the two audio
+	# nodes that read its camera.
 	var def: NightDef = _def_with(StartState.new())
 	def.carried_lantern = true
 	var night: Node = _open(def)
 	var consumers: Array[Callable] = night.get(&"_consumers")
-	var want: Array[Object] = [night.get_node("SpanView"), night.get_node("Warden"), night.get_node("Warden/Camera3D/Hands"),
+	var want: Array[Object] = [night.get_node("SpanView"), night.get_node("LandingView"), night.get_node("Warden"), night.get_node("Warden/Camera3D/Hands"),
 			night.call(&"lantern_view"), night.call(&"caption"), night.call(&"cue_views"), night.call(&"cry_audio"), night.call(&"sfx_audio"),
 			night.call(&"ambience_audio")]
 	var got: Array[Object] = []
 	for consumer: Callable in consumers:
 		got.append(consumer.get_object())
-	_check("order: nine consumers: span view, warden, forearm, lantern, caption, cue views, cries, placed sounds, bed", got == want
-			and got.size() == 9, str(got))
+	_check("order: ten consumers: span view, landing, warden, forearm, lantern, caption, cue views, cries, placed sounds, bed", got == want
+			and got.size() == 10, str(got))
 	var warden_at: int = night.get_node("Warden").get_index()
-	_check("order: the gate stands after the span view, and the warden is before the cries and the placed sounds",
+	_check("order: the landing comes after the span view, and the warden is before the cries and the placed sounds",
 			night.get_node("LandingView").get_index() == night.get_node("SpanView").get_index() + 1
 			and warden_at < (night.call(&"cry_audio") as Node).get_index() and warden_at < (night.call(&"sfx_audio") as Node).get_index())
 	_check("order: the lantern hangs under the warden's camera", (night.call(&"lantern_view") as Node).get_parent() == night.get_node("Warden/Camera3D"))

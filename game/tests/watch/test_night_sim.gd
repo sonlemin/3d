@@ -34,15 +34,17 @@ func _test_thirteen_steps_in_order() -> void:
 func _test_night_started() -> void:
 	var sim: NightSim = _sim_with(NightDefs.one_night(), 1)
 	var first: Array[NightEvent] = sim.advance()
-	_check("sim: the first tick emits exactly NIGHT_STARTED", _kinds(first) == [NightEvent.Kind.NIGHT_STARTED],
+	# Story 2.8: the one night's first wave tolls once, and its tally is chalked, on the same tick.
+	var on_the_first: Array[NightEvent.Kind] = [NightEvent.Kind.NIGHT_STARTED, NightEvent.Kind.BELL_STRUCK, NightEvent.Kind.TALLY_CHALKED]
+	_check("sim: the first tick emits exactly NIGHT_STARTED, the first stroke and its tally", _kinds(first) == on_the_first,
 			str(_kinds(first)))
-	if first.size() == 1:
+	if _kinds(first) == on_the_first:
 		_check("sim: NIGHT_STARTED at t 0.0 with the def's name", first[0].t == 0.0 and first[0].id == &"one_night",
 				"%f %s" % [first[0].t, first[0].id])
 		_check("sim: NIGHT_STARTED carries the night's seed (AD-3)", first[0].seed == 1, str(first[0].seed))
 	var other: NightSim = _sim_with(NightDefs.one_night(), 4242)
 	var first_other: Array[NightEvent] = other.advance()
-	_check("sim: and another seed is carried as itself", first_other.size() == 1 and first_other[0].seed == 4242)
+	_check("sim: and another seed is carried as itself", _kinds(first_other) == on_the_first and first_other[0].seed == 4242)
 	var later: Array[NightEvent] = _advance(sim, 599)
 	_check("sim: NIGHT_STARTED never again", not _has(later, NightEvent.Kind.NIGHT_STARTED))
 
@@ -215,6 +217,11 @@ func _test_event_fields_match_comments() -> void:
 	_check("sim: ALLY_CALL_DROPPED names t, id and the warning's facts, and no sound",
 			named.get("ALLY_CALL_DROPPED", PackedStringArray()) == PackedStringArray(["t", "id"]) + of_the_dead.slice(1),
 			str(named.get("ALLY_CALL_DROPPED")))
+	# Story 2.8 D7: a stroke as its sound and its number; a tally as how many the board now holds.
+	_check("sim: BELL_STRUCK names t, sound and amount",
+			named.get("BELL_STRUCK", PackedStringArray()) == PackedStringArray(["t", "sound", "amount"]), str(named.get("BELL_STRUCK")))
+	_check("sim: TALLY_CHALKED names t and amount, and no sound",
+			named.get("TALLY_CHALKED", PackedStringArray()) == PackedStringArray(["t", "amount"]), str(named.get("TALLY_CHALKED")))
 	# The class's own fields, so one added to NightEvent cannot be missed below.
 	var fields: PackedStringArray = _event_fields()
 	_check("sim: NightEvent has exactly the fields of AD-30 and the seed", fields == FIELDS, str(fields))
@@ -250,6 +257,7 @@ func _test_event_fields_match_comments() -> void:
 	# do from a StartState), with a Diver, a nest, the returner at a right rail and a Grappler held.
 	# Story 2.6: the calls bot's night emits ALLY_CALLED (for a rail on each side, a Diver and a nest)
 	# and ALLY_CALL_DROPPED (for a Grappler at a right rail).
+	# Story 2.8: each of these nights is the one night, whose first tick emits BELL_STRUCK and TALLY_CHALKED.
 	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls]:
 		var path_faults: WatchFaults = WatchFaults.new()
 		path.call(NightDefs.one_night(), 1, path_faults,
@@ -507,10 +515,103 @@ func _test_checksum_covers_the_dead_and_the_slots() -> void:
 
 func _test_the_carried_lantern_is_the_defs() -> void:
 	# Story 2.7 D4, D12: a bare def has no lantern, the one night has. Step 10 ticks nothing and emits
-	# nothing for it: 600 ticks of a night with the lantern give NIGHT_STARTED and no other event.
+	# nothing for it: 600 ticks of a night with the lantern give NIGHT_STARTED and, since story 2.8, the
+	# first wave's one stroke and its tally, and no other event.
 	_check("lantern: a new NightDef has none; the one night has it", not NightDef.new().carried_lantern
 			and NightDefs.one_night().carried_lantern)
 	var sim: NightSim = _sim_with(NightDefs.one_night(), 1)
 	var kinds: Array[NightEvent.Kind] = _kinds(_advance(sim, 600))
-	_check("lantern: 600 ticks with it emit NIGHT_STARTED and nothing else", kinds == [NightEvent.Kind.NIGHT_STARTED]
-			and _faults.total() == 0, str(kinds))
+	_check("lantern: 600 ticks with it emit NIGHT_STARTED, a stroke and its tally, and nothing else", kinds == [NightEvent.Kind.NIGHT_STARTED,
+			NightEvent.Kind.BELL_STRUCK, NightEvent.Kind.TALLY_CHALKED] and _faults.total() == 0, str(kinds))
+
+
+## A def of `tolled` tolled waves of `wave_s` seconds, whose StartState places `entries` (story 2.8).
+func _tolling(tolled: int, wave_s: float, entries: Array[WarningStart] = []) -> NightDef:
+	var start: StartState = StartState.new()
+	start.warnings = entries
+	var def: NightDef = _def_with(start)
+	def.wave_s = wave_s
+	def.tolled_waves = tolled
+	return def
+
+
+## The BELL_STRUCK and TALLY_CHALKED among `events`, each as [its time in ticks, its kind, its amount].
+func _toll_of(events: Array[NightEvent]) -> Array[Array]:
+	var out: Array[Array] = []
+	for event: NightEvent in events:
+		if event.kind == NightEvent.Kind.BELL_STRUCK or event.kind == NightEvent.Kind.TALLY_CHALKED:
+			out.append([roundi(event.t * 60.0), event.kind, event.amount])
+	return out
+
+
+func _test_the_toll_in_a_night() -> void:
+	# Story 2.8 AC 1, AC 3; D5: on a wave's first tick its first stroke, then a stroke every 90 ticks; the
+	# tally on the last one, right after it; and all of it before the gate, so a warning due on the same
+	# tick comes last.
+	var bell: NightEvent.Kind = NightEvent.Kind.BELL_STRUCK
+	var tally: NightEvent.Kind = NightEvent.Kind.TALLY_CHALKED
+	var sim: NightSim = _sim_with(_tolling(6, 10.0, [WarningStart.grappler(3, NightTypes.Side.LEFT, 0),
+			WarningStart.diver(2, 690)]), 1)
+	var first: Array[NightEvent] = sim.advance()
+	_check("toll: tick 0 with a warning due at once: NIGHT_STARTED, the stroke, the tally, WARNING_STARTED, CRY_STARTED",
+			_kinds(first) == [NightEvent.Kind.NIGHT_STARTED, bell, tally, NightEvent.Kind.WARNING_STARTED, NightEvent.Kind.CRY_STARTED],
+			str(_kinds(first)))
+	_check("toll: the first stroke is number 1 and the board then holds 1", _toll_of(first) == [[0, bell, 1.0], [0, tally, 1.0]],
+			str(_toll_of(first)))
+	var struck: Array[NightEvent] = first.filter(func(event: NightEvent) -> bool: return event.kind == bell)
+	_check("toll: a stroke's sound is town_bell", struck.size() == 1 and struck[0].sound == &"town_bell",
+			str(struck[0].sound) if struck.size() == 1 else "no stroke")
+	# The second toll: 600 and 690; its tally with the second stroke, before the Diver due on 690.
+	var second: Array[NightEvent] = _advance(sim, 689)
+	_check("toll: until tick 689 one more stroke, on 600, and no tally", _toll_of(second) == [[600, bell, 1.0]], str(_toll_of(second)))
+	var on_690: Array[NightEvent] = sim.advance()
+	_check("toll: on tick 690: the second stroke, the second tally, then the Diver's WARNING_STARTED and CRY_STARTED",
+			_kinds(on_690) == [bell, tally, NightEvent.Kind.WARNING_STARTED, NightEvent.Kind.CRY_STARTED]
+			and _toll_of(on_690) == [[690, bell, 2.0], [690, tally, 2.0]], "%s %s" % [_kinds(on_690), _toll_of(on_690)])
+	# The rest: waves 3 to 6, and nothing in the two waves after them.
+	_check("toll: then waves 3 to 6, each its number of strokes and one tally on the last, and nothing after",
+			_toll_of(_advance(sim, 4109)) == [
+			[1200, bell, 1.0], [1290, bell, 2.0], [1380, bell, 3.0], [1380, tally, 3.0],
+			[1800, bell, 1.0], [1890, bell, 2.0], [1980, bell, 3.0], [2070, bell, 4.0], [2070, tally, 4.0],
+			[2400, bell, 1.0], [2490, bell, 2.0], [2580, bell, 3.0], [2670, bell, 4.0], [2760, bell, 5.0], [2760, tally, 5.0],
+			[3000, bell, 1.0], [3090, bell, 2.0], [3180, bell, 3.0], [3270, bell, 4.0], [3360, bell, 5.0], [3450, bell, 6.0],
+			[3450, tally, 6.0]] and sim.tick == 4800, str(sim.tick))
+	_check("toll: no fault", _faults.total() == 0, str(_faults.codes()))
+	# A def that tolls nothing (every test def but these) has no stroke and no tally.
+	sim = _sim_with(_tolling(0, 10.0), 1)
+	_check("toll: with no tolled wave there is none", _toll_of(_advance(sim, 700)).is_empty() and _faults.total() == 0)
+
+
+func _test_a_bad_toll() -> void:
+	# D6: a def whose tolls would run together is wave.bad_toll, once, as the sim is built; then nothing
+	# tolls. The night goes on: a warning of its timetable still starts.
+	var def: NightDef = _tolling(6, 7.5)
+	def.lull_from_s = 5.0
+	def.timetable = [TimetableEntry.diver(1, 1.0, 3)]
+	_expect_begin()
+	var sim: NightSim = _sim_with(def, 1)
+	_expect_end("bad toll: six tolled waves of 7.5 s are wave.bad_toll", [["ERROR", "wave.bad_toll", 1]])
+	_check("bad toll: reported once, and nothing else", _faults.count(&"wave.bad_toll") == 1 and _faults.total() == 1, str(_faults.codes()))
+	var events: Array[NightEvent] = _advance(sim, 3600)
+	_check("bad toll: no stroke and no tally in the whole night, and no more faults", _toll_of(events).is_empty() and _faults.total() == 1,
+			str(_toll_of(events)))
+	_check("bad toll: the timetable's warning starts all the same", _has(events, NightEvent.Kind.WARNING_STARTED))
+	# The one night's own def has none.
+	sim = _sim_with(NightDefs.one_night(), 1)
+	_check("bad toll: the one night reports nothing", _faults.total() == 0, str(_faults.codes()))
+
+
+func _test_the_toll_is_not_stored() -> void:
+	# D5 (AD-35): what has rung is worked out from the clock, so two nights that differ only in how many
+	# waves toll have the same checksum on every tick.
+	var tolling: NightSim = _sim_with(_tolling(6, 10.0), 7)
+	var silent: NightSim = _sim_with(_tolling(0, 10.0), 7)
+	var strokes: int = 0
+	var differ: int = 0
+	for i: int in 1400:
+		strokes += _toll_of(tolling.advance()).size()
+		silent.advance()
+		if tolling.checksum() != silent.checksum():
+			differ += 1
+	_check("stored: a night that has rung six strokes and chalked three tallies has the checksum of a silent one", differ == 0
+			and strokes == 9, "%d ticks differ, %d events" % [differ, strokes])

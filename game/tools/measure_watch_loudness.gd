@@ -13,17 +13,28 @@ extends SceneTree
 ## recorded for the clip's length and MEASURE_TAIL_S more and measured as ITU-R BS.1770 integrated
 ## loudness (K-weighted, gated, both ears summed, LUFS).
 ##
-## The other sounds (WatchSoundLibrary: the tune, the straining rope, the wind) are played as the
-## game plays them: a sound whose row's bus is a level's bus goes through CrySlot1 into that bus, as
-## a cry does (the tune, through Below); any other straight through its row's bus (the rope, through
-## Bridge), on the same placed player. A sound with no place (story 2.5 D12: its bus is one of
-## SoundConstants.UNPLACED_BUSES, today the wind on Ambience) is played on a second, plain player,
-## set up as the game's own is (SoundSetup.configure_unplaced_player()): the same clip reads 3 dB
-## louder there than on the placed player straight ahead.
+## The other sounds (WatchSoundLibrary: the tune, the straining rope, the wind, the ally's lines, the
+## town bell) are played as the game plays them: a sound whose row's bus is a level's bus goes through
+## CrySlot1 into that bus, as a cry does (the tune, through Below); any other straight through its
+## row's bus (the rope through Bridge, the town bell through Town), on the same placed player. A sound
+## with no place (story 2.5 D12: its bus is one of SoundConstants.UNPLACED_BUSES, today the wind on
+## Ambience) is played on a second, plain player, set up as the game's own is
+## (SoundSetup.configure_unplaced_player()): the same clip reads 3 dB louder there than on the placed
+## player straight ahead.
 ##
 ## A looped clip (the wind) never ends by itself. It is recorded for one loop and AMBIENCE_WINDOW_S
 ## more and then stopped. Its loudness is read over the first loop exactly; its loudest stretch by
 ## sliding a window of AMBIENCE_WINDOW_S over the loop in steps of a second, across the seam.
+##
+## The town bell's clip is one stroke, and its gain and its level are the stroke's (story 2.8 D10). A
+## toll is louder than one stroke: each rings for 4 s and the next comes 1.5 s later. So the tool lays
+## the stroke it recorded over itself, as often and as far apart as the longest toll of the one night
+## rings (toll_frames(); no second recording is needed: Town holds no effect and Master's is at rest,
+## so strokes only add), and reads the toll's loudest AMBIENCE_WINDOW_S as it reads the wind's.
+##
+## A sound that is meant to lie under the cries, and that ends (the town bell), is read with the gain it was
+## played at taken off again, and the gain added to the number (lufs_at_gain()): played that far down, it
+## would lose the end of its ring to the meter's own gate.
 ##
 ## The order matters. The capture is on Master, and a clip measured after a Below clip has the
 ## cave's echo in its window. So the sounds that are not on a level's bus are measured first,
@@ -40,8 +51,9 @@ extends SceneTree
 ## the other sounds counted in, each less its SOUND_LEVEL_LU. Since story 2.5 it also fails if the
 ## loudest stretch of a sound on the Ambience bus is less than SoundConstants.ambience_floor_lu()
 ## (23 LU) under the quietest cry (GDD Game Mechanics 1: ambience 6 dB under the quietest a cry can
-## be). tools/ci.sh runs --verify. Run --write, then --verify, after changing a clip, a slot or
-## level effect, or a sound setting.
+## be), and since story 2.8 if the loudest stretch of the town bell's longest toll is. Each is judged
+## by itself: the wind and a toll at once are louder than either. tools/ci.sh runs --verify. Run
+## --write, then --verify, after changing a clip, a slot or level effect, or a sound setting.
 ##
 ## For a trial: `-- --slot=4` measures through CrySlot4 instead, and `-- --only=<text>` measures
 ## only the clips whose path holds <text>. Neither goes with --write or --verify.
@@ -103,6 +115,8 @@ var _plain: AudioStreamPlayer
 var _capture: AudioEffectCapture
 ## The loudest window of the last recording, in LUFS, when it was a looped clip's; NAN otherwise.
 var _last_loudest: float = NAN
+## The last recording itself, as read off Master (story 2.8 D10: a toll is made of its one stroke).
+var _last_frames: PackedVector2Array = PackedVector2Array()
 
 
 func _initialize() -> void:
@@ -170,14 +184,18 @@ func _run() -> void:
 			options["slot"], roundi(seconds)])
 	var measured: Dictionary = {}
 	var sounds_measured: Dictionary = {}
-	# clip path -> the loudest AMBIENCE_WINDOW_S of each looped clip on the Ambience bus, in LUFS.
-	var ambience_loudest: Dictionary = {}
+	# clip path -> [what the floor under the cries is judged on, in words; its loudest AMBIENCE_WINDOW_S
+	# in LUFS]: a looped clip on the Ambience bus, and the town bell's longest toll (story 2.8 D10).
+	var floor_judged: Dictionary[String, Array] = {}
 	for entry: Array in plan:
 		var clip_path: String = entry[0]
 		var sound: StringName = entry[1]
 		var gain: float = _gain_of(clip_path, sound) if verify else 0.0
 		var route: Array = [options["slot"], _library.level_of(clip_path), true] if sound == A_CRY else route_for(sound, options["slot"])
-		var lufs: float = await _measure(_stream_of(clip_path, sound), route, gain)
+		var stream: AudioStream = _stream_of(clip_path, sound)
+		var lufs: float = await _measure(stream, route, gain)
+		if is_finite(lufs) and is_far_down(sound, is_looped(stream)):
+			lufs = lufs_at_gain(_last_frames, stream.get_length(), AudioServer.get_mix_rate(), gain)
 		# NAN: it could not be measured whole. -INF: it recorded as silence, and would make the
 		# target and every gain infinite.
 		if not is_finite(lufs):
@@ -195,9 +213,17 @@ func _run() -> void:
 				_fail(["%s is on the %s bus and does not loop: its loudest %.0f s cannot be read" % [clip_path,
 						SoundConstants.AMBIENCE, AMBIENCE_WINDOW_S]])
 				return
-			ambience_loudest[clip_path] = _last_loudest
+			floor_judged[clip_path] = ["Ambience: the loudest %.0f s of %s" % [AMBIENCE_WINDOW_S, clip_path.get_file()], _last_loudest]
 			print("  %-44s its loudest %.0f s: %7.2f LUFS (%+.2f LU against its whole loop)" % ["", AMBIENCE_WINDOW_S,
 					_last_loudest, _last_loudest - lufs])
+		var toll: PackedVector2Array = longest_toll(SoundCues.row(sound), _last_frames, AudioServer.get_mix_rate())
+		if not toll.is_empty():
+			var strokes: int = NightDefs.one_night().tolled_waves
+			var toll_loudest: float = toll_loudest_lufs(toll, AudioServer.get_mix_rate())
+			floor_judged[clip_path] = ["The toll: the loudest %.0f s of %d strokes of %s" % [AMBIENCE_WINDOW_S, strokes,
+					clip_path.get_file()], toll_loudest]
+			print("  %-44s a toll of %d strokes, its loudest %.0f s: %7.2f LUFS (%+.2f LU against one stroke)" % ["", strokes,
+					AMBIENCE_WINDOW_S, toll_loudest, toll_loudest - lufs])
 	var values: PackedFloat64Array = PackedFloat64Array(measured.values())
 	print("spread: %.2f LU" % spread_lu(values))
 	var levels: Dictionary = {}
@@ -212,16 +238,16 @@ func _run() -> void:
 		print("With the other sounds (%d clips, each less its level against a cry): %.2f LU apart (limit %.1f): %s"
 				% [sounds_measured.size(), spread_lu(together), VERIFY_SPREAD_LU, "OK" if all_ok else "FAIL"])
 		# Story 2.5 D12: the floor under the cries. The quietest cry at its gain, less the loudest
-		# stretch of each ambience clip at its gain. The tune is a cry here (Sonlm, code review of
-		# story 2.5): floor_cries().
+		# stretch of each ambience clip at its gain, and (story 2.8 D10) of the town bell's longest
+		# toll. The tune is a cry here (Sonlm, code review of story 2.5): floor_cries().
 		var floor_holds: bool = true
 		var cries_for_floor: PackedFloat64Array = floor_cries(values, sounds_measured, sound_of)
-		for clip_path: String in ambience_loudest:
-			var margin: float = ambience_margin_lu(cries_for_floor, ambience_loudest[clip_path])
+		for clip_path: String in floor_judged:
+			var margin: float = ambience_margin_lu(cries_for_floor, floor_judged[clip_path][1])
 			var clip_ok: bool = ambience_ok(margin)
 			floor_holds = floor_holds and clip_ok
-			print("Ambience: the loudest %.0f s of %s are %.2f LU under the quietest cry (at least %.1f): %s"
-					% [AMBIENCE_WINDOW_S, clip_path.get_file(), margin, SoundConstants.ambience_floor_lu(), "OK" if clip_ok else "FAIL"])
+			print("%s are %.2f LU under the quietest cry (at least %.1f): %s"
+					% [floor_judged[clip_path][0], margin, SoundConstants.ambience_floor_lu(), "OK" if clip_ok else "FAIL"])
 		await _leave(0 if ok and all_ok and floor_holds else 1)
 		return
 	if measured.is_empty():
@@ -296,7 +322,8 @@ func _build(capture_s: float) -> void:
 ## route_for() of another sound) and returns its loudness in LUFS, or NAN when it could not be
 ## measured whole. A looped clip is recorded for one loop and AMBIENCE_WINDOW_S more, its loudness
 ## is its first loop's, and `_last_loudest` gets its loudest window; any other clip is recorded for
-## its length and MEASURE_TAIL_S, and `_last_loudest` is NAN. Whatever was played is stopped.
+## its length and MEASURE_TAIL_S, and `_last_loudest` is NAN. `_last_frames` gets the recording either
+## way. Whatever was played is stopped.
 func _measure(stream: AudioStream, route: Array, gain_db: float) -> float:
 	var rate: float = AudioServer.get_mix_rate()
 	var looped: bool = is_looped(stream)
@@ -328,6 +355,7 @@ func _measure(stream: AudioStream, route: Array, gain_db: float) -> float:
 	var window: int = window_frames(stream.get_length(), rate, recording_tail_s(looped))
 	await _frames_arrive(window, rate)
 	var frames: PackedVector2Array = _capture.get_buffer(mini(window, _capture.get_frames_available()))
+	_last_frames = frames
 	_player.stop()
 	_plain.stop()
 	_capture.clear_buffer()
@@ -529,6 +557,40 @@ static func loudest_window_lufs(frames: PackedVector2Array, clip_s: float, rate:
 	return loudest
 
 
+## Story 2.8 D10: a toll of `strokes` strokes, `gap_s` seconds apart, made of the recording of one
+## (`stroke`, at `rate` frames a second): the stroke laid over itself, added where strokes ring into
+## one another, and as long as its last stroke's recording lasts. Empty with no stroke or no recording.
+static func toll_frames(stroke: PackedVector2Array, strokes: int, gap_s: float, rate: float) -> PackedVector2Array:
+	var toll: PackedVector2Array = PackedVector2Array()
+	if strokes < 1 or stroke.is_empty():
+		return toll
+	var gap: int = roundi(gap_s * rate)
+	toll.resize((strokes - 1) * gap + stroke.size())
+	for i: int in strokes:
+		for k: int in stroke.size():
+			toll[i * gap + k] += stroke[k]
+	return toll
+
+
+## Story 2.8 D10: what the floor under the cries is judged on for the sound of `row`, of which `stroke`
+## is the recording: for the town bell the longest toll of the one night, as many strokes as it has
+## tolled waves, WaveConstants.TOLL_GAP_S apart. Empty for any other sound. The sound's id decides, not
+## its bus: the town's windows will sound through Town too (story 3.6), and are no toll.
+static func longest_toll(row: Array, stroke: PackedVector2Array, rate: float) -> PackedVector2Array:
+	if row.is_empty() or row[SoundCues.SOUND] != WaveRules.TOLL_SOUND:
+		return PackedVector2Array()
+	return toll_frames(stroke, NightDefs.one_night().tolled_waves, WaveConstants.TOLL_GAP_S, rate)
+
+
+## Story 2.8 D10: the loudest AMBIENCE_WINDOW_S of a toll, in LUFS, found as a looped clip's is
+## (loudest_window_lufs(), which wants the length without its AMBIENCE_WINDOW_S of tail). The length
+## handed on is half a frame short, so that rounding never asks for a frame the toll does not have.
+## NAN for a toll no longer than the window: no window lies in it, and the floor must fail, not pass.
+static func toll_loudest_lufs(toll: PackedVector2Array, rate: float) -> float:
+	var length_s: float = (toll.size() - 0.5) / rate - AMBIENCE_WINDOW_S
+	return loudest_window_lufs(toll, length_s, rate) if length_s > 0.0 else NAN
+
+
 ## Story 2.5 D12: how far under the quietest cry an ambience clip's loudest stretch sits, in LU:
 ## the least of `cry_values` (the cries' loudness, each at its gain: floor_cries()) less
 ## `loudest_lufs`.
@@ -701,6 +763,27 @@ static func measured_lufs(frames: PackedVector2Array, clip_s: float, rate: float
 	if not window_complete(frames.size(), clip_s, rate):
 		return NAN
 	return k_weighted_lufs(frames, rate)
+
+
+## Pure: whether a recording of `sound` is read with its gain taken off (lufs_at_gain()): a sound that is
+## meant to lie under the cries (its SOUND_LEVEL_LU under 0) and that ends. Today the town bell alone. A cry,
+## and a sound as loud as one, is read as it was recorded: the two ways differ by up to 0.1 LU there, by the
+## room's echo after the clip. A looped clip is as loud all along: loop_lufs() reads it.
+static func is_far_down(sound: StringName, looped: bool) -> bool:
+	return sound != A_CRY and not looped and SoundConstants.SOUND_LEVEL_LU[sound] < 0.0
+
+
+## Pure: measured_lufs() of a recording played at `gain_db`, read with that gain taken off again, and the
+## gain added to the number (story 2.8). k_weighted_lufs() leaves out every block under -70 LUFS, a gate
+## made for silence. The town bell is played 27.5 dB down, where the end of a stroke's own ring is under
+## it: read as recorded, a stroke comes out 2.3 LU louder (measured 2026-12-22) than the reading at 0 dB
+## that its gain was made from, and --verify would fail a bell that is right. `frames` is left as it is.
+static func lufs_at_gain(frames: PackedVector2Array, clip_s: float, rate: float, gain_db: float) -> float:
+	var at_rest: PackedVector2Array = frames.duplicate()
+	var gain_off: float = db_to_linear(-gain_db)
+	for i: int in at_rest.size():
+		at_rest[i] *= gain_off
+	return measured_lufs(at_rest, clip_s, rate) + gain_db
 
 
 ## ITU-R BS.1770 integrated loudness of a stereo buffer: K-weighted, both channels summed,

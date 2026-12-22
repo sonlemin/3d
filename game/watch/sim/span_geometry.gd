@@ -48,13 +48,32 @@ const FAR_PIER_RISE: float = 3.0
 const LANDING_WIDTH: float = 5.0
 ## Gray-box size, D2; not a rule.
 const LANDING_LENGTH: float = 4.0
-## Story 2.6 D12: where the ally stands on the landing: this far in from its town-side edge and from
-## its right-hand edge (the warden's right, facing the far pier: +X). A gray-box place and a starting
-## value: story 2.8 draws the ally's silhouette there and may move it with the bell and the board.
-const ALLY_INSET: float = 0.5
+## Story 2.8 D1 (Sonlm, 2026-12-22: the big board, with the ally beside it): where the ally stands: this
+## far to the warden's right of the centre line (+X, facing the far pier) and this far in from the
+## landing's town edge. On the pier's stone (7 m wide), past the landing's walkable band, so the warden
+## never walks through the figure. Gray-box places, not rules.
+const ALLY_FEET_X: float = 2.9
+const ALLY_FEET_INSET: float = 1.25
 ## Story 2.6 D12: the height the ally's voice comes from, above the landing: a standing person's
-## head, as the warden's eye is (WardenConstants.EYE_HEIGHT). A gray-box size.
+## head, as the warden's eye is (WardenConstants.EYE_HEIGHT), and the drawn figure's (LandingView). A
+## gray-box size.
 const ALLY_HEIGHT: float = 1.6
+## Story 2.8 D1: the tally board, beside the ally toward the bridge: its middle this far to the warden's
+## right of the centre line, this far in from the landing's town edge and this high over the landing.
+## Gray-box places, not rules, as rendered for Sonlm's pick.
+const TALLY_BOARD_X: float = 2.85
+const TALLY_BOARD_INSET: float = 2.65
+const TALLY_BOARD_HEIGHT: float = 1.5
+## Story 2.8 D1: how far the board is turned about the vertical from facing the town (+z), in radians
+## (-115 degrees): its front looks across the landing and a little toward the bridge, so it is read
+## from the landing and from the last sections. Gray box, not a rule.
+const TALLY_BOARD_TURN: float = deg_to_rad(-115.0)
+## Story 2.8 D1: the board's slate, across and up, in metres. Gray box, not a rule.
+const TALLY_BOARD_SIZE: Vector2 = Vector2(1.5, 1.05)
+## Story 2.8 D8 (R6): the town's bell rings from this far past the landing's town edge, in metres, on the
+## centre line: a sound from one point behind the gate, never seen. It is not the warden's own bell,
+## which hangs at the landing (story 5.5).
+const TOWN_BELL_BEYOND: float = 20.0
 ## Gray-box size, story 1.5; not a rule. A test weight's cube.
 const WEIGHT_SIZE: float = 0.5
 ## Story 1.5: the weights' grid, a layer of 3 across by 3 along, filled from the middle out (so a
@@ -258,12 +277,36 @@ func warden_start() -> Vector3:
 	return Vector3(0.0, 0.0, world_z(length() + LANDING_LENGTH / 2.0))
 
 
-## Story 2.6 D12 (Sonlm, 2026-12-16: the ally's voice comes from the town pier): where the ally's
-## voice comes from, in world coordinates: on the landing, ALLY_INSET in from its town-side edge and
-## from its right-hand edge, ALLY_HEIGHT up. What the engine pans the voice by (SfxAudio).
-func ally_place() -> Vector3:
+## Story 2.8 D11: where the ally stands, beside the tally board on the town pier: the feet of the figure
+## LandingView draws, ALLY_FEET_X to the warden's right and ALLY_FEET_INSET in from the landing's town
+## edge.
+func ally_feet() -> Vector3:
 	var landing: AABB = landing_box()
-	return Vector3(landing.end.x - ALLY_INSET, landing.position.y + ALLY_HEIGHT, landing.end.z - ALLY_INSET)
+	return Vector3(landing.get_center().x + ALLY_FEET_X, landing.position.y, landing.end.z - ALLY_FEET_INSET)
+
+
+## Story 2.6 D12 (Sonlm, 2026-12-16: the ally's voice comes from the town pier): where the ally's
+## voice comes from, in world coordinates: the figure's head, ALLY_HEIGHT over its feet (story 2.8 D11;
+## until then a point on the landing with nobody drawn there, 1.17 m away). What the engine pans the
+## voice by (SfxAudio).
+func ally_place() -> Vector3:
+	return ally_feet() + Vector3(0.0, ALLY_HEIGHT, 0.0)
+
+
+## Story 2.8 D11: the middle of the tally board's slate. It is turned TALLY_BOARD_TURN about the vertical and
+## is TALLY_BOARD_SIZE across and up. Drawn by LandingView; no rule reads it.
+func tally_board_place() -> Vector3:
+	var landing: AABB = landing_box()
+	return Vector3(landing.get_center().x + TALLY_BOARD_X, landing.position.y + TALLY_BOARD_HEIGHT,
+			landing.end.z - TALLY_BOARD_INSET)
+
+
+## Story 2.8 D8 (R6): where the town's bell rings from: on the centre line, TOWN_BELL_BEYOND past the
+## landing's town edge, at the height of the warden's eye. What the engine pans a stroke by (SfxAudio);
+## the height cannot be heard, the pan goes by the flat direction.
+func town_bell_place() -> Vector3:
+	var landing: AABB = landing_box()
+	return Vector3(landing.get_center().x, landing.position.y + WardenConstants.EYE_HEIGHT, landing.end.z + TOWN_BELL_BEYOND)
 
 
 ## Story 2.2 D8: where a cry comes from, in world coordinates: what the engine pans by and what the

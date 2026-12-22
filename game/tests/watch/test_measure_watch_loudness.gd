@@ -5,6 +5,8 @@
 ## the straining rope), each to the cries' target plus its level, without moving that target.
 ## Story 2.5 (D11, D12): the wind, on a plain player, over one loop; its loudest 3 s; and the floor
 ## it must stay under: 6 dB under the quietest a cry can be (far by 15, behind by 2), so 23 LU.
+## Story 2.8 (AC 2; D10): the town bell under the same floor, judged on the longest toll and not on
+## one stroke: the strokes ring into one another. A stroke every 1.5 s, six in the longest toll.
 extends TestCase
 
 const Tool := preload("res://tools/measure_watch_loudness.gd")
@@ -260,6 +262,10 @@ func _test_how_a_sound_is_played_for_its_measurement() -> void:
 	_check("route: a route's parts are the bus, the level and the player", Tool.ROUTE_BUS == 0 and Tool.ROUTE_LEVEL == 1
 			and Tool.ROUTE_PLACED == 2)
 	_check("route: the wind's bus is no level's", Tool.bus_level(&"wind") == -1)
+	# Story 2.8 (AC 2): the town bell has a place: straight through Town, on the placed player.
+	_check("route: the town bell plays on Town, on the placed player, and no slot is sent anywhere",
+			Tool.route_for(&"town_bell", &"CrySlot1") == [&"Town", -1, true] and Tool.bus_level(&"town_bell") == -1,
+			str(Tool.route_for(&"town_bell", &"CrySlot1")))
 
 
 func _test_the_order_clips_are_measured_in() -> void:
@@ -289,9 +295,12 @@ func _test_a_sound_needs_its_level() -> void:
 	# Story 2.5 D11 (Sonlm, 2026-12-10): the wind sits 26 LU under a cry over its loop, so that its
 	# loudest 3 s stay clear of the floor of 23.
 	# Story 2.6 D13 (Sonlm, 2026-12-16): each of the ally's six lines is as loud as a near cry, 0 LU.
-	_check("level: the tune, the rope and the ally's six lines sit 0 LU from a cry, the wind 26 under", SoundConstants.SOUND_LEVEL_LU
-			== {&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0, &"ally_below": 0.0, &"ally_above": 0.0, &"ally_inside": 0.0,
-			&"lesson_open": 0.0, &"lesson_yes": 0.0, &"lesson_again": 0.0}, str(SoundConstants.SOUND_LEVEL_LU))
+	# Story 2.8 D10 (Sonlm heard it at this level, 2026-12-22): one stroke of the town bell sits 28.5 LU
+	# under a cry, so that a toll of six, louder than one stroke, stays clear of the floor of 23.
+	_check("level: the tune, the rope and the ally's six lines sit 0 LU from a cry, the wind 26 under, the town bell 28.5",
+			SoundConstants.SOUND_LEVEL_LU == {&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0, &"town_bell": -28.5, &"ally_below": 0.0,
+			&"ally_above": 0.0, &"ally_inside": 0.0, &"lesson_open": 0.0, &"lesson_yes": 0.0, &"lesson_again": 0.0},
+			str(SoundConstants.SOUND_LEVEL_LU))
 	_check("level: all three have their number", Tool.unlevelled([&"tune", &"rope_strained", &"wind"]).is_empty())
 	_check("level: a sound with none is named", Tool.unlevelled([&"tune", &"bell_tolled", &"rope_strained", &"hum"])
 			== PackedStringArray(["bell_tolled", "hum"]), str(Tool.unlevelled([&"tune", &"bell_tolled"])))
@@ -352,15 +361,15 @@ func _test_sound_gains_and_tables() -> void:
 	_check("tables: a table says of itself what its clip is given; one given nothing, the text for a placed sound",
 			told["res://t/loudness.json"]["about"] == "of the tune" and told["res://b/loudness.json"]["about"] == Tool.SOUND_ABOUT
 			and tables["res://t/loudness.json"]["about"] == Tool.SOUND_ABOUT)
-	# The tables in the game's folders say what the tool writes: the wind's the one, the tune's and
-	# the rope's the other.
+	# The tables in the game's folders say what the tool writes: the wind's the one, the tune's, the
+	# rope's and (story 2.8) the town bell's the other.
 	var real_abouts: Array[String] = []
-	for folder: String in ["ambience", "tune", "bridge"]:
+	for folder: String in ["ambience", "tune", "bridge", "town"]:
 		var json: JSON = JSON.new()
 		json.parse(FileAccess.get_file_as_string("res://audio/watch/%s/loudness.json" % folder))
 		real_abouts.append((json.data as Dictionary).get("about", "") if json.data is Dictionary else "")
-	_check("tables: the game's own tables carry those texts (ambience: no place; tune and bridge: straight ahead)",
-			real_abouts == [Tool.UNPLACED_ABOUT, Tool.SOUND_ABOUT, Tool.SOUND_ABOUT], str(real_abouts))
+	_check("tables: the game's own tables carry those texts (ambience: no place; tune, bridge and town: straight ahead)",
+			real_abouts == [Tool.UNPLACED_ABOUT, Tool.SOUND_ABOUT, Tool.SOUND_ABOUT, Tool.SOUND_ABOUT], str(real_abouts))
 	# Story 2.5 D11: the wind's table. At level -26 a wind that reads -16.14 LUFS at 0 dB, against a
 	# target of -19.4, gets -19.4 - 26 + 16.14 = -29.26: -29.3 dB.
 	_check("sounds: at level -26, a wind at -16.14 against a target of -19.4 gets -29.3 dB",
@@ -379,7 +388,8 @@ func _test_sound_gains_and_tables() -> void:
 	var real_keys: Dictionary = {FakeSounds.TUNE_CLIP: -8.04}
 	var made: Dictionary[String, Dictionary] = Tool.tables_for(cries, real_keys, {FakeSounds.TUNE_CLIP: 0.0}, {FakeSounds.TUNE_CLIP: "t"})
 	var library: WatchSoundLibrary = FakeSounds.library(listed, {"tune": made["t"], "bridge": FakeSounds.table_for(listed, "bridge"),
-			"ambience": FakeSounds.table_for(listed, "ambience"), "ally": FakeSounds.table_for(listed, "ally")})
+			"ambience": FakeSounds.table_for(listed, "ambience"), "ally": FakeSounds.table_for(listed, "ally"),
+			"town": FakeSounds.table_for(listed, "town")})
 	library.discover()
 	_check("tables: the sound library reads the gain the tool wrote", library.problems.is_empty()
 			and is_equal_approx(library.gain_db(FakeSounds.TUNE_CLIP), -12.0), str(library.problems))
@@ -417,14 +427,15 @@ func _test_what_stops_a_run_with_two_libraries() -> void:
 	cries.discover()
 	var sounds: WatchSoundLibrary = FakeSounds.library(listed, {})
 	sounds.discover()
-	# Four folders since story 2.6: the tune's, the rope's, the wind's and the ally's.
-	_check("tool: the sounds' folders with no table: four problems", sounds.problems.size() == 4, str(sounds.problems))
-	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 4)
+	# Five folders since story 2.8: the tune's, the rope's, the wind's, the ally's and the town's.
+	_check("tool: the sounds' folders with no table: five problems", sounds.problems.size() == 5, str(sounds.problems))
+	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 5)
 	_check("tool: and do not stop --write", Tool.blocking(cries.problems + sounds.problems, true).is_empty())
 	var no_tune: Dictionary = FakeSounds.good_listing()
 	no_tune["tune"] = []
 	sounds = FakeSounds.library(no_tune, {"bridge": FakeSounds.table_for(listed, "bridge"),
-			"ambience": FakeSounds.table_for(listed, "ambience"), "ally": FakeSounds.table_for(listed, "ally")})
+			"ambience": FakeSounds.table_for(listed, "ambience"), "ally": FakeSounds.table_for(listed, "ally"),
+			"town": FakeSounds.table_for(listed, "town")})
 	sounds.discover()
 	_check("tool: a sound with no clip stops both", Tool.blocking(cries.problems + sounds.problems, false).size() == 1
 			and Tool.blocking(cries.problems + sounds.problems, true).size() == 1, str(sounds.problems))
@@ -595,3 +606,156 @@ func _test_a_loops_loudness_and_its_loudest_window() -> void:
 	var silence: PackedVector2Array = PackedVector2Array()
 	silence.resize(72000)
 	_check("loop: a silent loop measures -INF, which a run refuses", Tool.loop_lufs(silence, 6.0, rate) == -INF)
+
+
+# --- Story 2.8 (AC 2; D10): the town bell's toll ----------------------------------------------------
+
+func _test_a_toll_is_one_stroke_laid_over_itself() -> void:
+	# A stroke of 20 frames at 10 frames a second with a click on its first; a toll of three, 1.5 s (15
+	# frames) apart: clicks on frames 0, 15 and 30, and 2 x 15 + 20 = 50 frames in all.
+	var click: PackedVector2Array = PackedVector2Array()
+	click.resize(20)
+	click[0] = Vector2(1.0, 0.5)
+	var toll: PackedVector2Array = Tool.toll_frames(click, 3, 1.5, 10.0)
+	_check("toll: three strokes 1.5 s apart of a stroke 20 frames long at 10 a second are 50 frames", toll.size() == 50, str(toll.size()))
+	var lit: Array[int] = []
+	for i: int in toll.size():
+		if toll[i] != Vector2.ZERO:
+			lit.append(i)
+	_check("toll: the strokes start on frames 0, 15 and 30, and nothing else sounds", lit == [0, 15, 30], str(lit))
+	_check("toll: each as loud as the one stroke, ear by ear", lit.all(func(i: int) -> bool: return toll[i] == Vector2(1.0, 0.5)))
+	_check("toll: the stroke it was made of is left as it was", click.size() == 20 and click[0] == Vector2(1.0, 0.5) and click[15] == Vector2.ZERO)
+	# A stroke longer than the gap rings into the next ones: where strokes overlap they add. 40 frames
+	# of (0.25, 0.5), three of them 15 frames apart: 1, 2, 3, 2 and 1 at a time, and 70 frames in all.
+	var ring: PackedVector2Array = PackedVector2Array()
+	ring.resize(40)
+	ring.fill(Vector2(0.25, 0.5))
+	toll = Tool.toll_frames(ring, 3, 1.5, 10.0)
+	_check("toll: three strokes of 40 frames are 70", toll.size() == 70, str(toll.size()))
+	var sums: Array[Array] = [[0, 15, 1.0], [15, 30, 2.0], [30, 40, 3.0], [40, 55, 2.0], [55, 70, 1.0]]
+	for part: Array in sums:
+		var wrong: int = 0
+		for i: int in range(part[0], mini(part[1], toll.size())):
+			if not toll[i].is_equal_approx(Vector2(0.25, 0.5) * (part[2] as float)):
+				wrong += 1
+		_check("toll: over frames %d to %d they add to %d strokes" % [part[0], (part[1] as int) - 1, part[2]], wrong == 0
+				and toll.size() >= part[1], str(wrong))
+	# A toll of one is the stroke; of none, and of nothing recorded, nothing.
+	_check("toll: a toll of one stroke is that stroke", Tool.toll_frames(ring, 1, 1.5, 10.0) == ring)
+	_check("toll: no stroke, or no recording, makes no toll", Tool.toll_frames(ring, 0, 1.5, 10.0).is_empty()
+			and Tool.toll_frames(PackedVector2Array(), 3, 1.5, 10.0).is_empty())
+
+
+## One stroke as a recording at `rate` frames a second: a 500 Hz tone that falls by 60 dB in 3 s, then 1 s of
+## nothing: 4 s in all.
+func _stroke(rate: float) -> PackedVector2Array:
+	var frames: PackedVector2Array = PackedVector2Array()
+	frames.resize(roundi(4.0 * rate))
+	for i: int in roundi(3.0 * rate):
+		var t: float = i / rate
+		var sample: float = 0.1 * exp(-6.908 * t / 3.0) * sin(TAU * 500.0 * t)
+		frames[i] = Vector2(sample, sample)
+	return frames
+
+
+func _test_the_floor_is_judged_on_the_longest_toll() -> void:
+	# D10: which sound is judged on a toll, and which toll: the town bell, by its own id, on six strokes
+	# 1.5 s apart (GD-23, GD-24). At 8000 frames a second: 5 x 12000 + 32000 = 92000 frames.
+	var rate: float = 8000.0
+	var stroke: PackedVector2Array = _stroke(rate)
+	var bell: Array = [&"town_bell", "town/bell", &"Town", &"tally_chalked", NightTypes.Cue.ALWAYS]
+	var toll: PackedVector2Array = Tool.longest_toll(bell, stroke, rate)
+	_check("toll: the town bell is judged on the one night's longest toll: six strokes, 1.5 s apart (92000 frames)",
+			toll.size() == 92000 and toll == Tool.toll_frames(stroke, 6, 1.5, rate), str(toll.size()))
+	# Judged by the sound's id and not by its bus: a window of the town's (story 3.6) will play on Town.
+	_check("toll: another sound on the Town bus is not judged on a toll",
+			Tool.longest_toll([&"window_lit", "town/window", &"Town", &"window_lights", NightTypes.Cue.ALWAYS], stroke, rate).is_empty())
+	_check("toll: nor is the wind, the rope, a cry, or a sound with no row", Tool.longest_toll(SoundCues.row(&"wind"), stroke, rate).is_empty()
+			and Tool.longest_toll(SoundCues.row(&"rope_strained"), stroke, rate).is_empty()
+			and Tool.longest_toll(SoundCues.row(&"cry_below"), stroke, rate).is_empty()
+			and Tool.longest_toll([], stroke, rate).is_empty())
+	_check("toll: the game's own row is the one that is judged", Tool.longest_toll(SoundCues.row(&"town_bell"), stroke, rate).size() == 92000)
+	# Its loudest 3 s, found as the wind's are: the window slides over the whole toll, in steps of 1 s
+	# (11.5 s of toll: windows that start on seconds 0 to 8).
+	var loudest: float = Tool.toll_loudest_lufs(toll, rate)
+	var by_hand: float = -INF
+	for second: int in 9:
+		by_hand = maxf(by_hand, Tool.k_weighted_lufs(toll.slice(second * 8000, second * 8000 + 24000), rate))
+	_check("toll: its loudest 3 s are the loudest of the nine windows that start on seconds 0 to 8", loudest == by_hand, "%f %f" % [loudest, by_hand])
+	var alone: float = Tool.k_weighted_lufs(stroke, rate)
+	_check("toll: a toll of a stroke that rings is louder than the stroke alone, by 1 LU at least", loudest - alone > 1.0
+			and loudest - alone < 10.0, "%f over %f" % [loudest, alone])
+	# A length that does not come out even in seconds must still be a whole recording, never "no number".
+	for odd_rate: float in [44100.0, 48000.0, 44056.0, 11025.0]:
+		var odd: PackedVector2Array = PackedVector2Array()
+		odd.resize(roundi(4.3 * odd_rate) + 1)
+		odd.fill(Vector2(0.1, 0.1))
+		_check("toll: %d frames at %d a second have a loudest 3 s" % [odd.size(), roundi(odd_rate)], is_finite(Tool.toll_loudest_lufs(odd, odd_rate)))
+	# A toll no longer than the window holds none: no number, and the floor then fails.
+	_check("toll: nothing recorded has none, nor has a toll of 2 s, and the floor fails both",
+			is_nan(Tool.toll_loudest_lufs(PackedVector2Array(), rate)) and is_nan(Tool.toll_loudest_lufs(stroke.slice(0, 16000), rate))
+			and not Tool.ambience_ok(Tool.ambience_margin_lu(PackedFloat64Array([-19.4]), Tool.toll_loudest_lufs(PackedVector2Array(), rate))))
+	# --verify's judgement, as the wind's: 23 LU under the quietest cry passes, 22.9 fails.
+	var cries: PackedFloat64Array = PackedFloat64Array([-19.4, -19.5, -19.4])
+	_check("toll: with the quietest cry at -19.5, a toll at -42.5 passes (23.0 under) and one at -42.4 fails (22.9)",
+			Tool.ambience_ok(snappedf(Tool.ambience_margin_lu(cries, -42.5), 0.001)) and not Tool.ambience_ok(Tool.ambience_margin_lu(cries, -42.4)))
+
+
+func _test_a_quiet_clip_is_read_with_its_gain_taken_off() -> void:
+	# Story 2.8: the meter leaves out every block under -70 LUFS, a gate made for silence. The bell is played
+	# 27.5 dB down, where the end of a stroke's own ring is under it: read as it was recorded, the stroke
+	# comes out louder than the 0 dB reading its gain was made from, though only the gain differs.
+	var rate: float = 8000.0
+	var stroke: PackedVector2Array = _stroke(rate)
+	var played: PackedVector2Array = PackedVector2Array()
+	for frame: Vector2 in stroke:
+		played.append(frame * 0.0421697)  # 10 ^ (-27.5 / 20)
+	var at_rest: float = Tool.measured_lufs(stroke, 3.0, rate)
+	_check("quiet: a stroke that rings out, played 27.5 dB down, reads over half a LU too loud as recorded",
+			Tool.measured_lufs(played, 3.0, rate) - (at_rest - 27.5) > 0.5, "%f %f" % [Tool.measured_lufs(played, 3.0, rate), at_rest])
+	_check("quiet: with its gain taken off it reads what it read at 0 dB, less the 27.5", absf(Tool.lufs_at_gain(played, 3.0, rate, -27.5)
+			- (at_rest - 27.5)) < 0.01, "%f %f" % [Tool.lufs_at_gain(played, 3.0, rate, -27.5), at_rest])
+	_check("quiet: at 0 dB it is the plain reading", Tool.lufs_at_gain(stroke, 3.0, rate, 0.0) == at_rest)
+	_check("quiet: the recording is left as it was (a toll is made of it)", played[1].is_equal_approx(stroke[1] * 0.0421697))
+	# What is no measurement, or silence, is that at any gain.
+	_check("quiet: a frame short, it is no measurement (NAN)", is_nan(Tool.lufs_at_gain(played.slice(0, 31999), 3.0, rate, -27.5)))
+	played.fill(Vector2.ZERO)
+	_check("quiet: silence is -INF", Tool.lufs_at_gain(played, 3.0, rate, -27.5) == -INF)
+	# Which sounds are read so: one that is meant to lie under the cries and ends. Of the game's own, the
+	# town bell alone: a cry, and a sound as loud as one, is read as it was recorded, and the wind over its loop.
+	var far_down: PackedStringArray = []
+	for row: Array in SoundCues.ROWS:
+		var sound: StringName = row[SoundCues.SOUND]
+		if SoundConstants.SOUND_LEVEL_LU.has(sound) and Tool.is_far_down(sound, sound == &"wind"):
+			far_down.append(sound)
+	_check("quiet: of the game's sounds only the town bell is read so", far_down == PackedStringArray(["town_bell"]), str(far_down))
+	_check("quiet: no cry is, and no clip that loops", not Tool.is_far_down(Tool.A_CRY, false) and not Tool.is_far_down(&"town_bell", true))
+	# The run itself plays in real time: its own text says that it asks.
+	var source: String = FileAccess.get_file_as_string("res://tools/measure_watch_loudness.gd")
+	var from: int = source.find("func _run() -> void:")
+	var run: String = source.substr(from, source.find("\n\n\n", from) - from)
+	_check("quiet: the run reads such a sound's recording again, with the gain it was played at", from > 0
+			and run.contains("if is_finite(lufs) and is_far_down(sound, is_looped(stream)):")
+			and run.contains("lufs = lufs_at_gain(_last_frames, stream.get_length(), AudioServer.get_mix_rate(), gain)"))
+
+
+func _test_the_run_judges_the_toll() -> void:
+	# The run itself plays in real time, so no test here can make one: its own text is read. It hands
+	# each sound's recording to longest_toll(), and --verify goes over one list, which the wind's loudest
+	# 3 s and the toll's are both put on.
+	var source: String = FileAccess.get_file_as_string("res://tools/measure_watch_loudness.gd")
+	var from: int = source.find("func _run() -> void:")
+	var run: String = source.substr(from, source.find("\n\n\n", from) - from)
+	_check("run: it is found", from > 0 and run.contains("if verify:"))
+	_check("run: it asks longest_toll() of each sound's row and its recording",
+			run.contains("longest_toll(SoundCues.row(sound), _last_frames, "))
+	# The recording is the one _measure() has just made: it keeps it, once, and before it reads it.
+	var measure_from: int = source.find("func _measure(")
+	var measure: String = source.substr(measure_from, source.find("\n\n\n", measure_from) - measure_from)
+	var kept: int = measure.find("\t_last_frames = frames\n")
+	_check("run: _measure() keeps the recording it reads", measure_from > 0 and kept > 0 and measure.count("_last_frames") == 1
+			and kept < measure.find("measured_lufs(frames,"), "%d %d" % [measure_from, kept])
+	_check("run: two loudest stretches go on the list the floor is judged over: the wind's and the toll's",
+			run.count("floor_judged[clip_path] = ") == 2, str(run.count("floor_judged[clip_path] = ")))
+	_check("run: --verify goes over that list, and fails by the floor", run.contains("for clip_path: String in floor_judged:")
+			and run.contains("floor_holds = floor_holds and clip_ok") and run.contains("ok and all_ok and floor_holds"))

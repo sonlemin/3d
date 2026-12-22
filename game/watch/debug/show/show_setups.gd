@@ -16,7 +16,9 @@
 ## only what is not faced) and caption (the six lines in turn, with the forearm raised). Since story
 ## 2.7 every night is dim and the warden carries a lantern in it, but for gate_cues; three setups are
 ## about the cues (lantern_cues, gate_cues, cues_everywhere); and the ten listening setups run in Ears
-## only, so no sign shows in them (EARS_ONLY; Sonlm, 2026-12-22).
+## only, so no sign shows in them (EARS_ONLY; Sonlm, 2026-12-22). Since story 2.8 the town's bell tolls the
+## waves of every night, but for those same ten (def_of(); Sonlm, 2026-12-22), and one setup is about the
+## toll and its tally (toll).
 ##     godot --path game -- --show=span_counts
 ##     godot --path game -- --show=list
 class_name ShowSetups
@@ -47,6 +49,7 @@ const NO_BED: Array[StringName] = [CRY_TURN, &"cry_rooms", CRY_DISTANCE, &"warni
 ## game's own cue mode Ears only, so no rope shakes, no slat or dust shows and the flame stands
 ## straight; their speaker listens are owed (DW-75). The lantern stays in the hand. For the ally Ears
 ## only is In the light, so its calls are as they were. DebugTools.prepare_night() queues the option.
+## Story 2.8 D3 (Sonlm, 2026-12-22): the town's bell does not toll in them either; def_of() sees to it.
 const EARS_ONLY: Array[StringName] = [CRY_TURN, &"cry_rooms", CRY_DISTANCE, &"warning_grappler", &"warning_diver",
 		&"warning_nest", &"warning_tune", &"four_warnings", &"ambience", &"ally_calls"]
 ## The night the debug tools open in the cue mode Everywhere (story 2.7 D21).
@@ -163,6 +166,12 @@ const CUES_NEAR_SECTION: int = 3
 ## cues_everywhere: the section of the two rail warnings (12.5 m ahead) and the Diver's (7.5 m behind).
 const CUES_FAR_SECTION: int = 1
 const CUES_BEHIND_SECTION: int = 5
+## Story 2.8 D13, toll: how many waves toll, how long each is and from which second its lull is. The epic's
+## text says waves of 50 s; at 20 the last toll ends 64.5 s in, so the whole check is one short run (Sonlm,
+## 2026-12-22). Debug values, not rules of play.
+const TOLL_WAVES: int = 4
+const TOLL_WAVE_S: float = 20.0
+const TOLL_LULL_FROM_S: float = 10.0
 
 
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
@@ -209,14 +218,16 @@ static func _table() -> Dictionary[StringName, Array]:
 				ShowSetups.ambience, NIGHT],
 		&"ally_calls": ["from mid-span, six waves of 30 s: a whisper ahead and then a shriek behind in each, seven sobs from far ahead from the second into the third; the ally calls each warning 2 s in for three waves, then only what you are not facing 4 s in (M1 to M5 of story 2.6)",
 				ShowSetups.ally_calls, NIGHT],
-		CAPTION: ["the ally's six lines in turn, one every 5 s, each a tone and its caption; the forearm is raised, Tab lowers and raises it (M6 to M9 of story 2.6)",
+		CAPTION: ["the ally's six lines in turn, one every 5 s, each a tone and its caption, over the wind; the forearm is raised, Tab lowers and raises it; the town's bell rings too, once as the night starts, twice at 2:00, three times at 4:00 (M6 to M9 of story 2.6)",
 				ShowSetups.caption, NIGHT],
-		&"lantern_cues": ["from mid-span with the lantern, every 75 s: a whisper from the left rail just ahead, a shriek over that section, the tune from its right rail, then 40 s of sobs from the far pier; each has its sign on the bridge where the lantern lights it; the ally calls each one, over the wind (M1 to M8 of story 2.7)",
+		&"lantern_cues": ["from mid-span with the lantern, every 75 s: a whisper from the left rail just ahead, a shriek over that section, the tune from its right rail, then 40 s of sobs from the far pier; each has its sign on the bridge where the lantern lights it; the ally calls each one, over the wind; the town's bell rings too, once as the night starts, twice at 2:00, three times at 4:00 (M1 to M8 of story 2.7)",
 				ShowSetups.lantern_cues, NIGHT],
-		&"gate_cues": ["on section 6 with no lantern, by the gate's light: the same four cries from that section and from the town pier behind you, and one whisper from section 5, which the light does not reach; the ally calls each one, over the wind (M9 and M10 of story 2.7)",
+		&"gate_cues": ["on section 6 with no lantern, by the gate's light: the same four cries from that section and from the town pier behind you, and one whisper from section 5, which the light does not reach; the ally calls each one, over the wind; the town's bell rings too, once as the night starts, twice at 2:00, three times at 4:00 (M9 and M10 of story 2.7)",
 				ShowSetups.gate_cues, NIGHT],
-		CUES_EVERYWHERE: ["from mid-span with every sign shown everywhere (the setting for players who cannot rely on hearing): a whisper and the tune from section 1's rails, a shriek over section 5 behind you, sobs from the far pier; far signs glow faintly in the dark; the ally calls each one, over the wind (M11 of story 2.7)",
+		CUES_EVERYWHERE: ["from mid-span with every sign shown everywhere (the setting for players who cannot rely on hearing): a whisper and the tune from section 1's rails, a shriek over section 5 behind you, sobs from the far pier; far signs glow faintly in the dark; the ally calls each one, over the wind; the town's bell rings too, once as the night starts, twice at 2:00, three times at 4:00 (M11 of story 2.7)",
 				ShowSetups.cues_everywhere, NIGHT],
+		&"toll": ["from mid-span, facing the far pier: the town's bell tolls four waves, one every 20 s from the moment the night opens, over the wind and nothing else; the ally chalks each on the board at the town end (M1 to M3 of story 2.8)",
+				ShowSetups.toll, NIGHT],
 	}
 
 
@@ -226,7 +237,8 @@ static func names() -> PackedStringArray:
 
 ## The setup's night, or null when there is no setup of that name or the setup is not a night
 ## (the cry gallery). The night carries the setup's name, so NIGHT_STARTED, the trace and the
-## playtest log never show it as a real night.
+## playtest log never show it as a real night. A listening setup's night tolls nothing (story 2.8 D3): this
+## is the one place every setup's def goes through, so no builder of theirs has to say it.
 static func def_of(show_name: StringName) -> NightDef:
 	var table: Dictionary[StringName, Array] = _table()
 	if not table.has(show_name):
@@ -236,6 +248,8 @@ static func def_of(show_name: StringName) -> NightDef:
 		return null
 	var def: NightDef = builder.call()
 	def.name = show_name
+	if EARS_ONLY.has(show_name):
+		def.tolled_waves = 0
 	return def
 
 
@@ -622,6 +636,19 @@ static func cues_everywhere() -> NightDef:
 	var def: NightDef = NightDefs.one_night()
 	def.start = _warning_start()
 	_add_cue_rounds(def.start, CUES_FAR_SECTION, CUES_BEHIND_SECTION, NightTypes.Pier.FAR)
+	return def
+
+
+## M1 to M3 of story 2.8: a full span, the warden mid-span (WARNING_ALONG) facing the far pier, the town
+## 15 m behind them, and TOLL_WAVES waves of TOLL_WAVE_S, each tolled. No warning and no line of the ally's:
+## nothing sounds but the bell, over the wind. The tolls begin on ticks 0, 1200, 2400 and 3600; the last
+## stroke is on 3870.
+static func toll() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	def.start = _warning_start()
+	def.wave_s = TOLL_WAVE_S
+	def.lull_from_s = TOLL_LULL_FROM_S
+	def.tolled_waves = TOLL_WAVES
 	return def
 
 

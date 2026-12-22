@@ -291,24 +291,58 @@ func _test_cry_places() -> void:
 
 
 func _test_the_allys_place() -> void:
-	# Story 2.6 D12 (Sonlm, 2026-12-16: the voice comes from the town pier): the ally stands on the
-	# landing, 0.5 m in from its town-side edge and from its right-hand edge (+X), and the voice
-	# comes from 1.6 m up. The landing is 5 x 4 m from the span's town end: (2.0, 1.6, 3.5).
-	var g: SpanGeometry = _geometry()
-	_check("geometry: the ally's place on six sections is (2.0, 1.6, 3.5)", g.ally_place().is_equal_approx(Vector3(2.0, 1.6, 3.5)),
-			str(g.ally_place()))
-	var landing: AABB = g.landing_box()
-	var flat: Vector3 = Vector3(g.ally_place().x, 0.0, g.ally_place().z)
-	_check("geometry: it is on the landing", landing.has_point(flat), str(flat))
-	_check("geometry: 0.5 m from the landing's town edge and from its right edge, 1.6 m up",
-			is_equal_approx(landing.end.z - g.ally_place().z, 0.5) and is_equal_approx(landing.end.x - g.ally_place().x, 0.5)
-			and is_equal_approx(g.ally_place().y, 1.6), str(g.ally_place()))
-	_check("geometry: 33.5 m from the far pier's end of the span along z, to the warden's right",
-			is_equal_approx(g.ally_place().z - g.world_z(0.0), 33.5) and g.ally_place().x > 0.0, str(g.ally_place()))
-	# On a 4-section span (20 m) the landing is at the same world place, so the ally is too.
-	var short: SpanGeometry = _geometry(4)
-	_check("geometry: on four sections the same distances: (2.0, 1.6, 3.5)", short.ally_place().is_equal_approx(Vector3(2.0, 1.6, 3.5))
-			and short.landing_box().has_point(Vector3(short.ally_place().x, 0.0, short.ally_place().z)), str(short.ally_place()))
+	# Story 2.8 D1, D11 (Sonlm, 2026-12-22: the ally stands beside the big board): the ally's feet are on the
+	# town pier's stone, 2.9 m to the warden's right of the centre line and 1.25 m in from the landing's
+	# town edge (z 4): past x 2.2, where the warden can walk no farther. The voice comes from the figure's
+	# head, 1.6 m up. (Story 2.6 had the voice at (2.0, 1.6, 3.5), with nobody drawn.) On four sections
+	# (20 m) the landing is at the same world place, so the ally is too.
+	for sections: int in [6, 4]:
+		var g: SpanGeometry = _geometry(sections)
+		var label: String = "ally, %d sections" % sections
+		_check("%s: the feet are at (2.9, 0, 2.75)" % label, g.ally_feet().is_equal_approx(Vector3(2.9, 0.0, 2.75)), str(g.ally_feet()))
+		_check("%s: the voice comes from (2.9, 1.6, 2.75), the head over those feet" % label,
+				g.ally_place().is_equal_approx(Vector3(2.9, 1.6, 2.75)), str(g.ally_place()))
+		var pier: AABB = g.town_pier_box()
+		_check("%s: on the pier's stone, past the landing's edge and past x 2.2" % label, g.ally_feet().x < pier.end.x
+				and g.ally_feet().z > pier.position.z and g.ally_feet().z < pier.end.z and g.ally_feet().x > g.landing_box().end.x
+				and is_equal_approx(g.ally_feet().y, pier.end.y), str(g.ally_feet()))
+		_check("%s: %.2f m from the far pier's end of the span along z" % [label, sections * 5.0 + 2.75],
+				is_equal_approx(g.ally_place().z - g.world_z(0.0), sections * 5.0 + 2.75))
+
+
+func _test_the_tally_boards_place() -> void:
+	# Story 2.8 D1 (Sonlm, 2026-12-22: the big board): its middle 2.85 m to the warden's right, 1.5 m up and
+	# 2.65 m in from the landing's town edge (z 4); 1.5 m by 1.05 m; turned -115 degrees from facing the
+	# town (+z), so its front looks across the landing and a little toward the bridge.
+	for sections: int in [6, 4]:
+		var g: SpanGeometry = _geometry(sections)
+		var label: String = "board, %d sections" % sections
+		_check("%s: its middle is at (2.85, 1.5, 1.35)" % label, g.tally_board_place().is_equal_approx(Vector3(2.85, 1.5, 1.35)),
+				str(g.tally_board_place()))
+		# It is as wide as the frame the view draws round it: 1.6 m. Both ends stand past x 2.2 and on the pier
+		# (7 m wide, 4 m long from the span's town end), and clear of the ally's feet.
+		var turned: Basis = Basis(Vector3.UP, SpanGeometry.TALLY_BOARD_TURN)
+		for end: float in [-0.8, 0.8]:
+			var at: Vector3 = g.tally_board_place() + turned * Vector3(end, 0.0, 0.0)
+			_check("%s: its end at %.1f m stands past x 2.2, on the pier, over 0.5 m from the ally" % [label, end], at.x > 2.2 and at.x < 3.5
+					and at.z > 0.0 and at.z < 4.0 and Vector2(at.x - g.ally_feet().x, at.z - g.ally_feet().z).length() > 0.5, str(at))
+			# AC 3: the board stands in the gate's light, by story 2.7's own rule.
+			_check("%s: its end at %.1f m is in the gate's light" % [label, end], LightRules.in_gate_light(at, g), str(at))
+	_check("board: it is 1.5 m by 1.05 m", SpanGeometry.TALLY_BOARD_SIZE.is_equal_approx(Vector2(1.5, 1.05)), str(SpanGeometry.TALLY_BOARD_SIZE))
+	# -115 degrees: its front looks along (sin, cos) = (-0.906, -0.423): to the warden's left across the
+	# landing, and toward the far pier.
+	var front: Vector3 = Basis(Vector3.UP, SpanGeometry.TALLY_BOARD_TURN) * Vector3(0.0, 0.0, 1.0)
+	_check("board: its front looks to (-0.906, 0, -0.423)", front.distance_to(Vector3(-0.9063, 0.0, -0.4226)) < 0.001, str(front))
+
+
+func _test_the_town_bells_place() -> void:
+	# Story 2.8 D8 (R6: "the centre line, 20 m beyond the landing"): the landing's town edge is z 4, so the
+	# bell is at z 24, at the height of the warden's eye, on a night of any length.
+	for sections: int in [6, 4]:
+		var g: SpanGeometry = _geometry(sections)
+		_check("bell, %d sections: the town's bell is at (0, 1.6, 24), 20 m past the landing's town edge" % sections,
+				g.town_bell_place().is_equal_approx(Vector3(0.0, 1.6, 24.0))
+				and is_equal_approx(g.town_bell_place().z - g.landing_box().end.z, 20.0), str(g.town_bell_place()))
 
 
 func _test_the_cue_points() -> void:

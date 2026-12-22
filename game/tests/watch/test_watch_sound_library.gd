@@ -79,7 +79,7 @@ func _test_which_file_is_a_clip_of_a_sound() -> void:
 
 func _test_a_good_library_has_no_problem() -> void:
 	var sounds: WatchSoundLibrary = FakeSounds.good()
-	_check("sounds: the tune, the rope and the wind as stand-ins, each with a gain: no problem", sounds.problems.is_empty(),
+	_check("sounds: every sound of the game's as a stand-in, each with a gain: no problem", sounds.problems.is_empty(),
 			str(sounds.problems))
 	_check("sounds: the tune has its one clip, tune/placeholder_phrase_1.wav",
 			sounds.clips_of(TUNE) == PackedStringArray(["res://audio/watch/tune/placeholder_phrase_1.wav"]), str(sounds.clips_of(TUNE)))
@@ -91,8 +91,14 @@ func _test_a_good_library_has_no_problem() -> void:
 			and is_equal_approx(sounds.gain_db(FakeSounds.WIND_CLIP), -28.4) and sounds.has_gain(FakeSounds.WIND_CLIP),
 			str(sounds.clips_of(&"wind")))
 	# Story 2.6: the ally's six lines are six more rows it reads, from their one folder and its table.
-	_check("sounds: it read the nine rows that are not a level's cry, in table order", sounds.sounds() == [TUNE, ROPE, &"wind",
-			&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"], str(sounds.sounds()))
+	# Story 2.8: the town bell's row is one more, from the folder town and its own table.
+	_check("sounds: it read the ten rows that are not a level's cry, in table order", sounds.sounds() == [TUNE, ROPE, &"wind",
+			&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again", &"town_bell"],
+			str(sounds.sounds()))
+	_check("sounds: the town bell has its one clip, town/placeholder_bell_1.wav, at its own table's gain (-26.3 dB)",
+			sounds.clips_of(&"town_bell") == PackedStringArray(["res://audio/watch/town/placeholder_bell_1.wav"])
+			and is_equal_approx(sounds.gain_db(FakeSounds.BELL_CLIP), -26.3) and sounds.has_gain(FakeSounds.BELL_CLIP),
+			str(sounds.clips_of(&"town_bell")))
 	for line: StringName in [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"]:
 		var clip: String = "res://audio/watch/ally/placeholder_%s_1.wav" % line
 		_check("sounds: the line %s has its one clip, ally/placeholder_%s_1.wav, at the ally's table's gain (-0.4 dB)" % [line, line],
@@ -292,10 +298,15 @@ func _test_the_real_folders() -> void:
 	_check("real: the wind has one clip, ambience/placeholder_wind_1.wav",
 			sounds.clips_of(&"wind") == PackedStringArray(["res://audio/watch/ambience/placeholder_wind_1.wav"]),
 			str(sounds.clips_of(&"wind")))
+	# Story 2.8: the bell's row reads its one clip, one stroke of 4.0 s (240 ticks).
+	_check("real: the town bell has one clip, town/placeholder_bell_1.wav",
+			sounds.clips_of(&"town_bell") == PackedStringArray(["res://audio/watch/town/placeholder_bell_1.wav"]),
+			str(sounds.clips_of(&"town_bell")))
 	var lengths: Dictionary[String, Array] = {
 		"res://audio/watch/tune/placeholder_phrase_1.wav": [257, 259],
 		"res://audio/watch/bridge/placeholder_strain_1.wav": [101, 103],
 		"res://audio/watch/ambience/placeholder_wind_1.wav": [1200, 1200],
+		"res://audio/watch/town/placeholder_bell_1.wav": [240, 240],
 	}
 	for clip_path: String in lengths:
 		var stream: AudioStream = sounds.stream_for(clip_path)
@@ -310,6 +321,11 @@ func _test_the_real_folders() -> void:
 	# placed player (3 dB off), is outside 0.5 dB of it.
 	_check("real: the wind's gain is -29.3 dB, within 0.5", absf(sounds.gain_db("res://audio/watch/ambience/placeholder_wind_1.wav") + 29.3) <= 0.5,
 			str(sounds.gain_db("res://audio/watch/ambience/placeholder_wind_1.wav")))
+	# Story 2.8 D10: the bell's gain puts one stroke 28.5 LU under a cry: the target (-19.4 LUFS) less
+	# 28.5, less what a stroke reads at 0 dB through Town (-20.35 LUFS), is -27.55 dB. With no table
+	# the bell would play at 0 dB, louder than most cries (DW-68).
+	_check("real: the town bell's gain is -27.55 dB, within 0.5", absf(sounds.gain_db("res://audio/watch/town/placeholder_bell_1.wav") + 27.55) <= 0.5,
+			str(sounds.gain_db("res://audio/watch/town/placeholder_bell_1.wav")))
 	# Story 2.6 D13, D14: the ally's six stand-in tones, one clip a line, each with its gain in the
 	# ally folder's own table. A line is as loud as a near cry: its gain brings a tone that reads
 	# -18.7 to -19.5 LUFS at 0 dB to the cries' target (-19.4), so each is within 1 dB of 0. A tone
@@ -323,8 +339,8 @@ func _test_the_real_folders() -> void:
 		_check("real: %s has its gain in the ally folder's table, within 1 dB of 0" % clip.get_file(), sounds.has_gain(clip)
 				and absf(sounds.gain_db(clip)) <= 1.0, str(sounds.gain_db(clip)))
 	# D14 (DW-64): the four stand-ins are imported uncompressed: a new clip's .import is written
-	# with Godot's lossy default (Quite OK Audio), and one left at it fails here. The bell has no row
-	# yet (story 2.8), so the four are read from their paths. Story 2.6 D14: the ally's six too.
+	# with Godot's lossy default (Quite OK Audio), and one left at it fails here. Read from their paths,
+	# written out. Story 2.6 D14: the ally's six too.
 	var all_four: PackedStringArray = ["res://audio/watch/tune/placeholder_phrase_1.wav",
 			"res://audio/watch/bridge/placeholder_strain_1.wav", "res://audio/watch/town/placeholder_bell_1.wav",
 			"res://audio/watch/ambience/placeholder_wind_1.wav"]
@@ -347,6 +363,6 @@ func _test_the_real_folders() -> void:
 					"%d %d" % [wav.loop_begin, wav.loop_end])
 		else:
 			_check("real: %s does not loop" % clip_path.get_file(), wav.loop_mode == AudioStreamWAV.LOOP_DISABLED, str(wav.loop_mode))
-	# The bell is 4.0 s and the wind 20 s as the script makes them (starting values: stories 2.8, 2.5).
+	# The bell is 4.0 s and the wind 20 s as the script makes them.
 	_check("real: the bell is 240 ticks and the wind 1200", roundi((load(all_four[2]) as AudioStream).get_length() * 60.0) == 240
 			and roundi((load(all_four[3]) as AudioStream).get_length() * 60.0) == 1200)

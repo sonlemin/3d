@@ -8,14 +8,16 @@ extends RefCounted
 const SELFTEST_DIR: String = "user://watch_sounds_selftest"
 ## The game's sound folder, written out: fake clips get the keys real ones have.
 const ROOT: String = "res://audio/watch"
-## The fake tune's, the fake rope's and (story 2.5) the fake wind's clip and gain in good(), written
-## out for the tests.
+## The fake tune's, the fake rope's, (story 2.5) the fake wind's and (story 2.8) the fake town bell's
+## clip and gain in good(), written out for the tests.
 const TUNE_CLIP: String = "res://audio/watch/tune/placeholder_phrase_1.wav"
 const ROPE_CLIP: String = "res://audio/watch/bridge/placeholder_strain_1.wav"
 const WIND_CLIP: String = "res://audio/watch/ambience/placeholder_wind_1.wav"
+const BELL_CLIP: String = "res://audio/watch/town/placeholder_bell_1.wav"
 const TUNE_GAIN_DB: float = -2.6
 const ROPE_GAIN_DB: float = 1.7
 const WIND_GAIN_DB: float = -28.4
+const BELL_GAIN_DB: float = -26.3
 ## Story 2.6: the ally's six lines as stand-ins, one clip each, all at this gain in good().
 const LINE_IDS: Array[StringName] = [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"]
 const LINE_GAIN_DB: float = -0.4
@@ -80,14 +82,14 @@ static func line_clip(id: StringName) -> String:
 	return path("ally", "placeholder_%s_1.wav" % id)
 
 
-## The game's sounds that are not cries as stand-ins, one clip each (the tune, the rope, the wind
-## and, since story 2.6, the ally's six lines): a listing with no problem.
+## The game's sounds that are not cries as stand-ins, one clip each (the tune, the rope, the wind,
+## since story 2.6 the ally's six lines, and since story 2.8 the town bell): a listing with no problem.
 static func good_listing() -> Dictionary:
 	var lines: Array = []
 	for id: StringName in LINE_IDS:
 		lines.append("placeholder_%s_1.wav" % id)
 	return {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav"],
-			"ambience": ["placeholder_wind_1.wav"], "ally": lines}
+			"ambience": ["placeholder_wind_1.wav"], "ally": lines, "town": ["placeholder_bell_1.wav"]}
 
 
 ## A table for each folder of `listed`, every clip at `gain_db`: what library() takes as `tables`.
@@ -99,11 +101,12 @@ static func tables_for(listed: Dictionary, gain_db: float = 0.0) -> Dictionary:
 
 
 ## A discovered library of good_listing() with no problem: the tune's clip at TUNE_GAIN_DB, the
-## rope's at ROPE_GAIN_DB, the wind's at WIND_GAIN_DB, each of the ally's lines at LINE_GAIN_DB.
+## rope's at ROPE_GAIN_DB, the wind's at WIND_GAIN_DB, each of the ally's lines at LINE_GAIN_DB, the
+## town bell's at BELL_GAIN_DB.
 static func good() -> WatchSoundLibrary:
 	var listed: Dictionary = good_listing()
 	var sounds: WatchSoundLibrary = library(listed, {"tune": table_for(listed, "tune", TUNE_GAIN_DB),
 			"bridge": table_for(listed, "bridge", ROPE_GAIN_DB), "ambience": table_for(listed, "ambience", WIND_GAIN_DB),
-			"ally": table_for(listed, "ally", LINE_GAIN_DB)})
+			"ally": table_for(listed, "ally", LINE_GAIN_DB), "town": table_for(listed, "town", BELL_GAIN_DB)})
 	sounds.discover()
 	return sounds

@@ -35,8 +35,10 @@ const STROKE_LENGTH: float = 0.022
 const STROKE_GAP: float = 0.008
 ## Between two groups of five.
 const GROUP_GAP: float = 0.014
-## How far the stroke across a group leans from upright, in radians.
+## How far the stroke across a group leans from upright, in radians, and how many times as long as an
+## upright one it is. The tally board's strokes (LandingView, story 2.8) take both from here.
 const ACROSS_ANGLE: float = 1.05
+const ACROSS_LENGTH: float = 1.3
 ## From one row of strokes to the next.
 const ROW_HEIGHT: float = 0.034
 ## D2: a row wraps after this many groups of five.
@@ -151,7 +153,7 @@ func _place_row(holder: Node3D, sign_node: Node3D, first_row: int, layout: Array
 		ink.position = Vector3(left + stroke.x, top - (first_row + stroke.row) * ROW_HEIGHT, INK_LIFT)
 		if stroke.across:
 			ink.rotation = Vector3(0.0, 0.0, -ACROSS_ANGLE)
-			ink.scale = Vector3(1.0, 1.3, 1.0)
+			ink.scale = Vector3(1.0, ACROSS_LENGTH, 1.0)
 		holder.add_child(ink)
 
 

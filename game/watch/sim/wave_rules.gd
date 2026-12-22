@@ -7,11 +7,19 @@
 ##
 ## The timetable is the NightDef's (D2): entries by wave and second, with the wave's length and the
 ## start of its lull. The lull only limits what a timetable may schedule (entry_problem()); a
-## warning still waiting when it begins starts as soon as it can (settled 2026-11-28). No wave
-## event is emitted and nothing about waves is stored (story 2.5 D7): the wave a tick belongs to is
-## arithmetic on the def (wave_of(), story 2.6, which the ally asks); the toll is story 2.8's.
+## warning still waiting when it begins starts as soon as it can (settled 2026-11-28). Nothing about
+## waves is stored (story 2.5 D7): the wave a tick belongs to is arithmetic on the def (wave_of(), story
+## 2.6, which the ally asks).
+##
+## The toll (GD-24, FR93; story 2.8): as wave n begins, the town's bell rings n times,
+## WaveConstants.TOLL_GAP_S apart, the first on the wave's first tick, and on the last the ally chalks
+## that wave's tally. Which stroke rings on a tick and how many tallies the board holds are arithmetic on
+## the def as well (stroke_at(), tallies_at()); toll() makes the two events of a wave from them.
 class_name WaveRules
 extends RefCounted
+
+## A stroke's sound on BELL_STRUCK: its row of content/sound_cues.gd (story 2.8 D7).
+const TOLL_SOUND: StringName = &"town_bell"
 
 
 ## Pure: the tick a timetable entry is due on. Wave n's clock starts on (n - 1) times the wave's
@@ -32,6 +40,56 @@ static func wave_of(at_tick: int, def: NightDef) -> int:
 		return 1
 	@warning_ignore("integer_division")
 	return at_tick / NightTicks.of(def.wave_s) + 1
+
+
+## Pure: the number of the stroke the town's bell rings on `at_tick` of `def`'s clock, from 1; 0 when it
+## does not ring then (story 2.8 D5). Wave n rings n strokes, TOLL_GAP_S apart, the first on the wave's
+## first tick, so the wave's clock starts at its first stroke by construction (FR93). 0 for every tick
+## of a def that tolls nothing (its wave may be 0 ticks long: nothing is divided by it) and of one whose
+## toll has a problem.
+static func stroke_at(at_tick: int, def: NightDef) -> int:
+	if def.tolled_waves == 0 or not toll_problem(def).is_empty():
+		return 0
+	var wave: int = wave_of(at_tick, def)
+	var into: int = at_tick % NightTicks.of(def.wave_s)
+	var gap: int = NightTicks.of(WaveConstants.TOLL_GAP_S)
+	if wave > def.tolled_waves or into % gap != 0:
+		return 0
+	@warning_ignore("integer_division")
+	var stroke: int = into / gap + 1
+	return stroke if stroke <= wave else 0
+
+
+## Pure: how many tallies the ally's board holds once `ticks_run` ticks of `def`'s night have run (story
+## 2.8 D5): one for each toll whose last stroke has rung. Wave n's rings n - 1 gaps after the wave
+## begins, so on tick (n - 1) x (the wave + the gap). A consumer asks with `sim.tick`, which advance()
+## has already moved on. 0 where stroke_at() is 0 for every tick.
+static func tallies_at(ticks_run: int, def: NightDef) -> int:
+	if ticks_run < 1 or def.tolled_waves == 0 or not toll_problem(def).is_empty():
+		return 0
+	@warning_ignore("integer_division")
+	var tolls_ended: int = (ticks_run - 1) / (NightTicks.of(def.wave_s) + NightTicks.of(WaveConstants.TOLL_GAP_S)) + 1
+	return mini(tolls_ended, def.tolled_waves)
+
+
+## Pure: what is wrong with the toll of `def`; empty when it is good, and for a def that tolls nothing,
+## whatever its wave (story 2.8 D6). Bad: under 0 tolled waves; a wave that is not a finite number
+## (named first and never turned into ticks) or is under a tick; and waves so short that the last toll
+## would not end inside its own. That line keeps every toll apart from the next: with it, more than
+## TOLL_GAP_S goes by between one toll's last stroke and the next one's first, so two are never heard as
+## one longer count.
+static func toll_problem(def: NightDef) -> String:
+	if def.tolled_waves == 0:
+		return ""
+	if def.tolled_waves < 0:
+		return "%s: %d tolled waves (0 or more)" % [def.name, def.tolled_waves]
+	if not is_finite(def.wave_s):
+		return "%s: %d tolled waves of %s s: not a finite number" % [def.name, def.tolled_waves, def.wave_s]
+	if NightTicks.of(def.wave_s) < 1:
+		return "%s: the tolls of waves %s s long (a tick or longer)" % [def.name, def.wave_s]
+	if (def.tolled_waves - 1) * NightTicks.of(WaveConstants.TOLL_GAP_S) >= NightTicks.of(def.wave_s):
+		return "%s: %d tolled waves of %s s: the last toll does not end inside its wave" % [def.name, def.tolled_waves, def.wave_s]
+	return ""
 
 
 ## Pure: what is wrong with the wave numbers of a def that has a timetable; empty when they make
@@ -98,7 +156,24 @@ static func warning_of(entry: TimetableEntry, def: NightDef) -> WarningStart:
 	return start
 
 
-## Step 5 (AD-34), after NIGHT_STARTED: the gate (D3). In this order:
+## Step 5 (AD-34), after NIGHT_STARTED and before the gate: the toll (story 2.8 D5). A stroke that rings on
+## this tick is a BELL_STRUCK; the last of its wave's toll is followed at once by TALLY_CHALKED, the board's
+## new count. Before the gate, so a warning due on a wave's first tick comes after the wave's own sound.
+static func toll(sim: NightSim) -> void:
+	var stroke: int = stroke_at(sim.tick, sim.def)
+	if stroke == 0:
+		return
+	var struck: NightEvent = NightEvent.make(NightEvent.Kind.BELL_STRUCK)
+	struck.sound = TOLL_SOUND
+	struck.amount = stroke
+	sim.emit(struck)
+	if stroke == wave_of(sim.tick, sim.def):
+		var chalked: NightEvent = NightEvent.make(NightEvent.Kind.TALLY_CHALKED)
+		chalked.amount = tallies_at(sim.tick + 1, sim.def)
+		sim.emit(chalked)
+
+
+## Step 5 (AD-34), after the toll: the gate (D3). In this order:
 ## 1. the gap counts down by one, whether or not anything waits;
 ## 2. every pending warning due on this tick joins the back of `held`, in list order (the one
 ##    comparison with the clock: the timetable's);

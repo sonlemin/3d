@@ -70,6 +70,7 @@ godot --path game -- --show=gaps                  # cross a gap and edge round a
 godot --path game -- --show=last_plank            # strip your last plank and edge off it, then re-lay it
 godot --path game -- --show=readout_walk          # the read-out's span on foot (see Planning)
 godot --path game -- --show=lantern_cues          # the signs of the cries (its own part below)
+godot --path game -- --show=toll                  # the town's bell and the tally board (its own part below)
 godot --path game -- --show=list                  # list the show-me setups, then quit
 godot --path game -- --start=night --trace        # print every event of the night
 ```
@@ -232,7 +233,9 @@ second of the tune's warning.
 In the editor, open *Debug > Customize Run Instances*, put one of these in *Main Run Args*, and
 press **F5**. In all three **the ally calls every warning** 2 s in (a short tone from the town pier
 and its words at the bottom of the view) and **the wind plays**. No clip is pinned. Each is five
-rounds of 75 s, about 6 minutes; then only the wind.
+rounds of 75 s, about 6 minutes; then only the wind. Since story 2.8 **the town's bell rings in them
+too**, quietly, from the town: once as the night starts, twice at 2:00, three times at 4:00 (and four
+times at 6:00, if you are still there). It is no sign of a cry: it says which wave it is.
 
 ```
 -- --show=lantern_cues
@@ -364,7 +367,8 @@ warden has a lantern (false on a bare def; `NightDefs.one_night()` sets it). `Li
 `CueRules` (`watch/sim/cue_rules.gd`) holds the table of what shows when (`show()`: `HIDDEN`, `SHOWN` or
 `SELF_LIT`) and lists the running warnings' cues (`pointers()`). Both are pure functions: nothing is
 stored, ticked or emitted, so a trace prints nothing new. The views: `LanternView` (the lantern in the
-hand and its light), `LandingView` (the gate and its lamp), `CueViews` (slats, dust, self-lit copies,
+hand and its light), `LandingView` (the gate and its lamp; since story 2.8 also the tally board and the
+ally, its own part below), `CueViews` (slats, dust, self-lit copies,
 and the ropes it moves through `SectionView.shift_rail()`). Each light's range is worked out from the
 rule's distance, never written. Every movement of a sign is a function of how many ticks its warning
 has run and still has (`CuePointer.run`, `left`); the flame's lean is eased from tick to tick, so it
@@ -372,6 +376,102 @@ depends on the ticks before. The flame points to `SpanGeometry.sign_point()`, wh
 what is lit and which cry is nearest are asked at `cue_point()`.
 The tune's beats are in `watch/content/tune_beats.gd`, read off the stand-in's script: the real tune
 brings its own (DW-69).
+
+## The town bell and the tally
+
+Story 2.8. **The town's bell** is a big bell somewhere in the town behind the gate, which you never
+see. When a wave of the dead begins, it rings: once for the first wave, twice for the second, up to
+six times. **The tally** is a line of chalk: after each ringing the ally, the helper who stays at the
+town end of the bridge, draws one on a board there. So anywhere on the bridge the number of rings is
+to tell you which wave it is, and the side they come from which way is home; back at the town end the
+board says which wave it is as well.
+
+This is not the warden's own bell. That one will hang on the landing, and you will ring it by its rope
+(epic 5).
+
+In the editor, open *Debug > Customize Run Instances*, put this in *Main Run Args*, **have the sound
+on**, and press **F5**:
+
+```
+-- --show=toll
+```
+
+You stand mid-span with the lantern, facing the far pier. Nothing attacks and nobody calls: all there
+is to hear is the wind and the bell. It takes about 75 seconds; then only the wind.
+
+| Seconds after the start | The bell rings |
+|---|---|
+| 0 | once, the moment the night opens (easy to miss) |
+| 20 | twice |
+| 40 | three times |
+| 60 | four times |
+
+Stand still and count. From the third ringing on, turn your head slowly left and right while it rings.
+After the fourth, turn round, walk to the town end (hold **W** about 5 seconds) and look at the board,
+on your left.
+
+- **M1:** how many rings did you hear each time? (And was it on headphones or on the laptop's
+  speakers?)
+- **M2:** as you turned your head while it rang, could you tell where the town was?
+- **M3:** how many lines were on the board?
+
+What is built, so you know what you are listening to and looking at:
+
+- **When it rings.** The first ring is on the wave's first tick, the next ones follow 1.5 s apart. Each
+  ring sounds for 4 s, so the rings of one toll run into one another. The line is chalked as the last
+  ring begins. Chalk makes no sound.
+- **Where it comes from:** one point in the town, 20 m behind the landing's town edge. It turns with
+  your head as a cry does, it is as loud at the far pier as on the landing, and it is not duller behind
+  you. **If you stand still on the bridge's middle line, a bell straight behind you and one straight
+  ahead reach your ears as the same signal** (measured): only turning your head tells them apart. That
+  is what M2 asks.
+- **How loud:** quiet on purpose, under the cries as the wind is (the loudness part below has the
+  numbers).
+- **The bell is a stand-in**, made by a script (no AI, no recording) until the real one arrives with
+  story 5.9. It is the higher of the two you heard on 2026-12-22, and your choice.
+- **The board and the ally are gray boxes** until epic 7: the big board with the ally beside it, your
+  choice of 2026-12-22. They stand on the pier's stone at the right edge of the landing as you face the
+  far pier, where you cannot walk, and the gate's lamp lights them. The board shows its lines in every
+  cue mode; from the fifth on they are grouped in fives, as on the forearm.
+- **Which nights ring.** Every night, up to its sixth wave, but the ten listening setups: the bell is
+  kept out of the listens you still owe (your choice of 2026-12-22), and the figure stands there beside an
+  empty board. In every other setup but this one a wave is 2 minutes long, so the bell rings once at the
+  start, twice at 2:00 and three times at 4:00.
+
+Measured on frames (1920 x 1080, a virtual display and a software renderer: Forward+ on llvmpipe), not
+seen by a person:
+
+- **From how far the board can be read.** The four lines of this setup stand apart from the landing (each
+  13 to 14 px wide, 29 to 33 px from one to the next), from the middle of section 6 (8 to 9 px, 23 to 26
+  apart) and from the middle of section 5 (3 px, 9 to 10 apart), and so do the six of a sixth wave: a group
+  of five and one more. From the middle of section 4 a line is 1 to 2 px wide, 5 to 6 from the next: apart
+  on an enlarged frame, and nobody has tried to count them at that size. It is meant so: far out, the rings
+  say which wave it is.
+
+Empty *Main Run Args* again afterwards.
+
+**The toll (for an agent).** `NightDef.tolled_waves` says how many waves the town's bell tolls, from the
+first (0 on a bare def, 6 in `NightDefs.one_night()`; `ShowSetups.def_of()` sets 0 for `EARS_ONLY`).
+Nothing about it is stored: `WaveRules.stroke_at(tick, def)` gives the number of the stroke that rings
+on a tick (0 for none) and `tallies_at(ticks_run, def)` how many tallies the board holds, both from the
+def's wave length and `WaveConstants.TOLL_GAP_S`. Step 5 of the tick emits them (`WaveRules.toll()`),
+after `NIGHT_STARTED` and before the warnings' gate: `BELL_STRUCK` (`sound`, and the stroke's number as
+`amount`), and right after a toll's last stroke `TALLY_CHALKED` (`amount`: how many the board now holds).
+A def whose waves cannot hold their tolls is the fault `wave.bad_toll` and rings nothing. `SfxAudio`
+plays a stroke on the `Town` bus at `SpanGeometry.town_bell_place()`, with no distance loss. `LandingView`
+is a consumer that asks `tallies_at()` every tick and draws that many strokes in the forearm's own layout
+(`HandsView.strokes()`, made bigger); it reads no event. The bot path is `NightBot.toll`, and
+`tests/watch/toll_check.gd` (`TollCheck`) checks the toll on every tick of every bot night with its own
+arithmetic. With `--trace` the first 25 s of `toll` print as:
+
+```
+  0.000 NIGHT_STARTED     toll seed=1
+  0.000 BELL_STRUCK       stroke 1
+  0.000 TALLY_CHALKED     tally 1
+ 20.000 BELL_STRUCK       stroke 1
+ 21.500 BELL_STRUCK       stroke 2
+ 21.500 TALLY_CHALKED     tally 2
+```
 
 ## Sound: the cries
 
@@ -443,8 +543,9 @@ Each round is 43 s, and there are 6 (4 min 18 s; then silence):
    both 19.5 m along. **M2: do the two sound equally loud?**
 
 Since story 2.6 the ally calls each of the five cries of a round: 2 s into each, a short tone
-comes from where the ally stands, on the landing with you: 2 m to your right and a little
-behind. Its words show on screen. Your headphone listens of 2026-12-10 did not have it.
+comes from where the ally stands, at the landing's edge beside you: 2.9 m to your right and a little
+behind (until story 2.8 it was 2 m to your right and farther behind). Its words show on screen. Your
+headphone listens of 2026-12-10 did not have it.
 
 M3: do both once on headphones and once on the laptop's speakers.
 
@@ -599,8 +700,10 @@ Measured on renders of one round of each (60 frames a second, `--seed=1`), not h
 **Warnings that crowd, and the wind (story 2.5).** Two things are new in every night. Warnings no
 longer start on top of each other: one starts 1.5 s after the one before at the earliest, and
 never while four are already sounding. One that cannot start waits, and then plays whole. And a
-bed of wind plays under the night from its first moment. In the editor, open *Debug > Customize
-Run Instances*, put one of these in *Main Run Args*, and press **F5**:
+bed of wind plays under the night from its first moment. (Story 2.8 brought a third: the town's bell,
+in every night but the ten listening setups, so not in the two below. It has its own part above.) In
+the editor, open *Debug > Customize Run Instances*, put one of these in *Main Run Args*, and press
+**F5**:
 
 ```
 -- --show=four_warnings
@@ -729,7 +832,8 @@ wind plays under it. About 3 minutes; then only the wind.
 
 Run B, with the window filling the laptop's 1080p screen. No cry. Six lines of text come and go at
 the bottom of the view, one every 5 seconds, each with its tone. The forearm is raised from the
-start with no key held; Tab lowers it and raises it again. About 4 minutes.
+start with no key held; Tab lowers it and raises it again. About 4 minutes. The wind plays, and since
+story 2.8 the town's bell rings: once as the night starts, twice at 2:00, three times at 4:00.
 
 - **M6:** looking down at the deck, is each line easy to read? (The small word `deck` under the
   aim dot is the debug aid's, not the ally's words.)
@@ -757,10 +861,13 @@ What is built, so you know what you are listening to and looking at:
   says. They are the one thing the game draws over the night view. The debug aid's marks are there
   too until epic 4: the small aim dot, the word `deck` or `rail` under it when one is within
   reach, and a ring while a hold runs.
-- **Where the voice comes from** (your choice of 2026-12-16): from where the ally stands, on the
-  landing at the town end, to the right as you face the far pier. It turns with your head like a
-  cry, and it is equally loud wherever you stand on the bridge. Unlike a cry, it is not duller
-  from behind.
+- **Where the voice comes from** (your choice of 2026-12-16): from where the ally stands, at the
+  landing's edge at the town end, to the right as you face the far pier. It turns with your head like
+  a cry, and it is equally loud wherever you stand on the bridge. Unlike a cry, it is not duller
+  from behind. **Since story 2.8 the ally is drawn there**, a gray figure beside the tally board, and
+  the voice comes from its head: 1.17 m from where it came before. From where you stand in the listening
+  setups that is 1.8 to 3.6 degrees farther to the side, and 22 in `cry_distance`, which you hear from
+  the landing.
 - **How loud** (your choice of 2026-12-16): as loud as a cry heard near and straight ahead. A cry
   from 25 m away and behind is up to 17 dB quieter than the ally.
 - **The ally is in every night** (your choice of 2026-12-16), the nine older listening setups too.
@@ -790,7 +897,8 @@ Measured on renders and by tests, not heard and not read by a person:
   for the shrieks behind: 104.0 s (and, by a test, 134.0 and 164.0 s). The whispers of waves 4 to
   6 are faced and get no call. Nothing is dropped.
 - **The first tone, in each ear** (two renders, with and without the ally; their difference is the
-  tone alone). Facing the far pier, the ally is 18.5 m behind and 2 m to the right: the tone is at
+  tone alone; made before story 2.8 moved the voice, and not made again). Facing the far pier, the
+  ally was 18.5 m behind and 2 m to the right (now 17.75 and 2.9): the tone is at
   -21.6 dBFS (RMS) in the left ear and -20.7 in the right, 0.9 dB apart. From a copy in which you
   start turned a quarter turn, the town on your right: -43.5 in the left ear and -18.1 in the
   right. That says which ear is louder, not where the tone seems to come from: M4 and M5 are yours.
@@ -953,10 +1061,11 @@ were answered (DW-65). Since then nothing in the game's code reads the ear test'
   (`tune/phrase`, `bridge/strain`); a stand-in is `placeholder_<what>_<n>.wav`. Today all four
   are stand-ins, written by `game/tools/make_watch_stand_ins.py`: `tune/placeholder_phrase_1.wav`
   (4.3 s), `bridge/placeholder_strain_1.wav` (1.7 s), `town/placeholder_bell_1.wav` (4.0 s) and
-  `ambience/placeholder_wind_1.wav` (20 s). The bell and the wind are played by nothing yet
-  (stories 2.8 and 2.5). All four are imported uncompressed, as the cries are (Sonlm, 2026-12-03).
-  A stand-in never sits beside a real clip in one folder. `tune/` and `bridge/` each hold a
-  `loudness.json` of their own: one gain per clip, measured against the cries' loudness.
+  `ambience/placeholder_wind_1.wav` (20 s). The wind is played since story 2.5 and the bell since
+  story 2.8, which put it an octave up (349.2 Hz; Sonlm's choice, 2026-12-22). All four are imported
+  uncompressed, as the cries are (Sonlm, 2026-12-03). A stand-in never sits beside a real clip in one
+  folder. Each of the four folders holds a `loudness.json` of its own: one gain per clip, measured
+  against the cries' loudness.
 - `game/audio/watch/ally/` (story 2.6): the ally's six lines, one clip each, named by the line's
   whole id: `placeholder_ally_below_1.wav`, `placeholder_ally_above_1.wav`,
   `placeholder_ally_inside_1.wav`, `placeholder_lesson_open_1.wav`, `placeholder_lesson_yes_1.wav`
@@ -986,10 +1095,10 @@ with no loudness entry, an entry with no clip, a stand-in beside a real clip in 
 `bridge/`, a bus that is missing or out of order) is listed on the start page with a code starting
 `sound.`; the game still starts. A folder that holds only stand-ins is no problem. The start page
 sees less of the other sounds' folders than of the cries' (code review of story 2.4; DW-69): only
-the folders a row of the sound table names, so not yet `town/` or `ambience/`, and only imported
-files. What holds all four folders is a test that reads them from the disk with each `.wav`
-written out (`test_project_setup.gd`), and the stand-in script's refusal to write beside a real
-clip.
+the folders a row of the sound table names (all of them since story 2.8, which gave the bell its row),
+and only imported files. What holds the four stand-ins' folders is a test that reads them from the
+disk with each `.wav` written out (`test_project_setup.gd`), and the stand-in script's refusal to
+write beside a real clip.
 
 **The tools (for an agent; Sonlm never needs them).** After a clip, a slot or level effect, or a
 sound setting changes, the table is measured again, and CI checks it:
@@ -1072,6 +1181,32 @@ line), -19.5 ("Yes.") and -18.9 LUFS ("Listen again.") at 0 dB, so their gains a
 reads quieter than a long one, because the meter counts in blocks of 400 ms.) The four older
 tables came out byte for byte. At their gains the cries and the nine other sounds are 0.12 LU
 apart. A run now takes about 3 min 15 s for the 22 clips.
+
+Since story 2.8 it measures the town bell too: one stroke, straight through `Town` on the placed
+player, as the game plays it. `--write` also saves `town/loudness.json`: the gain that puts one stroke
+28.5 LU under the cries' target (`SOUND_LEVEL_LU`, the level Sonlm heard). But the floor of 23 LU is
+judged on a **toll**: a stroke rings for 4 s and the next comes 1.5 s later, so a toll is louder than
+one stroke. The tool lays the stroke's own recording over itself, as many times as the one night has
+tolled waves, 1.5 s apart (`toll_frames()`), and finds the loudest 3 s of that as it does the wind's.
+It prints them under the bell's line, and `--verify` prints one more line at the end and fails when
+they are less than 23 LU under the quietest cry:
+
+```
+  town/placeholder_bell_1.wav                  town_bell  -47.85 LUFS  (gain -27.5 dB)
+                                               a toll of 6 strokes, its loudest 3 s:  -43.08 LUFS (+4.77 LU against one stroke)
+The toll: the loudest 3 s of 6 strokes of placeholder_bell_1.wav are 23.64 LU under the quietest cry (at least 23.0): OK
+```
+
+Measured on 2026-12-22: one stroke reads -20.35 LUFS at 0 dB and a toll's loudest 3 s -15.58, 4.77 LU
+over it, so the bell's gain is -27.5 dB. The five older tables came out byte for byte. At their gains
+the cries are 0.11 LU apart, and 0.12 LU with the ten other sounds; the wind's line reads 24.12 as
+before. A run takes about 3 min 30 s for the 23 clips.
+
+**A sound that is meant to lie far under the cries, and that ends, is read with its gain taken off
+again** (`is_far_down()`, `lufs_at_gain()`; today the bell alone). The meter leaves out every block under
+-70 LUFS, a gate made for silence. The bell is played 27.5 dB down, and there the end of a stroke's own
+ring falls under that gate: read as it was played, a stroke came out 2.3 LU louder than the reading at
+0 dB that its gain was made from, and `--verify` failed a bell that was right.
 
 `make_watch_stand_ins.py` also writes the six tones of the ally's lines since story 2.6 (ten
 stand-ins in all), each as long as its line's ticks in `watch/content/ally_lines.gd`. They differ
@@ -1167,11 +1302,13 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
   `RefCounted` or a class of that folder; with a self-check of the greps), the check for any
   kind of `print` on `watch/` outside `watch/debug/`, the tests, the loudness check of the game's
   cries and, since story 2.4, of the tune and the rope, and since story 2.5 of the wind and its
-  floor, and since story 2.6 of the ally's six lines (`measure_watch_loudness.gd -- --verify`: about 195 s for 22 clips, it prints the cries' spread in LU), the
+  floor, since story 2.6 of the ally's six lines, and since story 2.8 of the town bell and its toll's
+  floor (`measure_watch_loudness.gd -- --verify`: about 210 s for 23 clips, it prints the cries' spread in LU), the
   stereo check (`measure_watch_stereo.gd`: about 33 s, swap and mono), and 120-frame smoke runs
   of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
-  each show-me setup that `--show=list` prints (26 of them: the cry gallery, the three cry nights,
-  the four warning nights, `four_warnings`, `ambience`, `ally_calls`, `caption` and the three cue nights among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
+  each show-me setup that `--show=list` prints (27 of them: the cry gallery, the three cry nights,
+  the four warning nights, `four_warnings`, `ambience`, `ally_calls`, `caption`, the three cue nights
+  and `toll` among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
   that leaves while a cry sounds (the engine's `--fixed-fps 60`, so that a frame is a tick, then
   `-- --frames=90 --show=cry_turn --trace --seed=1`): its output must hold the `CRY_STARTED` line
   and a `GAME_LEFT` line with at least one player sounding (`cry_turn` plays no wind, so that
@@ -1212,7 +1349,7 @@ than once, the first good value stands.
 | `--start=<value>` | Start on that screen instead of the title. Today the values are `night` and `planning` (the overhead read-out; `--seed` is accepted with it and not used); `lesson` and `round` (epic 2) follow |
 | `--trace` | Debug. Print every night event as one line: time, kind, who, where (`  0.000 NIGHT_STARTED     one_night seed=7`, `  4.000 RAIL_STRIPPED     warden s5 L`); a refusal ends with its reason. No value |
 | `--frames=N` | Leave after N drawn frames, a whole number of 1 or more: the game stops every sound, waits 0.3 s and quits. For smoke runs and renders; it works in every build. Without it the game runs until the window is closed |
-| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3, the four `warning_*` of story 2.4, `four_warnings` and `ambience` of story 2.5, `ally_calls` and `caption` of story 2.6, `lantern_cues`, `gate_cues` and `cues_everywhere` of story 2.7), planning (`readout`), or the cry gallery (`cry_gallery`; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
+| `--show=<name>` | Debug. Open a show-me setup: the exact situation of a manual check. Each setup opens one of three kinds of screen: the night (the cry nights among them: `cry_turn` and `cry_rooms` of story 2.2, `cry_distance` of story 2.3, the four `warning_*` of story 2.4, `four_warnings` and `ambience` of story 2.5, `ally_calls` and `caption` of story 2.6, `lantern_cues`, `gate_cues` and `cues_everywhere` of story 2.7, `toll` of story 2.8), planning (`readout`), or the cry gallery (`cry_gallery`; a debug page that is not a night; `--seed` is accepted with it and not used). `--show=list` lists them and quits (with exit code 1 when the launch had a setup problem). Wins over `--start` (a setup problem says so); an unknown name is a setup problem and the title opens |
 
 The debug switches (`--trace`, `--show`) work when run from source and in playtest builds only;
 anywhere else they are a setup problem (`launch.no_debug`).

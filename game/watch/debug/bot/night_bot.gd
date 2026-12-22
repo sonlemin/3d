@@ -89,13 +89,18 @@ const CUES_EARS_ONLY_TICK: int = 1000
 const CUES_IN_THE_LIGHT_TICK: int = 1200
 ## How long it runs: past the end of the nest's warning (120 + 2400).
 const CUES_TICKS: int = 2600
+## Story 2.8's toll path: its waves' length and the start of their lull, in seconds (waves of 600 ticks;
+## nothing new is due from tick 300 of each), and the second of each wave its one warning is due on.
+const TOLL_WAVE_S: float = 10.0
+const TOLL_LULL_FROM_S: float = 5.0
+const TOLL_WARNING_S: float = 0.5
 
 
 ## Every path, each `(def, seed, faults, each_tick) -> NightSim`: it builds its night on `def`
 ## (the one night or a shorter test def), runs it and returns the sim.
 static func paths() -> Array[Callable]:
 	return [NightBot.span_counts, NightBot.walk, NightBot.strip, NightBot.overload, NightBot.gaps, NightBot.beams,
-			NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls, NightBot.cues]
+			NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls, NightBot.cues, NightBot.toll]
 
 
 ## Story 1.2: the span_counts show's StartState, then 600 ticks with a changing move wish,
@@ -685,6 +690,28 @@ static func cues(def: NightDef, night_seed: int, faults: WatchFaults, each_tick:
 	_ticks(sim, CUES_BACK_TICK - sim.tick, each_tick)
 	_go_to(sim, 0.0, CUES_STAND_ALONG, each_tick)
 	_ticks(sim, CUES_TICKS - sim.tick, each_tick)
+	return sim
+
+
+## Story 2.8 (AD-63): the town's bell and the tally, beside the gate. As many waves of TOLL_WAVE_S as the one
+## night tolls (six), every one of them tolled, with one Grappler under section 2's left rail
+## TOLL_WARNING_S into each (ticks 30, 630, 1230, 1830, 2430 and 3030): between a toll's first stroke and
+## its second. None of the six waits. The path sets the def's own numbers, as `calls` does: on four
+## sections the bot's def is a bare one, which tolls nothing. The warden stands where the night starts, on
+## the landing, facing the far pier.
+## No seed changes it. It runs to the end of the last wave, past the last Grappler's end (3390) and the last
+## tally (3450).
+static func toll(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
+	var a: int = 2
+	def.start = StartState.new()
+	def.wave_s = TOLL_WAVE_S
+	def.lull_from_s = TOLL_LULL_FROM_S
+	def.tolled_waves = NightDefs.one_night().tolled_waves
+	def.timetable = []
+	for wave: int in range(1, def.tolled_waves + 1):
+		def.timetable.append(TimetableEntry.grappler(wave, TOLL_WARNING_S, a, NightTypes.Side.LEFT))
+	var sim: NightSim = NightSim.new(def, night_seed, faults)
+	_ticks(sim, def.tolled_waves * NightTicks.of(def.wave_s), each_tick)
 	return sim
 
 

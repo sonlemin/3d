@@ -16,6 +16,7 @@ static func one_night() -> NightDef:
 	def.start = StartState.new()
 	def.wave_s = 120.0  # GD-23
 	def.lull_from_s = 75.0  # GD-23
+	def.tolled_waves = 6  # GD-23, GD-24
 	def.ally_calls = true
 	def.carried_lantern = true
 	return def

@@ -1430,8 +1430,9 @@ func _test_show_cry_distance_pins_its_whisper_and_its_shriek() -> void:
 	# Story 2.4 D16: the four warning setups are among them, and pin nothing.
 	# Story 2.6: ally_calls and caption joined the list, and pin nothing either.
 	# Story 2.7: lantern_cues, gate_cues and cues_everywhere did, and pin nothing.
-	_check("debug: twenty-seven names are tried: none, and the twenty-six the debug tools list, cry_turn and cry_distance among them",
-			cases.size() == 27 and cases.has([&"lantern_cues", false, false]) and cases.has([&"gate_cues", false, false]) and cases.has([&"cues_everywhere", false, false]) and cases.has([&"ally_calls", false, false]) and cases.has([&"caption", false, false]) and cases.has([&"four_warnings", false, false]) and cases.has([&"ambience", false, false]) and cases.has([&"warning_grappler", false, false]) and cases.has([&"warning_tune", false, false]) and cases.has([&"cry_turn", true, false]) and cases.has([&"cry_distance", true, true]), str(cases.size()))
+	# Story 2.8: toll did, and pins nothing.
+	_check("debug: twenty-eight names are tried: none, and the twenty-seven the debug tools list, cry_turn and cry_distance among them",
+			cases.size() == 28 and cases.has([&"toll", false, false]) and cases.has([&"lantern_cues", false, false]) and cases.has([&"gate_cues", false, false]) and cases.has([&"cues_everywhere", false, false]) and cases.has([&"ally_calls", false, false]) and cases.has([&"caption", false, false]) and cases.has([&"four_warnings", false, false]) and cases.has([&"ambience", false, false]) and cases.has([&"warning_grappler", false, false]) and cases.has([&"warning_tune", false, false]) and cases.has([&"cry_turn", true, false]) and cases.has([&"cry_distance", true, true]), str(cases.size()))
 	# [the setup's name, is below pinned, is above pinned].
 	for case: Array in cases:
 		EngineGlobals.apply()

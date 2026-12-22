@@ -4,9 +4,10 @@
 ## whether audio is playing: CueRules says when it shows and CueViews draws it (story 2.7).
 ##
 ## Story 2.2 brought the first rows, the three cries; story 2.4 the tune and the straining rope;
-## story 2.5 the wind; story 2.6 the ally's six lines. Every other sound joins with its story. Bus
-## names are written out: content/ names nothing in sound/, and a test checks each is a bus of the
-## game's layout and that each cry row agrees with its level's folder and bus.
+## story 2.5 the wind; story 2.6 the ally's six lines; story 2.8 the town bell. Every other sound
+## joins with its story. Bus names are written out: content/ names nothing in sound/, and a test
+## checks each is a bus of the game's layout and that each cry row agrees with its level's folder and
+## bus.
 ##
 ## What the clips column means (story 2.4 D7): for a level's cry it is the level's folder under
 ## audio/watch/ (`cries/below`: every clip in it, read by WatchCryLibrary). For every other sound
@@ -36,7 +37,9 @@ const CRY_CLIPS_PREFIX: String = "cries/"
 ## D11, D14): one row per line of content/ally_lines.gd, on the Ally bus; the cue of each is its
 ## caption, of the class "shown in every cue mode". The clips column keeps the line's whole id
 ## (`ally/ally_below`: the file is `ally_below_1.wav`, or `placeholder_ally_below_1.wav` while it is
-## a stand-in tone), so a file says which line it is.
+## a stand-in tone), so a file says which line it is. The town bell (story 2.8 D9): one stroke of the
+## town's toll, on the Town bus. Its cue is the tally the ally chalks on the board at the town pier
+## (LandingView draws it), of the class "shown in every cue mode": the strokes pass, the board stays.
 const ROWS: Array[Array] = [
 	[&"cry_below", "cries/below", &"Below", &"ropes_shake", NightTypes.Cue.POINTER],
 	[&"cry_above", "cries/above", &"Above", &"fog_swirls", NightTypes.Cue.POINTER],
@@ -50,6 +53,7 @@ const ROWS: Array[Array] = [
 	[&"lesson_open", "ally/lesson_open", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
 	[&"lesson_yes", "ally/lesson_yes", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
 	[&"lesson_again", "ally/lesson_again", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
+	[&"town_bell", "town/bell", &"Town", &"tally_chalked", NightTypes.Cue.ALWAYS],
 ]
 
 

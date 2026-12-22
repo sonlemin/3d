@@ -94,6 +94,7 @@ func _init(night: NightDef, from_seed: int, night_faults: WatchFaults) -> void:
 	span = SpanState.new(def.section_count, def.planks_per_section, faults)
 	_apply_start(def.start)
 	_apply_timetable()
+	_look_at_toll()
 	walk_step = WardenConstants.WALK_SPEED / NightTicks.TICKS_PER_SECOND
 	ticks = NightTicks.new()
 	_place_warden(def.start)
@@ -245,17 +246,19 @@ func _step_consequences_of_actions() -> void:
 
 
 ## 5. The wave clock and the timetable (AD-34): warnings that are due start, or wait (AD-7).
-## Tick 0 is the night's first toll (AD-33): NIGHT_STARTED. Then the gate (WaveRules.tick(), story
-## 2.5): every warning due on this tick, a StartState's or the timetable's, joins those held; the
-## first held starts if 1.5 s have passed since the last start and a cry slot is free (it takes the
-## slot and emits WARNING_STARTED, then CRY_STARTED, its first cry); each one that came due on this
-## tick and did not start on it emits WARNING_HELD.
+## Tick 0 is the night's first toll (AD-33): NIGHT_STARTED. Then the toll (WaveRules.toll(), story 2.8): a
+## stroke of the town's bell if one rings on this tick (BELL_STRUCK), and on the last of its wave's the
+## tally (TALLY_CHALKED). Then the gate (WaveRules.tick(), story 2.5): every warning due on this tick, a
+## StartState's or the timetable's, joins those held; the first held starts if 1.5 s have passed since the
+## last start and a cry slot is free (it takes the slot and emits WARNING_STARTED, then CRY_STARTED, its
+## first cry); each one that came due on this tick and did not start on it emits WARNING_HELD.
 func _step_clock() -> void:
 	if tick == 0:
 		var started: NightEvent = NightEvent.make(NightEvent.Kind.NIGHT_STARTED)
 		started.id = def.name
 		started.seed = night_seed
 		emit(started)
+	WaveRules.toll(self)
 	WaveRules.tick(self)
 
 
@@ -419,6 +422,14 @@ func _apply_timetable() -> void:
 			faults.report(&"wave.bad_timetable", problem)
 			continue
 		pending_warnings.append(DeadRules.at_rest(WaveRules.warning_of(entry, def)))
+
+
+## Story 2.8 D6: a def whose waves cannot hold its tolls (WaveRules.toll_problem()) is `wave.bad_toll`,
+## said once here; WaveRules then rings nothing and counts no tally for it, and the rest of the night runs.
+func _look_at_toll() -> void:
+	var problem: String = WaveRules.toll_problem(def)
+	if not problem.is_empty():
+		faults.report(&"wave.bad_toll", problem)
 
 
 ## Story 1.6 AC 11: each section of `fallen` starts as a gap. What is still on its deck and its

@@ -6,11 +6,18 @@ extends WatchTest
 func _test_night_started_line() -> void:
 	var sim: NightSim = _sim_with(NightDefs.one_night(), 1)
 	var events: Array[NightEvent] = sim.advance()
-	_check("trace: one event on the first tick", events.size() == 1, str(events.size()))
-	if events.size() == 1:
+	# Story 2.8: the first wave's one stroke and its tally come on the night's first tick, after it.
+	_check("trace: three events on the first tick", events.size() == 3, str(events.size()))
+	if events.size() == 3:
 		var line: String = NightTrace.line(events[0])
 		_check("trace: NIGHT_STARTED prints '  0.000 NIGHT_STARTED     one_night seed=1'",
 				line == "  0.000 NIGHT_STARTED     one_night seed=1", "'%s'" % line)
+		line = NightTrace.line(events[1])
+		_check("trace: the first stroke prints '  0.000 BELL_STRUCK       stroke 1'",
+				line == "  0.000 BELL_STRUCK       stroke 1", "'%s'" % line)
+		line = NightTrace.line(events[2])
+		_check("trace: the first tally prints '  0.000 TALLY_CHALKED     tally 1'",
+				line == "  0.000 TALLY_CHALKED     tally 1", "'%s'" % line)
 
 
 func _test_time_and_where() -> void:
@@ -274,3 +281,22 @@ func _test_traced_call() -> void:
 			"  0.500 WARNING_STARTED   nest#1 far pier", "  0.500 CRY_STARTED       nest#1 slot1",
 			"  2.500 ALLY_CALLED       ally_inside nest#1 far pier",
 			"  4.800 ALLY_CALLED       lesson_yes"]), str(lines))
+
+
+func _test_traced_toll() -> void:
+	# Story 2.8 D7: a real toll through the sim, traced: the second wave's, in waves of 10 s with a Diver due as it
+	# ends. A stroke prints its number, a tally how many the board holds, both whole.
+	var start: StartState = StartState.new()
+	start.warnings = [WarningStart.diver(2, 690)]
+	var def: NightDef = _def_with(start)
+	def.wave_s = 10.0
+	def.tolled_waves = 2
+	var sim: NightSim = _sim_with(def, 1)
+	_advance(sim, 600)
+	var lines: PackedStringArray = []
+	for event: NightEvent in _advance(sim, 91):
+		lines.append(NightTrace.line(event))
+	_check("trace: the second wave's toll: two strokes 1.5 s apart, the tally with the second, then the warning due on it",
+			lines == PackedStringArray([" 10.000 BELL_STRUCK       stroke 1", " 11.500 BELL_STRUCK       stroke 2",
+			" 11.500 TALLY_CHALKED     tally 2", " 11.500 WARNING_STARTED   diver#1 s2", " 11.500 CRY_STARTED       diver#1 slot1"]),
+			str(lines))
