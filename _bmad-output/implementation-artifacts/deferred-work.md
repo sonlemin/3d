@@ -793,7 +793,7 @@ location: game/watch/sound/sound_constants.gd (`ambience_floor_lu()`: 6 + 15 + 2
 owner: Sonlm's listen M2 of story 2.5 (`-- --show=ambience`); if the far whisper is not clearly heard, the GDD's rule and D11
 severity: low
 reason: The rule is the GDD's and criterion 6 writes it out: the wind sits 6 dB under the quietest a cry can be, which is far (15 dB) and behind (2 dB), so 23 LU under a near cry. A cry behind is also 10 dB duller above 2 kHz (the rear shadow's shelf), and the loudness meter counts treble: as loudness, that cry is more than 17 under a near one, so the wind is less than 6 LU under it. The setup `ambience` plays exactly that cry (16.995 dB down, 9.98 dB duller). The story's render gives the first whisper -39.09 dBFS left and -40.93 right over its 4.3 s against the wind's -45.94 (RMS, which counts the whisper's pauses and is not loudness): 5.0 dB in the right ear. Not known: how many LU the shelf takes from a whisper (not measured), and whether the whisper is clearly heard (M2). Nothing is wrong by the rule as written; this is where to look first if M2's answer is no.
-status: open
+status: done 2026-12-22 (heard). Sonlm's listen M2 of story 2.5 on headphones: the far whisper "Faint but there" (heard each time, but quiet), the wind "Like wind". Put to Sonlm with this finding, who chose the recommended option: the wind stays as it is. Declined: the wind about 3 dB quieter; leaving this open for story 5.9. Not measured, as before: how many LU the shelf takes from a whisper. The real wind of story 5.9 gets the same listen.
 
 ## Deferred from: code review of 2-6-ally-calls-with-captions (2026-12-17)
 
