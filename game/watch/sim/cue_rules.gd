@@ -18,12 +18,14 @@ extends RefCounted
 ##
 ## | Class           | In the light    | Everywhere        | Ears only       |
 ## |-----------------|-----------------|-------------------|-----------------|
-## | POINTER         | where lit       | lit, or self-lit  | hidden          |
+## | POINTER         | where lit       | self-lit          | hidden          |
 ## | PHYSICAL        | where lit       | where lit         | where lit       |
 ## | PHYSICAL_GLOW   | where lit       | lit, or self-lit  | where lit       |
 ## | ALWAYS          | shown           | shown             | shown           |
 ## | EVERYWHERE_ONLY | hidden          | shown             | hidden          |
 ##
+## In Everywhere a pointer is self-lit where light falls too (Sonlm, 2026-12-22, code review of story
+## 2.7): drawn by the lantern's light it went from 107 of 255 to about 26 where that light begins.
 ## Every value is named and there is no `_:` arm; the HIDDEN after each match is reached by none
 ## (test_cues.gd walks all 90 cells).
 static func show(cue_class: NightTypes.Cue, lit: bool, cue_mode: NightTypes.CueMode,
@@ -48,7 +50,7 @@ static func _at_night(cue_class: NightTypes.Cue, lit: bool, cue_mode: NightTypes
 				NightTypes.CueMode.IN_THE_LIGHT:
 					return where_lit
 				NightTypes.CueMode.EVERYWHERE:
-					return or_self_lit
+					return NightTypes.CueShow.SELF_LIT
 				NightTypes.CueMode.EARS_ONLY:
 					return NightTypes.CueShow.HIDDEN
 		NightTypes.Cue.PHYSICAL:
@@ -71,7 +73,7 @@ static func is_shown(cue_class: NightTypes.Cue, lit: bool, cue_mode: NightTypes.
 ## Pure: the cue of every one of the dead whose warning is running and whose cue is not hidden, in the
 ## order they started (D9, D10): from the tick of its WARNING_STARTED to the tick before its
 ## WARNING_ENDED. Which cue, and its class, are the row of its cry (content/sound_cues.gd); whether its
-## place is lit is asked at SpanGeometry.cue_point(). The span's state is not read: a Grappler under a
+## place is lit is asked at its cue point (DeadRules.cue_point_of()). The span's state is not read: a Grappler under a
 ## rail with no rope is listed, and the view has nothing to shake (DW-80).
 ## Ask the phase: a later phase (epic 3) must not inherit a warning's cue, as DW-79 found for the
 ## ally's marks.
@@ -82,8 +84,7 @@ static func pointers(dead: Array[DeadState], feet: Vector3, carried: bool, cue_m
 		if one.phase != DeadState.Phase.WARNING:
 			continue
 		var row: Array = SoundCues.row(DeadRules.cry_sound(one.kind))
-		var level: NightTypes.Level = DeadRules.level_of(one.kind)
-		var lit: bool = LightRules.lit(geometry.cue_point(level, one.section, one.side, one.pier), feet, carried, geometry)
+		var lit: bool = LightRules.lit(DeadRules.cue_point_of(one, geometry), feet, carried, geometry)
 		var how: NightTypes.CueShow = show(row[SoundCues.CUE_CLASS], lit, cue_mode, one.lesson_cue)
 		if how == NightTypes.CueShow.HIDDEN:
 			continue
@@ -91,10 +92,11 @@ static func pointers(dead: Array[DeadState], feet: Vector3, carried: bool, cue_m
 		pointer.dead_id = one.id
 		pointer.cue = row[SoundCues.CUE]
 		pointer.show = how
-		pointer.level = level
+		pointer.level = DeadRules.level_of(one.kind)
 		pointer.section = one.section
 		pointer.side = one.side
 		pointer.pier = one.pier
 		pointer.run = DeadRules.warning_ticks(one.kind, ticks) - one.ticks_left
+		pointer.left = one.ticks_left
 		out.append(pointer)
 	return out

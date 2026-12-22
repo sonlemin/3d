@@ -42,8 +42,8 @@ static func level_of(kind: NightTypes.DeadKind) -> NightTypes.Level:
 
 
 ## Pure: the sound id of a kind's cry, a row of content/sound_cues.gd (AD-45). By kind, not by
-## level (story 2.4 D4): below, a Grappler whispers and the returner sings the tune. Plain names:
-## the sim cannot name the table, and a test ties each to its row.
+## level (story 2.4 D4): below, a Grappler whispers and the returner sings the tune. Plain names, and a
+## test ties each to its row; CueRules and LightRules read the cue and its class from that row.
 static func cry_sound(kind: NightTypes.DeadKind) -> StringName:
 	match kind:
 		NightTypes.DeadKind.GRAPPLER:
@@ -55,6 +55,16 @@ static func cry_sound(kind: NightTypes.DeadKind) -> StringName:
 		NightTypes.DeadKind.RETURNER:
 			return &"tune"
 	return &""
+
+
+## Pure: the point on the span that is lit or dark for the cue of `dead` (SpanGeometry.cue_point()).
+static func cue_point_of(dead: DeadState, geometry: SpanGeometry) -> Vector3:
+	return geometry.cue_point(level_of(dead.kind), dead.section, dead.side, dead.pier)
+
+
+## Pure: the place the carried flame points to for the cry of `dead` (SpanGeometry.sign_point()).
+static func sign_point_of(dead: DeadState, geometry: SpanGeometry) -> Vector3:
+	return geometry.sign_point(level_of(dead.kind), dead.section, dead.side, dead.pier)
 
 
 ## Pure: how long a kind's warning lasts, in ticks. The returner's is the Grappler's own number

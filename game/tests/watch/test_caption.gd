@@ -268,7 +268,7 @@ func _test_the_night_has_it_after_the_forearm() -> void:
 
 func _test_it_shows_in_every_cue_mode() -> void:
 	# Story 2.7 D13: a caption is a cue of the class "shown in every cue mode", and CueRules is asked.
-	# Each mode is set by a command before the line begins, and once more while it shows.
+	# Each mode is set by a command before the line begins, and the next one while it shows.
 	for mode_key: String in NightTypes.CueMode.keys():
 		var caption: NightCaption = _open()
 		var sim: NightSim = _night([AllyLineStart.at(&"ally_below", 2)])
@@ -276,8 +276,18 @@ func _test_it_shows_in_every_cue_mode() -> void:
 		_feed(caption, sim, 3)
 		_check("mode: %s: the caption shows on the tick its line begins" % mode_key, sim.cue_mode == NightTypes.CueMode[mode_key]
 				and caption.label().visible and caption.label().text == "Below!" and caption.shown_line() == &"ally_below")
-		_feed(caption, sim, 119)
-		_check("mode: %s: and for its 120 ticks" % mode_key, caption.label().visible)
+		_feed(caption, sim, 59)
+		var next: NightTypes.CueMode = ((NightTypes.CueMode[mode_key] as int) + 1) % 3 as NightTypes.CueMode
+		sim.command(NightCommand.set_option(NightTypes.Option.CUE_MODE, next))
+		_feed(caption, sim, 1)
+		_check("mode: %s: it stays when the mode changes under it" % mode_key, sim.cue_mode == next and caption.label().visible)
+		_feed(caption, sim, 59)
+		_check("mode: %s: and shows for its 120 ticks" % mode_key, caption.label().visible)
 		_feed(caption, sim, 1)
 		_check("mode: %s: and is gone after them" % mode_key, not caption.label().visible)
 		_close()
+	# The answer is always yes, so nothing above can tell a caption that asks from one that does not. The
+	# script's own text can.
+	var text: String = FileAccess.get_file_as_string("res://watch/night/caption.gd")
+	_check("mode: caption.gd asks CueRules.is_shown() with its line's own class", text.contains(
+			"not CueRules.is_shown(SoundCues.row(line)[SoundCues.CUE_CLASS]"))

@@ -10,13 +10,36 @@ const FAR: NightTypes.Pier = NightTypes.Pier.FAR
 const TOWN: NightTypes.Pier = NightTypes.Pier.TOWN
 
 
-## A careless cue view: it answers for itself which cues to draw (every one of the dead, shown), as a
-## view that ignored CueRules would. The check below must catch it.
+## A careless cue view: it reads sim.dead itself and draws a cue for every one of the dead, as a view
+## that never asked CueRules would. The check below must catch it.
 class Careless:
 	extends CueViews
 
 	func _pointers(sim: NightSim) -> Array[CuePointer]:
-		return CueRules.pointers(sim.dead, sim.warden.position, true, NightTypes.CueMode.EVERYWHERE, sim.geometry, sim.ticks)
+		var cues: Dictionary[NightTypes.DeadKind, StringName] = {NightTypes.DeadKind.GRAPPLER: &"ropes_shake", NightTypes.DeadKind.DIVER: &"fog_swirls",
+				NightTypes.DeadKind.NEST: &"dust_falls", NightTypes.DeadKind.RETURNER: &"ropes_sway"}
+		var out: Array[CuePointer] = []
+		for one: DeadState in sim.dead:
+			var pointer: CuePointer = CuePointer.new()
+			pointer.dead_id = one.id
+			pointer.cue = cues[one.kind]
+			pointer.show = NightTypes.CueShow.SHOWN
+			pointer.section = one.section
+			pointer.side = one.side
+			pointer.pier = one.pier
+			pointer.run = DeadRules.warning_ticks(one.kind, sim.ticks) - one.ticks_left
+			pointer.left = one.ticks_left
+			out.append(pointer)
+		return out
+
+
+## A cue view that draws the pointers it is handed, whatever the night says.
+class HandFed:
+	extends CueViews
+	var fed: Array[CuePointer] = []
+
+	func _pointers(_sim: NightSim) -> Array[CuePointer]:
+		return fed
 
 
 var _span: SpanView
@@ -60,21 +83,43 @@ func _rope_off(sim: NightSim, section: int, side: NightTypes.Side) -> float:
 	return rope.position.x - sim.geometry.rail_box(section, side).get_center().x
 
 
+## Where a rope is to be `run` ticks into its warning with `left` still to run, in metres to the right:
+## D18's formulas written out here, not asked of the view. The shake: 0.06 m at 2.5 a second, swelling
+## between 0.6 and 1.0 at 0.7 a second. The sway: 0.10 m to a side at each beat of the tune, a cosine
+## between two beats, dying down over the last 30 ticks.
+func _want_off(cue: StringName, run: int, left: int) -> float:
+	var seconds: float = run / 60.0
+	if cue == &"ropes_shake":
+		return 0.06 * (0.8 + 0.2 * sin(TAU * 0.7 * seconds)) * sin(TAU * 2.5 * seconds)
+	var beats: Array[int] = [0, 51, 93, 153, 198, 258, 309, 351, 411]
+	var sides: Array[float] = [0.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0]
+	var at: int = 0
+	while beats[at + 1] <= run:
+		at += 1
+	var part: float = (run - beats[at]) / float(beats[at + 1] - beats[at])
+	var settle: float = 0.5 - 0.5 * cos(PI * minf(left / 30.0, 1.0))
+	return 0.10 * settle * (sides[at] + (sides[at + 1] - sides[at]) * (0.5 - 0.5 * cos(PI * part)))
+
+
 ## What is wrong with what is drawn on this tick against the rule's own list (criterion 8): a name for
 ## every pointer but one at a rail with no rope; a node for each slat ring, dust line and self-lit rope;
-## the look each pointer asks for; and every rope without a pointer at rest.
+## the look each pointer asks for; every rope with a pointer, and its self-lit copy, where its movement
+## has it; and every rope without a pointer at rest.
 func _wrong(sim: NightSim) -> PackedStringArray:
 	var out: PackedStringArray = []
 	var names: Array[StringName] = []
 	var nodes: Array[StringName] = []
-	var roped: Dictionary[Vector2i, bool] = {}
+	# Each rope with a pointer -> the pointer that moves it: the first of the tune's, else the first (D14).
+	var roped: Dictionary[Vector2i, CuePointer] = {}
 	for one: CuePointer in CueRules.pointers(sim.dead, sim.warden.position, sim.def.carried_lantern, sim.cue_mode, sim.geometry, sim.ticks):
 		var cue_name: StringName = StringName("%s_%d" % [one.cue, one.dead_id])
 		var self_lit: bool = one.show == NightTypes.CueShow.SELF_LIT
 		if one.cue == &"ropes_shake" or one.cue == &"ropes_sway":
 			if not sim.span.rail_standing(one.section, one.side) or sim.span.fallen(one.section):
 				continue
-			roped[Vector2i(one.section, one.side)] = true
+			var rope: Vector2i = Vector2i(one.section, one.side)
+			if not roped.has(rope) or (one.cue == &"ropes_sway" and roped[rope].cue != &"ropes_sway"):
+				roped[rope] = one
 			if self_lit:
 				nodes.append(cue_name)
 		else:
@@ -86,6 +131,13 @@ func _wrong(sim: NightSim) -> PackedStringArray:
 				if _is_self_lit(piece as MeshInstance3D) != self_lit:
 					out.append("%s is drawn %s" % [cue_name, "shaded" if self_lit else "self-lit"])
 					break
+	for rope: Vector2i in roped:
+		var want: float = _want_off(roped[rope].cue, roped[rope].run, roped[rope].left)
+		if absf(_rope_off(sim, rope.x, rope.y as NightTypes.Side) - want) > 0.00001:
+			out.append("the rope of s%d %d is %f off its rest, not %f" % [rope.x, rope.y, _rope_off(sim, rope.x, rope.y as NightTypes.Side), want])
+		var copy: Node3D = _cues.get_node_or_null("%s_%d" % [roped[rope].cue, roped[rope].dead_id]) as Node3D
+		if copy != null and absf(copy.position.x - want) > 0.00001:
+			out.append("the copy of the rope of s%d %d is %f off its rest, not %f" % [rope.x, rope.y, copy.position.x, want])
 	if _cues.shown() != names:
 		out.append("shown %s, the rule says %s" % [_cues.shown(), names])
 	var children: Array[StringName] = []
@@ -164,9 +216,41 @@ func _test_every_cue_is_drawn_exactly_when_the_rule_says() -> void:
 
 
 func _test_a_view_that_ignores_the_rule_is_caught() -> void:
+	# The Diver over section 4 is 2.5 m ahead of along 15. The warden walks away from it from tick 100, 0.0583 m
+	# a tick: over 4 m off after 26 steps, on tick 125. The Grappler's rope is rightly drawn there.
 	var broken: PackedStringArray = _script(true)[0]
-	_check("caught: a view that draws by its own reckoning fails the same check, by name", broken.size() == 5
-			and broken[0].contains("shown") and broken[0].contains("ropes_shake_1"), str(broken))
+	# The list is printed inside another: without the marks it puts round its names.
+	var first: String = broken[0].replace("\\", "").replace("\"", "").replace("&", "") if not broken.is_empty() else ""
+	_check("caught: a view that draws every one of the dead fails the same check on tick 125, for the Diver's slats", broken.size() == 5
+			and first.begins_with("tick 125:") and first.contains("shown [ropes_shake_1, fog_swirls_2], the rule says [ropes_shake_1]")
+			and first.contains("nodes [fog_swirls_2], want []"), first)
+
+
+func _test_it_names_only_what_it_draws() -> void:
+	# Each cue the view says it draws (CUES) does draw something when it is listed: a node, or its rope off
+	# its rest. A cue it does not know (a deck hook's rattling planks, epic 3) draws nothing, and is not named.
+	for cue: StringName in CueViews.CUES + ([&"planks_rattle"] as Array[StringName]):
+		_span = SpanView.new()
+		root.add_child(_span)
+		var view: HandFed = HandFed.new(_span)
+		_cues = view
+		root.add_child(_cues)
+		var one: CuePointer = CuePointer.new()
+		one.dead_id = 1
+		one.cue = cue
+		one.show = NightTypes.CueShow.SHOWN
+		one.section = 3
+		one.run = 30
+		one.left = 100
+		view.fed = [one]
+		var sim: NightSim = _night([])
+		_tick(sim)
+		var drawn: bool = _cues.get_child_count() == 1 or absf(_rope_off(sim, 3, LEFT)) > 0.03
+		if CueViews.CUES.has(cue):
+			_check("named: %s is drawn, and named" % cue, drawn and _cues.shown() == ([StringName("%s_1" % cue)] as Array[StringName]), str(_cues.shown()))
+		else:
+			_check("named: %s, which this view cannot draw, is neither drawn nor named" % cue, not drawn and _cues.shown().is_empty(), str(_cues.shown()))
+		_close()
 
 
 func _test_shaded_and_self_lit() -> void:
@@ -209,19 +293,30 @@ func _test_shaded_and_self_lit() -> void:
 	_close()
 
 
-func _test_a_piece_changes_its_look_with_its_light() -> void:
-	# Everywhere, walking up to a Diver over section 3 from along 18 (5.5 m off): self-lit, then shown
-	# as the lantern reaches it: the same node, shaded again.
+func _test_a_piece_keeps_its_glow_and_changes_with_the_mode() -> void:
+	# Everywhere, walking up to a Diver over section 3 from along 18 (5.5 m off) to 3.2 m: self-lit all the
+	# way, also where the lantern's light begins (Sonlm, 2026-12-22). Then In the light: the same node,
+	# shaded; and Everywhere again: self-lit.
 	_open()
 	var sim: NightSim = _night([WarningStart.diver(3, 0)], 18.0)
 	_mode(sim, NightTypes.CueMode.EVERYWHERE)
 	_tick(sim)
 	var piece: MeshInstance3D = _cues.get_node("fog_swirls_1").get_child(2) as MeshInstance3D
-	_check("change: 5.5 m off it is self-lit", _is_self_lit(piece))
+	var glows: bool = _is_self_lit(piece)
 	sim.set_move(Vector2(0.0, -1.0))
-	_tick(sim, 40)
-	_check("change: 3.1 m off the same piece is shaded", is_instance_valid(piece) and _cues.get_node("fog_swirls_1").get_child(2) == piece
+	for i: int in 40:
+		_tick(sim)
+		glows = glows and _is_self_lit(piece)
+	_check("change: Everywhere it is self-lit from 5.5 m off to 3.2 m", glows and LightRules.lit(Vector3(0.0, 0.0, -17.5), sim.warden.position,
+			true, sim.geometry), str(sim.warden.position))
+	sim.set_move(Vector2.ZERO)
+	_mode(sim, NightTypes.CueMode.IN_THE_LIGHT)
+	_tick(sim)
+	_check("change: In the light the same piece is shaded", is_instance_valid(piece) and _cues.get_node("fog_swirls_1").get_child(2) == piece
 			and not _is_self_lit(piece))
+	_mode(sim, NightTypes.CueMode.EVERYWHERE)
+	_tick(sim)
+	_check("change: and Everywhere again it glows", _cues.get_node("fog_swirls_1").get_child(2) == piece and _is_self_lit(piece))
 	_close()
 
 
@@ -252,18 +347,23 @@ func _test_the_ropes_shake() -> void:
 func _test_the_ropes_sway_with_the_tune() -> void:
 	# At a side on each beat after the first (51 right, 93 left, 153 right, 198 left, 258 right), 0.10 m
 	# off, from rest on tick 0; halfway between two beats at the middle.
-	var at: Dictionary[int, float] = {0: 0.0, 51: 0.10, 72: 0.0, 93: -0.10, 123: 0.0, 153: 0.10, 198: -0.10, 228: 0.0, 258: 0.10, 309: -0.10}
+	var at: Dictionary[int, float] = {0: 0.0, 51: 0.10, 72: 0.0, 93: -0.10, 123: 0.0, 153: 0.10, 198: -0.10, 228: 0.0, 258: 0.10, 309: -0.10,
+			# The last half second (30 of the warning's 360 ticks) lets it settle (Sonlm, 2026-12-22): from 330 on.
+			# On 320 it is where the beats have it, -0.10 x cos 47.1. On 345 it would be 0.0901 to the right:
+			# half of that. On the last tick, 359, 0.0914: 0.0027 of it.
+			320: -0.0680, 330: 0.0, 345: 0.0450, 359: 0.0003}
 	var wrong: PackedStringArray = []
 	for run: int in at:
-		if absf(CueViews.sway_at(run) - at[run]) > 0.0001:
-			wrong.append("%d: %f" % [run, CueViews.sway_at(run)])
-	_check("sway: its place on written-out ticks: a side at each beat of the tune", wrong.is_empty(), str(wrong))
+		if absf(CueViews.sway_at(run, 360 - run) - at[run]) > 0.0001:
+			wrong.append("%d: %f" % [run, CueViews.sway_at(run, 360 - run)])
+	_check("sway: its place on written-out ticks: a side at each beat of the tune, and at rest as the warning ends", wrong.is_empty(), str(wrong))
 	# Eased with a cosine: a quarter of the way from tick 153 (right) to 198 (left) it has made
-	# (1 - cos 45) / 2 of the way; it never jumps: no tick moves it 1.2 cm.
-	var biggest: float = 0.0
+	# (1 - cos 45) / 2 of the way; it never jumps: no tick moves it 1.2 cm, nor does the one after the last,
+	# on which the rope is put back to its rest.
+	var biggest: float = absf(CueViews.sway_at(359, 1))
 	for run: int in range(1, 360):
-		biggest = maxf(biggest, absf(CueViews.sway_at(run) - CueViews.sway_at(run - 1)))
-	_check("sway: it never jumps (under 1.2 cm a tick)", biggest < 0.012 and biggest > 0.004, str(biggest))
+		biggest = maxf(biggest, absf(CueViews.sway_at(run, 360 - run) - CueViews.sway_at(run - 1, 361 - run)))
+	_check("sway: it never jumps, its end included (under 1.2 cm a tick)", biggest < 0.012 and biggest > 0.004, str(biggest))
 	_open()
 	var sim: NightSim = _night([WarningStart.returner(3, RIGHT, 0)])
 	_tick(sim, 52)
@@ -271,6 +371,11 @@ func _test_the_ropes_sway_with_the_tune() -> void:
 			and absf(_rope_off(sim, 3, RIGHT) - 0.10) < 0.0001, str(_rope_off(sim, 3, RIGHT)))
 	_tick(sim, 258)
 	_check("sway: it sways on under the straining rope: 309 ticks in, 0.10 m to the left", absf(_rope_off(sim, 3, RIGHT) + 0.10) < 0.0001)
+	_tick(sim, 50)
+	_check("sway: on the warning's last tick it is within a millimetre of its rest", sim.dead.size() == 1 and _cues.shown() == [&"ropes_sway_1"]
+			and absf(_rope_off(sim, 3, RIGHT)) < 0.001, str(_rope_off(sim, 3, RIGHT)))
+	_tick(sim)
+	_check("sway: and then at rest", sim.dead.is_empty() and _cues.shown().is_empty() and absf(_rope_off(sim, 3, RIGHT)) < 0.000001)
 	_close()
 
 
@@ -300,10 +405,14 @@ func _test_a_cry_at_a_rail_with_no_rope() -> void:
 	start.fallen = [2]
 	_open()
 	var sim: NightSim = _night([WarningStart.grappler(3, LEFT, 0), WarningStart.grappler(2, RIGHT, 90)], 15.0, start)
-	_mode(sim, NightTypes.CueMode.EVERYWHERE)
 	_tick(sim, 97)
 	var listed: Array[CuePointer] = CueRules.pointers(sim.dead, sim.warden.position, true, sim.cue_mode, sim.geometry, sim.ticks)
-	_check("no rope: the rule lists both, one shown and one self-lit", listed.size() == 2 and listed[0].show == NightTypes.CueShow.SHOWN
+	_check("no rope: In the light the rule lists the near one, shown, and the view draws nothing", sim.dead.size() == 2 and listed.size() == 1
+			and listed[0].show == NightTypes.CueShow.SHOWN and _cues.shown().is_empty() and _cues.get_child_count() == 0, str(_cues.shown()))
+	_mode(sim, NightTypes.CueMode.EVERYWHERE)
+	_tick(sim)
+	listed = CueRules.pointers(sim.dead, sim.warden.position, true, sim.cue_mode, sim.geometry, sim.ticks)
+	_check("no rope: Everywhere it lists both, self-lit", listed.size() == 2 and listed[0].show == NightTypes.CueShow.SELF_LIT
 			and listed[1].show == NightTypes.CueShow.SELF_LIT)
 	_check("no rope: the view draws neither, and reports no fault", _cues.shown().is_empty() and _cues.get_child_count() == 0
 			and _faults.total() == 0, str(_cues.shown()))
@@ -384,7 +493,9 @@ func _test_the_dust_falls() -> void:
 
 func _test_nothing_is_faster_than_three_a_second() -> void:
 	# AC 5, NFR17. Every constant of the view that is a rate ends in _HZ and is a whole cycle's; the
-	# dust's fall and the tune's beats are lengths. (A shader or noise would not show here: M8.)
+	# dust's fall and the tune's beats are lengths. Counted in whole cycles throughout (D18): a rope out
+	# and back, a slat once round, a piece of dust from its place to its place. That nothing changes its
+	# brightness is held in test_night_look.gd, over whole warnings and with the lantern and the gate.
 	var constants: Dictionary = (CueViews as Script).get_script_constant_map()
 	var rates: PackedStringArray = []
 	var fast: PackedStringArray = []
@@ -397,8 +508,9 @@ func _test_nothing_is_faster_than_three_a_second() -> void:
 	_check("comfort: the view's rates are SHAKE_HZ, SHAKE_SWELL_HZ and SWIRL_HZ, none over 3 a second",
 			rates == PackedStringArray(["SHAKE_HZ", "SHAKE_SWELL_HZ", "SWIRL_HZ"]) and fast.is_empty(), "%s %s" % [rates, fast])
 	_check("comfort: they are 2.5, 0.7 and 0.2", CueViews.SHAKE_HZ == 2.5 and CueViews.SHAKE_SWELL_HZ == 0.7 and CueViews.SWIRL_HZ == 0.2)
-	# The slats: 5 of them pass one place 5 x 0.2 = 1 time a second.
-	_check("comfort: slats pass one place at most 3 times a second", CueViews.SLAT_COUNT * CueViews.SWIRL_HZ <= 3.0)
+	# The slats look alike, so for the eye the ring repeats when the next one takes a slat's place: 5 x 0.2
+	# = once a second, where one slat goes round in 5 s.
+	_check("comfort: the ring of slats looks the same again at most 3 times a second", CueViews.SLAT_COUNT * CueViews.SWIRL_HZ <= 3.0)
 	_check("comfort: a piece of dust falls for 2.2 s, a third of a second or more", CueViews.DUST_FALL_S == 2.2 and CueViews.DUST_FALL_S >= 1.0 / 3.0)
 	# The sway goes out and back over two beats: the two shortest in a row are 42 and 45 ticks or more.
 	var shortest: int = 1000
@@ -407,21 +519,6 @@ func _test_nothing_is_faster_than_three_a_second() -> void:
 	for i: int in range(1, ticks.size()):
 		shortest = mini(shortest, ticks[i] - ticks[i - 1])
 	_check("comfort: the sway's shortest swing is 42 ticks: under one whole cycle a second", shortest == 42, str(shortest))
-	# No brightness changes: over a whole Everywhere warning each material keeps its colour, and no
-	# material glows.
-	_open()
-	var sim: NightSim = _night([WarningStart.diver(1, 0), WarningStart.grappler(3, LEFT, 90)])
-	_mode(sim, NightTypes.CueMode.EVERYWHERE)
-	_tick(sim)
-	var steady: bool = true
-	var piece: MeshInstance3D = _cues.get_node("fog_swirls_1").get_child(0) as MeshInstance3D
-	for i: int in 200:
-		_tick(sim)
-		steady = steady and _is_self_lit(piece) and not (piece.material_override as StandardMaterial3D).emission_enabled
-	_check("comfort: over 200 ticks a self-lit piece keeps its one colour", steady)
-	_check("comfort: the view draws no light of its own, no particles and no shader", _cues.find_children("*", "Light3D", true, false).is_empty()
-			and _cues.find_children("*", "GPUParticles3D", true, false).is_empty() and _cues.find_children("*", "CPUParticles3D", true, false).is_empty())
-	_close()
 
 
 func _test_two_runs_draw_the_same() -> void:

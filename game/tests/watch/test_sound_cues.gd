@@ -68,8 +68,8 @@ func _test_no_row_is_incomplete() -> void:
 
 
 func _test_every_cry_the_sim_can_emit_has_a_row() -> void:
-	# AC 5: the sim's sound ids are plain StringNames (it cannot name this table), so each is tied
-	# to its row here; and each level's cry row agrees with where the library and the buses put that
+	# AC 5: the sim's sound ids are plain StringNames, and CueRules and LightRules read their rows, so each
+	# is tied to its row here; and each level's cry row agrees with where the library and the buses put that
 	# level. Since story 2.4 a cry's sound is its kind's (D4): the three level cries, written out by
 	# kind, and the returner's tune.
 	var level_cries: Dictionary[NightTypes.DeadKind, Array] = {

@@ -20,8 +20,8 @@
 ## meanings (the sim decides what a press does).
 ##
 ## The night is dim (story 2.7 D1; Sonlm, 2026-12-22): a black sky, so gaps read as the abyss, and an
-## ambient light of 0.06 by which the bridge's shapes can just be made out, standing in for the glow
-## of epic 7's fog (DW-81). Only the carried lantern and the town gate's lamp (LandingView) light
+## ambient light of 0.06, chosen so that the bridge's shapes are just made out (whether they are, on a
+## laptop's screen, is M13), standing in for the glow of epic 7's fog (DW-81). Only the carried lantern and the town gate's lamp (LandingView) light
 ## anything more. Gray boxes until epic 7.
 extends Node3D
 

@@ -2652,10 +2652,12 @@ func _test_cues_reaches_its_cases() -> void:
 		# from along 4.0 the far pier's end is lit (on 552, at 3.992).
 		[546, "fog_swirls_3, lean 0"],
 		[552, "dust_falls_2, fog_swirls_3, lean 2"],
-		# The Diver's warning is over (210 + 480). Everywhere from 700 changes nothing for the lit nest.
+		# The Diver's warning is over (210 + 480).
 		[690, "dust_falls_2, lean 2"],
-		# The Grappler far off is self-lit in Everywhere; the nest is nearer.
-		[780, "dust_falls_2, ropes_shake_5 self-lit, lean 2"],
+		# Everywhere from 700: the lit nest is self-lit too.
+		[700, "dust_falls_2 self-lit, lean 2"],
+		# The Grappler far off, in the dark, is self-lit as well; the nest is nearer.
+		[780, "dust_falls_2 self-lit, ropes_shake_5 self-lit, lean 2"],
 		# Ears only from 1000 to 1199: nothing, though two are sounding; then In the light.
 		[1000, "lean 0"],
 		[1200, "dust_falls_2, lean 2"],
@@ -2684,10 +2686,11 @@ func _test_cues_reaches_its_cases() -> void:
 		_check("%s: every tick's checks found nothing, and no fault" % label, _broken.is_empty() and faults.total() == 0,
 				"%s %s" % [" | ".join(_broken), faults.codes()])
 		# The check's own counts, by hand. Shown: 360 (the Grappler) + 480 (the Diver) + 246 (the returner,
-		# 300 to 545) + 448 + 97 (the nest, 552 to 999 and 1200 to 1296). Self-lit: 780 to 999. Hidden: the
-		# nest 432 + 200 + 1223, the returner 114, the far Grappler 140. Leaned: 360 + 156 + 448 + 97.
-		_check("%s: the check looked at 2600 ticks: 1631 cues shown, 220 self-lit, 2109 hidden, 1061 ticks of lean" % label,
-				_cues_checked == 2600 and _cues != null and _cues.shown() == 1631 and _cues.self_lit() == 220 and _cues.hidden() == 2109
+		# 300 to 545) + 148 + 97 (the nest, 552 to 699 and 1200 to 1296). Self-lit: 300 (the nest, 700 to
+		# 999) + 220 (the far Grappler, 780 to 999). Hidden: the nest 432 + 200 + 1223, the returner 114, the
+		# far Grappler 140. Leaned: 360 + 156 + 448 + 97.
+		_check("%s: the check looked at 2600 ticks: 1331 cues shown, 520 self-lit, 2109 hidden, 1061 ticks of lean" % label,
+				_cues_checked == 2600 and _cues != null and _cues.shown() == 1331 and _cues.self_lit() == 520 and _cues.hidden() == 2109
 				and _cues.leaned() == 1061, "%d %d %d %d %d" % [_cues_checked, _cues.shown(), _cues.self_lit(), _cues.hidden(), _cues.leaned()])
 	_check("bot: cues is one of the paths", NightBot.paths().has(NightBot.cues))
 	# The older paths go through the same check with cues to see: the cries path on the one night (its
@@ -2734,8 +2737,9 @@ func _cue_tick(pointers: Array, target: int, mode: NightTypes.CueMode = NightTyp
 	_reset_run()
 	_cues = CueCheck.new(carried, 6)
 	var feet: Vector3 = Vector3(0.0, 0.0, -15.0)
-	var starts: Array[Array] = [[1, NightTypes.DeadKind.GRAPPLER, Vector3(-2.5, 0.0, -17.5)], [2, NightTypes.DeadKind.DIVER, Vector3(0.0, 0.0, -27.5)]]
-	var first: Array[Array] = [[1, &"ropes_shake", "SHOWN", 0]]
+	var starts: Array[Array] = [[1, NightTypes.DeadKind.GRAPPLER, Vector3(-2.5, 0.0, -17.5), [3, 0, 0]],
+			[2, NightTypes.DeadKind.DIVER, Vector3(0.0, 0.0, -27.5), [1, 0, 0]]]
+	var first: Array[Array] = [[1, &"ropes_shake", "SHOWN", 0, [3, 0, 0]]]
 	var none: Array[Array] = []
 	var no_ends: Array[int] = []
 	var clean: PackedStringArray = _cue_problems(10, starts, no_ends, first if carried else none, 1 if carried else 0, feet,
@@ -2750,30 +2754,37 @@ func _cue_tick(pointers: Array, target: int, mode: NightTypes.CueMode = NightTyp
 
 func _test_the_cue_checks_can_fail() -> void:
 	# D22: each line of the cues' check, handed a wrong value by hand through _cue_problems(), the
-	# function _each_tick() calls.
-	var shake: Array = [1, &"ropes_shake", "SHOWN", 5]
+	# function _each_tick() calls. A place is [section, side (left 0), pier (far 0)].
+	var shake: Array = [1, &"ropes_shake", "SHOWN", 5, [3, 0, 0]]
+	var glow: Array = [1, &"ropes_shake", "SELF_LIT", 5, [3, 0, 0]]
+	var far_glow: Array = [2, &"fog_swirls", "SELF_LIT", 5, [1, 0, 0]]
 	var everywhere: NightTypes.CueMode = NightTypes.CueMode.EVERYWHERE
 	var ears: NightTypes.CueMode = NightTypes.CueMode.EARS_ONLY
 	_check("cue check: the lit Grappler shown and leaned to is no problem", _cue_tick([shake], 1).is_empty() and _cues_checked == 2
 			and _cues.shown() == 2 and _cues.hidden() == 2 and _cues.leaned() == 2)
-	_check("cue check: Everywhere, the far Diver self-lit is none either", _cue_tick([shake, [2, &"fog_swirls", "SELF_LIT", 5]], 1, everywhere).is_empty()
-			and _cues.self_lit() == 1)
+	_check("cue check: Everywhere, the near Grappler and the far Diver both self-lit is none either", _cue_tick([glow, far_glow], 1, everywhere).is_empty()
+			and _cues.self_lit() == 2 and _cues.shown() == 1)
 	var cases: Array[Array] = [
 		["a lit cue that is not listed", "missing:", _cue_tick([], 1)],
-		["Everywhere, a dark cue that is not listed", "missing:", _cue_tick([shake], 1, everywhere)],
-		["a dark cue that is listed", "extra:", _cue_tick([shake, [2, &"fog_swirls", "SHOWN", 5]], 1)],
+		["Everywhere, a dark cue that is not listed", "missing:", _cue_tick([glow], 1, everywhere)],
+		["Everywhere, a lit cue that is not self-lit", "wrong:", _cue_tick([shake, far_glow], 1, everywhere)],
+		["Everywhere, the two in the other order", "order:", _cue_tick([far_glow, glow], 1, everywhere)],
+		["a dark cue that is listed", "extra:", _cue_tick([shake, [2, &"fog_swirls", "SHOWN", 5, [1, 0, 0]]], 1)],
 		["a cue listed in Ears only", "extra:", _cue_tick([shake], 0, ears)],
 		["a cue listed twice", "extra:", _cue_tick([shake, shake], 1)],
-		["another cue than its kind's", "wrong:", _cue_tick([[1, &"ropes_sway", "SHOWN", 5]], 1)],
-		["a lit cue drawn self-lit", "wrong:", _cue_tick([[1, &"ropes_shake", "SELF_LIT", 5]], 1)],
-		["a run that is one tick out", "wrong:", _cue_tick([[1, &"ropes_shake", "SHOWN", 4]], 1)],
-		["a cue of one who never started", "stale:", _cue_tick([shake, [9, &"fog_swirls", "SHOWN", 5]], 1)],
+		["another cue than its kind's", "wrong:", _cue_tick([[1, &"ropes_sway", "SHOWN", 5, [3, 0, 0]]], 1)],
+		["a lit cue drawn self-lit", "wrong:", _cue_tick([glow], 1)],
+		["a run that is one tick out", "wrong:", _cue_tick([[1, &"ropes_shake", "SHOWN", 4, [3, 0, 0]]], 1)],
+		["a cue at another section", "wrong:", _cue_tick([[1, &"ropes_shake", "SHOWN", 5, [2, 0, 0]]], 1)],
+		["a cue at the other rail", "wrong:", _cue_tick([[1, &"ropes_shake", "SHOWN", 5, [3, 1, 0]]], 1)],
+		["a cue at the other pier", "wrong:", _cue_tick([[1, &"ropes_shake", "SHOWN", 5, [3, 0, 1]]], 1)],
+		["a cue of one who never started", "stale:", _cue_tick([shake, [9, &"fog_swirls", "SHOWN", 5, [1, 0, 0]]], 1)],
 		["a cue on the tick its warning ended", "stale:", _cue_tick([shake], 0, NightTypes.CueMode.IN_THE_LIGHT, true, [1])],
 		["a lean to one who is out of reach", "lean:", _cue_tick([shake], 2)],
 		["a lean to one whose warning ended", "lean:", _cue_tick([], 1, NightTypes.CueMode.IN_THE_LIGHT, true, [1])],
 		["a lean in Ears only", "lean:", _cue_tick([], 1, ears)],
 		["no lean though one is in reach", "nearer:", _cue_tick([shake], 0)],
-		["Everywhere, a lean to the farther one", "nearer:", _cue_tick([shake, [2, &"fog_swirls", "SELF_LIT", 5]], 2, everywhere)],
+		["Everywhere, a lean to the farther one", "nearer:", _cue_tick([glow, far_glow], 2, everywhere)],
 		["a lean with no lantern", "no_lantern:", _cue_tick([], 1, NightTypes.CueMode.IN_THE_LIGHT, false)],
 	]
 	for case: Array in cases:
@@ -2782,8 +2793,9 @@ func _test_the_cue_checks_can_fail() -> void:
 	# Two as near as each other: the lower id must win. Rails left and right of the feet.
 	_reset_run()
 	_cues = CueCheck.new(true, 6)
-	var pair: Array[Array] = [[3, NightTypes.DeadKind.GRAPPLER, Vector3(-2.5, 0.0, -17.5)], [4, NightTypes.DeadKind.RETURNER, Vector3(2.5, 0.0, -17.5)]]
-	var both: Array[Array] = [[3, &"ropes_shake", "SHOWN", 0], [4, &"ropes_sway", "SHOWN", 0]]
+	var pair: Array[Array] = [[3, NightTypes.DeadKind.GRAPPLER, Vector3(-2.5, 0.0, -17.5), [3, 0, 0]],
+			[4, NightTypes.DeadKind.RETURNER, Vector3(2.5, 0.0, -17.5), [3, 1, 0]]]
+	var both: Array[Array] = [[3, &"ropes_shake", "SHOWN", 0, [3, 0, 0]], [4, &"ropes_sway", "SHOWN", 0, [3, 1, 0]]]
 	var no_ends: Array[int] = []
 	var found: PackedStringArray = _cue_problems(0, pair, no_ends, both, 4, Vector3(0.0, 0.0, -15.0), NightTypes.CueMode.IN_THE_LIGHT)
 	_check("cue check: a lean to the higher id of two as near is `nearer:`", found.size() == 1 and found[0].begins_with("nearer:"), str(found))

@@ -15,5 +15,7 @@ var section: int = 0
 var side: NightTypes.Side = NightTypes.Side.LEFT
 var pier: NightTypes.Pier = NightTypes.Pier.FAR
 ## How many ticks its warning has run: 0 on the tick it starts. Every movement of a drawn cue is a
-## function of this and of nothing else (CueViews).
+## function of this and, for the sway's end, of `left` (CueViews).
 var run: int = 0
+## How many ticks its warning still has, this one counted: 1 on the last tick the cue is listed.
+var left: int = 0

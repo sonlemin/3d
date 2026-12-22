@@ -79,9 +79,10 @@ town end, facing the far pier: six sections of 5 m, each with its eight planks, 
 posts and two rail ropes, the far pier beyond and the town pier under you.
 
 **The night is dim since story 2.7** (your choice of 2026-12-22), in every setup below that opens the
-night. You carry a lantern, seen at the lower right of the view, which lights 4 m round you; behind
-the landing stands a plain gate whose lamp lights the landing and section 6; beyond the two lights
-the bridge's shapes can just be made out. What was judged on the older setups was judged in a plain
+night. You carry a lantern (in every one but `gate_cues`), seen at the lower right of the view, which
+lights 4 m round you; behind the landing stands a plain gate whose lamp lights the landing and section
+6; beyond the two lights the bridge's shapes are meant to be just made out (M13 below asks whether
+they are). What was judged on the older setups was judged in a plain
 light. "The lantern, the gate's light and the cues" below has the rest.
 
 The night is first person. Walk with **W A S D** (by key position, so the same keys on AZERTY
@@ -216,13 +217,17 @@ eye beside the ear:
 | above (a shriek) | pale slats turn over that section (they stand in for swirling fog) |
 | inside a pier (sobbing) | small pieces fall down that pier's wall, or in the gate's opening for the town pier (they stand in for dust) |
 
-The lantern's **flame leans** toward the nearest cry whose place is in the lantern's own light, and
-stands straight when there is none.
+The lantern's **flame leans** to the side of your view on which the nearest cry in the lantern's own
+light is, and stands straight when there is none. **Straight ahead and straight behind look alike, and
+almost like no cry:** the flame then leans away from you or toward you, which hardly shows. Turn your
+head a little and it leans to the cry's side. (Your choice of 2026-12-22, from pictures: before it, the
+flame leaned left also for a cry a little to the right.)
 
 A sign shows only where light falls: within 4 m of you, measured flat, while you carry the
 lantern, or anywhere on section 6 and the landing, which the gate's lamp lights. In the dark there
 is only the sound. A sign shows for as long as its warning runs, also in the quiet between two
-sobs, and goes at once when you walk its light away.
+sobs, and goes at once when you walk its light away. The swaying rope dies down over the last half
+second of the tune's warning.
 
 In the editor, open *Debug > Customize Run Instances*, put one of these in *Main Run Args*, and
 press **F5**. In all three **the ally calls every warning** 2 s in (a short tone from the town pier
@@ -243,7 +248,10 @@ Run A. You stand mid-span with the lantern, facing the far pier. In each round:
 | 30 | seven sobs that quicken | the far pier, 15 m ahead | 40 s |
 
 The first three are in your light where you stand. The far pier is not: walk to the far end (hold
-**W** about 4 seconds) while the sobbing lasts.
+**W** about 4 seconds) while the sobbing lasts. **When it ends, walk back to where you began** (hold
+**S** about 4 seconds: the middle of the bridge, three sections ahead of you and three behind) before
+the next round's whisper, 6 seconds later. From anywhere else its first three signs may lie outside
+your light. After M2's steps back, walk the same steps forward again for the same reason.
 
 - **M1:** while the whisper sounded, did the rope of the left rail ahead shake?
 - **M2:** when you stepped back a few steps toward the town during a whisper, did that rope stop
@@ -252,8 +260,8 @@ The first three are in your light where you stand. The far pier is not: walk to 
 - **M4:** when you walked to the far end during the sobbing, did small pieces fall down the pier's
   wall once you were close, and not before?
 - **M5:** during the tune, did the right rail's rope move differently from the left rail's shake?
-- **M6:** did the lantern's flame lean toward each cry near you: left for the whisper, ahead for
-  the shriek, right for the tune?
+- **M6:** did the lantern's flame lean left for the whisper and right for the tune? (For the shriek,
+  straight ahead, it is meant to stand almost upright.)
 - **M7:** did the flame stand straight when no cry was within your light?
 - **M8:** did anything flash, or flicker fast enough to bother you?
 
@@ -278,13 +286,16 @@ the gate.
 ```
 
 Run C. You stand mid-span with the lantern, in the setting for players who cannot rely on hearing:
-every sign shows wherever it is, and one that no light falls on is drawn as a faint steady shape.
-The same four at the same seconds, all far off: the left rail of section 1, over section 5 (behind
+every sign shows wherever it is, as a faint steady shape that glows by itself, near you and far off
+alike. The same four at the same seconds, all far off: the left rail of section 1, over section 5 (behind
 you), the right rail of section 1, the far pier. (The setting itself arrives with the settings
 screen, story 5.8.)
 
 - **M11:** could you see each far sign as a faint steady shape in the dark, with nothing else lit
-  around it? Did the flame lean toward the nearest cry though it was far away?
+  around it? Did the flame lean a little left for the whisper and a little right for the tune, though
+  they were far away? (Both are nearly ahead of you, so it is a small lean. For the shriek behind you
+  and the sobbing straight ahead it is meant to stand almost upright; turn your head and it leans to
+  their side.)
 
 In any run:
 
@@ -301,8 +312,11 @@ What is built, so you know what you are looking at:
   epic 7 brings fog, dust and stone (your choice of 2026-12-22), and the night's faint gray stands in
   for the fog's glow. None of it is art.
 - **The three cue modes.** *In the light* (every night unless something says otherwise): signs show
-  where light falls. *Everywhere*: also in the dark, self-lit, and the flame leans to the nearest cry
-  anywhere. *Ears only*: no sign shows and the flame stands straight.
+  where light falls. *Everywhere*: every sign shows, self-lit, in the light as in the dark (your choice
+  of 2026-12-22: drawn by the lantern's light a sign nearly went out where that light begins, 4 m from
+  you), and the flame leans to the nearest cry anywhere. *Ears only*: no sign shows and the flame stands
+  straight. (One exception, not in any setup yet: a cry the dusk lesson has revealed shows its sign, and
+  leans the flame when it is in your light, in Ears only too. The lesson is story 2.9's.)
 - **The ten listening setups run in Ears only** (your choice of 2026-12-22): `cry_turn`, `cry_rooms`,
   `cry_distance`, the four `warning_*`, `four_warnings`, `ambience` and `ally_calls`. They are there to
   judge a sound by ear, so no rope shakes and nothing shows where a cry is. They are dim, and you
@@ -310,6 +324,8 @@ What is built, so you know what you are looking at:
 - A cry from below at a rail whose rope is gone, or on a fallen section, has no sign yet: there is
   nothing to shake until the hook of epic 3 (DW-80).
 - The gate's light does not make the flame lean: only the lantern's own light counts for that.
+- For a cry inside the town pier the flame points to the gate, where its dust falls (your choice of
+  2026-12-22). No setup plays one with a lantern in your hand yet.
 
 Measured on frames (1920 x 1080, `--seed=1`, a virtual display and a software renderer: Forward+ on
 llvmpipe), not seen by a person:
@@ -318,22 +334,26 @@ llvmpipe), not seen by a person:
   your feet, 85 at 3 m, 53 at 3.5 m, and 24 from 4 m on, which is what the same deck has with the
   lantern's light switched off.
 - **The gate's light**, from the landing: 123 at the span's town end, 101 at 2 m onto section 6, 48 at
-  4 m, 34 at 4.5 m, and 24, the dim night alone, at its far edge and beyond.
-- **The lantern** covers columns 1373 to 1479 and rows 686 to 857 with the flame at its full lean to
-  the left. The band kept for the ally's words (story 2.6; worked out, not measured here) begins on
+  4 m, 34 at 4.5 m, and 24, the dim night alone, at its far edge and beyond. Beside the rails the drawn
+  light ends 0.4 m sooner than down the middle (worked out); the rule counts the whole section.
+- **The lantern** covers columns 1382 to 1479 and rows 685 to 857 with the flame leaning left, and
+  rows 689 to 857 with it leaning right. The band kept for the ally's words (story 2.6; worked out, not measured here) begins on
   row 892.
-- **The flame's lean on the screen is not the same to both sides.** For the whisper ahead to the left
-  its top stands 18 px left of its foot, for the shriek straight ahead 11 px left, and for the tune
-  ahead to the right only 3 px right. The lean is a direction in the world, and the lantern hangs at
-  the right of the view: a flame that leans away from you is drawn leaning toward the middle. So the
-  tune's lean may look almost upright. That is M6's to say.
-- **The far pier's dust**: from 3.9 m off the wall's end all twelve pieces are brighter than the wall
-  behind them, but only four of them by the lantern's light and the rest barely (23 against 1);
-  from 3.0 m all twelve plainly. The light ends sooner higher up.
+- **The flame's lean on the screen**, its top against its foot (worked out with the game's own camera,
+  and seen on frames): 30 px left for run A's whisper, 31 px right for its tune, 8 px to either side for
+  run C's, and none for a cry straight ahead or straight behind. With no cry the flame is 64 px high; for
+  one straight ahead 59 px, straight behind 46 px. Whether any of it is read is M6's and M7's to say.
+- **The far pier's dust**, In the light: from 3.9 m off the wall's end all twelve pieces are brighter
+  than the wall behind them (1), but only four of them by the lantern's light and the rest barely (23);
+  from 3.0 m all twelve by the lantern (61 to 143). The light ends sooner higher up. Everywhere they are
+  107 at every distance; so are the slats over section 6 (27 to 159 when the gate's light draws them) and
+  the dust in the gate (mostly over 68, and 255 beside the lamp).
 - **The far signs of run C**: the pier's dust is 331 pixels, and section 1's rope 208, that are
   brighter than in the same frame in the mode In the light.
-- **Nothing repeats more than 3 times a second** (counted over 120 frames each): the shaking rope goes
-  out and back 2 to 2.5 times a second, the swaying one once in 2 s. The mean brightness of a window
+- **Nothing repeats more than 3 times a second** (counted in whole cycles over 120 frames each): the
+  shaking rope goes out and back 2 to 2.5 times a second, the swaying one once in 2 s; of the slats and
+  the falling pieces that could be followed, none came by its middle the same way twice in the 2 s (a
+  slat takes 5 s to go round, a piece 2.2 s to fall). The mean brightness of a window
   round each sign never steps by more than 4.5% from one frame to the next.
 
 Empty *Main Run Args* again afterwards.
@@ -346,7 +366,10 @@ warden has a lantern (false on a bare def; `NightDefs.one_night()` sets it). `Li
 stored, ticked or emitted, so a trace prints nothing new. The views: `LanternView` (the lantern in the
 hand and its light), `LandingView` (the gate and its lamp), `CueViews` (slats, dust, self-lit copies,
 and the ropes it moves through `SectionView.shift_rail()`). Each light's range is worked out from the
-rule's distance, never written. Every movement is a function of how many ticks the warning has run.
+rule's distance, never written. Every movement of a sign is a function of how many ticks its warning
+has run and still has (`CuePointer.run`, `left`); the flame's lean is eased from tick to tick, so it
+depends on the ticks before. The flame points to `SpanGeometry.sign_point()`, where the sign is drawn;
+what is lit and which cry is nearest are asked at `cue_point()`.
 The tune's beats are in `watch/content/tune_beats.gd`, read off the stand-in's script: the real tune
 brings its own (DW-69).
 

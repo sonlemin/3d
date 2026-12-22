@@ -35,7 +35,7 @@ enum Cue { POINTER, PHYSICAL, ALWAYS, PHYSICAL_GLOW, EVERYWHERE_ONLY }
 
 ## What CueRules.show() answers for a cue (story 2.7 D7): not drawn; drawn as an ordinary shaded
 ## object, which the light that falls on it shows; or drawn self-lit, an unshaded copy in one steady
-## colour that is seen where no light falls.
+## colour, whether light falls on it or not.
 enum CueShow { HIDDEN, SHOWN, SELF_LIT }
 
 ## The lesson's hold on one warning's cue (story 2.7 D8; R12). NONE: a night's warning, the cue mode

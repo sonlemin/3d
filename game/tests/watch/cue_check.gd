@@ -20,14 +20,15 @@ const RAIL_X_M: float = 2.5
 ## The kind of the dead (GRAPPLER 0, DIVER 1, NEST 2, RETURNER 3) -> its cue.
 const CUE_OF_KIND: Dictionary[int, StringName] = {0: &"ropes_shake", 1: &"fog_swirls", 2: &"dust_falls", 3: &"ropes_sway"}
 ## The cue mode (In the light 0, Everywhere 1, Ears only 2) -> how a pointer is drawn [lit, dark].
-const DRAWN: Dictionary[int, Array] = {0: ["SHOWN", "HIDDEN"], 1: ["SHOWN", "SELF_LIT"], 2: ["HIDDEN", "HIDDEN"]}
+const DRAWN: Dictionary[int, Array] = {0: ["SHOWN", "HIDDEN"], 1: ["SELF_LIT", "SELF_LIT"], 2: ["HIDDEN", "HIDDEN"]}
 const EVERYWHERE: int = 1
 const EARS_ONLY: int = 2
 
-## A running warning's record: [the tick it started, its kind, its point].
+## A running warning's record: [the tick it started, its kind, its point, its place].
 const START: int = 0
 const KIND: int = 1
 const POINT: int = 2
+const PLACE: int = 3
 
 var _carried: bool = false
 var _sections: int = 0
@@ -63,13 +64,19 @@ func leaned() -> int:
 	return _leaned
 
 
-## [dead id, kind, point] of every WARNING_STARTED among `events`, on a span of `sections` sections.
+## [dead id, kind, point, place] of every WARNING_STARTED among `events`, on a span of `sections` sections.
 static func starts_of(events: Array[NightEvent], sections: int) -> Array[Array]:
 	var out: Array[Array] = []
 	for event: NightEvent in events:
 		if event.kind == NightEvent.Kind.WARNING_STARTED:
-			out.append([event.dead_id, event.dead_kind, point_of(event.level, event.side, event.along, sections)])
+			out.append([event.dead_id, event.dead_kind, point_of(event.level, event.side, event.along, sections), place_of(event)])
 	return out
+
+
+## Where a warning's cue is to be drawn: [section, side, pier], as its event says it. The event names no
+## pier: a cry from inside (level 2) at along 0 is the far pier's (0), any other the town's (1).
+static func place_of(event: NightEvent) -> Array:
+	return [event.section, int(event.side), 1 if event.level == 2 and event.along > 0.0 else 0]
 
 
 ## The dead id of every WARNING_ENDED among `events`.
@@ -81,11 +88,11 @@ static func ends_of(events: Array[NightEvent]) -> Array[int]:
 	return out
 
 
-## [dead id, cue id, "SHOWN" or "SELF_LIT", run] of each pointer, in order.
+## [dead id, cue id, "SHOWN" or "SELF_LIT", run, [section, side, pier]] of each pointer, in order.
 static func facts_of(pointers: Array[CuePointer]) -> Array[Array]:
 	var out: Array[Array] = []
 	for one: CuePointer in pointers:
-		out.append([one.dead_id, one.cue, NightTypes.CueShow.find_key(one.show), one.run])
+		out.append([one.dead_id, one.cue, NightTypes.CueShow.find_key(one.show), one.run, [one.section, int(one.side), int(one.pier)]])
 	return out
 
 
@@ -106,7 +113,7 @@ func problems(tick: int, starts: Array[Array], ends: Array[int], pointers: Array
 		mode: int) -> PackedStringArray:
 	var out: PackedStringArray = []
 	for start: Array in starts:
-		_running[start[0] as int] = [tick, start[1], start[2]]
+		_running[start[0] as int] = [tick, start[1], start[2], start[3]]
 	for id: int in ends:
 		_running.erase(id)
 	var listed: Dictionary[int, Array] = {}
@@ -117,6 +124,10 @@ func problems(tick: int, starts: Array[Array], ends: Array[int], pointers: Array
 		elif listed.has(id):
 			out.append("extra: a second cue of dead %d on tick %d" % [id, tick])
 		listed[id] = pointer
+	# In the order the warnings started (both dictionaries keep the order their keys came in).
+	var started: Array[int] = _running.keys().filter(func(id: int) -> bool: return listed.has(id))
+	if listed.keys().filter(func(id: int) -> bool: return _running.has(id)) != started:
+		out.append("order: the cues on tick %d are listed as %s; their warnings started as %s" % [tick, listed.keys(), started])
 	for id: int in _running:
 		var record: Array = _running[id]
 		var want: String = DRAWN[mode][0 if _is_lit(record[POINT], feet) else 1]
@@ -135,9 +146,9 @@ func problems(tick: int, starts: Array[Array], ends: Array[int], pointers: Array
 			out.append("missing: %s of dead %d is not listed on tick %d, and is %s there" % [CUE_OF_KIND[record[KIND]], id, tick, want])
 			continue
 		var got: Array = listed[id]
-		if got[1] != CUE_OF_KIND[record[KIND]] or got[2] != want or got[3] != tick - (record[START] as int):
-			out.append("wrong: dead %d on tick %d is listed as %s; it is [%s, %s, %d]" % [id, tick, got.slice(1), CUE_OF_KIND[record[KIND]],
-					want, tick - (record[START] as int)])
+		if got[1] != CUE_OF_KIND[record[KIND]] or got[2] != want or got[3] != tick - (record[START] as int) or got[4] != record[PLACE]:
+			out.append("wrong: dead %d on tick %d is listed as %s; it is [%s, %s, %d, %s]" % [id, tick, got.slice(1), CUE_OF_KIND[record[KIND]],
+					want, tick - (record[START] as int), record[PLACE]])
 	out.append_array(_lean_problems(tick, target, feet, mode))
 	return out
 

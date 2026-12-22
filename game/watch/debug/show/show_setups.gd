@@ -616,8 +616,8 @@ static func gate_cues() -> NightDef:
 
 ## M11 of story 2.7: lantern_cues with every sign out of the lantern's light: the rail warnings at
 ## CUES_FAR_SECTION, the Diver over CUES_BEHIND_SECTION, the nest in the far pier. The debug tools set the
-## cue mode to Everywhere (DebugTools.prepare_night()), so each is drawn self-lit in the dark and
-## the flame leans to the nearest cry anywhere.
+## cue mode to Everywhere (DebugTools.prepare_night()), so each is drawn self-lit and the flame leans
+## to the nearest cry anywhere.
 static func cues_everywhere() -> NightDef:
 	var def: NightDef = NightDefs.one_night()
 	def.start = _warning_start()

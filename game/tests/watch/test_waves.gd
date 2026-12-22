@@ -620,7 +620,7 @@ func _test_no_def_of_the_game_has_a_timetable_problem() -> void:
 			with_entries.append(show_name)
 		if not WaveRules.timetable_problems(def).is_empty():
 			bad.append("%s: %s" % [show_name, WaveRules.timetable_problems(def)])
-	# Twenty-three setups (story 2.6 added two), one of them the cry gallery, which has no night.
+	# Twenty-six setups (story 2.7 added three), one of them the cry gallery, which has no night.
 	_check("defs: no show-me setup's night has a timetable problem (25 nights looked at)", bad.is_empty() and checked == 25,
 			"%d looked at; %s" % [checked, bad])
 	_check("defs: two of them have a timetable, so the walk looked at entries: four_warnings and ally_calls",

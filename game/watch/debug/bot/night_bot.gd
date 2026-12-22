@@ -659,7 +659,7 @@ static func calls(def: NightDef, night_seed: int, faults: WatchFaults, each_tick
 ## a Grappler under the left rail of the last section but one on 780 (never lit). The cue mode goes to
 ## Everywhere, Ears only and In the light again on the three ticks above. So it reaches a cue lit by the
 ## lantern, one lit by the gate alone, one that goes and one that comes as the warden walks, a self-lit
-## one, none at all in Ears only, and a lean from the Grappler to the returner, to nobody, to the nest.
+## one in the light and one in the dark, none at all in Ears only, and a lean from the Grappler to the returner, to nobody, to the nest.
 ## No seed changes it. It runs CUES_TICKS.
 static func cues(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
 	var a: int = 2

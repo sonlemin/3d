@@ -96,6 +96,73 @@ func _test_a_night_with_no_lantern() -> void:
 	bare.free()
 
 
+func _test_nothing_changes_its_brightness() -> void:
+	# AC 5, NFR17: over the whole of one warning of each kind, In the light and Everywhere, every piece the
+	# cue views, the lantern and the gate draw keeps the one plain colour it was first drawn with, and the
+	# two lights their strength. No shader, no glow, no second pass, no particles: what a number read off a
+	# material could not show. What a person makes of it is M8.
+	for mode: NightTypes.CueMode in [NightTypes.CueMode.IN_THE_LIGHT, NightTypes.CueMode.EVERYWHERE]:
+		var start: StartState = StartState.new()
+		start.warden_along = 15.0
+		# Section 3's rails and deck, in the lantern's light, and the town pier, in the gate's: over by tick
+		# 540, but for the nest, which sounds on.
+		start.warnings = [WarningStart.diver(3, 0), WarningStart.grappler(3, NightTypes.Side.LEFT, 90), WarningStart.returner(3, NightTypes.Side.RIGHT, 180),
+				WarningStart.nest(NightTypes.Pier.TOWN, 270)]
+		var def: NightDef = _def_with(start)
+		def.carried_lantern = true
+		var night: Node = _open(def)
+		night.call(&"command", NightCommand.set_option(NightTypes.Option.CUE_MODE, mode))
+		var views: Array[Node] = [night.call(&"cue_views") as Node, night.call(&"lantern_view") as Node, night.get_node("LandingView")]
+		var first_look: Dictionary[int, Array] = {}
+		var wrong: PackedStringArray = []
+		var most: int = 0
+		var lights: Array = []
+		for tick: int in range(1, 560):
+			night.call(&"_physics_process", 1.0 / 60.0)
+			var pieces: int = 0
+			for view: Node in views:
+				for node: Node in view.find_children("*", "VisualInstance3D", true, false):
+					if node is Light3D:
+						continue
+					pieces += 1
+					var look: Array = _look_of(node)
+					if look.is_empty():
+						wrong.append("tick %d: %s is not one plain colour" % [tick, node.name])
+					elif first_look.get_or_add(node.get_instance_id(), look) != look:
+						wrong.append("tick %d: %s changed to %s" % [tick, node.name, look])
+			most = maxi(most, pieces)
+			var now: Array = []
+			for node: Node in night.find_children("*", "Light3D", true, false):
+				var light: Light3D = node as Light3D
+				now.append([light.name, light.light_energy, light.light_color, (light as OmniLight3D).omni_range, light.visible])
+			if lights.is_empty():
+				lights = now
+			elif now != lights:
+				wrong.append("tick %d: the lights are %s" % [tick, now])
+			if wrong.size() >= 5:
+				break
+		_check("steady: %s: over 560 ticks no piece and no light changes its colour or strength" % NightTypes.CueMode.find_key(mode), wrong.is_empty(),
+				str(wrong))
+		# At once at the most: 5 slats, 8 pieces of dust, the lantern's 2 and the gate's 4 boxes; Everywhere the
+		# two ropes' copies as well.
+		_check("steady: %s: and it looked at every piece, %d at once, and at two lights" % [NightTypes.CueMode.find_key(mode), most],
+				most == (19 if mode == NightTypes.CueMode.IN_THE_LIGHT else 21) and lights.size() == 2, "%d %s" % [most, lights])
+		_close()
+
+
+## The one plain colour `node` is drawn in, as [its instance's material, its colour, whether it is shaded];
+## empty when it is drawn any other way: not a box, a shader, a glow, a second pass or an overlay.
+func _look_of(node: Node) -> Array:
+	var piece: MeshInstance3D = node as MeshInstance3D
+	if piece == null or not piece.mesh is BoxMesh or piece.material_overlay != null or piece.transparency != 0.0 or not piece.visible:
+		return []
+	var material: Material = piece.material_override if piece.material_override != null else (piece.mesh as BoxMesh).material
+	var plain: StandardMaterial3D = material as StandardMaterial3D
+	if plain == null or plain.emission_enabled or plain.next_pass != null or plain.albedo_texture != null:
+		return []
+	return [plain.get_instance_id(), plain.albedo_color, plain.shading_mode]
+
+
 func _test_the_gate_is_drawn_from_the_geometry() -> void:
 	# On four sections the gate stands at the same world place and its light still ends at the last
 	# section's far edge, 5 m from the landing: 8.603.

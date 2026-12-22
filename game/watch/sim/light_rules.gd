@@ -15,7 +15,8 @@ extends RefCounted
 ## the 4 m itself. A tenth of a millimetre; not a rule number (as LookRules.FACING_SLACK).
 const REACH_SLACK: float = 0.0001
 ## Closer than this, flat, a cry has no direction from the lantern, in metres: it is straight over or
-## under it, and the flame stands straight. Not a rule number.
+## under it, and the flame stands straight. Here and not in LightConstants because it tunes nothing: it
+## keeps a direction from being asked of two places that are one. DW-62 owes the GDD the sentence.
 const NO_BEARING_UNDER: float = 0.01
 
 
@@ -46,7 +47,8 @@ static func lit(point: Vector3, feet: Vector3, carried: bool, geometry: SpanGeom
 ## points at a cry, so it follows the table of CueRules.show(): one of the dead counts while its
 ## warning runs, its cue point is in the lantern's own light (the gate's does not count) and the
 ## table would show its cue where light falls. In the cue mode Everywhere its point may be anywhere.
-## The nearest to the feet wins, flat; of two equally near, the one with the lower id.
+## The nearest to the feet wins, flat; of two equally near, the one with the lower id. Which way the
+## flame then points is asked at the sign's own place (DeadRules.sign_point_of()).
 static func lean_target(dead: Array[DeadState], feet: Vector3, carried: bool, cue_mode: NightTypes.CueMode,
 		geometry: SpanGeometry) -> int:
 	if not carried:
@@ -60,7 +62,7 @@ static func lean_target(dead: Array[DeadState], feet: Vector3, carried: bool, cu
 		var row: Array = SoundCues.row(DeadRules.cry_sound(one.kind))
 		if not CueRules.is_shown(row[SoundCues.CUE_CLASS], true, cue_mode, one.lesson_cue):
 			continue
-		var point: Vector3 = geometry.cue_point(DeadRules.level_of(one.kind), one.section, one.side, one.pier)
+		var point: Vector3 = DeadRules.cue_point_of(one, geometry)
 		if cue_mode != NightTypes.CueMode.EVERYWHERE and not in_carried_light(point, feet, carried):
 			continue
 		var off: float = _flat_squared(feet, point)

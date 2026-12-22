@@ -9,9 +9,14 @@
 ## is a child of the warden's node, over the feet, where every rule has the lantern: it follows the
 ## blended place and does not nod with the view.
 ##
-## The flame's lean is a direction in the world: it is eased toward the cry there and then turned into
-## the view, so a turn of the head does not swing it off its cry. Eased in on_tick(), so a pause
-## freezes it. It does not flicker, shrink or sputter (NFR17; epic 4's oil brings the sputter). Gray
+## The flame leans to the side of the view its cry is on (Sonlm, 2026-12-22, code review of story 2.7).
+## The lean is eased toward the cry in the world and then turned into the view by the view's yaw, so a
+## turn of the head does not swing it off its cry; looking up or down does not change it. The lantern
+## hangs right of the eye, so a lean straight away from the viewer would be drawn toward the middle of
+## the view: the lean is turned by the lantern's own line of sight too (sight_turn()). So left is drawn
+## left and right right, all the way round, and a cry straight ahead or straight behind leans the flame
+## along that line, where it looks upright. Eased in on_tick(), so a pause freezes it: how far it has
+## come depends on the ticks before, unlike the cues' movements (CueViews). It does not flicker, shrink or sputter (NFR17; epic 4's oil brings the sputter). Gray
 ## box until epic 7: where the lantern is held and how far the flame must lean to be read are DW-6.
 class_name LanternView
 extends Node3D
@@ -84,18 +89,24 @@ func on_tick(_events: Array[NightEvent], sim: NightSim) -> void:
 	var target: DeadState = sim.dead_by_id(LightRules.lean_target(sim.dead, sim.warden.position, sim.def.carried_lantern,
 			sim.cue_mode, sim.geometry))
 	if target != null:
-		wanted = LightRules.lean_bearing(sim.warden.position, sim.geometry.cue_point(DeadRules.level_of(target.kind),
-				target.section, target.side, target.pier))
+		wanted = LightRules.lean_bearing(sim.warden.position, DeadRules.sign_point_of(target, sim.geometry))
 	_lean += (wanted - _lean) * LEAN_EASE
 	_flame.basis = flame_basis(_lean, sim.yaw)
 
 
+## Pure: how far to the right of straight ahead the lantern is seen from the eye, in radians: 33.7
+## degrees at PLACE.
+static func sight_turn() -> float:
+	return atan2(PLACE.x, -PLACE.z)
+
+
 ## Pure: the flame's turn in the lantern's own space for a lean `lean` (world x and z, 1 long at the
-## full LEAN_MAX_DEG) seen by a view turned to `yaw` (AD-67: 0 faces -Z, positive turns left).
+## full LEAN_MAX_DEG) seen by a view turned to `yaw` (AD-67: 0 faces -Z, positive turns left). A lean
+## straight ahead points away from the eye along the line to the lantern, not along the view.
 static func flame_basis(lean: Vector2, yaw: float) -> Basis:
 	if lean.is_zero_approx():
 		return Basis.IDENTITY
-	var seen: Vector3 = Vector3(lean.x, 0.0, lean.y).rotated(Vector3.UP, -yaw)
+	var seen: Vector3 = Vector3(lean.x, 0.0, lean.y).rotated(Vector3.UP, -yaw - sight_turn())
 	return Basis(Vector3.UP.cross(seen).normalized(), deg_to_rad(LEAN_MAX_DEG) * lean.length())
 
 

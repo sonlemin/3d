@@ -17,7 +17,7 @@ const NightScene := preload("res://watch/night/night.tscn")
 ## dark, Everywhere lit, Everywhere dark, Ears only lit, Ears only dark]: h hidden, s shown, l
 ## self-lit. HELD is hidden and REVEALED self-lit in every one of the 30 cells each.
 const TABLE: Dictionary[String, String] = {
-	"POINTER": "shslhh",
+	"POINTER": "shllhh",
 	"PHYSICAL": "shshsh",
 	"PHYSICAL_GLOW": "shslsh",
 	"ALWAYS": "ssssss",
@@ -141,12 +141,12 @@ func _test_it_shows_for_the_whole_warning() -> void:
 			var got: Array[CuePointer] = _pointers(sim)
 			if not got.is_empty():
 				ticks_with.append(tick)
-				runs_right = runs_right and got.size() == 1 and got[0].run == tick - 30
+				runs_right = runs_right and got.size() == 1 and got[0].run == tick - 30 and got[0].left == 30 + length - tick
 		var label: String = "%s%s" % [NightTypes.DeadKind.find_key(entry.kind), ", first cry only" if entry.first_cry_only else ""]
 		_check("whole warning: %s: on every tick from 30 to %d, and on no other" % [label, 30 + length - 1],
 				ticks_with == Array(range(30, 30 + length), TYPE_INT, &"", null),
 				"%d ticks, %s to %s" % [ticks_with.size(), ticks_with.min(), ticks_with.max()])
-		_check("whole warning: %s: its run counts up by one each tick" % label, runs_right)
+		_check("whole warning: %s: its run counts up by one each tick, and what is left down to 1" % label, runs_right)
 
 
 func _test_walking_the_lantern_away_and_back() -> void:
@@ -208,8 +208,8 @@ func _test_the_cue_mode() -> void:
 			str(_words(_pointers(sim))))
 	_mode(sim, NightTypes.CueMode.EVERYWHERE)
 	sim.advance()
-	_check("mode: Everywhere: the lit one SHOWN still, the dark one SELF_LIT, in the order they started", _words(_pointers(sim))
-			== PackedStringArray(["fog_swirls#1 SHOWN run 100", "ropes_shake#2 SELF_LIT run 10"]), str(_words(_pointers(sim))))
+	_check("mode: Everywhere: the lit one and the dark one both SELF_LIT, in the order they started", _words(_pointers(sim))
+			== PackedStringArray(["fog_swirls#1 SELF_LIT run 100", "ropes_shake#2 SELF_LIT run 10"]), str(_words(_pointers(sim))))
 	_mode(sim, NightTypes.CueMode.EARS_ONLY)
 	sim.advance()
 	_check("mode: Ears only: none, though two are sounding", _pointers(sim).is_empty() and sim.dead.size() == 2)
@@ -257,34 +257,41 @@ func _test_only_a_warning_has_a_cue_and_its_class_is_its_rows() -> void:
 	_check("class: cue_rules.gd names Cue.POINTER once, in the table, and reads SoundCues.CUE_CLASS", text.count("Cue.POINTER") == 1
 			and text.contains("SoundCues.CUE_CLASS"), str(text.count("Cue.POINTER")))
 	text = FileAccess.get_file_as_string("res://watch/sim/light_rules.gd")
-	_check("class: light_rules.gd names no cue class", not text.is_empty() and text.count("Cue.POINTER") == 0)
+	_check("class: light_rules.gd names no cue class, none of the five", text.contains("SoundCues.CUE_CLASS") and text.count("NightTypes.Cue.") == 0)
 
 
 func _test_the_cues_do_not_need_the_sound() -> void:
-	# AC 3: the cue comes from the sim's state, never from whether audio is playing. The same def in a
-	# night screen (with its audio nodes) and in a bare sim gives the same pointers on every tick.
+	# AC 3: the cue comes from the sim's state, never from whether audio is playing. What the night screen
+	# DRAWS (its cue views' own list) is on every tick what the rule lists for a bare sim, which has no
+	# audio node: in a night whose cries play, and in one that has no cry clip to play.
 	var listed: Dictionary = FakeCries.good_listing()
 	var cries: WatchCryLibrary = FakeCries.library(listed, FakeCries.table_for(listed))
 	cries.discover()
-	var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), cries, FakeSounds.good())
-	var port: SubViewport = SubViewport.new()
-	port.size = Vector2i(1280, 720)
-	root.add_child(port)
-	var night: Node = NightScene.instantiate()
-	night.call(&"setup", session, _night_def([WarningStart.grappler(3, LEFT, 2), WarningStart.nest(TOWN, 20)], 15.0), 5)
-	port.add_child(night)
-	var bare: NightSim = _sim_with(_night_def([WarningStart.grappler(3, LEFT, 2), WarningStart.nest(TOWN, 20)], 15.0), 5)
-	var same: bool = true
-	var seen: int = 0
-	for i: int in 120:
-		night.call(&"_physics_process", 1.0 / 60.0)
-		bare.advance()
-		var in_night: PackedStringArray = _words(_pointers(night.get(&"_sim") as NightSim))
-		same = same and in_night == _words(_pointers(bare))
-		seen = maxi(seen, in_night.size())
-	_check("no audio: 120 ticks give the same pointers with the night's sounds and with none, two at once", same and seen == 2, str(seen))
-	root.remove_child(port)
-	port.free()
+	for library: WatchCryLibrary in [cries, null]:
+		var session: WatchSession = WatchSession.new(LaunchOptions.parse(PackedStringArray()), PackedStringArray(), library, FakeSounds.good())
+		var port: SubViewport = SubViewport.new()
+		port.size = Vector2i(1280, 720)
+		root.add_child(port)
+		var night: Node = NightScene.instantiate()
+		night.call(&"setup", session, _night_def([WarningStart.grappler(3, LEFT, 2), WarningStart.nest(TOWN, 20)], 15.0), 5)
+		port.add_child(night)
+		var bare: NightSim = _sim_with(_night_def([WarningStart.grappler(3, LEFT, 2), WarningStart.nest(TOWN, 20)], 15.0), 5)
+		var differ: PackedStringArray = []
+		var seen: int = 0
+		for tick: int in 120:
+			night.call(&"_physics_process", 1.0 / 60.0)
+			bare.advance()
+			var want: Array[StringName] = []
+			for one: CuePointer in _pointers(bare):
+				want.append(StringName("%s_%d" % [one.cue, one.dead_id]))
+			var drawn: Array[StringName] = (night.call(&"cue_views") as CueViews).shown()
+			if drawn != want and differ.size() < 3:
+				differ.append("tick %d: %s, want %s" % [tick, drawn, want])
+			seen = maxi(seen, drawn.size())
+		_check("no audio: over 120 ticks a night %s draws the cues a bare sim lists, two at once" % ("with its cries" if library != null else "with no cry clip"),
+				differ.is_empty() and seen == 2, "%d %s" % [seen, differ])
+		root.remove_child(port)
+		port.free()
 
 
 func _test_nothing_is_stored_or_emitted() -> void:

@@ -336,6 +336,23 @@ func _test_the_cue_points() -> void:
 		_check("%s: the last section is %d" % [label, sections], g.last_section() == sections)
 
 
+func _test_the_sign_points() -> void:
+	# Sonlm, 2026-12-22 (code review of story 2.7): the flame points where the sign is seen. A rail's and a
+	# deck's are their cue points; a nest's is the middle of its dust: 0.1 m in front of the far pier's
+	# wall, and in the gate's opening, 3.3 m behind the span's town end.
+	for sections: int in [6, 4]:
+		var g: SpanGeometry = _geometry(sections)
+		var length: float = sections * 5.0
+		var label: String = "sign point, %d sections" % sections
+		_check("%s: under section 3's right rail the deck's edge, over section 2 its middle" % label,
+				g.sign_point(NightTypes.Level.BELOW, 3, RIGHT, NightTypes.Pier.FAR).is_equal_approx(Vector3(2.5, 0.0, 12.5 - length))
+				and g.sign_point(NightTypes.Level.ABOVE, 2, LEFT, NightTypes.Pier.FAR).is_equal_approx(Vector3(0.0, 0.0, 7.5 - length)))
+		_check("%s: the far pier's (0, 0, 0.1 m before its wall), the town pier's (0, 0, 3.3)" % label,
+				g.sign_point(NightTypes.Level.INSIDE, 0, LEFT, NightTypes.Pier.FAR).is_equal_approx(Vector3(0.0, 0.0, 0.1 - length))
+				and g.sign_point(NightTypes.Level.INSIDE, 0, LEFT, NightTypes.Pier.TOWN).is_equal_approx(Vector3(0.0, 0.0, 3.3)),
+				str(g.sign_point(NightTypes.Level.INSIDE, 0, LEFT, NightTypes.Pier.TOWN)))
+
+
 func _test_where_the_fog_and_the_dust_are_drawn() -> void:
 	# Story 2.7 D18, gray-box places. The slats' ring: over the deck's middle, 2.4 m up.
 	for sections: int in [6, 4]:

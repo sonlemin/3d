@@ -302,6 +302,17 @@ func cue_point(level: NightTypes.Level, section: int, side: NightTypes.Side, pie
 	return Vector3(cry_place(level, section, side, pier).x, 0.0, world_z(cry_along(level, section, pier)))
 
 
+## Where a cry's sign is seen, flat, at deck level: what the carried flame points to (Sonlm, 2026-12-22,
+## code review of story 2.7). It is cue_point(), but for a nest the middle of the line its dust falls
+## along: for the town pier that is in the gate's opening, 3.3 m behind the span's end, and a night
+## starts between the two, where the flame pointed away from the dust. Only the lean's direction asks
+## this: what is lit, what is in reach and which cry is nearest are asked at cue_point().
+func sign_point(level: NightTypes.Level, section: int, side: NightTypes.Side, pier: NightTypes.Pier) -> Vector3:
+	if level == NightTypes.Level.INSIDE:
+		return Vector3(0.0, 0.0, _dust_z(pier))
+	return cue_point(level, section, side, pier)
+
+
 ## Story 2.7 D18: the middle of the ring of slats that stands in for the fog swirling over `section`:
 ## over the middle of its deck, FOG_SWIRL_HEIGHT up. Drawn by CueViews; no rule reads it.
 func fog_swirl_place(section: int) -> Vector3:
@@ -311,7 +322,7 @@ func fog_swirl_place(section: int) -> Vector3:
 ## Story 2.7 D18: the places the dust of a nest in `pier` falls from, left to right. The far pier: the
 ## top edge of its wall, DUST_IN_FRONT of it. The town pier, whose top is the landing and shows no
 ## wall: under the gate's beam, DUST_IN_FRONT of the gate's face toward the span, in the opening.
-## Drawn by CueViews; no rule reads them.
+## Drawn by CueViews; the flame points to the middle of the line (sign_point()).
 func dust_line(pier: NightTypes.Pier) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var far: bool = pier == NightTypes.Pier.FAR
@@ -319,10 +330,17 @@ func dust_line(pier: NightTypes.Pier) -> Array[Vector3]:
 	var step: float = DUST_STEP_FAR if far else DUST_STEP_TOWN
 	var wall: AABB = far_pier_box() if far else gate_beam_box()
 	var y: float = wall.end.y if far else wall.position.y
-	var z: float = wall.end.z + DUST_IN_FRONT if far else wall.position.z - DUST_IN_FRONT
 	for i: int in count:
-		out.append(Vector3((i - (count - 1) / 2.0) * step, y, z))
+		out.append(Vector3((i - (count - 1) / 2.0) * step, y, _dust_z(pier)))
 	return out
+
+
+## The world z a nest's dust falls at: DUST_IN_FRONT of the far pier's wall, or of the gate's face
+## toward the span.
+func _dust_z(pier: NightTypes.Pier) -> float:
+	if pier == NightTypes.Pier.FAR:
+		return far_pier_box().end.z + DUST_IN_FRONT
+	return gate_beam_box().position.z - DUST_IN_FRONT
 
 
 ## Story 2.7 D17: the town gate's two posts, the left one first: on the landing's town end, their

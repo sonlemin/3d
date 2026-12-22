@@ -7,18 +7,21 @@
 ## draws exactly what CueRules.pointers() lists for the sim's state, and takes away what is no longer
 ## listed. Whether a sound is playing is never asked.
 ##
-## Every movement is a pure function of how many ticks the warning has run (CuePointer.run): no
-## timer, no _process(), no random draw, so a pause freezes it and two runs draw the same. Nothing
+## Every movement is a pure function of how many ticks the warning has run (CuePointer.run), and for
+## the sway of how many it still has (CuePointer.left), so that the rope is at rest when the tune ends:
+## no timer, no _process(), no random draw, so a pause freezes it and two runs draw the same. Nothing
 ## changes its own brightness, and no movement repeats more than 3 times a second (NFR17; every rate
 ## is a `_HZ` constant here, or the length of the dust's fall). Every size is a gray-box size, not a
 ## rule.
 ##
-## SHOWN: ordinary shaded boxes, so the light that falls on them is what shows them. SELF_LIT: the
-## same object unshaded, in one steady colour (SELF_LIT_COLOR), and nothing else is lit by it.
+## SHOWN: ordinary shaded boxes, so the light that falls on them is what shows them. SELF_LIT (every
+## sign in the cue mode Everywhere): the same object unshaded, in one steady colour (SELF_LIT_COLOR),
+## as bright near the lantern as far from it, and nothing else is lit by it.
 class_name CueViews
 extends Node3D
 
-## The cues this view draws, by the ids of content/sound_cues.gd.
+## The cues this view draws, by the ids of content/sound_cues.gd: the arms of on_tick()'s match, listed
+## for the test that asks who draws each cue. test_cue_views.gd holds that each of them draws something.
 const CUES: Array[StringName] = [&"ropes_shake", &"ropes_sway", &"fog_swirls", &"dust_falls"]
 ## A shaking rope's farthest place to either side of its rest, in metres, and how often it goes out
 ## and back, a second.
@@ -29,6 +32,9 @@ const SHAKE_SWELL: float = 0.2
 const SHAKE_SWELL_HZ: float = 0.7
 ## A swaying rope's farthest place, in metres: slower and wider than the shake (TuneBeats says when).
 const SWAY_REACH: float = 0.10
+## The last part of the tune's warning, in seconds, over which the sway dies down to the rope's rest
+## (Sonlm, 2026-12-22, code review of story 2.7: it jumped 9 cm there).
+const SWAY_SETTLE_S: float = 0.5
 ## The slats: how many, their size, the ring they stand on and how far the ring tilts up and down.
 const SLAT_COUNT: int = 5
 const SLAT_SIZE: Vector3 = Vector3(0.7, 0.04, 0.25)
@@ -69,8 +75,9 @@ func _init(span_view: SpanView) -> void:
 
 
 ## The name of every cue drawn after the last tick (`fog_swirls_3`: the cue's id and the dead's), in
-## the order the rule lists them: each node this view holds, and each rope it moved. Built from what
-## was done, never copied from the rule's list, so a test can hold the two against each other.
+## the order the rule lists them: each node this view holds, and each rope it moved. Each name is added
+## beside the drawing it stands for, never copied from the rule's list, so a test can hold the two
+## against each other, and a cue this view cannot draw is not named.
 func shown() -> Array[StringName]:
 	return _shown
 
@@ -92,13 +99,15 @@ func on_tick(_events: Array[NightEvent], sim: NightSim) -> void:
 				if pointer.show == NightTypes.CueShow.SELF_LIT:
 					_draw_rope_copy(cue_name, sim.geometry.rail_box(pointer.section, pointer.side), moved[rope])
 					kept.append(cue_name)
+				_shown.append(cue_name)
 			&"fog_swirls":
 				_draw_slats(cue_name, pointer, sim.geometry)
 				kept.append(cue_name)
+				_shown.append(cue_name)
 			&"dust_falls":
 				_draw_dust(cue_name, pointer, sim.geometry)
 				kept.append(cue_name)
-		_shown.append(cue_name)
+				_shown.append(cue_name)
 	for cue_name: StringName in _nodes.keys():
 		if not kept.has(cue_name):
 			remove_child(_nodes[cue_name])
@@ -122,7 +131,7 @@ static func rope_shifts(pointers: Array[CuePointer]) -> Dictionary[Vector2i, flo
 		var rope: Vector2i = Vector2i(pointer.section, pointer.side)
 		if pointer.cue == &"ropes_sway" and not sways.has(rope):
 			sways[rope] = true
-			out[rope] = sway_at(pointer.run)
+			out[rope] = sway_at(pointer.run, pointer.left)
 		elif pointer.cue == &"ropes_shake" and not out.has(rope):
 			out[rope] = shake_at(pointer.run)
 	return out
@@ -135,11 +144,18 @@ static func shake_at(run: int) -> float:
 	return SHAKE_REACH * swell * sin(TAU * SHAKE_HZ * seconds)
 
 
-## Pure: a swaying rope's place `run` ticks into the tune: from rest on the first beat, at one side
-## on the second, at the other on the third and so on, eased with a cosine between two beats.
-static func sway_at(run: int) -> float:
+## Pure: a swaying rope's place `run` ticks into the tune, with `left` ticks of its warning still to run
+## (1 on the last): from rest on the first beat, at one side on the second, at the other on the third
+## and so on, eased with a cosine between two beats; over the last SWAY_SETTLE_S it dies down to rest.
+static func sway_at(run: int, left: int) -> float:
 	var beat: int = TuneBeats.beat_at(run)
-	return lerpf(_sway_side(beat), _sway_side(beat + 1), 0.5 - 0.5 * cos(PI * TuneBeats.part_at(run))) * SWAY_REACH
+	var settle: float = _eased(minf(left / (SWAY_SETTLE_S * NightTicks.TICKS_PER_SECOND), 1.0))
+	return lerpf(_sway_side(beat), _sway_side(beat + 1), _eased(TuneBeats.part_at(run))) * SWAY_REACH * settle
+
+
+## Pure: 0 to 1 as `part` goes from 0 to 1, slow at both ends (a cosine).
+static func _eased(part: float) -> float:
+	return 0.5 - 0.5 * cos(PI * part)
 
 
 ## Which side the rope is at on beat `beat`: 0 on the first (it hangs still as the tune begins), then
