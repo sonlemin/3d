@@ -27,7 +27,7 @@ for name, e in entries.items():
 PIX = (2 * math.tan(math.radians(18.5)) / 1350 if scene == "tools" else 2 * math.tan(math.radians(37.5)) / 2160) * STEP
 def passes(pre):
     keys = [k for k in z.files if k.startswith(pre) and (pre or not k.startswith("hand_")) and "pane" not in k]
-    return {k[len(pre):]: z[k][::STEP, ::STEP] for k in keys if k[len(pre):] in ("colour", "normal", "place", "uv", "local", "tangent", "mask", "hit", "through")}
+    return {k[len(pre):]: z[k] if k.endswith("turns") else z[k][::STEP, ::STEP] for k in keys if k[len(pre):] in ("colour", "normal", "place", "uv", "local", "tangent", "mask", "hit", "through", "turns")}
 feet, eye = z["feet"], z["eye"]
 world = [(feet + [0, 0, 1.15], 4.1620307, 1.6, 0.5), (np.array([0.0, -3.1, 2.9]), 8.603488, 4.0, 1.0)]
 if 'flame' in z.files:

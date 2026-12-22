@@ -122,7 +122,9 @@ class Spot:
         self.fu, self.fv = take("fine")[:, 0], take("fine")[:, 1]      # metres to a pixel along and across the grain
         see = np.abs((self.normal * unit(eye - self.place)).sum(-1))
         self.fine = self.far * pixel / np.maximum(see, 0.12)           # metres to a pixel, any way
-        self.key = np.floor(self.item * 4093.0)
+        self.key = np.round(self.item * 4096.0)
+        self.turn = passes["turns"][self.key.astype(int)] if "turns" in passes else None   # the model's own axes, in the world's
+        self.facing = self.normal if self.turn is None else np.einsum("nji,nj->ni", self.turn, self.normal)
 
 
 def seen(size, pixel):
@@ -131,13 +133,13 @@ def seen(size, pixel):
 
 
 def rings(s, u, v, knots=2, spacing=0.0072, half=0.25):
-    """The grain of a sawn board: how many growth rings from the tree's heart, and how deep in a knot each point is."""
+    """The grain of a sawn board: how many growth rings from the tree's heart, what lies in a knot, and its dark rim and heart."""
     r = [chance(s.key, k, 5) for k in range(6)]
     along = u + 11.0 * r[0]
     heart = 0.035 + 0.10 * r[1] + 0.055 * (noise(along * 0.45, r[1] * 9, seed=1) - 0.5) + 0.03 * (noise(along * 1.3, r[2] * 9, seed=2) - 0.5)
     aside = v - (r[2] - 0.5) * 1.1 * half + 0.022 * (noise(along * 0.9, v * 3.0, seed=3) - 0.5) + 0.0045 * (noise(along * 5.0, v * 26.0, seed=4) - 0.5)
     d = np.sqrt(aside * aside + heart * heart)
-    inside = np.zeros_like(d)
+    inside, rim = np.zeros_like(d), np.zeros_like(d)
     for k in range(knots):
         ku, kv, kr = (chance(s.key, 20 + k, 6) - 0.5) * 4.4, (chance(s.key, 30 + k, 7) - 0.5) * 1.5 * half, 0.011 + 0.015 * chance(s.key, 40 + k, 8)
         q = np.sqrt(((u - ku) * 0.42) ** 2 + (v - kv) ** 2) + 0.004 * (noise(u * 40, v * 60, seed=9) - 0.5)
@@ -146,21 +148,30 @@ def rings(s, u, v, knots=2, spacing=0.0072, half=0.25):
         core = 1.0 - step(0.75 * kr, 1.05 * kr, q)
         d = d * (1 - core) + (q * 1.7) * core
         inside = np.maximum(inside, core)
+        rim = np.maximum(rim, np.maximum(np.exp(-((q - 0.92 * kr) / (0.17 * kr)) ** 2), 0.8 * np.exp(-(q / (0.24 * kr)) ** 2)))
     count = d / (spacing * (0.75 + 0.55 * r[3]))
-    return count + 1.5 * noise(count * 0.42, 3.0 + s.key * 0.01, seed=10), inside       # good years and bad ones
+    return count + 1.5 * noise(count * 0.42, 3.0 + s.key * 0.01, seed=10), inside, rim       # good years and bad ones
 
 
 def board(s, u, v, knots=2, spacing=0.0072, half=0.25):
-    """(dark late wood, fibres, cracks, knots, the rings' count) of a weathered board."""
-    count, knot = rings(s, u, v, knots, spacing, half)
+    """(dark late wood, fibres, cracks, dark streaks, knots, their rims, the rings' count) of a weathered board."""
+    count, knot, rim = rings(s, u, v, knots, spacing, half)
     t = count - np.floor(count)
     own = 0.45 + 0.55 * chance(count, 0, 11)
     late = step(0.28, 0.90, t) * (1.0 - step(0.92, 1.0, t)) * own * seen(spacing * 1.7, s.fv)
     along = u + 7.0 * chance(s.key, 3, 12)
     fibre = 0.45 * noise(along * 8.0, v * 330.0, seed=13) * seen(0.0045, s.fv) + 0.30 * noise(along * 3.0, v * 120.0, seed=14) * seen(0.012, s.fv) + 0.45 * noise(along * 1.6, v * 42.0, seed=17) * seen(0.03, s.fv)
     split = noise(along * 1.1, (v + 0.004 * noise(along * 6, np.zeros_like(along), seed=16)) * 58.0, seed=15)
-    crack = step(0.845, 0.880, split) * seen(0.009, s.fv)
-    return late, fibre, crack, knot, count
+    streak = step(0.76, 0.92, split) * seen(0.009, s.fv)                                                      # dark, but not deep
+    wander = v + 0.007 * noise(along * 2.2, np.zeros_like(along), seed=18) + 0.0016 * noise(along * 13.0, np.zeros_like(along), seed=19)
+    level = lambda w: 2.0 * noise(along * 0.5, w * 27.0, seed=25) - 1.0
+    here = level(wander)
+    steep = np.abs(level(wander + 0.002) - here) / 0.002
+    opened = step(0.52, 0.74, noise(along * 0.85, v * 8.0, seed=26))
+    wide = np.maximum(0.0038 * opened, 1e-5)                                                                  # metres, half a split
+    crack = (1.0 - step(0.40 * wide, wide, np.abs(here) / np.maximum(steep, 1.0))) * step(9.0, 22.0, steep) * (opened > 0.02)
+    crack = crack * seen(0.0045, s.fv)                                                                        # thin splits that run out at both ends
+    return late, fibre, crack, streak, knot, rim * seen(0.006, s.fine), count
 
 
 def slopes(height, u, v, wide=0.0007):
@@ -171,9 +182,9 @@ def slopes(height, u, v, wide=0.0007):
 
 def wood(s, light, dark, worn, knots=2, spacing=0.0072, half=0.25, rough=0.85, tall=1.0, paint=True):
     """Weathered wood between the colours `light` (silver) and `dark` (where the damp sits); `worn`: where it is rubbed."""
-    late, fibre, crack, knot, count = board(s, s.u, s.v, knots, spacing, half)
+    late, fibre, crack, streak, knot, rim, count = board(s, s.u, s.v, knots, spacing, half)
     smooth = 0.35 + 0.65 * step(0.36, 0.62, cloud(s.u * 0.8 + s.key * 0.7, s.v * 5.0, seed=24, octaves=3))    # some parts are walked smooth
-    late = late * smooth
+    late = late * np.maximum(smooth, knot)
     out = {"line": count, "way": "v", "size": spacing}
     if not paint:
         return out
@@ -181,15 +192,16 @@ def wood(s, light, dark, worn, knots=2, spacing=0.0072, half=0.25, rough=0.85, t
     stain = step(0.44, 0.66, patch + 0.10 * (fibre - 0.5))
     base = mix(np.broadcast_to(light, (len(s.u), 3)), dark, 0.10 + 0.74 * stain)
     base = base * (0.80 + 0.36 * chance(s.key, 9, 22))[:, None]                                       # no two boards alike
-    base = base * np.clip(1.0 - 0.62 * late - 0.75 * (fibre - 0.42) - 0.92 * crack, 0.03, 1.6)[:, None]
-    base = mix(base, dark * 0.40, 0.78 * knot)
+    base = base * np.clip(1.0 - 0.62 * late - 0.75 * (fibre - 0.42) - 0.42 * streak - 0.90 * crack, 0.03, 1.6)[:, None]
+    base = mix(base, dark * np.array([0.95, 0.72, 0.55], dtype=np.float32) * (1.0 - 0.55 * late)[:, None], 0.62 * knot)
+    base = base * (1.0 - 0.66 * rim)[:, None]
     shut = 1.0 - step(0.30, 0.97, s.open)
     base = mix(base, dark * 0.35, 0.80 * shut)                                                        # dirt where no broom comes
     rub = np.clip(s.wear * 2.3 * (0.35 + 1.1 * noise(s.u * 23, s.v * 60 + s.key, seed=23)) - 0.10, 0.0, 1.0)
     base = mix(base, worn, 0.75 * rub)
 
     def height(u, v):
-        l, f, c, k, _n = board(s, u, v, knots, spacing, half)
+        l, f, c, _s, k, _r, _n = board(s, u, v, knots, spacing, half)
         return tall * (-0.00090 * l - 0.00110 * f - 0.0045 * c + 0.0012 * k)
     out["slope"] = tuple(a * (0.30 + 0.55 * smooth) for a in slopes(height, s.u, s.v))
     return {**out, "base": base, "rough": np.full(len(s.u), rough, dtype=np.float32) - 0.20 * rub, "metal": 0.0}
@@ -261,7 +273,7 @@ def _around(height, x, y, z, wide, scale=1.0):
 def _patches(s, size=0.30, few=0.42):
     """Where a piece has been sewn on: (1 on the piece, 1 on a stitch, 1 on its edge, a number for each piece)."""
     x, y, z = s.local.T
-    front = np.abs(s.normal[:, 1]) >= np.abs(s.normal[:, 0])
+    front = np.abs(s.facing[:, 1]) >= np.abs(s.facing[:, 0])
     a, b = np.where(front, x, y + 7.3) / size + 0.31, z / size + 0.17
     i, j = np.floor(a), np.floor(b)
     key = i * 57.0 + j * 131.0 + np.where(front, 0.0, 977.0)
@@ -486,9 +498,8 @@ def finish(passes, style, colours, eye, lamps, floor, pixel, soot=None, per=2):
                 a, b = (np.clip(x, -1.2, 1.2) for x in made["slope"])
                 normal = unit(normal - passes["tangent"][chosen] * a[:, None] - passes["across"][chosen] * b[:, None])
             if "solid" in made:
-                frame = passes["frame"][chosen] if "frame" in passes else None
                 way = np.clip(made["solid"], -1.2, 1.2)
-                way = way if frame is None else np.einsum("nij,nj->ni", frame, way)
+                way = way if s.turn is None else np.einsum("nij,nj->ni", s.turn, way)
                 normal = unit(normal - (way - normal * (way * normal).sum(-1, keepdims=True)))
             shut = 0.25 + 0.75 * np.clip(s.open, 0, 1) ** 1.3
         seen_, bright = lights(s.place, normal, rough, metal, base, eye, lamps, floor)

@@ -6,19 +6,22 @@ surface needs; make/paint_finish.py paints it with the recipes of tools/surface.
 
 For every pixel it keeps in work/_finish_<scene>.npz: colour, normal and place as the kit draws them, and besides these
 uv (metres along and across the grain), local (the place in the model's own axes), tangent (which way the grain runs),
-and three masks: how near a convex edge is (wear), how closed in a point is (dirt), and a number for each object.
+three masks: how near a convex edge is (wear), how closed in a point is (dirt), and a number for each object; and turns,
+the way each of these objects is turned.
 """
+import json
 import math
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import bmesh
 import bpy
 import kit
 import look_span
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector, geometry
 
 KINDS = ("colour", "normal", "place", "uv", "local", "tangent", "mask")
 NEAR = (0.009, 0.10)        # metres: how far the masks for wear and dirt look into and out of a model
@@ -55,7 +58,10 @@ def _pass_material(kind, source=None):
         links.new(wear.outputs["AO"], turned.inputs[1])
         links.new(turned.outputs[0], both.inputs[0])
         links.new(dirt.outputs["AO"], both.inputs[1])
-        links.new(item.outputs["Random"], both.inputs[2])
+        number = nodes.new("ShaderNodeMath")
+        number.operation, number.inputs[1].default_value = "DIVIDE", 4096.0
+        links.new(item.outputs["Object Index"], number.inputs[0])
+        links.new(number.outputs[0], both.inputs[2])
         links.new(both.outputs[0], shine.inputs["Color"])
         return made
     scale = 0.5 if kind == "tangent" else 0.05
@@ -80,8 +86,11 @@ kit._pass_material = _pass_material
 
 def take(stage, size, prefix, kept, thin=()):
     """All passes of what is to be seen now, at twice the size, and those of the clear glass in front of it."""
-    for item in stage.scene.objects:
-        item.color = (*(NEAR_TOOL if item in thin else NEAR), 0.0, 1.0)
+    turns = [np.eye(3, dtype=np.float32)]
+    for number, item in enumerate(sorted(stage.scene.objects, key=lambda o: o.name), 1):
+        item.color, item.pass_index = (*(NEAR_TOOL if item in thin else NEAR), 0.0, 1.0), number
+        turns.append(np.array(item.matrix_world.to_3x3().normalized(), dtype=np.float32))
+    kept[prefix + "turns"] = np.stack(turns)
     got = stage.buffers(*size, KINDS)
     got["uv"], got["local"], got["tangent"] = (got["uv"] - 0.5) * 20.0, (got["local"] - 0.5) * 20.0, got["tangent"] * 2.0 - 1.0
     for key, value in got.items():
@@ -114,11 +123,40 @@ def tools():
     lantern, hammer = kit._import(kit.OUT / "lantern_a.glb"), kit._import(kit.OUT / "hammer_b.glb")
     bpy.context.view_layer.update()
     _lay(lantern, Matrix.Rotation(math.radians(24), 4, "Z"), (2.02, 15.33))
-    _lay(hammer, Matrix.Rotation(math.radians(-24), 4, "Z") @ Matrix.Rotation(math.radians(-90), 4, "Y"), (1.84, 14.72))
+    _lay(hammer, rest(hammer, Matrix.Rotation(math.radians(-24), 4, "Z") @ Matrix.Rotation(math.radians(-90), 4, "Y")), (1.84, 14.72))
     bpy.context.view_layer.update()
+    kit.WORK.mkdir(exist_ok=True)
+    (kit.WORK / "_finish_tools.json").write_text(json.dumps({n: [list(row) for row in next(o for o in m if o.name.split(".")[0] == n).matrix_world] for n, m in (("lantern_a", lantern), ("hammer_b", hammer))}))
     stage.look((1.22, 13.92, 0.94), (1.95, 14.99, 0.125), angle=math.radians(37))
     take(stage, size, "", kept, thin=lantern + hammer)
     return stage, {**kept, "feet": np.array((*feet, 0.0)), "flame": np.array(kit._flame(lantern))}
+
+
+def rest(model, turn):
+    """The turn in which a thing really lies still, nearest to `turn`: on a side of its hull that its weight is over."""
+    shape, middle, weight = bmesh.new(), Vector(), 0.0
+    for item in [o for o in model if o.type == "MESH"]:
+        place = turn @ item.matrix_world
+        for vertex in item.data.vertices:
+            shape.verts.new(place @ vertex.co)
+        for face in item.data.polygons:
+            heavy = face.area * (8.0 if "iron" in item.data.materials[face.material_index].name or item.get("iron") else 1.0)
+            middle, weight = middle + place @ face.center * heavy, weight + heavy
+    middle /= weight
+    bmesh.ops.convex_hull(shape, input=list(shape.verts))
+    shape.faces.ensure_lookup_table()
+    best = None
+    for face in shape.faces:
+        face.normal_update()
+        way = face.normal if (face.verts[0].co - middle).dot(face.normal) > 0 else -face.normal
+        foot = middle + way * (face.verts[0].co - middle).dot(way)
+        if geometry.intersect_point_tri(foot, *(v.co for v in face.verts[:3])) is not None:
+            angle = way.angle(Vector((0, 0, -1)))
+            if best is None or angle < best[0]:
+                best = (angle, way.rotation_difference(Vector((0, 0, -1))).to_matrix().to_4x4())
+    shape.free()
+    print("lies still after a turn of %.1f degrees" % math.degrees(best[0]))
+    return best[1] @ turn
 
 
 def _lay(model, turn, at):
@@ -127,7 +165,7 @@ def _lay(model, turn, at):
         item.matrix_world = turn @ item.matrix_world
     bpy.context.view_layer.update()
     low, high = kit._bounds([o for o in model if o.type == "MESH"])
-    move = Matrix.Translation((at[0] - (low[0] + high[0]) / 2, at[1] - (low[1] + high[1]) / 2, 0.002 - low[2]))
+    move = Matrix.Translation((at[0] - (low[0] + high[0]) / 2, at[1] - (low[1] + high[1]) / 2, -0.002 - low[2]))
     for item in [o for o in model if o.parent is None]:
         item.matrix_world = move @ item.matrix_world
 

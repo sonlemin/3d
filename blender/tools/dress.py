@@ -11,6 +11,7 @@ import concurrent.futures
 import math
 import pathlib
 import sys
+import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "make"))
@@ -21,7 +22,7 @@ import numpy as np
 import surface
 
 OWN = {"flame", "seam_glow", "window_lit", "glass", "oil"}                                  # these keep their material
-DENSE = {"hammer": 3000, "lantern": 3000, "hook": 3000, "plank": 819, "grappler": 700, "diver": 700, "hatchling": 900}  # texels to a metre
+DENSE = {"hammer": 3000, "lantern": 2200, "hook": 3000, "plank": 819, "grappler": 700, "diver": 700, "hatchling": 900}  # texels to a metre
 THIN = {"hammer", "lantern", "hook"}
 PAD = 5
 PART = 250000                # texels painted in one go
@@ -148,6 +149,7 @@ def dress(name):
     for item in items:
         item.data = item.data.copy()
         item.color = (*(look_finish.NEAR_TOOL if kind in THIN else look_finish.NEAR), 0.0, 1.0)
+        item.pass_index = 1 + zlib.crc32(name.encode()) % 4000      # each model its own grain
     found = charts(items)
     width, height, places = pack(found, dense)
     sign = np.ones((height, width), dtype=np.float32)
@@ -209,7 +211,7 @@ def dress(name):
         shut = 0.25 + 0.75 * np.clip(s.open, 0, 1) ** 1.3
         base.reshape(-1, 3)[spots] = made["base"] * shut[:, None]
         bumps.reshape(-1, 3)[spots] = np.stack([(bent * t).sum(-1), (bent * b).sum(-1), (bent * n).sum(-1)], -1) * 0.5 + 0.5
-        rough.reshape(-1, 3)[spots] = np.stack([np.ones(len(s.u)), np.clip(made["rough"], 0, 1), np.broadcast_to(made["metal"], len(s.u))], -1)
+        rough.reshape(-1, 3)[spots] = np.stack([np.ones(len(s.u)), np.clip(made["rough"], 0, 1), 0.55 * np.broadcast_to(made["metal"], len(s.u))], -1)     # full metal would be black by one small lamp
     with concurrent.futures.ThreadPoolExecutor(3) as pool:        # small parts: a big texture would not fit into memory at once
         list(pool.map(paint, todo))
     print("texels without a recipe: %d of %d" % (left.sum(), there.sum()))
@@ -244,12 +246,16 @@ def dress(name):
             if slot.material.name.split(".")[0] not in OWN:
                 slot.material = material
         layers.active = layers[0]
+    for clear, alpha in (("glass", 0.14), ("oil", 0.88)):           # one looks through these, in Blender too
+        for other in [m for m in bpy.data.materials if m.name.split(".")[0] == clear and m.node_tree is not None]:
+            next(n for n in other.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = alpha
+            other.surface_render_method = "BLENDED"
     bpy.ops.object.select_all(action="DESELECT")
     for item in model:
         item.select_set(True)
     out = kit.WORK / "dressed" / (name + ".glb")
     bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", use_selection=True, export_yup=True, export_texcoords=True,
-                              export_normals=True, export_tangents=False, export_materials="EXPORT", export_image_format="AUTO", export_extras=True)
+                              export_normals=True, export_tangents=False, export_materials="EXPORT", export_image_format="JPEG", export_image_quality=93, export_extras=True)
     print("dressed: %s, %.1f MB" % (out, out.stat().st_size / 1e6))
 
 

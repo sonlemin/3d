@@ -6,6 +6,8 @@ Nothing of this is built. It is for epic 7, after gate 2. Every line is a propos
 |---|---|
 | all | Loads `out/<name>.glb`. Blender's axes are turned by the export: x stays, up is up, Blender's +y is the game's -z. Gives each surface the game's own material by the material's name |
 | `glass` | See-through. A StandardMaterial3D with alpha, drawn last |
+| dressed models | If the finish has real surfaces (A or C in `DECISIONS.md`): each .glb from `tools/dress.py` holds one material with three textures (colour, normal, roughness with metal). Godot's import has to make their small copies (mipmaps), or the grain flickers far away |
+| the dead | Colourless in warm light too, as the GDD asks: a shader whose `light()` takes the light's strength and not its colour. Tried in `tools/godot_look/main.gd` (`PALE`) |
 | `oil` | Light shines through it (`backlight`), scaled in height from its foot |
 | `seams`, `flame` | `seams` shown only when the lantern is shut; `flame` hidden then. Both lean toward the cry about their foot |
 | `plank` | Letters a, b, c mixed; every second one turned by half a turn. Two materials (the long sides are dark), so two surfaces each |
