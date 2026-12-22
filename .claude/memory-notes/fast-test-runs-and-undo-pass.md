@@ -65,5 +65,9 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
   - **A shake's own zero crossing fools a frame:** tick 300 was exactly ten shakes in, so the rope stood at rest. Read the drawn place against the rest place before saying "verified".
   - **Per-file runs in own engines are not the suite:** run all files once in one engine before the commit, as CI does (the advisor's point).
   - **Counts of setups are pinned in several test files:** `test_show_setups`, `test_cry_audio`, `test_waves` (and paths in `test_bot_nights`, three places). A new setup or path: `grep -rn` the old number, in words too.
+- Story 2.7's code review (2026-12-22): 20 min of agent time from the answers to the commit, whose CI took 20 min 38 s (5770 tests):
+  - **Before calling a test weak, try it:** eight single changes to copies of `game/` settled which findings about tests were real. Name only the function in question: a run that also held another file "caught" a change the check itself had missed.
+  - **Independent runs go in one call:** the 24 setups' traces, 30 smoke runs and 7 frame scenes side by side took 76 s; the 39 undone fixes 21 s; the 32 test files not touched 13 s. The bot file, in six parts, is the long one (3 min).
+  - Compare traces with the last story's saved ones (`traces_final/` in its scratchpad) and not with a new run of the old code.
 
 Related: [[tests-must-isolate-the-real-cue]].
