@@ -30,6 +30,7 @@ Six times one model must not look copied. The game turns every second plank by h
 
 - Made (a, b, c): `make/plank.py`.
 - Eight to a section, 12.5 cm apart. Counted from the far pier they leave in the order 3, 7, 5, 1, 8, 2, 6, 4. The player reads the section's strength from how many are left, so each slot must stay a clean black line: nothing may stick out into it.
+- **The long sides are dark** (`wood_beam`, a second material). From 1.6 m up, the abyss in a slot is hidden from 2.5 m on: there one sees the next plank's side instead. With pale sides the far deck became one gray sheet; with dark ones every slot can be counted to the far pier.
 - The plan view from above draws the plank as a plain bar of 5.0 x 0.5 m. Nothing sticks out of that; chips and bites may go in.
 - The rail posts stand in the corners of planks 1 and 8 (5 x 4 cm). Let them run through each other: it looks like a notch cut round the post.
 - 12.5 cm of slot are 8 pixels high on a 1080p screen at 4 m and only 1 pixel at 10 m. Chips and bites at the long edges under 2 cm are seen only right at the feet.
@@ -47,13 +48,13 @@ Six times one model must not look copied. The game turns every second plank by h
 - One piece for each section and side, 5 m long, 1.0 m above the deck. It is stripped alone in 3 s; the Grapplers' hooks sit on it; the swing-beam hangs from it.
 - **It is also a warning sign.** It shakes 6 cm to each side when a cry sounds below that rail and sways 10 cm in time with a tune. Sonlm, on the gray box (5 cm thick): "hard to see or understand". Which of the two was not asked. A thicker or paler rope is one of the cures written down (DW-83, story 2.9), and Sonlm picks it from pictures. At 4 m, 5 cm are 9 pixels and 8 cm are 14.
 - Proposal: straight and at rest, 8 cm thick, pale, three strands laid as real geometry (one turn in 30 cm). u of its UVs runs along it in metres, 0 to 5, at every corner, so that the game can bend it later while its ends stay tied. `kit.unwrap` alone gets that wrong at the cut ends: use `measure()` of `make/rail_rope.py`. All ropes take their lay and shading from that script.
-- Today the game moves the whole rope as one stiff piece, ends too, 6 to 10 cm past the posts. So for now nothing of it goes round a post, and it runs on through both posts. When the game bends it instead (planned, see `GAME.md`), lashings at y -2.45 and 2.45 can be added; they belong to the rope and vanish with it.
+- Today the game moves the whole rope as one stiff piece, ends too, 6 to 10 cm past the posts. So nothing of it goes round a post. Each end is made fast in itself: turned back, bound with cord in front of the post, shut in an iron cap on the post. One sees where a rope ends, also when the next one is gone.
 - Made: `make/rail_rope.py`.
 
 ## `rail_post`
 
 - One just inside each end of a section on both sides, so two stand side by side at every joint with 10 cm between their middles. 10 cm square and 1.1 m high are the game's. They stay when the rope is gone.
-- So a bare post must say "a rope was here": a worn saddle at 1.0 m height and a peg. The saddle has a wall toward the abyss, where the pull comes from. While the game still moves the rope as one stiff piece, a shaking rope passes 6 to 10 cm through peg and wall: `GAME.md` asks for the bend.
+- So a bare post must say "a rope was here": a worn saddle at 1.0 m height, a wall toward the abyss, where the pull comes from, and what kept the rope down: an iron strap over it (a) or a peg through an ear (b). Not a stake through the rope: from the deck that looked like a finger. While the game still moves the rope as one stiff piece, a shaking rope passes 6 to 10 cm through strap, peg and wall: `GAME.md` asks for the bend.
 - Proposal (the game's post ends at the deck): it goes on down and is let 5 cm into the side beam's outer face, held by a peg or an iron bolt. That is what makes it believable that a hook and a climbing body hang on it.
 - Made (a, b): `make/rail_post.py`.
 
@@ -62,7 +63,7 @@ Six times one model must not look copied. The game turns every second plank by h
 - Strung from section to section where one has fallen: tied 10 cm under the deck's top, sagging 40 cm in the middle. Sonlm on it: "It feels like hanging now."
 - The warden hangs under it for 8 s, hand over hand, with the rope 30 to 70 cm above the eye. So its underside matters: thick, taut, dark with use.
 - Whether it is a rail rope or the bridge's own line is open; make it look like a sister of the rail rope, a little thinner.
-- The game's gray rope ends 6 cm before the next plank, in the air. So the model runs on 12 cm under the planks on both sides, where a staple holds it.
+- The game's gray rope ends 6 cm before the next plank, in the air. So the model runs on 24 cm at each end, 18 cm of it under the neighbour's plank. There a staple as thick as a thumb holds it, with a knot behind it. A thin staple looked as if it could not carry anybody.
 - Made: `make/gap_rope.py`.
 
 ## `far_pier`

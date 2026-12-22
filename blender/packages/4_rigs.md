@@ -6,6 +6,7 @@ Rules both share:
 - One rig on a section, sections 1 to 5. Nothing on it moves by itself.
 - The warden works it from the next section toward the town, at the edge, within 2 m of the eye: about 1.2 m from the feet at deck level. So everything that is struck, cut or hauled sits at the town-side edge.
 - The rig answers within 0.3 s of the blow.
+- It is made ready again from the same edge. So after it was sprung, something has to lead back to the warden's feet: a line tied beside the pin, or an end within reach. Sprung parts that hang 5 m away with nothing tied to them cannot be hauled.
 - Whoever sees a screenshot lit by one lantern must be able to say "that is a trap".
 - A hung lantern and its pole survive both rigs.
 
@@ -13,7 +14,7 @@ Rules both share:
 
 The trapdoor: "Knock out the pin and a section's planks drop with everything on them."
 
-- It is the section's own planks, a pin and two ropes. It works with 8, 7, 6, 5 or 4 planks at their usual places and loses one for good at every drop. Hauled up again by the right hand in 6 s.
+- It is the section's own planks, a pin and two ropes. It works with 8, 7, 6, 5 or 4 planks at their usual places and loses one for good at every drop. Hauled up again by the right hand in 6 s, by a thin line that stays tied to the pin's housing (three pale loops beside the pin say "pull here").
 - After the drop the section is open: only side beams, posts and ropes are left to see.
 - **What can fall that fast.** A plank half a metre wide that tips about its long edge hangs straight down after 0.34 s. A single flap of 5 m needs 1.08 s. So only planks that tip one by one obey the rule of 0.3 s.
 - Or the planks simply fall, all at once, and ropes catch them: what stood on them has lost its floor in the same moment. That is ideas B and C.
@@ -35,10 +36,10 @@ The trapdoor: "Knock out the pin and a section's planks drop with everything on 
 | Idea | What works | What does not |
 |---|---|---|
 | A timber as long as the section lies along the rail and is dragged across the deck by a stone that drops under the bridge | sweeps all of the deck; a stone a little lighter than the timber gives just these 1.5 s; the abyss has room for the stone | low: hooks on the far rail are only shaken off by the blow against its posts |
-| A boom hinged at a corner post swings round like a gate | the easiest to understand; passes a pole on the other side | even 4.8 m long it reaches only 74 % of the deck |
+| A boom hinged at a corner post swings round like a gate | the easiest to understand; passes a pole on the other side | even 4.8 m long it reaches only 74 % of the deck; afterwards its end is 5 m from the warden, so a line has to lead back |
 | A pendulum on long ropes | looks like the words "a hung timber sweeps" | a half swing of 1.5 s needs ropes of 2.24 m, so two posts of 3 m or more; cuts through the pole's arm |
 
-- The first two ideas do not hang from the rail, as the GDD has it ("The beam hangs from it"). Tell Sonlm that picking one changes the GDD.
+- None of the three hangs from the rail, as the GDD has it ("The beam hangs from it"). The rail is 1 m high, so a beam that hangs from it swings less than 1 m to the side, on a deck of 5 m. Tell Sonlm that each pick changes the GDD.
 - `holding_rope` is a part of its own: it is cut, vanishes, and a new one is hung for one rope.
 - Proposal: the dragged timber: four planks on edge (50 cm high) bound into one heavy beam with rope bands, in two loops on the rail posts; the holding rope runs to the town-side edge, thick, taut and pale, over a scarred chopping block, so that the place for the blow is clear.
 

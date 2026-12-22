@@ -10,7 +10,7 @@ Its light is the gate's lamp, which can never be shut or moved. It lights the la
 - Gray box: posts 0.6 x 0.6 m, inner sides 2.5 m from the middle, 3.2 m high; a beam 6.2 x 0.6 x 0.5 m across. Keep these outer sizes, because the lamp's light was measured with them.
 - `lamp` is a part of its own, centre at (0, 0.6, 3.0), hanging in front of the beam on the bridge's side. It is always lit: a warm core and dark iron round it.
 - For now the dust of a nest in the town pier falls from under the beam. A rough underside gives it a reason.
-- Its look is Sonlm's pick. Three ideas are drawn: `make/look_gate.py`, `pictures/look_gate.png`. What they taught: a curve shows from every place on the bridge which way is home. Braces and an arch take the upper corners from the opening; nothing walks there, and no window of the town's three ideas stands there.
+- Its look is Sonlm's pick. Three ideas are drawn: `make/look_gate.py`, `pictures/look_gate.png`. What they taught: from section 6 a straight beam hides the lower half of the town's windows at 9 m, an arch hides none, because it comes down at the sides. Braces and an arch take the upper corners from the opening; nothing walks there.
 
 ## `tally_board`
 
@@ -22,6 +22,7 @@ Its light is the gate's lamp, which can never be shut or moved. It lights the la
 
 - One for each wave, chalked by the ally when the toll ends: at most six, four upright, the fifth across them, then one more. On a 1080p screen a stroke is 13 pixels wide from the landing and 3 from the middle of section 5.
 - Three letters of the same stroke: a hand's stroke, thick where the chalk was pressed, thin where it slid, but one piece. Flat, 1 to 2 cm at most.
+- Four strokes need one letter twice. Turned half round, it does not look like the same stroke again.
 - The fifth is no model of its own: the game turns one of the three by 60 degrees and stretches it 1.3 times. Each must bear that.
 - Made (a, b, c): `make/chalk_stroke.py`.
 
@@ -64,5 +65,5 @@ Its light is the gate's lamp, which can never be shut or moved. It lights the la
 | 0 to 4 m | 100 | 92 | 59 to 76 | 59 to 86 | 73 to 95 |
 
   So: as many as fit between x -3 and 3 and 0 to 4 m up, seen through the gate; the others high, above 8 m; none at 5 to 6 m, where the gate's beam cuts them off, and none low at x 4 to 7, where a post does.
-- The town's shape is Sonlm's pick. Three ideas are drawn: `make/look_town.py`, `pictures/look_town.png`. What they taught: at night the houses cannot be seen at all, so the town is only what its windows draw; windows in groups of three can be counted at a glance, scattered ones cannot.
+- The town's shape is Sonlm's pick. Three ideas are drawn: `make/look_town.py`, `pictures/look_town.png`. What they taught: at night the houses cannot be seen at all, so the town is only what its windows draw; windows in groups of three, each group a triangle, can be counted at a glance, scattered ones cannot. A roof or a neighbour hides a window easily: `seen()` of that script measures from three places on the bridge that all twelve are free. Use it for the model too.
 - A town that sleeps, not a castle. Everything but the windows is almost black.

@@ -6,9 +6,9 @@
 Pictures, not models: nothing goes to out/. The pole stands on the right side beam and holds a lantern over the middle
 of the section, 2.3 m above the deck. It touches no plank, because the planks of a trapdoor fall away under it. Each of the six
 sections has one, so they are always seen in a row.
-A  "The gallows": a hewn post and arm with a curved knee between them, pegged.
-B  "Grown that way": one bent tree limb, its bark off, a cut-off fork as the hook.
-C  "The derrick": a tall post at the corner of the section, a long thin arm, a stay rope from its top.
+A  "Post and arm": a hewn post and arm with a curved knee between them, pegged.
+B  "The bent branch": one tree limb, its bark off, a cut-off fork as the hook.
+C  "The crane": a tall post at the corner of the section, a long thin arm, a stay rope from its top.
 """
 import math
 import pathlib
@@ -105,29 +105,32 @@ IDEAS = {"pole_a": gallows, "pole_b": grown, "pole_c": derrick}
 
 def views(name):
     pictures = []
-    for kind in ("near", "away", "side", "outline"):
+    for kind in ("near", "row", "side", "outline"):
         scene = Scene()
         before = set(scene.stage.scene.objects)
         IDEAS[name](scene)
         bpy.context.view_layer.update()
-        if kind == "away":  # each of the six sections has one, so they are always seen in a row
+        if kind == "row":  # each of the six sections has one, so they are always seen in a row
             for item in [o for o in scene.stage.scene.objects if o not in before]:
-                for along in (-5.0, 5.0, 10.0, 15.0):
+                for along in (-10.0, -5.0, 5.0, 10.0, 15.0):
                     twin = item.copy()
                     scene.stage.scene.collection.objects.link(twin)
                     twin.matrix_world = Matrix.Translation((0.0, along, 0.0)) @ item.matrix_world
             bpy.context.view_layer.update()
         stage, flame = scene.stage, tuple(HOOK + Vector((0, 0, -0.22)))
-        if kind in ("near", "away"):
-            feet = (-0.5, NEAR - 0.7, 0.0) if kind == "near" else (-0.9, NEAR - 5.4, 0.0)
-            stage.look((feet[0], feet[1], kit.EYE_UP), (0.55, MIDDLE, 1.55) if kind == "near" else (0.9, MIDDLE, 1.75))
-            image, _p = kit._seen(stage, 1040, 585, lambda p: kit.game_light(p, stage.eye, None if kind == "near" else feet, hung=flame))
-        elif kind == "side":
-            stage.look((-3.4, NEAR - 2.9, 2.9), (0.9, MIDDLE, 1.15), angle=math.radians(44.0))
+        if kind == "near":
+            stage.look((-0.5, NEAR - 0.7, kit.EYE_UP), (0.55, MIDDLE, 1.55))
+            image, _p = kit._seen(stage, 1040, 585, lambda p: kit.game_light(p, stage.eye, None, hung=flame))
+        elif kind in ("row", "side"):  # made visible: at night at most three of them have a light
+            if kind == "row":
+                stage.look((-1.3, -1.2, kit.EYE_UP), (0.75, MIDDLE, 1.75), angle=math.radians(58.0))
+            else:
+                stage.look((-3.4, NEAR - 2.9, 2.9), (0.9, MIDDLE, 1.15), angle=math.radians(44.0))
             image, _p = kit._seen(stage, 1040, 585, lambda p: kit._clay(p, stage.eye, p["colour"]))
         else:
-            for item in scene.stage.scene.objects:   # only the pole and its lantern
-                if item.type == "MESH" and not item.hide_render and (item.name.startswith("S") or item.name.split("_")[0] in ("plank", "side", "rail", "far", "town", "landing", "tally", "chalk") or item.name in ("FarPier", "TownPier", "Landing", "Slate") or item.name.startswith(("Board", "Tally", "Gate", "Ally"))):
+            hung = ("lantern_a", "glass", "oil", "shutter", "flame")
+            for item in before:   # only the pole, its lantern, and what it stands on: a beam and the planks
+                if item.type == "MESH" and item.name.split(".")[0] not in hung and not item.name.startswith(("plank_", "side_beam_")):
                     item.hide_render = True
             stage.look((1.2, NEAR - 9.0, 1.45), (1.2, MIDDLE, 1.45), flat_height=3.6)
             image = np.where(stage.buffers(1040, 585, ("wire",))["hit"][..., None], np.zeros(3), kit.linear(0.62))

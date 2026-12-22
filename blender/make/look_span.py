@@ -72,7 +72,7 @@ class Bridge:
         if 3 not in fallen:  # the timber for the name: here it lies in section 3
             self.place(["name_timber"], [0, 19.6875, -0.21, 0], [])
         for k, place in enumerate(kit.spec("chalk_stroke")["game"]["places"]):
-            self.place(["chalk_stroke_" + "abca"[k]], place, ["Tally*"])
+            self.place(["chalk_stroke_" + "abca"[k]], place, ["Tally*"], 180 if k == 3 else 0)  # the letter that comes twice stands on its head
 
     def hide(self, pattern):
         found = [b for b in self.boxes if b.name == pattern or (pattern.endswith("*") and b.name.startswith(pattern[:-1]))]
@@ -80,7 +80,7 @@ class Bridge:
             box.hide_render = True
         return found
 
-    def place(self, names, where, boxes):
+    def place(self, names, where, boxes, roll=0):
         """Puts the model there and takes the gray boxes away, if the model is made."""
         name = names[0]
         if not (kit.OUT / (name + ".glb")).exists():
@@ -98,7 +98,7 @@ class Bridge:
             twin.hide_render = False
             twin.parent = None
             self.stage.scene.collection.objects.link(twin)
-            twin.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ item.matrix_world
+            twin.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Rotation(math.radians(roll), 4, "Y") @ item.matrix_world
 
 
 def draw(name):

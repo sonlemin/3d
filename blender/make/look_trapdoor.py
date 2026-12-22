@@ -7,9 +7,10 @@ These are pictures of a mechanism, not models: nothing goes to out/. In all thre
 inside the side beams (4.4 m instead of 5), or they could not fall between them. So a black slit along both rails says
 "trap" before anything else does. The warden stands in the next section and knocks out the pin at the edge.
 A  "The blind": every plank hangs on its far edge and tips like the leaf of a blind. Eight thin poles stay.
-B  "The chimes": every plank hangs by one end on a cord; they drop and swing down in a row under the left beam.
+B  "The hanging row": every plank hangs by one end on a cord; they drop and swing down in a row under the left beam.
 C  "The rope ladder": two ropes carry all planks. The pin holds the ropes; out it goes, and the deck falls like a
-   ladder and hangs from the far edge. Hauling the two ropes pulls it up again.
+   ladder and hangs from the far edge.
+In all three one thin line stays tied to the pin's housing, at the warden's feet: with it the planks are hauled up again.
 """
 import math
 import pathlib
@@ -21,6 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bpy
 import kit
 import look_span
+import plank
 import shape
 from mathutils import Matrix, Vector
 
@@ -44,7 +46,9 @@ class Scene:
 
     def plank(self, move):
         wide = 0.25 - self.chance.uniform(0.0, 0.006)
-        item = self.add(shape.hewn((-HALF, -wide, -0.04), (HALF, wide, 0.04), self.chance, edge=(0.006, 0.014), lean=(0.8, 0.5, 0.4)), "wood_deck", move)
+        item = self.add(shape.hewn((-HALF, -wide, -0.04), (HALF, wide, 0.04), self.chance, edge=(0.006, 0.014), lean=(0.8, 0.5, 0.4)), "wood_deck")
+        plank.dark_sides(item)  # as on the bridge's own planks: without it the slits between them cannot be seen
+        item.data.transform(move)
         return item
 
     def rod(self, points, radius, material="rope", sides=8, step=0.05, laid=False):
@@ -58,6 +62,19 @@ class Scene:
             self.add(shape.cone(0.026, 0.030, 0.40, 8), "wood_beam", Matrix.Translation((0.0, NEAR + 0.031, -0.24)))
             self.add(shape.lathe([(0.034, 0.0), (0.042, 0.010), (0.041, 0.034), (0.030, 0.042)], 8), "iron_bright", Matrix.Translation((0.0, NEAR + 0.031, 0.145)))
             self.add(shape.band(shape.outline(0.027, 0.027, sides=8), 0.007, 0.0, 0.03), "iron", Matrix.Translation((0.0, NEAR + 0.031, 0.085)))
+
+    def haul(self, points, slack=False):
+        """The line that brings the planks up again: tied round the housing, from there through `points`. `slack`: what is
+        left over hangs under the housing in a coil."""
+        for x in (0.095, 0.120, 0.145):
+            ring = [Vector((x, NEAR + y, z)) for y, z in ((-0.006, -0.072), (0.031, -0.066), (0.068, -0.072), (0.072, -0.178), (0.068, -0.284), (-0.006, -0.284), (-0.010, -0.178))]
+            self.add(shape.tube(shape.smooth(ring, 0.02, True), 0.010, 6, closed=True), "rope", crease=60.0)
+        self.rod([(0.120, NEAR + 0.070, -0.20)] + [tuple(p) for p in points], 0.011, sides=6, step=0.08)
+        if slack:
+            for k in range(4):
+                wide, low = 0.055 + 0.008 * k, -0.62 - 0.035 * k
+                ring = [Vector((0.12 + wide * math.cos(a), NEAR + 0.045 + 0.014 * k + 0.01 * math.sin(a), (low - 0.27) / 2 + (-0.27 - low) / 2 * math.sin(a))) for a in (math.tau * i / 14 for i in range(14))]
+                self.add(shape.tube(ring, 0.010, 6, closed=True), "rope", crease=60.0)
 
 
 def lying(k, dz=0.0):
@@ -80,9 +97,11 @@ def blind(scene, state):
         for y in (NEAR + 0.75, FAR - 0.75):
             scene.rod([(x, y, -0.16 + down), (x * 1.18, y + 0.02, -0.30 + down * 0.6), (x * 1.56, y, -0.21)], 0.012)
     scene.add(shape.hewn((-1.62, NEAR + 0.07, -0.215), (1.62, NEAR + 0.16, -0.125), scene.chance, lean=0.3), "wood_beam", Matrix.Translation((0, 0, down)))
+    scene.haul([(0.16, NEAR + 0.105, -0.13 + down), (0.18, NEAR + 0.115, -0.20 + down)])
 
 
 def chimes(scene, state):
+    free = []
     for k in range(8):
         if state == "ready":
             place = lying(k)
@@ -91,6 +110,7 @@ def chimes(scene, state):
             end = Vector((-2.16, SEATS[k], {"drop": -0.30, "spent": -0.62}[state]))
             place = Matrix.Translation(end) @ Matrix.Rotation(math.radians(tilt), 4, "Y") @ Matrix.Translation((HALF - 0.06, 0.0, 0.0))
         scene.plank(place)
+        free.append(place @ Vector((HALF - 0.07, 0.0, -0.052)))
         hold = place @ Vector((-HALF + 0.10, 0.0, 0.0))
         top = Vector((-2.375, SEATS[k] + 0.29, -0.06))
         middle = (hold + top) / 2 + Vector((0.06, 0.0, -0.16 if state == "ready" else 0.02))
@@ -102,6 +122,8 @@ def chimes(scene, state):
                   Matrix.Translation((-2.245, 0.0, -0.120)) @ Matrix.Rotation(math.radians(180.0), 4, "Z") @ Matrix.Translation((0, -(NEAR + FAR) - 0.04, 0)) @ Matrix.Rotation(math.radians(-fold), 4, "Y"))
     if state == "ready":
         scene.add(shape.hewn((-2.12, NEAR + 0.07, -0.215), (2.12, NEAR + 0.15, -0.135), scene.chance, lean=0.3), "wood_beam")
+    middle = Vector((0.120, NEAR + 0.07, -0.2)).lerp(free[-1], 0.5) - Vector((0, 0, 0.10 if state == "ready" else 0.35))
+    scene.haul([middle] + list(reversed(free)))  # it runs through the free ends of all planks
 
 
 def ladder(scene, state):
@@ -131,6 +153,10 @@ def ladder(scene, state):
             end = path[-1]
             path = path + [end + (Vector((-side * 0.10, -0.25, 0.10)) if state == "drop" else Vector((-side * 0.05, 0.05, -0.35))), end + (Vector((-side * 0.5, -0.36, 0.22)) if state == "drop" else Vector((side * 0.03, 0.02, -0.75)))]
         scene.rod(path, 0.021, laid=True, step=0.022)
+        if side > 0:
+            y, z, _slope = curve(4.93)
+            foot = Vector((0.10, y, z))  # the middle of the last plank's lower edge
+            scene.haul([foot + Vector((0, 0.05, -0.02))] if state == "ready" else [Vector((0.12, NEAR + 0.07, -0.2)).lerp(foot, 0.5) - Vector((0, 0, 0.55)), foot], slack=state == "ready")
         scene.rod([(side * 2.375, FAR - 0.20, -0.075), (side * 2.52, FAR - 0.16, -0.20), (side * 2.375, FAR - 0.10, -0.39), (side * 2.24, FAR - 0.06, -0.22), (side * 2.30, FAR - 0.05, -0.05)], 0.019)
 
 

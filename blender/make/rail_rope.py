@@ -4,8 +4,10 @@
 
 What it does in the game: it marks the deck's edge at hip height, the dead hang their hooks on it, and it shakes when
 one of them cries below it. So it has to be seen, and seen as a rope, from 4 m away by one lantern. How it is held: it
-lies in the worn saddles of its section's two posts, and a peg of each post keeps it there (rail_post). Nothing of the
-rope itself goes round a post, for the game still moves it as one stiff piece.
+lies in the worn saddles of its section's two posts, and each post's strap or peg keeps it there (rail_post). Nothing of
+the rope itself goes round a post, for the game still moves it as one stiff piece. So each end is made fast in itself:
+turned back, bound with cord in front of the post, and shut in an iron cap where it lies on the post. One sees where a
+section's rope begins and ends, also when the next one is gone.
 
 Three strands in one skin: smooth over each strand's back, a hard edge only down in the groove between two, so that ink
 gets one line for each groove and none across a strand. A rope that is dead straight and evenly laid looks like a pipe,
@@ -13,8 +15,8 @@ so the lay is tighter here and slacker there, and each strand stands out a littl
 a short splice, where the rope parted once and somebody married the two ends. Each strand of the one end goes over one
 strand of the other and under the next, against the lay, twice to either side; its cut end still sticks out.
 
-Both ends are the same: at y -2.5 and 2.5 the rope runs level through (0, 0), with one strand exactly on top and the lay
-at its middle pace. So any rope meets any other one there, also when one of them is turned round.
+Both ends are the same: at y -2.5 and 2.5 the rope runs level through (0, 0). So any rope meets any other one there, also
+when one of them is turned round.
 Its u is the metres from the end at y -2.5, 0 to 5, at every corner: the game can bend it by that (GAME.md).
 gap_rope.py and hook_line.py take skin(), meet(), measure(), wave(), ease() and near() from here.
 """
@@ -24,7 +26,7 @@ import random
 import sys
 
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import kit
@@ -38,6 +40,8 @@ BACK = ((-34.0, 0.84), (0.0, 1.0), (34.0, 0.84))  # a strand's back, across: deg
 GROOVE = 0.48        # the same share for the bottom of the groove between two
 HAND = -1.0          # -1: laid to the right, like most real rope and like shape.rope(); 1: to the left
 SPLICE = 1.55        # where its middle is, metres from the end at y -2.5
+CAP = [(.0452, .0030), (.0466, .0060), (.0458, .0560), (.0452, .0840), (.0492, .0880), (.0494, .0960), (.0440, .0990)]  # (radius, metres from the end)
+BOUND, TURNS, CORD = .158, 5, .0185  # the binding: its middle (metres from the end), how often round, metres a turn
 FLAT = ((-1.0, -0.55), (-0.55, 0.5), (0.55, 0.5), (1.0, -0.55))  # sections for bar()
 ROUND = ((-0.95, 0.3), (0.0, 1.0), (0.95, 0.3), (0.6, -0.8), (-0.6, -0.8))
 
@@ -169,7 +173,7 @@ def build(name):
 
     def place(t, r, a):
         calm = ease(t, LONG, 1.0)
-        return Vector((aside(t) * calm + r * math.cos(a), t - LONG / 2.0, (sink(t) - 0.003) * calm + r * math.sin(a)))
+        return Vector((aside(t) * calm + r * math.cos(a), (t - LONG / 2.0) * 0.996, (sink(t) - 0.003) * calm + r * math.sin(a)))  # it ends inside its caps
 
     rope = shape.put(collection, skin(place, LONG, turned, stands), name, "rope")
     meet(rope, 1)
@@ -186,12 +190,26 @@ def build(name):
                 half, base, lean = 0.047 * size, turned(t) + math.tau * k / 3.0, HAND * math.radians(17.0)
                 add(bar(place, [(t + half * s, r, base - lean * s, thick) for s, r, thick in ((-1.0, 0.024, 0.7), (-0.42, 0.0385, 1.0), (0.42, 0.0385, 1.0), (1.0, 0.024, 0.7))],
                         0.0205 * size, 0.0115 * size), "tuck")
-        for k in range(3):  # the cut ends: they come up out of a groove behind the last tuck and stand off the rope
+        for k in range(3):  # the cut ends: they come up out of a groove behind the last tuck and lie on the rope
             t = SPLICE + side * (0.196 + chance.uniform(-0.012, 0.012))
             base = turned(t) + math.tau * (k + 0.5) / 3.0
-            long, lean = 0.052 + chance.uniform(-0.010, 0.010), side * HAND * chance.uniform(0.05, 0.35)
-            add(bar(place, [(t, 0.026, base, 0.9), (t + side * long * 0.5, 0.0395, base + lean * 0.5, 1.0), (t + side * long, 0.0460, base + lean, 1.12)],
-                    0.0090, 0.0072, ROUND), "end")
+            long, lean = 0.044 + chance.uniform(-0.010, 0.008), side * HAND * chance.uniform(0.15, 0.40)
+            add(bar(place, [(t, 0.026, base, 0.9), (t + side * long * 0.45, 0.0375, base + lean * 0.5, 1.0), (t + side * long, 0.0415, base + lean, 0.80)],
+                    0.0110, 0.0062, ROUND), "end")
+
+    for end, way in ((0.0, 1.0), (LONG, -1.0)):  # made fast: the binding, the turned-back end under it, the cap
+        rings, inner = [], THICK * 0.985
+        for n in range(2 * TURNS + 1):
+            r = inner * 0.86 if n in (0, 2 * TURNS) else inner + (chance.uniform(0.0068, 0.0080) if n % 2 else 0.0010)
+            t = end + way * (BOUND + CORD * (n / 2.0 - TURNS / 2.0)) + (chance.uniform(-0.0012, 0.0012) if n % 2 else 0.0)
+            rings.append([place(t + 0.0045 * math.cos(math.tau * i / 9.0 + 0.6), min(r, 0.0485), math.tau * i / 9.0) for i in range(9)])
+        add(shape.solid(rings), "cord")
+        kit.crisp(parts[-1], 45.0)
+        base = math.radians(150.0 if way > 0.0 else 30.0)  # toward the deck and a little up: there one sees it
+        add(bar(place, [(end + way * s, r, base + 0.10 * way * n, thick) for n, (s, r, thick) in enumerate(((.200, .034, .9), (.236, .0400, 1.0), (.288, .0425, 1.05), (.322, .0420, .8)))], 0.0150, 0.0070, ROUND), "tail")
+        turn = Matrix.Translation((0.0, -way * LONG / 2.0, 0.0)) @ Matrix.Rotation(math.radians(-90.0 * way), 4, "X")
+        parts.append(shape.put(collection, shape.lathe(CAP, 10, start=0.5), "cap", "iron", turn))
+        kit.crisp(parts[-1], 40.0)
 
     kit.join(parts, name)
     measure(rope, 1)

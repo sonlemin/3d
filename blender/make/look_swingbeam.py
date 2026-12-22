@@ -5,11 +5,11 @@
 
 Pictures of a mechanism, not models: nothing goes to out/. The beam is four planks on edge, bound with rope. The
 warden stands in the next section and cuts the pale holding rope where it runs over the scarred block at the edge.
-A  "The dragged timber": it stands along the left rail. Two ropes run from it across the deck and over the other
+A  "The dragged beam": it stands along the left rail. Two ropes run from it across the deck and over the other
    edge to a stone that hangs under the bridge. The rope is cut, the stone drops and drags the timber across.
-B  "The boom": it lies along the left rail, hinged at the far corner post, and swings round like a gate, pulled by a
+B  "The turning beam": it lies along the left rail, hinged at the far corner post, and swings round like a gate, pulled by a
    stone. It leaves the near right corner out: 74 % of the deck.
-C  "The pendulum": it hangs on long ropes from two gallows and swings through. It comes to rest over the deck.
+C  "The swinging beam": it hangs on long ropes from two frames and swings through. It comes to rest over the deck.
 """
 import math
 import pathlib
@@ -127,14 +127,14 @@ IDEAS = {"sweep_a": dragged, "sweep_b": boom, "sweep_c": pendulum}
 
 def views(name):
     pictures = []
-    for state, kind in (("ready", "eye"), ("ready", "side"), ("go", "side"), ("spent", "side"), ("spent", "eye")):
+    for state, kind in (("ready", "eye"), ("ready", "side"), ("go", "side"), ("spent", "side"), ("spent", "on it")):
         scene = Scene()
         IDEAS[name](scene, state)
         bpy.context.view_layer.update()
         stage = scene.stage
-        if kind == "eye":
-            feet = (-0.55, NEAR - 0.80, 0.0)
-            stage.look((feet[0], feet[1], kit.EYE_UP), (-0.45, NEAR + 1.9, 0.30))
+        if kind != "side":  # ready: from where the rope is cut; spent: on the section, so near that the lantern shows what lies in the way
+            feet, at = ((-0.55, NEAR - 1.25, 0.0), (-0.45, NEAR + 1.9, 0.78)) if kind == "eye" else ((-0.55, NEAR + 1.55, 0.0), (0.30, NEAR + 4.6, 0.38))
+            stage.look((feet[0], feet[1], kit.EYE_UP), at)
             image, _p = kit._seen(stage, 1040, 585, lambda p: kit.game_light(p, stage.eye, feet))
         else:
             stage.look((5.6, NEAR - 3.4, 3.3), (0.35, NEAR + 2.7, -0.55), angle=math.radians(50.0))

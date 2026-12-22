@@ -3,7 +3,9 @@
     blender --background --factory-startup --python-exit-code 1 --python blender/make/look_lantern.py -- lantern_a
     ... -- lantern_b      ... -- lantern_c      side by side; when all three are done:      ... -- board
 
-All three show the flame from every side in a window 12 cm wide, and each darkens in another way:
+All three show the flame from every side in a window 12 cm wide, and each darkens in another way. The eye looks down on
+the lantern: through the window of a wide tank it would see the oil's top, orange at every level. So in A and B a dark
+core fills the tank, and the oil stands only 1 cm deep in front of it.
 A  "The house": roof and walls hang above the light and slide down over it (0.106 m down along z).
 B  "The miner's lamp": round, three thin rods; an iron sleeve round the chimney slides down (0.104 m along z).
 C  "Oil on top": the oil stands in a glass dome above the flame, a cup rises from the foot (0.106 m up along z).
@@ -86,6 +88,7 @@ def house(name):
     body.append(add(collection, shape.hewn((-0.0765, -0.0765, -0.3105), (0.0765, 0.0765, -0.3020), chance, edge=(0.002, 0.004), lean=(0.4, 0.4, 0.1)), "floor"))
     body.append(add(collection, shape.hewn((-0.0835, -0.0835, -0.3600), (0.0835, 0.0835, -0.3485), chance, edge=(0.003, 0.006), lean=(0.8, 0.8, 0.1)), "foot"))
     body.append(burner(collection, -0.3025, -0.2950))
+    body.append(add(collection, shape.prism(out(0.0450, 0.0450, 0.003), -0.3490, -0.3090), "core"))
     glass = kit.join([add(collection, shape.band(out(0.0560, 0.0560), 0.002, -0.3030, -0.1990), "pane", "glass"),
                       add(collection, shape.band(out(0.0560, 0.0560), 0.002, -0.3495, -0.3095), "tank", "glass")], "glass")
     oil = add(collection, shape.prism(out(0.0548, 0.0548), 0.0, 0.034), "oil", "oil")
@@ -135,6 +138,7 @@ def miner(name):
         rod.matrix_world = turned(angle) @ Matrix.Translation((0.0735, 0, 0))
         body.append(rod)
     body.append(burner(collection, -0.3055, -0.2985))
+    body.append(round_iron(collection, [(0.0520, -0.3490), (0.0520, -0.3120)], name="core"))
     glass = kit.join([add(collection, shape.band(out(0.0585, 0.0585, sides=18), 0.002, -0.3058, -0.2078), "pane", "glass"),
                       add(collection, shape.band(out(0.0630, 0.0630, sides=18), 0.002, -0.3495, -0.3120), "tank", "glass")], "glass")
     kit.crisp(glass, 34.0)

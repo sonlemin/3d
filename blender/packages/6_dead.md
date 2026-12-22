@@ -1,12 +1,27 @@
 # 6. The dead
 
-Everything about their bodies is open: height, build, face, clothes, how changed they are. What is known is what they do. Start with the look round for the three together, because the three outlines must differ from each other before they differ in detail.
+What is known is what they do. Their bodies are Sonlm's pick: height, build, face, clothes, how changed they are. Three families are drawn, each with all three kinds, because the three outlines must differ from each other before they differ in detail: `make/look_dead.py`, `pictures/look_dead.png`. The drafts are still figures in one pose, without bones or clips.
+
+What the drafts taught:
+
+- A coat, a hood and two hands say "a person" fastest; bare bodies and bandages say "eerie" first.
+- At 4 m only what is pale is left of a figure (next table), so the tall Diver needs something pale at its shoulders. That is what `dead_linen` is for.
+- Bare bodies have no cloth that could stream in the dive or swing in the fall.
+- `make/look_dead.py` holds a way to make such bodies by script: `Clay`, limbs and lumps on a grid that melt together, with folds cut by a gouge. For the final model use it in the rest pose, then `figure.skeleton` and `figure.hang`.
 
 What holds for all:
 
 - They were people once, and they want to get home to the town, not to hurt the warden. "Eerie at first, heavy once the warden knows who they were." No gore, no fangs, no jump scare. (No gore is a proposal; the documents never mention any.)
-- Colourless: only `dead_skin`, `dead_cloth`, `dead_dark`. Nothing glows, not even eyes: in the dark they are heard, never seen.
-- They are seen by one lantern, mostly 1 to 4 m away, and 4 m is where its light ends. What reads there is the pale: head, shoulders, hands. What reads against the lit deck is the dark: legs and hem. So light above, dark below.
+- Colourless: only `dead_skin`, `dead_linen`, `dead_cloth`, `dead_dark`. Nothing glows, not even eyes: in the dark they are heard, never seen.
+- They are seen by one lantern, mostly 1 to 4 m away, and 4 m is where its light ends. What reads there is the pale: head, shoulders, hands. What reads against the lit deck is the dark: legs and hem. So light above, dark below. Calculated for a front that faces the warden, brightness of 255:
+
+  | Material | 1 m | 2 m | 3 m | 3.5 m | 4 m |
+  |---|---|---|---|---|---|
+  | `dead_skin` | 242 | 199 | 145 | 100 | 39 |
+  | `dead_linen` | 193 | 158 | 115 | 79 | 29 |
+  | `dead_cloth` | 137 | 112 | 80 | 54 | 17 |
+  | `dead_dark` | 74 | 59 | 40 | 25 | 5 |
+
 - At 4 m a figure is about 300 pixels high and a hand 35 (1080p). Three or four large shapes, one odd detail. No faces that need to be read.
 - Up to 18 at once in the last wave (6 Grapplers, 3 Divers, 8 hatchlings, one who keeps coming back). Same bones for all where possible (`figure.skeleton`), so moves can be shared.
 - Nothing kills them: they fall. A fall in the light is the reward for a well-sprung trap, so `fall-loop` is worth as much care as the walk. Two other ways to go are written, and nobody has picked their look: the one whose name is called "passes in peace" ("One figure lets go of the rail"), and at dawn those still on the span "sink back below".
@@ -51,7 +66,7 @@ Comes from above: circles unseen and shrieks for 8 s, drops onto a section in 1 
 
 Four at a time break out of a nest in a pier and run for the town: 3 m/s, 10 s from end to end. "Small, fast." Eight at most.
 
-- Proposal for the outline: a low bundle, no higher than the warden's hip, all cloth and long pale hands. It runs on feet and hands. **No child's body and no child's face.**
+- Proposal for the outline: a low bundle, 65 to 75 cm high, all cloth and long pale hands. It runs on feet and hands. **No child's body and no child's face.**
 - `run-loop` has two gallops a second and a half: very low, the back nearly level, the hands reach far ahead.
 - `burst`: comes out of a crack folded small, both hands first, and opens as it lands.
 - `edge-loop`: along the beam on all fours, twice as quick as the others: 5 m in 6 s, 67 cm for each loop.

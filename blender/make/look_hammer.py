@@ -4,9 +4,9 @@
     ... -- hammer_b      ... -- hammer_c      side by side; when all three are done:      ... -- board
 
 One head for four jobs: strike a pin, cut a holding rope, lever a plank up, drive a wedge.
-A  "The lath hammer": a square face; behind it an axe blade that stands along the handle, with a notch for nails.
-B  "The adze hammer": a heavy eight-sided face; behind it a broad blade set across, bent down like a beak.
-C  "The beetle": a bound wooden block with an iron face; behind it an iron claw with two prongs.
+A  "Hammer and axe" (a lath hammer): a square face; behind it an axe blade that stands along the handle, with a keyhole for nails.
+B  "Hammer and broad blade" (an adze): a heavy eight-sided face; behind it a broad blade set across, bent down like a beak.
+C  "The wooden block" (a beetle): a bound block with an iron face; behind it an iron claw with two prongs.
 """
 import math
 import pathlib
@@ -55,7 +55,8 @@ def iron(collection, made, material="iron", crease=28.0):
 def lath_hammer(collection):
     head = iron(collection, forge([(-0.0985, 0.187, 0.0010, 0.050), (-0.082, 0.189, 0.0042, 0.047), (-0.043, 0.208, 0.0075, 0.026), (-0.024, 0.2155, 0.0165, 0.021), (0.022, 0.2155, 0.0175, 0.0215),
                                    (0.036, 0.217, 0.0115, 0.0135), (0.062, 0.217, 0.0125, 0.0145), (0.071, 0.217, 0.0195, 0.0205), (0.093, 0.217, 0.0195, 0.0205)]))
-    kit.cut(head, shape.put(collection, shape.prism([(-0.0735, 0.12), (-0.0535, 0.12), (-0.0555, 0.168), (-0.0615, 0.182), (-0.0665, 0.166)], -0.03, 0.03, "x"), "notch", "iron"))
+    eye = [(-0.0655 + 0.0080 * math.cos(a), 0.1850 + 0.0080 * math.sin(a)) for a in (math.radians(-63.3 + 306.6 * k / 8) for k in range(9))]
+    kit.cut(head, shape.put(collection, shape.prism([(-0.0691, 0.12), (-0.0619, 0.12)] + eye, -0.03, 0.03, "x"), "notch", "iron"))   # a plain notch looked like a chip
     return [head,
             iron(collection, forge([(-0.0998, 0.187, 0.0007, 0.0495), (-0.083, 0.189, 0.0051, 0.0462)]), "iron_bright"),              # the edge
             iron(collection, forge([(0.088, 0.217, 0.0178, 0.0188), (0.0965, 0.217, 0.0178, 0.0188), (0.0998, 0.217, 0.0150, 0.0160)]), "iron_bright"),  # the face

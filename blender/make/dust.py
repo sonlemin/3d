@@ -5,7 +5,8 @@
 What it does in the game: for 40 s chips drop from the ledge of the wall, 2.2 s down to the deck, and say where the nest
 sits. How it is held together: not at all, that is the point. Each is a flake, 18 cm long, as it splits off a block: one
 large flat face, where it broke loose, that flashes when it turns to the lantern; a back in a few steep planes that
-stays darker; and an edge all round with no thickness. a is a splinter, b a broad piece whose back broke off in two
+stays darker; and an edge all round with no thickness. a is a splinter, broken off askew at the top (with a point there
+it looked like a small flame as it fell), b a broad piece whose back broke off in two
 layers, c has a hollow side where another chip sat. They stand on edge, the flat face toward -y.
 """
 import pathlib
@@ -23,7 +24,7 @@ import shape
 # back: a small plane beside the large one, where the corner broke off later. Only a corner that stands out can bend.
 # back: points of the back: x, z, and how thick the chip is there; lines: the ridges between them.
 CHIPS = {
-    "a": {"edge": [(-2.9, -8.9, 0), (1.6, -8.1, 0), (4.0, -2.4, 1.1), (2.6, 2.0, 0), (2.1, 8.8, 0), (-0.5, 5.7, 0), (-3.7, -1.2, 0)],
+    "a": {"edge": [(-2.9, -8.9, 0), (1.6, -8.1, 0), (4.0, -2.4, 1.1), (2.9, 2.0, 0), (3.7, 8.9, 0), (0.1, 7.1, 0), (-1.2, 3.2, 0), (-3.7, -1.2, 0)],
           "back": [(-0.7, -5.2, 1.9), (0.4, -0.9, 2.8), (0.9, 4.1, 1.5)], "lines": [(0, 1), (1, 2)]},
     "b": {"edge": [(-6.8, -6.9, 1.4), (-1.2, -8.7, 0), (6.9, -5.0, 0), (7.6, 2.1, 0), (2.9, 3.9, 0), (3.3, 8.6, 0), (-4.6, 7.2, 0), (-7.9, 1.0, 0)],
           "back": [(-2.2, -5.3, 2.5), (2.6, -0.9, 3.0), (5.2, -1.0, 2.2), (-3.5, -4.1, 1.2), (1.5, 0.5, 1.5), (-1.3, 4.2, 1.2)], "lines": [(0, 1), (1, 2), (3, 4), (4, 5)]},

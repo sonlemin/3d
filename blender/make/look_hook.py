@@ -5,7 +5,7 @@
 
 The hook comes from below and outside (+x). The rail's rope (8 cm thick) runs along y under the origin; the line goes
 down outside, and the point looks down into the bridge, where the warden strikes it.
-A  "The grapnel": forged iron, three claws; one holds, two stand out over the rope.
+A  "Three claws" (a grapnel): forged iron; one holds, two stand out over the rope.
 B  "Bones": a rib over the rope, bound to a thigh bone, a third bone across so that it cannot slip.
 C  "The bridge's own nail": a square spike as long as a forearm, bent by hand in three blows, the line behind its head.
 """
@@ -14,7 +14,10 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import bpy
 import kit
+import look_span
 import shape
 from mathutils import Matrix, Vector
 
@@ -109,9 +112,24 @@ def build(name):
     return kit.finish(name)
 
 
+def on_the_rope(name):
+    """On the finished rail rope, as the warden sees it from 2 m away."""
+    game, stage = kit.spec(name)["game"], kit.Stage()
+    look_span.Bridge(stage, {}, [])
+    x, y, z, turn = game["places"][0]
+    for item in kit._import(kit.OUT / (name + ".glb")):
+        if item.parent is None:
+            item.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ item.matrix_world
+    stage.look((*game["eye"], kit.EYE_UP), game["at"])
+    bpy.context.view_layer.update()
+    stage.window = (0.36, 0.33, 0.60, 0.665)
+    image, _p = kit._seen(stage, 1750, 985, lambda p: kit.game_light(p, stage.eye, (*game["eye"], 0.0)))
+    return kit._smaller(image[:660, :840], 2)
+
+
 def views(name):
     kit.column(name, [
-        kit.view(name, size=(420, 330), crop=(0.36, 0.33, 0.60, 0.665)),                                     # on the rail, 2 m away
+        on_the_rope(name),
         kit.view(name, "own", ((-1.15, -0.62, 0.42), (0.01, 0.0, -0.14)), (420, 420)),                       # from inside the bridge
         kit.view(name, "own", ((0.95, -1.0, 0.18), (0.01, 0.0, -0.14)), (420, 420)),                         # from outside
         kit.view(name, "outline", ((0.0, -1.35, -0.10), (0.01, 0.0, -0.14)), (420, 420))])                   # its outline

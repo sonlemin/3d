@@ -3,9 +3,9 @@
     blender --background --factory-startup --python-exit-code 1 --python blender/make/gap_rope.py -- gap_rope
 
 What it does in the game: the warden hangs under it and crosses hand over hand, with the rope 30 to 70 cm above the eye:
-no other rope is seen from so near, and always from below. How it is held: it runs on 12 cm past the gap at both ends,
-pressed against the underside of the neighbours' next planks, and a staple as thick as a finger holds it there. So the
-model is 24 cm longer than the game's gray rope. It sags 40 cm.
+no other rope is seen from so near, and always from below. How it is held: it runs on 24 cm past the gap at both ends,
+pressed against the underside of the neighbours' next planks, through a staple as thick as a thumb, and behind that its
+strands are tied into a knot that cannot slip through. So the model is 48 cm longer than the game's gray rope. It sags 40 cm.
 
 A sister of the rail rope, laid the same way and a little thinner. The pull has drawn its lay long. Its wear is in its
 form: thick and round at the ends, where nobody holds on, thin in the middle, where every hand has gone; and near the
@@ -23,15 +23,15 @@ import kit
 import shape
 from rail_rope import HAND, ease, measure, near, skin, wave
 
-HALF, SAG = 2.62, 0.40    # metres: half its length, how far it hangs through
+HALF, SAG = 2.74, 0.40    # metres: half its length, how far it hangs through
 GAP, FREE = 2.50, 2.45    # half the gap; from here on it bends level, to lie against the planks' undersides
 UNDER = 0.0565 - 0.04     # the planks' undersides are 2 cm above this rope's zero line: so far below it runs the rope there
 THICK, WORN = 0.0365, 0.0285  # from the axis to a strand's back: at the ends, in the middle
 LAY = 0.36                # one full turn of a strand
 STEP = 0.0550             # between two points along a strand
 GROOVE = 0.48
-STAPLE = 2.592            # where the two staples sit, metres from the middle
-BOUND, TURNS, CORD = 2.82, 4, 0.026  # the binding: its middle (metres from the low end), how often round, metres a turn
+STAPLE, KNOT = 2.606, 2.672  # where the staples and the knots sit, metres from the middle
+BOUND, TURNS, CORD = 2.94, 4, 0.026  # the binding: its middle (metres from the low end), how often round, metres a turn
 
 
 def place(t, r, a):
@@ -76,9 +76,13 @@ def build(name):
 
     for end in (-1.0, 1.0):  # the staples: their legs go up into the plank
         y, low = end * STAPLE, -UNDER - THICK
-        path = [(-.047, y, .040), (-.046, y + .002, low + .026), (-.031, y + .003, low + .002), (0.0, y + .001, low - .004), (.030, y - .001, low + .003), (.046, y - .003, low + .028), (.048, y - .002, .040)]
-        parts.append(shape.put(collection, shape.tube(path, 0.0085, 6), "staple", "iron"))
+        path = [(-.056, y, .045), (-.055, y + .002, low + .033), (-.038, y + .004, low + .005), (0.0, y + .001, low - .003), (.037, y - .001, low + .006), (.055, y - .004, low + .034), (.057, y - .002, .045)]
+        parts.append(shape.put(collection, shape.tube(path, 0.0135, 6), "staple", "iron"))
         kit.crisp(parts[-1], 40.0)
+        turns = [math.tau * k / 24.0 for k in range(24)]  # three strands over and under each other, drawn tight round the rope
+        path = [Vector((.0168 * (math.sin(a) + 2.0 * math.sin(2.0 * a)), end * KNOT + .017 * math.sin(3.0 * a), -UNDER - .006 + .0168 * (math.cos(a) - 2.0 * math.cos(2.0 * a)))) for a in turns]
+        parts.append(shape.put(collection, shape.tube(path, 0.0185, 5, closed=True), "knot", "rope"))
+        kit.crisp(parts[-1], 75.0)
 
     kit.join(parts, name)
     measure(rope, 1)

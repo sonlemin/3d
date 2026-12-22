@@ -1,7 +1,7 @@
 """Worked example 2: a jointed figure with three moves. It shows the way of working; it is a mannequin in a
 hood and NOT the look of any of the dead.
 
-    blender --background --factory-startup --python blender/examples/make_figure.py
+    blender --background --factory-startup --python-exit-code 1 --python blender/examples/make_figure.py
 
 The body: rough closed lumps laid along the bones, melted into one skin (kit.fuse). The cloth and the skin are
 fused apart, so each keeps its material, and joined into one mesh. The bones and the moves: figure.py.

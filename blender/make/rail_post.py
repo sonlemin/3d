@@ -8,8 +8,8 @@ side beam. The beam's own iron spike goes right through both and is hammered fla
 a wooden peg beside it keeps the post from turning.
 
 How it holds the rope: the rope lies in a saddle it has worn itself, deepest where it bends down over the two edges.
-  a, the squared one: corners taken off between head and deck; one square stake goes down through the rope's
-     lay, its head beaten flat and wide.
+  a, the squared one: corners taken off between head and deck; behind the rope a wall goes on up, and an iron strap,
+     nailed on toward the deck, goes over the rope into that wall. Without a rope it stands there as an empty eye.
   b, the crooked one, a timber that was something else before (an old housing, a branch): the half toward the abyss
      goes on up as an ear, so that a pull from outside presses the rope into the wood; a peg across keeps it down.
 
@@ -38,7 +38,7 @@ VARIANTS = {
     # every cut by hand: places are heights in metres, then depths; leans in degrees
     "rail_post_a": {
         "seed": 3,
-        "top": 0.480,
+        "top": 0.550,
         "sides": {"deck": [(-.60, -.0005), (-.18, .004), (.12, .001), (.34, .005), (.50, .002)], "abyss": [(-.60, -.0005), (-.10, .005), (.30, .001), (.50, .004)],
                   "low": [(-.55, .001), (-.05, .005), (.33, .001), (.50, .003)], "high": [(-.55, .001), (.10, .001), (.28, .006), (.50, .002)]},
         # the corners taken off: which one, the lower stop, how deep there, half way and above, the upper stop
@@ -119,7 +119,7 @@ def build(name):
         def line(drop, wide):
             return [(-.08, .440 - drop * .7), (-.052, .435 - drop * .7), (-.037, .429 - drop * .7), (-.020 - wide, low - drop), (.018 + wide, low - drop), (.030 + wide, .433 - drop * .5), (.034 + wide, .472), (.040, .60), (-.08, .60)]
         cut(trough([(-.075, line(.040, .004)), (-.013, line(-sunk, 0)), (.015, line(-sunk, 0)), (.075, line(.036, .002))]), "saddle")
-        tops = [((.05, 0, .463), (.75, .12, 1))]
+        tops = [((.05, 0, .537), (.55, .10, 1)), ((0, .050, .507), (.10, 1, 1.25)), ((0, -.050, .530), (.15, -1, 1.7))]
     else:  # a notch open to the deck; the ear leans in over the rope
         def line(drop, back):
             return [(-.08, .447 - drop * .6), (-.047, .443 - drop * .6), (-.035, .437 - drop * .6), (-.019, low - drop), (.017, low - drop + .002), (.027 + back, .437 - drop * .3), (.026 + back, .478), (.004, .565), (-.08, .565)]
@@ -150,9 +150,10 @@ def build(name):
         parts.append(shape.put(collection, face.cone(.003, SPIKE + .001, .0125, .0070, .006, -.0055, 5, math.radians(turn) + .5), "spike", "iron"))
     radius, turn = about["peg"]
     parts.append(shape.put(collection, stick([(-.0575, .003, PEG + .004, radius * .92), (.0570, -.002, PEG - .003, radius)], 6, turn), "peg", "wood_beam"))
-    if name.endswith("a"):  # through the rope: a square stake, its head beaten flat and wide, a little toward the deck
-        line = [(.0100, -.002, .345, .0170), (-.0060, .001, .518, .0200), (-.0078, .0014, .537, .0262), (-.0090, .0016, .5500, .0205)]
-        parts.append(shape.put(collection, stick(line, 4, .80, .10), "rope peg", "wood_beam"))
+    if name.endswith("a"):  # over the rope: a strap, bent round it, with a nail in each foot
+        arch = [(.0535 * math.cos(math.radians(a)), ROPE + .0535 * math.sin(math.radians(a))) for a in (196, 168, 140, 112, 84, 56, 42)]
+        parts.append(shape.put(collection, strap([(-.0462, .366), (-.0475, .405)] + arch + [(.0460, .4780)], .0240, .0040, .004), "strap", "iron"))
+        parts.append(shape.put(collection, side("deck").cone(.004, .382, .0085, .0055, .002, -.0085, 5, .4), "nail", "iron"))
     else:  # across, from the deck's side into the ear, a little downhill toward the deck
         line = [(.0570, .009, .5150, .0125), (-.034, .006, .5080, .0165), (-.0540, .005, .5065, .0145)]
         parts.append(shape.put(collection, stick(line, 4, 1.05, .30), "rope peg", "wood_beam"))
@@ -160,6 +161,17 @@ def build(name):
     kit.join(parts, name)
     kit.unwrap(post, grain="z")
     return kit.finish(name)
+
+
+def strap(line, wide, thick, skew):
+    """A flat iron strap along `line`, points (x, z) of its inner side, `wide` along y. `skew`: how far askew it was nailed on."""
+    path, rings = [Vector((x, 0.0, z)) for x, z in line], []
+    for n, place in enumerate(path):
+        way = (path[min(n + 1, len(path) - 1)] - path[max(n - 1, 0)]).normalized()
+        out = Vector((-way.z, 0.0, way.x))
+        y = skew * (2.0 * n / (len(path) - 1) - 1.0)
+        rings.append([place + Vector((0.0, y + s * wide / 2.0, 0.0)) + out * (h * thick) for s, h in ((-1, 0), (-1, 1), (1, 1), (1, 0))])
+    return shape.solid(rings)
 
 
 def knot(face, across, along):

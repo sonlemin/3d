@@ -1261,7 +1261,7 @@ def _draw(name, clips=None):
     width, height, tiles = 512, 384, []
 
     longest = int(np.argmax(high - low))
-    slender = sorted(high - low)[2] > 3.0 * sorted(high - low)[1]
+    slender = "bones" not in entry and sorted(high - low)[2] > 3.0 * sorted(high - low)[1]  # a figure stands, however tall and narrow
 
     def shot(way, close=False):
         way = np.array(way, dtype=np.float64)

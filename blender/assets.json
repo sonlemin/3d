@@ -28,7 +28,8 @@
   "leather": {"color": "#4a3626", "roughness": 0.7, "for": "straps, cuffs"},
   "ally_dark": {"color": "#1a1a1c", "roughness": 1.0, "for": "the ally: a silhouette"},
   "dead_skin": {"color": "#c4c4c4", "roughness": 0.9, "for": "the dead: face, hands, feet. No colour at all"},
-  "dead_cloth": {"color": "#6e6e6e", "roughness": 0.95, "for": "the dead: what they wear above"},
+  "dead_linen": {"color": "#9c9c9c", "roughness": 0.95, "for": "the dead: linen, bands, rope, worn patches; what must still be seen at the end of the lantern's light"},
+  "dead_cloth": {"color": "#6e6e6e", "roughness": 0.95, "for": "the dead: coats and heavy cloth"},
   "dead_dark": {"color": "#3a3a3a", "roughness": 0.95, "for": "the dead: what they wear below, hollows, hair"}
 },
 "assets": {
@@ -39,7 +40,7 @@
     "origin": "the middle of its box, as the game places the gray box",
     "box": [[-2.5, -0.25, -0.04], [2.5, 0.25, 0.04]],
     "triangles": 1200,
-    "materials": ["wood_deck", "iron"],
+    "materials": ["wood_deck", "wood_beam", "iron"],
     "game": {"eye": [0, 15], "at": [0, 16.6, 0.25], "places": [[0.0, 19.6875, -0.04, 0.0], [0.0, 19.0625, -0.04, 180.0], [0.0, 18.4375, -0.04, 0.0], [0.0, 17.8125, -0.04, 180.0], [0.0, 17.1875, -0.04, 0.0], [0.0, 16.5625, -0.04, 180.0], [0.0, 15.9375, -0.04, 0.0], [0.0, 15.3125, -0.04, 180.0]], "hide": ["S3_Plank*"]}},
   "side_beam": {
     "package": "1_span",
@@ -59,8 +60,8 @@
     "fit": "inside",
     "seen": [-1, 0, 0],
     "smooth": true,
-    "triangles": 3000,
-    "materials": ["rope"],
+    "triangles": 3800,
+    "materials": ["rope", "iron"],
     "game": {"eye": [0.8, 15.2], "at": [2.5, 17.2, 0.8], "places": [[2.5, 17.5, 1.0, 0], [-2.5, 17.5, 1.0, 180]], "hide": ["S3_Rail*"]}},
   "rail_post": {
     "package": "1_span",
@@ -75,11 +76,11 @@
   "gap_rope": {
     "package": "1_span",
     "sizes": "the game's: exact",
-    "origin": "half way across the gap, 0.1 m under the deck's top. The game's rope ends with its section; the 12 cm more at each end lie under the neighbours' planks and are a proposal",
-    "box": [[-0.04, -2.62, -0.44], [0.04, 2.62, 0.04]],
+    "origin": "half way across the gap, 0.1 m under the deck's top. The game's rope ends with its section; the 24 cm more at each end lie under the neighbours' planks and are a proposal",
+    "box": [[-0.07, -2.74, -0.44], [0.07, 2.74, 0.04]],
     "tolerance": 0.03,
     "smooth": true,
-    "triangles": 2500,
+    "triangles": 3000,
     "materials": ["rope", "iron"],
     "game": {"eye": [0, 14.7], "at": [0, 17.5, -0.3], "places": [[0, 17.5, -0.1, 0]], "hide": ["S3_*"]}},
   "far_pier": {
@@ -355,11 +356,11 @@
     "ask": "its look",
     "sizes": "a proposal of this pack: keep to it so that things fit, and say so if it hinders a good form",
     "origin": "between the feet, on the ground; faces -y (toward the town)",
-    "box": [[-0.65, -0.5, 0], [0.65, 0.5, 1.85]],
+    "box": [[-0.65, -0.5, 0], [0.65, 0.5, 1.75]],
     "fit": "inside",
     "triangles": 7000,
     "bones": 32,
-    "materials": ["dead_skin", "dead_cloth", "dead_dark"],
+    "materials": ["dead_skin", "dead_linen", "dead_cloth", "dead_dark"],
     "animations": {
       "walk-loop": {"seconds": 1.1, "speed": 1.2},
       "hang-loop": {"seconds": 2.0, "with": [[[-0.9, 0.41, 0.96], [0.9, 0.49, 1.04]], [[-0.9, 0.2, -0.38], [0.9, 0.45, -0.08]], [[-0.9, -1.4, -0.08], [0.9, 0.45, 0]]]},
@@ -379,7 +380,7 @@
     "fit": "inside",
     "triangles": 7000,
     "bones": 32,
-    "materials": ["dead_skin", "dead_cloth", "dead_dark"],
+    "materials": ["dead_skin", "dead_linen", "dead_cloth", "dead_dark"],
     "animations": {
       "walk-loop": {"seconds": 1.3, "speed": 1.0},
       "dive-loop": {"seconds": 1.0},
@@ -395,11 +396,11 @@
     "ask": "what it is",
     "sizes": "a proposal of this pack: keep to it so that things fit, and say so if it hinders a good form",
     "origin": "between the feet, on the ground; faces -y",
-    "box": [[-0.4, -0.5, 0], [0.4, 0.5, 1.0]],
+    "box": [[-0.42, -0.65, 0], [0.42, 0.65, 0.78]],
     "fit": "inside",
     "triangles": 3500,
     "bones": 24,
-    "materials": ["dead_skin", "dead_cloth", "dead_dark"],
+    "materials": ["dead_skin", "dead_linen", "dead_cloth", "dead_dark"],
     "animations": {
       "run-loop": {"seconds": 0.4, "speed": 3.0},
       "burst": {"seconds": 0.8, "ground": "end"},

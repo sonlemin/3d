@@ -14,6 +14,10 @@ warden is told from the flat wood, and one that turns to the left or right is no
 slope of 25 to 38 degrees that looks away from the lantern goes black 2 to 3 m ahead: every stroke and every trodden
 edge is a bright plane from one side and a dark one from the other. The game turns every second plank half round.
 
+Why the long sides are dark: from the height of the eye the black between two planks is hidden after the third slot, and
+what one sees in the slot is the next plank's side. In the deck's pale wood it was brighter than the deck, and the slots
+ended there. In the beams' dark wood every slot goes on being a dark line. The same holds for cracks and torn edges.
+
 Local axes: x along the plank, y across, z up. "Near" is -y and "far" is +y.
 """
 import math
@@ -75,7 +79,6 @@ VARIANTS = {
         "wane": [(FAR, 28, [(.50, -.002), (1.12, .026), (1.90, .036), (2.6, .041)]), (FAR, 54, [(.74, -.002), (1.34, .027), (2.05, .032), (2.6, .039)])],
         "worn": (.04, .72, .008, -5),
         "hewn": [(NEAR, -.98, -2.04, .031, 24, 50), (FAR, -2.24, -1.10, .033, 19, 45)],
-        "strokes": [((.98, .05), (1.96, -.27), .033, 42, 23)],
         "under": [(-1.45, .011, .36, -1, -7, .02), (-.35, .013, .38, 1, 10, 0), (1.35, .012, .40, -1, 9, -.03)],
         "cracks": [[(2.00, .040, 0, 0), (2.20, .052, .008, .035), (2.375, .042, .012, .070), (2.56, .048, .016, .105), (2.62, .048, 0, 0)],
                    [(-1.02, .058, 0, 0), (-.70, .064, .008, .026), (-.30, .046, .009, .030), (.10, .058, .006, .020), (.36, .052, 0, 0)],
@@ -98,7 +101,7 @@ VARIANTS = {
         "low": [(NEAR, 46, [(-2.6, .006), (-1.60, .013), (-.95, .005), (.05, .013), (.80, .006), (1.60, .016), (2.6, .006)]), (FAR, 51, [(-2.6, .007), (-1.70, .015), (-.55, .006), (.50, .014), (1.20, .006), (2.6, .012)])],
         "worn": (.0, .76, .009, 6),
         "hewn": [(NEAR, 1.00, 2.06, .033, 20, 50), (FAR, -.96, -2.08, .034, 22, 46), (FAR, 2.22, 1.34, .026, 28, 52)],
-        "strokes": [((-.86, -.050), (-1.55, -.268), .030, 25, 42), ((-1.40, -.130), (-1.83, -.262), .024, 29, 47)],
+        "strokes": [((-1.40, -.130), (-1.83, -.262), .024, 29, 47)],
         "cups": [((.93, .262), [(-.082, .012), (-.074, -.022), (-.038, -.052), (.012, -.058), (.055, -.040), (.090, -.008), (.080, .03), (-.05, .03)], .052, .66)],  # a knot that fell out of the edge: middle, rim, depth, share of the rim at its foot
         "under": [(-1.15, .013, .40, 1, 9, -.02), (.25, .011, .34, -1, -8, .02), (1.60, .013, .32, 1, -10, 0)],
         "cracks": [[(-1.76, .030, 0, 0), (-1.38, .040, .008, .030), (-1.02, .030, .010, .034), (-.62, .052, .007, .024), (-.26, .046, 0, 0)],
@@ -191,6 +194,14 @@ def pit(middle, rim, high, deep, lean=0.0, foot=1.0):
     return shape.solid([floor, [p + Vector((a * (1.0 - foot) * 1.3, b * (1.0 - foot) * 1.3, high + .012 - p.z)) for p, (a, b) in zip(floor, rim)]])
 
 
+def dark_sides(plank):
+    """What looks along the bridge and stands steep gets the beams' dark wood: both long sides, cracks, torn edges."""
+    plank.data.materials.append(kit.material("wood_beam"))
+    for face in plank.data.polygons:
+        if abs(face.normal.y) > .70 and face.normal.z < .45:
+            face.material_index = 1
+
+
 def build(name):
     about = VARIANTS[name]
     chance = random.Random(about["seed"])
@@ -205,7 +216,7 @@ def build(name):
         cut(edge(side, slope).scoop(line), "arris")
     for side, tip, end, deep, slope, stop in about["hewn"]:
         cut(hewn(side, tip, end, deep, slope, stop), "hewn")
-    for tip, end, deep, left, right in about["strokes"]:
+    for tip, end, deep, left, right in about.get("strokes", []):
         cut(stroke(tip, end, deep, left, right, 60), "stroke")
     for side, slope, line in about["low"]:
         cut(low_edge(side, slope).scoop(line), "low")
@@ -236,6 +247,7 @@ def build(name):
     for middle, rim, deep, foot in about.get("cups", []):
         cut(pit(middle, rim, HALF_HIGH, deep, .10, foot), "cup")
     shape.tidy(plank)
+    dark_sides(plank)
 
     parts = [plank]
     for x, y in about["nails"]:

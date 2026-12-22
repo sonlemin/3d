@@ -47,6 +47,7 @@ Metres. Blender x = the warden's right, y = toward the far pier (ahead), z = up;
 
   So cuts that run across the line of sight are seen, and cuts that run along it are not. The eye may stand on either side: give each important cut one slope each way.
 - A hole does not go dark: it is lit to the bottom. Depth shows by a dark material, an undercut or the outline.
+- In a row of things seen at a low angle, one does not see the gap but the side of the next one. That is why the planks' long sides are dark: with pale sides the far deck was one gray sheet, with dark ones every gap can be counted.
 - The print draws a fold only where the surface turns by more than 37 degrees.
 - The gate's lamp lights section 6 and the landing; a lantern on a pole lights 5 m around it.
 
@@ -135,7 +136,7 @@ What holds everywhere: nothing kills the dead, there is no burial and no death o
 ## 8. The look round, for everything marked "ask" in assets.json
 
 1. Three quick drafts, `<asset>_a`, `_b`, `_c`, in one script `make/look_<asset>.py`: really different ideas, not three sizes of one. Outline and main forms only. The check knows a draft by its letter: moving parts, bones and clips may still be missing (LATER lines).
-2. Show each idea in the moments that matter: in the hand, in use, spent, from afar. `kit.column(name, [kit.view(...), ...])` draws one idea's column of pictures, each idea in its own Blender; `kit.board([...], "look_<asset>.png")` puts them side by side with letters. `make/look_lantern.py` is the pattern for a thing, `make/look_trapdoor.py` for a mechanism: it draws states on the whole bridge (`look_span.Bridge`) and makes no files in `out/`. `kit.compare` is the short way: the nine views of each.
+2. Show each idea in the moments that matter: in the hand, in use, spent, from afar. `kit.column(name, [kit.view(...), ...])` draws one idea's column of pictures, each idea in its own Blender; `kit.board([...], "look_<asset>.png")` puts them side by side with letters. `make/look_lantern.py` is the pattern for a thing, `make/look_trapdoor.py` for a mechanism: it draws states on the whole bridge (`look_span.Bridge`) and makes no files in `out/`. `make/look_dead.py` puts several figures on the bridge at once. `kit.compare` is the short way: the nine views of each.
 3. Show Sonlm that picture with one plain sentence for each letter and say which you would take and why. Wait for the answer.
 4. Write the pick and the date into `DECISIONS.md` and as `"picked"` into the asset's entry. If the picked idea needs another box or another part, change the entry first. Then build the final model under the plain name (`hook`).
 

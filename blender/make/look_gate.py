@@ -6,7 +6,7 @@
 Pictures, not models: nothing goes to out/. The gate frames the first thing a new player sees. Its lamp can never be
 shut or moved; it lights the landing and section 6. The windows behind it are idea C of `look_town.py`.
 A  "The barn": hewn posts on stone feet, a heavy beam, curved braces in the corners, a lantern as large as a bucket.
-B  "Two piers": laid stone, a timber beam across, iron straps, a fire basket.
+B  "Stone posts": laid stone, a timber beam across, iron straps, a fire basket.
 C  "The arch": wedge stones from pier to pier with a keystone, a lamp on an iron arm.
 """
 import math
@@ -32,7 +32,7 @@ class Scene(look_town.Town):
     def __init__(self, town=True):
         self.stage = kit.Stage()
         look_span.Bridge(self.stage, {}, []).hide("Gate*")
-        self.where, self.lit, self.count, self.chance = self.stage.scene.collection, 12, 0, random.Random(8)
+        self.where, self.lit, self.count, self.chance, self.windows = self.stage.scene.collection, 12, 0, random.Random(8), []
         if town:
             look_town.gables(self)
         self.before = set(self.stage.scene.objects)
@@ -158,7 +158,7 @@ def views(name):
         bpy.context.view_layer.update()
         stage = scene.stage
         if kind == "side":
-            stage.look((5.4, 4.2, 3.6), (0.1, -3.4, 1.75), angle=math.radians(44.0))
+            stage.look((-5.4, 4.2, 3.6), (0.55, -3.0, 1.7), angle=math.radians(46.0))  # from the other side the tally board is seen on edge
             image, _p = kit._seen(stage, 1040, 585, lambda p: kit._clay(p, stage.eye, p["colour"]))
             pictures.append(kit._smaller(image, 4))
         elif kind == "outline":

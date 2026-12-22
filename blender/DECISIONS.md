@@ -7,15 +7,15 @@ Only Sonlm picks. What stands under "Claude would take" is an idea of 2026-12-23
 | Question | Picture in `pictures/` | Ideas | Claude would take, and why | Pick |
 |---|---|---|---|---|
 | House style | `look_span.png` | Old mountain carpentry: hewn timber, pegs, laid rope, dry stone. Not drawn: ship's rigging; stone causeway patched with timber | The drawn one: its flat cuts give the ink clean lines | open |
-| Lantern | `look_lantern.png` | A the house; B the miner's lamp; C oil on top | A: flat sides give clean ink lines, and a small lit house echoes the town's windows. In C the oil outshines the flame | open |
-| Hammer | `look_hammer.png` | A lath hammer; B adze hammer; C bound mallet with a claw | B: A reads as an axe, and the game says "You never hold a weapon". B still cuts, levers and strikes | open |
-| Hook | `look_hook.png` | A grapnel; B bones; C the bridge's own nail, bent | B: by lantern light at 2 m dark iron nearly vanishes, pale bone does not | open |
-| Trapdoor | `look_trapdoor.png` | A the blind; B the chimes; C the rope ladder | C: it needs just the two ropes the GDD names, shows "trap" before and "open" after, and hauling explains itself. After A drops, it still looks like a deck | open |
-| Swing-beam | `look_swingbeam.png` | A the dragged timber; B the boom; C the pendulum | A: the only one that leaves the way free afterwards. But it does not hang from the rail, as the GDD has it, so picking it changes the GDD (B too) | open |
-| Lantern pole | `look_pole.png` | A gallows; B grown that way; C derrick | B: bent means lamp, straight means trap; six gallows in a row would say "execution". B needs two or three letters, or the six look copied | open |
-| Town | `look_town.png` | A the slope; B the street; C four gables | C: the windows are the score, and three to a house can be counted at a glance | open |
-| Gate | `look_gate.png` | A the barn; B two piers; C the arch | C: stone says home, wood says bridge, and it is the only curve in the picture. Its opening is 75 cm lower at the sides | open |
-| The dead (Grappler, Diver, hatchling) | `look_dead.png` | see the board | see the board | open |
+| Lantern | `look_lantern.png` | A the house; B the miner's lamp; C oil on top | A: flat sides give clean ink lines, and a small lit house echoes the town's windows. C shows the oil level best: one looks right down onto it | open |
+| Hammer | `look_hammer.png` | A hammer and axe; B hammer and broad blade; C the wooden block with a claw | B: A reads as an axe, and the game says "You never hold a weapon". B still cuts, levers and strikes. C has no edge to cut a rope with yet | open |
+| Hook | `look_hook.png` | A three claws; B bones; C the bridge's own nail, bent | B: by lantern light at 2 m dark iron nearly vanishes, pale bone does not. Its blow then needs the sound of bone, not of iron (nothing is recorded yet) | open |
+| Trapdoor | `look_trapdoor.png` | A the blind; B the hanging row; C the rope ladder | C: its pale ropes say "trap" before the drop; after it the gap is open and one thin line leads back to the warden, to haul the floor up. After A drops, it still looks like a deck | open |
+| Swing-beam | `look_swingbeam.png` | A the dragged beam; B the turning beam; C the swinging beam | A: the only one that leaves the way free afterwards. Each of the three changes the GDD, where the beam hangs from the rail: the rail is 1 m high, so such a beam cannot reach across 5 m | open |
+| Lantern pole | `look_pole.png` | A post and arm; B the bent branch; C the crane | B: nearly everything else on the bridge is straight, so a bent pole is found at once; six of A in a row look like gallows. B needs two or three letters, or the six look copied | open |
+| Town | `look_town.png` | A the slope; B the street; C four houses | C: the windows are the score, and three to a house, set in a triangle, can be counted at a glance | open |
+| Gate | `look_gate.png` | A the barn; B stone posts; C the arch | C: stone says home, wood says bridge. From section 6 a straight beam hides the lower half of four windows, the arch hides none. At its sides it is 2.45 m high, enough for everyone | open |
+| The dead (Grappler, Diver, hatchling) | `look_dead.png` | A still in their work clothes; B bare and thin; C wrapped for burial | A: one sees at once that they were people, and sad ones, which is what the game wants to say later. Its coats can open in the dive and swing in the fall. C has the best single Diver, and a mix is possible | open |
 
 ## Not drawn yet
 

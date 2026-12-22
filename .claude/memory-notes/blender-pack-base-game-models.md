@@ -1,12 +1,14 @@
 ---
 name: blender-pack-base-game-models
-description: Since 2026-12-22 Sonlm builds the base game's models in Blender with Claude; the pack to give it is blender/ in the repo, and what is still owed on it
+description: Since 2026-12-22 Sonlm builds the base game's models in Blender with Claude; pack in blender/ in the repo; 13 models are made, nine look rounds wait for Sonlm's picks
 metadata:
   type: project
 ---
 
-Sonlm asked on 2026-12-22 what to give a Claude in Blender to make the base game ("super good", "detailed as possible", open source and a swarm are fine). The answer is the root folder `blender/`: START.md (prompts), BRIEF.md, assets.json (sizes, parts, clips), tools/, examples/, DECISIONS.md (all looks open), SOURCES.md.
+Sonlm asked on 2026-12-22 what to give a Claude in Blender to make the base game ("super good", "detailed as possible", open source and a swarm are fine), then "can you continue with blender". The answer is the root folder `blender/`: START.md first (prompts), BRIEF.md, assets.json (sizes, parts, clips), DECISIONS.md, tools/, make/, out/.
+
+State of 2026-12-23: thirteen assets are finished (planks, beams, posts, ropes, both piers, landing, tally board with its strokes, hook line, name timber, dust). Nine look rounds are drawn and wait for letters from Sonlm: lantern, hammer, hook, trapdoor, swing-beam, pole, gate, town, the dead. They pick on a private claude.ai page, "Pick the bridge's look", which copies one line "My picks: ...". Sonlm has not judged the house style yet (old mountain carpentry, chosen by Claude to be able to start). No round is drawn for ally, bell, oil flask, wedge and the warden's arms; the arms come after lantern and hammer.
 
 **Why:** the design documents plan sourced art only after gate 2; this is a newer wish of Sonlm's, written nowhere else.
 
-**How to apply:** models stay in `blender/`, out of `game/`, until gate 2 or until Sonlm says otherwise. Looks go to Sonlm as rendered variants ([[screens-must-read-on-sonlm-laptop]]). Tested: tools on Blender 5.2.6 and 5.3.1, 28 broken models caught. Still owed (stopped by the usage limit): a cold read of the brief by a fresh agent, a check of its numbers against the code, research on how Claude connects to Blender (timeouts), a run of the prompts.
+**How to apply:** models stay in `blender/`, out of `game/`, until gate 2 or until Sonlm says otherwise. Write a pick into DECISIONS.md and as `"picked"` into assets.json, then build the final model. Each of the three swing-beams changes the GDD (a beam that hangs from the 1 m rail cannot reach across 5 m), so that pick needs a GDD note too. Looks go to Sonlm as rendered variants ([[screens-must-read-on-sonlm-laptop]]), and every reason beside a picture must be true in that picture: a reader without context found five that were not.

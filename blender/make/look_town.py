@@ -6,9 +6,11 @@
 Pictures, not models: nothing goes to out/. The windows are the score: twelve at dusk, one goes dark for each of the
 dead that gets through. The houses are almost black, so at night the town is what its windows draw. The gate's beam and
 posts, still gray boxes, hide what lies between 4 and 8 m up and beside the opening (packages/2_landing.md, `town`).
+All twelve must be seen from everywhere on the bridge; `seen` measures that, and without it there is no picture.
 A  "The slope": houses climb a hill; windows of all sizes, scattered. Reads as a town at once, hardest to count.
 B  "The street": house fronts stand one behind the other on both sides of a street that goes away from the gate.
-C  "Four gables": four tall houses side by side, three windows each: a house goes dark after three.
+C  "Four houses": four tall ones side by side, three windows each in a triangle: two houses are seen through the gate,
+   one on each side above it. A house goes dark after three.
 """
 import math
 import pathlib
@@ -20,7 +22,7 @@ import bpy
 import kit
 import numpy as np
 import shape
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 
 class Town:
@@ -31,6 +33,7 @@ class Town:
             if item.name.startswith(("Town_", "House", "Window")):
                 item.hide_render = True
         self.where, self.lit, self.count, self.chance = self.stage.scene.collection, lit, 0, random.Random(4)
+        self.windows = []
 
     def add(self, made, material="town_dark", move=None):
         item = shape.put(self.where, made, "piece", material, move)
@@ -53,6 +56,7 @@ class Town:
     def window(self, x, y, z, wide=0.9, high=1.3, bars=(1, 2), shutters=False):
         """One window whose middle is at (x, z) in a front at `y`. They go dark in the order they are made, last first."""
         self.count += 1
+        self.windows.append((x, y, z, wide, high))
         if self.count > self.lit:
             return
         self.add(shape.prism(shape.outline(wide / 2, high / 2), 0.0, 0.05, "y"), "window_lit", Matrix.Translation((x, y, z)))
@@ -67,14 +71,29 @@ class Town:
             for side in (-1, 1):
                 self.add(shape.prism(shape.outline(0.24, high / 2 + 0.04), 0.0, 0.09, "y"), move=Matrix.Translation((x + side * (wide / 2 + 0.25), y, z)))
 
+    def seen(self, feet):
+        """For each window the share of it that is seen from this place on the bridge: nothing stands before it."""
+        for item in self.stage.scene.objects:
+            item.hide_viewport = item.hide_render
+        bpy.context.view_layer.update()
+        eye, view, shares = Vector((feet[0], feet[1], kit.EYE_UP)), bpy.context.evaluated_depsgraph_get(), []
+        for x, y, z, wide, high in self.windows:
+            free = 0
+            for i in range(25):
+                to = Vector((x + wide * (i % 5 / 4.0 - 0.5) * 0.9, y + 0.05, z + high * (i // 5 / 4.0 - 0.5) * 0.9)) - eye
+                hit, place, *_rest = self.stage.scene.ray_cast(view, eye, to.normalized())
+                free += not hit or (place - eye).length > to.length - 0.3
+            shares.append(free / 25.0)
+        return shares
+
 
 def slope(town):
     houses = [(-6.4, -25.0, 5.2, 7, -1, 3.4, 6.6, True, 1.2), (0.7, -24.0, 5.6, 7, -1, 3.9, 7.0, True, -1.4), (7.2, -25.5, 5.4, 7, -1, 3.2, 6.2, False, 1.0), (-2.9, -30.5, 5.0, 7, 2, 8.2, 11.4, True, 1.1),
-              (3.9, -31.0, 5.2, 7, 2, 8.6, 11.9, True, -1.2), (-9.0, -31.0, 5.0, 7, 1, 7.4, 10.4, False, 1.4), (10.4, -31.5, 5.2, 7, 1, 8.0, 10.8, False, -1.3), (0.4, -37.0, 5.4, 7, 5, 12.0, 15.6, True, 1.2), (-7.0, -37.5, 5.4, 7, 5, 11.2, 14.0, False, -1.0), (7.6, -37.5, 5.2, 7, 5, 11.6, 14.8, True, 1.2)]
+              (3.9, -31.0, 5.2, 7, 2, 8.6, 11.9, True, -1.2), (-10.2, -31.0, 5.0, 7, 1, 7.4, 9.6, False, 1.4), (12.9, -31.5, 5.2, 7, 1, 8.0, 10.4, False, -1.3), (0.4, -37.0, 5.4, 7, 5, 12.0, 15.6, True, 1.2), (-7.0, -37.5, 5.4, 7, 5, 11.9, 14.4, False, -1.0), (7.6, -37.5, 5.2, 7, 5, 11.6, 14.8, True, 1.2)]
     for h in houses:
         town.house(*h)
-    for w in ((0.0, -23.98, 1.5, .9, 1.3, (1, 2)), (2.1, -23.98, 1.5, .8, 1.1, (1, 1)), (0.9, -23.98, 3.45, .7, .9, (1, 1)), (-2.05, -30.48, 9.0, .9, 1.3, (1, 2)), (4.2, -30.98, 9.4, .8, 1.1, (1, 1)), (0.2, -36.98, 13.0, .7, 1.1, (1, 1)),
-              (-7.0, -37.48, 9.9, .9, 1.2, (1, 2)), (8.0, -37.48, 12.2, .8, 1.2, (1, 1)), (9.1, -37.48, 10.4, .8, 1.1, (1, 1)), (-1.55, -23.98, 1.7, .55, .8, (0, 1)), (-4.0, -30.48, 9.2, .6, .9, (0, 1)), (1.7, -36.98, 11.3, .8, 1.2, (1, 2))):
+    for w in ((0.0, -23.98, 1.5, .9, 1.3, (1, 2)), (2.1, -23.98, 1.5, .8, 1.1, (1, 1)), (0.9, -23.98, 3.45, .7, .9, (1, 1)), (-2.2, -30.48, 9.5, .9, 1.1, (1, 2)), (4.2, -30.98, 9.4, .8, 1.1, (1, 1)), (0.2, -36.98, 13.0, .7, 1.1, (1, 1)),
+              (-6.6, -37.48, 10.6, .9, 1.1, (1, 2)), (8.0, -37.48, 12.2, .8, 1.2, (1, 1)), (9.1, -37.48, 10.65, .8, 1.1, (1, 1)), (-1.55, -23.98, 1.7, .55, .8, (0, 1)), (-4.0, -30.48, 9.2, .6, .9, (0, 1)), (1.7, -36.98, 11.3, .8, 1.2, (1, 2))):
         town.window(*w)
 
 
@@ -101,9 +120,9 @@ def gables(town):
         near = k < 2
         town.house(x, -24.0 - (0.0 if near else 1.0), 3.3 if near else 6.0, 8, -1, (9.6, 10.2, 8.6, 9.2)[k], (14.2, 14.9, 13.8, 14.4)[k], True, 0.9 * (1 if k % 2 else -1))
     for x in (-1.72, 1.78):
-        town.window(x - 0.72, -23.98, 1.7, 0.85, 1.35, (1, 2))
-        town.window(x + 0.72, -23.98, 1.7, 0.85, 1.35, (1, 2))
-        town.window(x, -23.98, 10.1, 0.95, 1.45, (1, 2))
+        town.window(x - 0.72, -23.98, 1.55, 0.85, 1.25, (1, 2))
+        town.window(x + 0.72, -23.98, 1.55, 0.85, 1.25, (1, 2))
+        town.window(x, -23.98, 3.25, 0.85, 1.15, (1, 2))
     for x in (-7.4, 7.6):
         town.window(x - 1.15, -24.98, 9.0, 0.95, 1.45, (1, 2), True)
         town.window(x + 1.15, -24.98, 9.0, 0.95, 1.45, (1, 2), True)
@@ -119,6 +138,11 @@ def views(name):
         town = Town(lit)
         IDEAS[name](town)
         assert town.count == 12, (name, town.count)
+        if feet is not None:
+            shares = town.seen(feet)
+            print("%s from %s: %d of 12 windows are seen, the worst %d %% of it: %s" % (name, feet, sum(s >= 0.6 for s in shares), 100 * min(shares), " ".join("%d" % (100 * s) for s in shares)))
+            if min(shares) < 0.6:
+                raise SystemExit("%s: a window cannot be seen from %s" % (name, feet))
         bpy.context.view_layer.update()
         stage = town.stage
         if feet is None:

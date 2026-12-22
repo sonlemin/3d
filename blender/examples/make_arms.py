@@ -1,7 +1,7 @@
 """Worked example 3: the warden's two arms in the space of the view, a hammer in the left hand, two clips. It
 shows the way of working; it is NOT the look of the warden's hands (Sonlm picks that).
 
-    blender --background --factory-startup --python blender/examples/make_arms.py
+    blender --background --factory-startup --python-exit-code 1 --python blender/examples/make_arms.py
 
 The space of the view: the eye is the origin, x right, y ahead, z up. The hammer is a file of its own; the
 hand only has a bone, "grip.L", where it goes (assets.json: "holds").
