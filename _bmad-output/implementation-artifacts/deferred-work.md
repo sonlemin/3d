@@ -60,11 +60,12 @@ seen-again: 2026-11-20 (validation-report.md now gives a status per finding: 30 
 
 origin: gds-ux accessibility review H3, 2026-11-19
 location: EXPERIENCE.md, HUD & Diegetic UI; epics.md epic 7 story 4
-owner: epic 7 story 4, checked on the muted night in epic 8 (auto-assigned 2026-11-20)
+owner: story 5.3 (the carved name, which is found by the flame), then epic 7 story 4 for the final lantern, checked on the muted night in epic 8 (Sonlm, 2026-12-22; it was epic 7 story 4 alone)
 severity: medium
 reason: It was left to the art pass without a story naming it; by sight the flame is the only direction-finder in Cues everywhere.
 update: gds-dev-story for story 2.7, 2026-12-22. The flame has its gray box: `LanternView` (`game/watch/night/lantern_view.gd`), the lantern at (0.40, -0.22, -0.6) in the camera's space, the flame leaning up to 35 degrees toward the nearest cry in the lantern's light (`LightRules.lean_target()`), by the bearing in the world. Measured on 1080p frames (llvmpipe): the flame's top stands 18 px left of its foot for a cry ahead to the left, 11 px left for one straight ahead, and only 3 px right for one ahead to the right. The lean is a true direction in the world, but the lantern hangs at the right of the view, so a lean away from the eye is drawn toward the middle of it and eats up most of a lean to the right. So by sight the flame points left far more clearly than right. Whether that can be read at all is M6 and M7 of story 2.7, and its place in the view M12: not answered yet. If M6 says the right lean is not read, the levers are the carry place (nearer the middle, or higher), a larger lean, or a lean drawn by the bearing in the view and not in perspective.
 review of story 2.7: code review, 2026-12-22. The sizes above were the middle of the flame's upper half against its lower half; its top against its foot was 42, 23 and 8 px (worked out by projection). The flame leaned to the wrong side of the view for every cry from straight ahead to 34 degrees right. Sonlm chose, from pictures, to turn the lean by the lantern's own line of sight: now 30 px left and 31 px right for a cry 45 degrees to either side, 8 px for one 11 degrees off, on the right side all the way round. What it costs, for this item to settle with the final lantern: a cry straight ahead or straight behind leans the flame along the line of sight, so it looks upright (59 and 46 px high, against 64 with no cry). A lantern carried nearer the middle of the view would not change that; a flame that also changes its shape or its height for a cry ahead would. M6, M7 and M12 are still open.
+update: Sonlm, 2026-12-22, after `lantern_cues` on the laptop, on whether the lean is noticed: "I think normal person don't notice that". Picked: fix it in epic 5 (declined: make it clearer now; drop the lean). Until story 5.3 nothing may depend on the lean being noticed. That story must make it noticeable, chosen from rendered pictures; what players who cannot hear well get from it until then is little.
 status: open
 
 ### DW-7: Add a per-wave economy line to the GDD
@@ -839,7 +840,7 @@ origin: gds-dev-story for story 2.7, 2026-12-22 (the story's D1; Sonlm picked "B
 location: game/watch/night/night.tscn (`ambient_light_energy = 0.06`); game/tests/watch/test_night_look.gd
 owner: story 7.5 (the fog)
 severity: low
-reason: Sonlm chose how dark the night is from pictures rendered on the server (a software renderer), so that beyond the lantern the bridge's shapes are just made out in those pictures. The number stands in for the faint glow epic 7's fog will give. M13 and M14 of story 2.7 say whether it is right on the laptop; if not, it is this one number (0.0 is black). When the fog comes, the number is judged again with it, or goes.
+reason: Sonlm chose how dark the night is from pictures rendered on the server (a software renderer), so that beyond the lantern the bridge's shapes are just made out in those pictures. The number stands in for the faint glow epic 7's fog will give. Sonlm on the laptop, 2026-12-22: "Fine for now". M14 of story 2.7 (how far planks are read) was not asked (DW-84); if not, it is this one number (0.0 is black). When the fog comes, the number is judged again with it, or goes.
 status: open
 
 ## Deferred from: code review of 2-7-cues-in-the-carried-lanterns-light (2026-12-22)
@@ -851,4 +852,24 @@ location: game/watch/sim/cue_rules.gd (`_at_night()`, the `PHYSICAL_GLOW` arm); 
 owner: the story whose row is the first of the class: a deck hook's rattling planks (stories 3.1 and 3.2), or footsteps and bowing planks (epic 8 story 10)
 severity: low
 reason: In the cue mode Everywhere a `PHYSICAL_GLOW` cue is drawn shaded where light falls and self-lit in the dark. For the pointers that same rule made a sign nearly go out where the lantern's light begins (107 of 255 in the dark, about 26 at 3.98 m), and Sonlm chose on 2026-12-22 to keep their glow at every distance. This class was not part of that question and no row of the sound table has it, so nothing is drawn wrongly today. Its first row's story asks the same thing: does an event that glows in the dark keep its glow in the light?
+status: open
+
+## Deferred from: Sonlm's look at story 2.7 (2026-12-22)
+
+### DW-83: The ropes and the dust are hard to see or understand as signs
+
+origin: Sonlm, 2026-12-22, one run of `lantern_cues` on the laptop
+location: game/watch/night/cue_views.gd (`SHAKE_REACH` 0.06 m, `SWAY_REACH` 0.10 m, `DUST_SIZE` 0.1 m, the counts and colours); game/watch/sim/span_geometry.gd (`RAIL_THICKNESS` 0.05 m)
+owner: story 2.9 (the lesson shows a cry's sign to a newcomer who has not faced it, so it must be seen and understood there)
+severity: medium
+reason: Asked whether the signs showed where each cry came from, Sonlm said "Somewhat", and picked falling dust, swaying rope and shaking rope as hard to see or understand; the slats overhead were not picked. Which of the two it is, hard to see or hard to understand, was not asked. In the default cue mode these signs are the eye's only help beside the ally's word, and the slats, which were not picked, are the largest moving pieces of the four. Levers: a wider shake and sway, a thicker or paler rope, the post or the whole rail moving with it, more and larger pieces of dust, and dust that reaches the deck. Limits: nothing over 3 changes a second, no flash, and shake and sway must stay different. Render the options and let Sonlm pick from pictures or loops, not from another playtest.
+status: open
+
+### DW-84: Looks of story 2.7 that no person has judged
+
+origin: Sonlm, 2026-12-22 ("Isn't this way too much playtest"): only three questions were asked
+location: `_bmad-output/implementation-artifacts/2-7-cues-in-the-carried-lanterns-light.md`, M2, M7 to M12, M14, and the gaps of M13
+owner: epic 6 (gate 2's playtest); M11, the far signs in Everywhere, story 5.8 with the setting itself
+severity: low
+reason: Tests and frames hold that the signs show at the right place and time and go when their light goes. Not judged by a person: the gate's light and its signs (M9, M10), the far signs in Everywhere (M11), the lantern's place in the view (M12), how early a gap or missing planks are seen (M13, M14), and whether anything flickers enough to bother (M8). Do not hand them to Sonlm as a list: ask one or two when a run is played for another reason.
 status: open

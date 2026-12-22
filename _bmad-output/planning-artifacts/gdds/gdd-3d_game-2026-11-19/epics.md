@@ -1060,7 +1060,7 @@ As a newcomer,
 I want to check my sound is the right way round and then learn, three times, to turn to a cry,
 So that before anything can hurt me I know that the kind of cry tells me the level and that turning toward a sound works.
 
-Delivers: GDD Core Gameplay Loop (the dusk lesson, listening part); Technical Metrics (first cry within 15 s). FR2, FR3; NFR11, NFR22. GD-8, GD-71, GD-74, GD-76; UX-20, UX-22 (look and walk), UX-38, UX-42, UX-43, UX-46 to UX-49, UX-65. Architecture A11, A12 (the lesson), A15, A18 (the lesson's ending): AD-21, AD-22, AD-32, AD-61. `DESIGN.md` two-choice, note-line, key-prompt. Settled 2026-11-28: the lesson's playing and places; the facing rule; the two lines.
+Delivers: GDD Core Gameplay Loop (the dusk lesson, listening part); Technical Metrics (first cry within 15 s). FR2, FR3; NFR11, NFR22. GD-8, GD-71, GD-74, GD-76; UX-20, UX-22 (look and walk), UX-38, UX-42, UX-43, UX-46 to UX-49, UX-65. Architecture A11, A12 (the lesson), A15, A18 (the lesson's ending): AD-21, AD-22, AD-32, AD-61. DW-83 (the ropes and the dust made easier to see and understand). `DESIGN.md` two-choice, note-line, key-prompt. Settled 2026-11-28: the lesson's playing and places; the facing rule; the two lines.
 
 **Acceptance Criteria:**
 
@@ -1395,7 +1395,7 @@ Delivers: GDD Success Metrics (the early listen). FR112. GD-43. DW-10. Run by So
 
 1. The planning view, its tray and its undo. (Mechanics 10; Controls and Input: planning. GD-11; UX-15 to UX-18, UX-44, UX-45, UX-55, UX-63; DW-55, DW-57, DW-58)
 2. The six-wave timetable with its lulls, tolls, silence, sky and dawn. (Enemy Wave Design: the six waves, timetable; Mechanics 8: the fade from wave 4. GD-23, GD-39)
-3. The carved name: the hum, the flame, reading it, the forearm. (Mechanics 7. GD-14; UX-10)
+3. The carved name: the hum, the flame, reading it, the forearm. (Mechanics 7. GD-14; UX-10; DW-6: the flame's lean must be made noticeable here)
 4. The one who keeps coming back. (Mechanics 7; Mechanics 1: the tune. GD-25, GD-65)
 5. Calling the name, and the wrong ring. (Mechanics 7. GD-14, GD-42, GD-61, GD-64)
 6. Dawn and the ledger page. (Win/Loss: dawn, the dawn ledger. GD-53, GD-59, GD-67; UX-14, UX-57, UX-62)

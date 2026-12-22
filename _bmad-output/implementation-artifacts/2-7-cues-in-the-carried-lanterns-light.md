@@ -7,7 +7,7 @@ baseline_commit: ec92c97c1e7819ed66d1fcff0e33a7cc9c8cde71
 
 # Story 2.7: The bridge shows where, inside the carried lantern's light, and the flame leans
 
-Status: review
+Status: done
 
 ## Story
 
@@ -590,6 +590,15 @@ Claude Opus 5.6 (`claude-opus-5-6`), in Claude Code.
 - **M11: NOT verified, needs Sonlm** (whether a faint shape 15 m off is seen). Drawn: `every_00300.png` (a thin pale line, 208 px) and `every_02600.png` (twelve small points). They are small.
 - **M12, M13, M14: NOT verified, need Sonlm** (the lantern's place, the darkness and how far planks are read, on the laptop's screen).
 
+**Sonlm's answers, 2026-12-22.** Fourteen checks in five runs were too many ("Isn't this way too much playtest"), so Sonlm was asked for one run, `lantern_cues`, and three questions. Typed: could you see where each cry came from: "Somewhat"; did you notice the flame leaning: "I think normal person don't notice that"; the darkness: "Fine for now". Then picked in the choice window:
+
+- **Which signs were hard to see or understand:** falling dust, swaying rope, shaking rope. The pale shapes overhead were not picked. So M1, M4 and M5 are answered "not clearly": **DW-83**, for story 2.9.
+- **The flame (M6):** "Fix it in epic 5 (Recommended)". Declined: "Make it clearer now"; "Drop the lean". So the lean is not read as it is: DW-6, now story 5.3's.
+- **The darkness (M13):** fine for now; DW-81 stays open for the fog.
+- **Not asked, and not verified by a person:** M2, M7 to M12, M14 and M13's gaps: **DW-84**.
+
+The lines above say what a frame showed; these answers are what a person said. Nothing in the game was changed for them in this story.
+
 Agent time: 2026-12-22 13:31 +0700 to 2026-12-22 14:31 +0700, when the commit was started (1 h 0 min), measured by the agent.
 
 ### File List
@@ -663,3 +672,4 @@ Agent time: 2026-12-22 13:31 +0700 to 2026-12-22 14:31 +0700, when the commit wa
 - 2026-12-22: story created (gds-create-story), with trials in a scratch copy of `game/` at `32fed19`: a lantern light and a gate lamp on a virtual display, the deck's brightness by distance for each, three levels of dark rendered from five places, gray-box stand-ins for fog and dust as moving loops, and the lantern's place projected onto three canvas sizes. Sonlm chose from the pictures: the dim night, the gray pieces with a gate, and no cue in the ten listening setups.
 - 2026-12-22: story implemented (gds-dev-story), T0 to T13. The carried lantern and the gate's light as rules, `CueRules`, the lean; the dim night, the lantern in the hand, the gate, the slats, the dust and the moving ropes; the cues bot path with `CueCheck`; three show-me setups, and the ten listening setups in Ears only. Status: review. M1 to M14 are owed by Sonlm.
 - 2026-12-22: code review (gds-code-review, each of the three reviewers on two models): 4 decisions, all taken by Sonlm as recommended, 17 patches, 1 deferred (DW-82), 10 dismissed. The flame leans to the cry's side of the view and, for the town pier, to the gate; signs keep their glow near the light in Everywhere; the swaying rope settles before the tune ends; tests that would have missed real mistakes; the guide and the records corrected. Status stays review: M1 to M14 are owed by Sonlm.
+- 2026-12-22: Sonlm's answers from one run of `lantern_cues`: the ropes and the dust are hard to see or understand (DW-83, story 2.9), the flame's lean is not noticed (DW-6, story 5.3), the darkness is fine for now; the looks not asked are DW-84. Status done.
