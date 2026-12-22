@@ -11,7 +11,7 @@ First person, one night, one bridge. The player is the warden, an unarmed engine
 ## 2. The look
 
 Decided:
-- "Stylized, leaning to woodcut." A later full-screen treatment of ink and hatching makes all models read as one engraving. Its technique is not chosen. So, as a proposal, models carry NO hatching, no drawn lines and no textures: clean shapes, plain shared materials.
+- "Stylized, leaning to woodcut." A later full-screen treatment of ink and hatching makes all models read as one engraving. Its technique is not chosen. So, as a proposal, models carry NO hatching, no drawn lines and no textures: clean shapes, plain shared materials. Sonlm found these flat colours "very basic" (2026-12-23), so a finish is being picked: `DECISIONS.md`, first row. `tools/surface.py` holds the recipes, `tools/dress.py` writes them into textures inside a .glb (run on four models; the results have not been looked at in Godot yet).
 - "Near-black world; warm living things; colorless dead; a true black abyss." Realism and low-poly gloom were both turned down.
 - Near-black piers, or the gaps between the planks stop reading as black.
 

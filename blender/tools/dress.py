@@ -1,0 +1,258 @@
+"""Puts the surface on the model itself: what tools/surface.py paints is written into textures inside the .glb.
+
+    blender --background --factory-startup --python-exit-code 1 --python <folder>/tools/dress.py -- hammer_b plank_a
+
+Reads out/<name>.glb and writes work/dressed/<name>.glb: the same parts and names, one material "<name>" with three
+textures (colour with the dirt in it, normal, roughness and metal) in place of the shared ones. What glows, burns or is
+clear keeps its own material. The first UV set is the textures' own; the second is the old one, in metres along the grain,
+for lines that the game draws itself.
+"""
+import concurrent.futures
+import math
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "make"))
+import bpy
+import kit
+import look_finish
+import numpy as np
+import surface
+
+OWN = {"flame", "seam_glow", "window_lit", "glass", "oil"}                                  # these keep their material
+DENSE = {"hammer": 3000, "lantern": 3000, "hook": 3000, "plank": 819, "grappler": 700, "diver": 700, "hatchling": 900}  # texels to a metre
+THIN = {"hammer", "lantern", "hook"}
+PAD = 5
+PART = 250000                # texels painted in one go
+
+
+def charts(items):
+    """Pieces of the surface that lie flat and in one: [(item, faces, low corner, size, 1 or -1)], in metres."""
+    found = []
+    for item in items:
+        mesh = item.data
+        uv = np.empty(len(mesh.loops) * 2, dtype=np.float32)
+        mesh.uv_layers[0].data.foreach_get("uv", uv)
+        uv = uv.reshape(-1, 2)
+        root = list(range(len(mesh.polygons)))
+
+        def top(k):
+            while root[k] != k:
+                root[k] = root[root[k]]
+                k = root[k]
+            return k
+        rope = [m is not None and m.name.split(".")[0] == "rope" for m in mesh.materials]
+        facing, first = [], {}
+        for face in mesh.polygons:
+            axis = max(range(3), key=lambda i: abs(face.normal[i]))
+            facing.append((axis, face.normal[axis] > 0))
+        for face in mesh.polygons:
+            loops = list(face.loop_indices)
+            for a, b in zip(loops, loops[1:] + loops[:1]):
+                va, vb = mesh.loops[a].vertex_index, mesh.loops[b].vertex_index
+                ends = (uv[a], uv[b]) if va < vb else (uv[b], uv[a])
+                for other, far in first.setdefault((min(va, vb), max(va, vb)), []):
+                    same = facing[other] == facing[face.index] or (rope[face.material_index] and rope[mesh.polygons[other].material_index])
+                    if same and max(np.abs(ends[0] - far[0]).max(), np.abs(ends[1] - far[1]).max()) < 1e-5:
+                        root[top(other)] = top(face.index)
+                first[(min(va, vb), max(va, vb))].append((face.index, ends))
+        groups = {}
+        for face in mesh.polygons:
+            if mesh.materials[face.material_index].name.split(".")[0] not in OWN:
+                groups.setdefault(top(face.index), []).append(face)
+        for faces in groups.values():
+            spots = np.concatenate([uv[list(f.loop_indices)] for f in faces])
+            area = sum(float(np.cross(uv[f.loop_indices[1]] - uv[f.loop_indices[0]], uv[f.loop_indices[2]] - uv[f.loop_indices[0]])) for f in faces)
+            low = spots.min(0)
+            found.append((item, faces, low, spots.max(0) - low, 1.0 if area >= 0 else -1.0))
+    return found
+
+
+def pack(found, dense):
+    """Lays the pieces on shelves: (width, height, the lower left texel of each)."""
+    sizes = [np.ceil(size * dense).astype(int) + 1 + 2 * PAD for _i, _f, _l, size, _s in found]
+    total = sum(int(a[0]) * int(a[1]) for a in sizes)
+    width = max(2 ** math.ceil(math.log2(max(a[0] for a in sizes))), 2 ** math.ceil(math.log2(math.sqrt(total))))
+    places, x, y, shelf = [None] * len(found), 0, 0, 0
+    for k in sorted(range(len(found)), key=lambda k: -sizes[k][1]):
+        if x + sizes[k][0] > width:
+            x, y, shelf = 0, y + shelf, 0
+        places[k] = (x, y)
+        x, shelf = x + int(sizes[k][0]), max(shelf, int(sizes[k][1]))
+    height = 2 ** math.ceil(math.log2(y + shelf))
+    print("%d pieces, %d x %d texels, %.0f %% of them used" % (len(found), width, height, 100.0 * total / (width * height)))
+    return width, height, places
+
+
+def bake(items, kind, width, height):
+    """One pass, written into the layout "bake" instead of a picture of the scene."""
+    image = bpy.data.images.new("pass_" + kind, width, height, alpha=True, float_buffer=True, is_data=True)
+    image.generated_color = (0, 0, 0, 0)
+    before, made = {}, {}
+    for item in items:
+        before[item.name] = [slot.material for slot in item.material_slots]
+        for slot in item.material_slots:
+            key = slot.material.name if kind == "colour" else kind
+            if key not in made:
+                made[key] = kit._pass_material(kind, slot.material)
+                node = made[key].node_tree.nodes.new("ShaderNodeTexImage")
+                node.image = image
+                made[key].node_tree.nodes.active = node
+            slot.material = made[key]
+    bpy.ops.object.select_all(action="DESELECT")
+    for item in items:
+        item.select_set(True)
+    bpy.context.view_layer.objects.active = items[0]
+    bpy.ops.object.bake(type="EMIT", margin=0, use_clear=True)
+    for item in items:
+        for slot, material in zip(item.material_slots, before[item.name]):
+            slot.material = material
+    out = np.empty(width * height * 4, dtype=np.float32)
+    image.pixels.foreach_get(out)
+    bpy.data.images.remove(image)
+    return out.reshape(height, width, 4)
+
+
+def spread(image, there, times):
+    """Lets the colours run over the edges of their pieces, so that small and far pictures show no seams."""
+    image, there = image.copy(), there.copy()
+    for _k in range(times):
+        for axis, way in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near, has = np.roll(image, way, axis), np.roll(there, way, axis)
+            fill = has & ~there
+            image[fill] = near[fill]
+            there = there | fill
+    image[~there] = image[there].mean(0)
+    return image
+
+
+def picture(name, values, colour):
+    height, width = values.shape[:2]
+    image = bpy.data.images.new(name, width, height, alpha=False, float_buffer=False, is_data=not colour)
+    full = np.ones((height, width, 4), dtype=np.float32)
+    full[..., :3] = np.clip(values, 0.0, 1.0)
+    image.pixels.foreach_set(full.ravel())
+    image.filepath_raw, image.file_format = str(kit.WORK / "dressed" / (name + ".png")), "PNG"
+    image.save()
+    image.pack()
+    return image
+
+
+def dress(name):
+    kind = name.rsplit("_", 1)[0] if name[-2] == "_" else name
+    dense = DENSE.get(kind, 1000)
+    stage = kit.Stage()
+    model = kit._import(kit.OUT / (name + ".glb"))
+    items = [o for o in model if o.type == "MESH" and any(s.material.name.split(".")[0] not in OWN for s in o.material_slots)]
+    for item in items:
+        item.data = item.data.copy()
+        item.color = (*(look_finish.NEAR_TOOL if kind in THIN else look_finish.NEAR), 0.0, 1.0)
+    found = charts(items)
+    width, height, places = pack(found, dense)
+    sign = np.ones((height, width), dtype=np.float32)
+    for item in items:
+        item.data.uv_layers.new(name="bake")
+        spread_out = item.data.uv_layers["bake"].data
+        for loop in range(len(item.data.loops)):                # what keeps its own material: out of the way
+            spread_out[loop].uv = (-1.0, -1.0)
+    for (item, faces, low, size, way), (x, y) in zip(found, places):
+        old, new = item.data.uv_layers[0].data, item.data.uv_layers["bake"].data
+        for face in faces:
+            for loop in face.loop_indices:
+                spot = (np.array(old[loop].uv) - low) * dense + PAD + 0.5
+                new[loop].uv = ((x + spot[0]) / width, (y + spot[1]) / height)
+        wide = np.ceil(size * dense).astype(int) + 1 + 2 * PAD
+        sign[y:y + wide[1], x:x + wide[0]] = way
+    for item in items:
+        layers = item.data.uv_layers
+        layers[0].active_render = True
+        layers.active = layers["bake"]
+    stage.scene.render.engine, stage.scene.cycles.samples = "CYCLES", 1
+    raw = {}
+    for wanted in look_finish.KINDS:
+        if wanted != "place":
+            raw[wanted] = bake(items, wanted, width, height)[..., :3].copy()
+    there = raw["normal"][..., :3].max(-1) > 0.05                # nothing baked here: black, and no direction is black
+    passes = raw
+    passes["normal"] = surface.unit(passes["normal"] * 2.0 - 1.0)
+    passes["uv"], passes["local"], passes["tangent"] = (passes["uv"] - 0.5) * 20.0, (passes["local"] - 0.5) * 20.0, surface.unit(passes["tangent"] * 2.0 - 1.0)
+    passes["place"] = passes["local"]
+    passes["fine"] = np.full((height, width, 2), 1.0 / dense, dtype=np.float32)
+    base, bumps, rough = np.zeros((height, width, 3), dtype=np.float32), np.zeros((height, width, 3), dtype=np.float32), np.zeros((height, width, 3), dtype=np.float32)
+    names = {m.name.split(".")[0] for item in items for m in item.data.materials} - OWN
+    left = there.copy()
+    todo = []
+    for wanted in sorted(names):
+        colour = surface.tint(kit.SPEC["materials"][wanted]["color"])
+        chosen = there & (np.abs(passes["colour"] - colour).max(-1) < 3e-3)
+        left &= ~chosen
+        spots = np.flatnonzero(chosen)
+        todo += [(wanted, spots[k:k + PART]) for k in range(0, len(spots), PART)]
+    flat = {k: v.reshape(-1, v.shape[-1]) for k, v in passes.items()}
+
+    def paint(job):
+        wanted, spots = job
+        s = surface.Spot(flat, spots, np.array([0.0, 0.0, 1e3]), 1e-6)
+        s.fine = np.full(len(s.u), 1.0 / dense, dtype=np.float32)
+        made = surface.recipe(wanted, s, True)
+        n, t = s.normal, flat["tangent"][spots]
+        t = surface.unit(t - n * (t * n).sum(-1, keepdims=True))
+        b = np.cross(n, t) * sign.ravel()[spots][:, None]
+        bent = n
+        if "slope" in made:
+            a, c = (np.clip(x, -1.2, 1.2) for x in made["slope"])
+            bent = surface.unit(bent - t * a[:, None] - b * c[:, None])
+        if "solid" in made:
+            way = np.clip(made["solid"], -1.2, 1.2)
+            bent = surface.unit(bent - (way - bent * (way * bent).sum(-1, keepdims=True)))
+        shut = 0.25 + 0.75 * np.clip(s.open, 0, 1) ** 1.3
+        base.reshape(-1, 3)[spots] = made["base"] * shut[:, None]
+        bumps.reshape(-1, 3)[spots] = np.stack([(bent * t).sum(-1), (bent * b).sum(-1), (bent * n).sum(-1)], -1) * 0.5 + 0.5
+        rough.reshape(-1, 3)[spots] = np.stack([np.ones(len(s.u)), np.clip(made["rough"], 0, 1), np.broadcast_to(made["metal"], len(s.u))], -1)
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:        # small parts: a big texture would not fit into memory at once
+        list(pool.map(paint, todo))
+    print("texels without a recipe: %d of %d" % (left.sum(), there.sum()))
+    there &= ~left
+    (kit.WORK / "dressed").mkdir(parents=True, exist_ok=True)
+    images = [picture(name + "_colour", surface.display(spread(base, there, 6)), True),
+              picture(name + "_normal", spread(bumps, there, 6), False), picture(name + "_rough", spread(rough, there, 6), False)]
+    material = bpy.data.materials.new(name)
+    if material.node_tree is None:
+        material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    skin = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    colour, normal, rough_ = (nodes.new("ShaderNodeTexImage") for _k in range(3))
+    colour.image, normal.image, rough_.image = images
+    bend, parts = nodes.new("ShaderNodeNormalMap"), nodes.new("ShaderNodeSeparateColor")
+    links.new(colour.outputs["Color"], skin.inputs["Base Color"])
+    links.new(normal.outputs["Color"], bend.inputs["Color"])
+    links.new(bend.outputs["Normal"], skin.inputs["Normal"])
+    links.new(rough_.outputs["Color"], parts.inputs[0])
+    links.new(parts.outputs[1], skin.inputs["Roughness"])
+    links.new(parts.outputs[2], skin.inputs["Metallic"])
+    material.use_backface_culling = True
+    for item in items:
+        layers, count = item.data.uv_layers, len(item.data.loops)
+        one, two = np.empty(count * 2, dtype=np.float32), np.empty(count * 2, dtype=np.float32)
+        layers[0].data.foreach_get("uv", one)
+        layers["bake"].data.foreach_get("uv", two)
+        layers[0].data.foreach_set("uv", two)
+        layers["bake"].data.foreach_set("uv", one)
+        layers["bake"].name = "metres"
+        for slot in item.material_slots:
+            if slot.material.name.split(".")[0] not in OWN:
+                slot.material = material
+        layers.active = layers[0]
+    bpy.ops.object.select_all(action="DESELECT")
+    for item in model:
+        item.select_set(True)
+    out = kit.WORK / "dressed" / (name + ".glb")
+    bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", use_selection=True, export_yup=True, export_texcoords=True,
+                              export_normals=True, export_tangents=False, export_materials="EXPORT", export_image_format="AUTO", export_extras=True)
+    print("dressed: %s, %.1f MB" % (out, out.stat().st_size / 1e6))
+
+
+if __name__ == "__main__":
+    for word in sys.argv[sys.argv.index("--") + 1:]:
+        dress(word)
