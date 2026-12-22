@@ -17,17 +17,17 @@ if sys.argv[1:] == ["board"]:
     sheet.save(K / "pictures" / "look_finish.jpg", quality=88, subsampling=0)
     sys.exit()
 scene, styles = sys.argv[1], sys.argv[2:]
-DRAFT = 'draft' in styles; styles = [s for s in styles if s != 'draft']; K = 2 if DRAFT else 1
+DRAFT = 'draft' in styles; styles = [s for s in styles if s != 'draft']; STEP = 2 if DRAFT else 1
 z = np.load(K / "work" / ("_finish_%s.npz" % scene))
 entries = json.load(open(K / "assets.json", encoding="utf-8"))["materials"]
 colours = {}
 for name, e in entries.items():
     c = surface.tint(e["color"])
     colours[name] = c + (0.0)
-PIX = (2 * math.tan(math.radians(18.5)) / 1350 if scene == "tools" else 2 * math.tan(math.radians(37.5)) / 2160) * K
+PIX = (2 * math.tan(math.radians(18.5)) / 1350 if scene == "tools" else 2 * math.tan(math.radians(37.5)) / 2160) * STEP
 def passes(pre):
     keys = [k for k in z.files if k.startswith(pre) and (pre or not k.startswith("hand_")) and "pane" not in k]
-    return {k[len(pre):]: z[k][::K, ::K] for k in keys if k[len(pre):] in ("colour", "normal", "place", "uv", "local", "tangent", "mask", "hit", "through")}
+    return {k[len(pre):]: z[k][::STEP, ::STEP] for k in keys if k[len(pre):] in ("colour", "normal", "place", "uv", "local", "tangent", "mask", "hit", "through")}
 feet, eye = z["feet"], z["eye"]
 world = [(feet + [0, 0, 1.15], 4.1620307, 1.6, 0.5), (np.array([0.0, -3.1, 2.9]), 8.603488, 4.0, 1.0)]
 if 'flame' in z.files:
@@ -35,7 +35,7 @@ if 'flame' in z.files:
 for style in styles:
     t = time.time()
     p = passes("")
-    image = surface.finish(p, style, colours, eye, world, surface.AMBIENT, PIX, per=2 // K)
+    image = surface.finish(p, style, colours, eye, world, surface.AMBIENT, PIX, per=2 // STEP)
     small = image if DRAFT else image.reshape(image.shape[0] // 2, 2, image.shape[1] // 2, 2, 3).mean((1, 3))
     Image.fromarray((surface.display(small) * 255 + .5).astype(np.uint8)).save(K / "work" / ("finish_%s_%s.png" % (scene, style)))
     print(scene, style, "%.0f s" % (time.time() - t))
