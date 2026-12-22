@@ -1,6 +1,6 @@
 ---
 name: fast-test-runs-and-undo-pass
-description: "tools/ci.sh takes about 18 min since story 2.6 (2026-12-17; 15 min before it); a sim tick costs 0.3 ms, so count a new test's ticks; build a story or a review's fixes in a scratch copy of game/ and rsync it over; run named test files from a scratch runner copy, undo rules in copies from a script; compare the editor's warnings before the undo pass; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
+description: "tools/ci.sh takes about 20 min since story 2.7 (2026-12-22; 18 min since story 2.6); a sim tick costs 0.3 ms, so count a new test's ticks; build a story or a review's fixes in a scratch copy of game/ and rsync it over; run named test files from a scratch runner copy, undo rules in copies from a script; compare the editor's warnings before the undo pass; the judge and wait-loop traps; an engine crash (DW-71) can end a run"
 metadata:
   node_type: memory
   type: reference
@@ -59,5 +59,11 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
   - A change to **test help** (a per-tick check such as `AllyCheck` or `GateCheck`) is undone like a rule: break one line of the check, and its can-fail test must go red. Design the can-fail cases first, each with exactly one problem: a new line of the check (`late:`) turned several old cases into two problems, and each had to be given a night in which only its own line can speak.
   - A **Python tool's self-test** is undone the same way from a small script (a copy of `game/tools` and the files it reads, one change, `uv run <tool> --self-test`). Two things it found: a self-test that reads the tool's own constants cannot see them change (write -18 and -1 out), and a refusal that ends in an error is not a failed check (catch it and report it as one).
   - Run a printed trace again before trusting a document's copy of it: `WATCH.md`'s trace of `cry_rooms` was from before the story and no reviewer saw it.
+- Story 2.7 (2026-12-22): the whole story took 1 h of agent time before the commit's CI (19 min 51 s, 5734 tests). What made it quick, and what the checks missed:
+  - **`test_bot_nights.gd` is dealt over six engines** (`bot.sh`: its `_test_` functions in turn through the runner's `ONLY`): under 3 min instead of 7. The undo pass of 128 changes took 3 min, because each change names the one or two files (or functions) that must catch it.
+  - **Frames by sim tick:** a scratch scene that opens `main.tscn`, switches `RenderingServer.render_loop_enabled` off but for the ticks wanted, and prints `unproject_position()` of the things to measure: seven scenes at 1080p in 23 s. Its places are in the 1280-wide canvas: times 1.5 on a 1080p frame. Environment names need a prefix of their own (`WINDOW` is already set by the shell).
+  - **A shake's own zero crossing fools a frame:** tick 300 was exactly ten shakes in, so the rope stood at rest. Read the drawn place against the rest place before saying "verified".
+  - **Per-file runs in own engines are not the suite:** run all files once in one engine before the commit, as CI does (the advisor's point).
+  - **Counts of setups are pinned in several test files:** `test_show_setups`, `test_cry_audio`, `test_waves` (and paths in `test_bot_nights`, three places). A new setup or path: `grep -rn` the old number, in words too.
 
 Related: [[tests-must-isolate-the-real-cue]].
