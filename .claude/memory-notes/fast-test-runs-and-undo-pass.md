@@ -69,5 +69,12 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
   - **Before calling a test weak, try it:** eight single changes to copies of `game/` settled which findings about tests were real. Name only the function in question: a run that also held another file "caught" a change the check itself had missed.
   - **Independent runs go in one call:** the 24 setups' traces, 30 smoke runs and 7 frame scenes side by side took 76 s; the 39 undone fixes 21 s; the 32 test files not touched 13 s. The bot file, in six parts, is the long one (3 min).
   - Compare traces with the last story's saved ones (`traces_final/` in its scratchpad) and not with a new run of the old code.
+- Story 2.8 (2026-12-22): 53 min of agent time before the commit, whose CI took 21 min 13 s (6093 tests):
+  - **The whole suite on a scratch copy over six engines takes about 4 min** (each test file in its own engine, the bot's in eight parts; every part counts the runner's own check once more, so its total is a little over CI's), so it can be run after every large step.
+  - **A division by 0 in GDScript only logs an engine error and gives 0.** A guard against it is "logger only" in the undo pass until its test opens an `_expect_begin()` / `_expect_end(<name>, [])` window round the call.
+  - **The loudness meter leaves out blocks under -70 LUFS** (BS.1770). A sound that dies away and is played far down (the bell, -27.5 dB) read 2.3 LU too loud in `--verify` though its gain was right. The tool now reads a sound that lies under the cries and ends with its gain taken off (`is_far_down()`, `lufs_at_gain()`); check any new quiet sound's `--verify` line against its `--write` line.
+  - Going through the acceptance criteria one by one after the undo pass found one that no test held (the board in the gate's light): name the check for each criterion before the commit.
+  - A story file's own number can be wrong ("2 to 4 degrees in all ten setups" was 22 in one): measure it on every setup it names before copying it into a document.
+  - Sonlm turned the advisor off on 2026-12-22 (`/advisor off`): the checks it used to raise are in the bullets above; make them without it.
 
 Related: [[tests-must-isolate-the-real-cue]].
