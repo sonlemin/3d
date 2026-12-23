@@ -274,8 +274,8 @@ echo "ok"
 # started, at least one player was sounding at the leave, and no bad line was printed.
 # `cry_turn` is one of the seven setups that play no wind (story 2.5 D13) and one of the ten the
 # town's bell does not ring in (story 2.8 D3), so that one player is the cry's. On the day it gets the
-# wind (DW-75), or the bell, ask for two or more here: either alone would otherwise pass this step with
-# no cry playing.
+# wind (DW-75) or the bell, ask here for one player more than those two make (two with one of them, three
+# with both): what sounds without a cry would otherwise pass this step.
 step "smoke run: a night leaves while a cry sounds"
 timeout 120 "$GODOT" --headless --path game --fixed-fps 60 -- --frames=90 --show=cry_turn --trace --seed=1 >"$log" 2>&1 || fail
 grep -qE "$BAD_LINES" "$log" && fail

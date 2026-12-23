@@ -20,11 +20,11 @@
 ## under the warden does not jump from ear to ear. No rear shadow: "behind is duller" is a rule of
 ## cries, the Bridge bus has no shelf, and AD-17 gives this node only the wound's cut (epic 4).
 ##
-## On ALLY_CALLED the line plays from where the ally stands (SpanGeometry.ally_place(), on the
-## landing; Sonlm, 2026-12-16: the voice comes from the town pier and turns with the head). Nobody
+## On ALLY_CALLED the line plays from where the ally stands (SpanGeometry.ally_place(), on the town
+## pier's stone beside the landing; Sonlm, 2026-12-16: the voice comes from the town pier and turns with the head). Nobody
 ## among the dead is looked up: the call may be for a warning that has ended, or for none. The
 ## voice loses nothing with distance: a sound whose row's bus is one of
-## SoundConstants.NO_DISTANCE_LOSS_BUSES (Ally) plays at its clip's gain wherever the warden stands
+## SoundConstants.NO_DISTANCE_LOSS_BUSES (Ally, Town) plays at its clip's gain wherever the warden stands
 ## and faces, which each player notes when it starts. Its panning narrows near the ally as a rope's
 ## does, and it has no rear shadow either. The wound's cut (epic 4) must leave a player on the Ally
 ## bus out (AD-17: the ally's voice is never cut), though it has a place.
@@ -32,9 +32,10 @@
 ## On BELL_STRUCK the stroke plays from the town (SpanGeometry.town_bell_place(): one point past the
 ## landing, the same on every night), on the Town bus, by the same rule as the voice: nothing lost with
 ## distance (R6), no rear shadow, turned with the head by the engine's panning alone. So a listener who
-## stands still on the centre line gets the same signal from a bell ahead and from one behind; turning
-## the head tells them apart. A stroke rings for 4 s and the next comes 1.5 s later: up to three
-## players at once.
+## stands still on the centre line gets the same signal from a bell ahead and from one behind (measured);
+## as the head turns, the one moves to the other ear than the other would (whether a listener can tell
+## by that is M2 of story 2.8). A stroke rings for 4 s and the next comes 1.5 s later: up to three players
+## at once. A stroke that no table gives a gain does not ring.
 ##
 ## It plays a sound's first clip in file-name order; variety among several clips of one sound
 ## arrives with the real recordings (story 5.9).
@@ -138,6 +139,11 @@ func _start(event: NightEvent, sim: NightSim) -> void:
 			place = sim.geometry.town_bell_place()
 	var clips: PackedStringArray = _sounds.clips_of(event.sound)
 	if clips.is_empty():
+		return
+	# A bell that no table gives a gain (sound.no_loudness_table or sound.no_loudness at start; an exported build
+	# without the table, DW-68) does not ring: the library's 0 dB for it is about 27 dB over its level and over every
+	# cry. AmbienceAudio keeps the wind silent for the same reason. A rope or a line sounds on at 0 dB: it is a sign.
+	if event.kind == NightEvent.Kind.BELL_STRUCK and not _sounds.has_gain(clips[0]):
 		return
 	var player: AudioStreamPlayer3D = _free_player()
 	var bus: StringName = SoundCues.row(event.sound)[SoundCues.BUS]

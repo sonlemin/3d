@@ -898,7 +898,8 @@ func _test_the_tolls_numbers() -> void:
 	# Story 2.8 D4, D5 (GD-24): strokes 1.5 s apart, 90 ticks; the one night tolls its six waves; a bare
 	# def tolls none.
 	_check("toll: the strokes of a toll are 1.5 s apart", WaveConstants.TOLL_GAP_S == 1.5, str(WaveConstants.TOLL_GAP_S))
-	_check("toll: in ticks it is 90", NightTicks.new().toll_gap == 90, str(NightTicks.new().toll_gap))
+	_check("toll: in ticks it is 90", NightTicks.of(WaveConstants.TOLL_GAP_S) == 90, str(NightTicks.of(WaveConstants.TOLL_GAP_S)))
+	_check("toll: at most eight waves toll, as many as the board holds", WaveConstants.TOLLED_WAVES_MAX == 8, str(WaveConstants.TOLLED_WAVES_MAX))
 	_check("toll: a new NightDef tolls no wave", NightDef.new().tolled_waves == 0, str(NightDef.new().tolled_waves))
 	_check("toll: the one night tolls six", NightDefs.one_night().tolled_waves == 6, str(NightDefs.one_night().tolled_waves))
 
@@ -977,10 +978,25 @@ func _test_toll_problem() -> void:
 			and WaveRules.toll_problem(_tolled(0, NAN)).is_empty(), WaveRules.toll_problem(_tolled(0, NAN)))
 	_check("toll problem: none for the one night", WaveRules.toll_problem(NightDefs.one_night()).is_empty(),
 			WaveRules.toll_problem(NightDefs.one_night()))
-	# Six tolls need waves of more than 5 x 90 ticks, so that the sixth ends inside its wave: 450 ticks
-	# (7.5 s) is a problem and 451 is none. One toll needs a wave of a tick.
-	_check("toll problem: none for six waves of 451 ticks", WaveRules.toll_problem(_tolled(6, 451.0 / 60.0)).is_empty(),
-			WaveRules.toll_problem(_tolled(6, 451.0 / 60.0)))
+	# The sixth toll begins at least two gaps (180 ticks) after the fifth's last stroke, or the two are heard as one
+	# of eleven (code review of story 2.8): the fifth ends 4 x 90 ticks into its wave, so waves of 540 ticks (9 s)
+	# are long enough and 539 are not. One toll has no other to run into: a wave of a tick will do.
+	_check("toll problem: none for six waves of 540 ticks", WaveRules.toll_problem(_tolled(6, 540.0 / 60.0)).is_empty(),
+			WaveRules.toll_problem(_tolled(6, 540.0 / 60.0)))
+	_check("toll problem: none for two waves of 180 ticks", WaveRules.toll_problem(_tolled(2, 180.0 / 60.0)).is_empty(),
+			WaveRules.toll_problem(_tolled(2, 180.0 / 60.0)))
+	# By the strokes themselves: from one toll's last to the next one's first, in those shortest waves.
+	var last: int = 0
+	var least: int = 100000
+	for at_tick: int in 540 * 6:
+		var stroke: int = WaveRules.stroke_at(at_tick, _tolled(6, 9.0))
+		if stroke == 1 and at_tick > 0:
+			least = mini(least, at_tick - last)
+		if stroke > 0:
+			last = at_tick
+	_check("toll problem: in the shortest waves for six, two tolls are 180 ticks apart, twice the gap of their strokes", least == 180, str(least))
+	# The board holds eight strokes (code review of story 2.8): eight tolled waves are good, and nine are named.
+	_check("toll problem: none for eight waves of 120 s", WaveRules.toll_problem(_tolled(8, 120.0)).is_empty(), WaveRules.toll_problem(_tolled(8, 120.0)))
 	_check("toll problem: none for one wave of one tick", WaveRules.toll_problem(_tolled(1, 1.0 / 60.0)).is_empty(),
 			WaveRules.toll_problem(_tolled(1, 1.0 / 60.0)))
 	# Each bad def, and the words its problem ends with: named for what it is.
@@ -991,8 +1007,10 @@ func _test_toll_problem() -> void:
 		"a wave under half a tick long": [_tolled(1, 0.005), "of waves 0.005 s long (a tick or longer)"],
 		"a wave of endless length": [_tolled(6, INF), "not a finite number"],
 		"a wave that is not a number": [_tolled(6, NAN), "not a finite number"],
-		"six waves of 7.5 s": [_tolled(6, 7.5), "the last toll does not end inside its wave"],
-		"two waves of 1.5 s": [_tolled(2, 1.5), "the last toll does not end inside its wave"],
+		"nine waves of 120 s": [_tolled(9, 120.0), "9 tolled waves (the board holds 8 strokes)"],
+		"six waves of 539 ticks": [_tolled(6, 539.0 / 60.0), "the tolls run into one another"],
+		"six waves of 7.5 s": [_tolled(6, 7.5), "the tolls run into one another"],
+		"two waves of 1.5 s": [_tolled(2, 1.5), "the tolls run into one another"],
 	}
 	for label: String in bad:
 		var def: NightDef = bad[label][0]

@@ -40,10 +40,10 @@ const FRAME_BEHIND: float = 0.03
 ## the board's middle.
 const LEG_WIDTH: float = 0.07
 const LEG_BEHIND: float = 0.06
-## The ally: a body from the stone up and a head round the place the voice comes from
+## The ally: a body from the stone up to the head, and a head round the place the voice comes from
 ## (SpanGeometry.ally_place()). It holds no lantern: a lit one was tried and reads as the warden's own
 ## flame.
-const ALLY_BODY_SIZE: Vector3 = Vector3(0.46, 1.44, 0.3)
+const ALLY_BODY_SIZE: Vector3 = Vector3(0.46, 1.46, 0.3)
 const ALLY_HEAD_SIZE: Vector3 = Vector3(0.24, 0.28, 0.24)
 ## One chalk stroke, upright.
 const STROKE_SIZE: Vector3 = Vector3(0.06, 0.6, 0.02)

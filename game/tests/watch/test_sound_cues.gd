@@ -224,7 +224,7 @@ func _test_who_draws_each_cue() -> void:
 	# Story 2.7: every cue id a row names is drawn by the cue views, or by another, or is in the list of
 	# those not drawn yet, written out. A new row whose cue nobody draws fails here.
 	var by_cue_views: Array[StringName] = [&"ropes_shake", &"ropes_sway", &"fog_swirls", &"dust_falls"]
-	# The ally's lines by the caption's own node, the toll by the board on the landing (story 2.8).
+	# The ally's lines by the caption's own node, the toll by the board beside the landing (story 2.8).
 	var by_another: Array[StringName] = [&"caption", &"tally_chalked"]
 	# The fog's own drift: the fog is epic 7's.
 	var not_yet: Array[StringName] = [&"fog_drifts"]

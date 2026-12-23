@@ -38,7 +38,7 @@ extends SceneTree
 ##
 ## The order matters. The capture is on Master, and a clip measured after a Below clip has the
 ## cave's echo in its window. So the sounds that are not on a level's bus are measured first,
-## before any cry (the rope and the wind: both dry); then the cries (above, inside, below); then the
+## before any cry (the rope, the wind, the ally's lines and the town bell: all dry); then the cries (above, inside, below); then the
 ## sounds on a level's bus, which follow the below cries as those follow one another (story 2.1
 ## measured that this moves no number).
 ##

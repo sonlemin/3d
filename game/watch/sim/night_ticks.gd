@@ -46,9 +46,6 @@ var nest_first_gap: int = 0
 ## GDD Game Mechanics 1, GD-57: the least time between two warnings' starts
 ## (WaveConstants.WARNING_GAP_S), in ticks.
 var warning_gap: int = 0
-## GD-24: from one stroke of a toll to the next (WaveConstants.TOLL_GAP_S), in ticks. WaveRules' toll
-## functions take the def alone, as wave_of() does, and turn the same constant into ticks themselves.
-var toll_gap: int = 0
 ## GD-39: the ally's call this long into a warning (AllyConstants.CALL_AFTER_S), in ticks.
 var ally_call: int = 0
 ## GD-39: from wave 4, the mark this long into a warning (AllyConstants.LATE_CALL_AFTER_S), in ticks.
@@ -80,7 +77,6 @@ func _init() -> void:
 	diver_second_shriek = of(DeadConstants.DIVER_SECOND_SHRIEK_S)
 	nest_first_gap = of(DeadConstants.NEST_FIRST_GAP_S)
 	warning_gap = of(WaveConstants.WARNING_GAP_S)
-	toll_gap = of(WaveConstants.TOLL_GAP_S)
 	ally_call = of(AllyConstants.CALL_AFTER_S)
 	ally_late_call = of(AllyConstants.LATE_CALL_AFTER_S)
 	ally_drop = of(AllyConstants.DROP_AFTER_S)

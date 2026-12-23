@@ -73,22 +73,26 @@ static func tallies_at(ticks_run: int, def: NightDef) -> int:
 
 
 ## Pure: what is wrong with the toll of `def`; empty when it is good, and for a def that tolls nothing,
-## whatever its wave (story 2.8 D6). Bad: under 0 tolled waves; a wave that is not a finite number
-## (named first and never turned into ticks) or is under a tick; and waves so short that the last toll
-## would not end inside its own. That line keeps every toll apart from the next: with it, more than
-## TOLL_GAP_S goes by between one toll's last stroke and the next one's first, so two are never heard as
-## one longer count.
+## whatever its wave (story 2.8 D6). Bad: under 0 tolled waves, or more than the ally's board holds
+## (WaveConstants.TOLLED_WAVES_MAX); a wave that is not a finite number (named first and never turned
+## into ticks) or is under a tick; and waves so short that two tolls would be heard as one longer count.
+## From the last stroke of one toll to the first of the next at least two TOLL_GAP_S must go by, twice
+## the gap between two strokes (code review of story 2.8: one gap and a tick was let through). Every
+## toll, the last too, then ends inside its own wave.
 static func toll_problem(def: NightDef) -> String:
 	if def.tolled_waves == 0:
 		return ""
 	if def.tolled_waves < 0:
 		return "%s: %d tolled waves (0 or more)" % [def.name, def.tolled_waves]
+	if def.tolled_waves > WaveConstants.TOLLED_WAVES_MAX:
+		return "%s: %d tolled waves (the board holds %d strokes)" % [def.name, def.tolled_waves, WaveConstants.TOLLED_WAVES_MAX]
 	if not is_finite(def.wave_s):
 		return "%s: %d tolled waves of %s s: not a finite number" % [def.name, def.tolled_waves, def.wave_s]
 	if NightTicks.of(def.wave_s) < 1:
 		return "%s: the tolls of waves %s s long (a tick or longer)" % [def.name, def.wave_s]
-	if (def.tolled_waves - 1) * NightTicks.of(WaveConstants.TOLL_GAP_S) >= NightTicks.of(def.wave_s):
-		return "%s: %d tolled waves of %s s: the last toll does not end inside its wave" % [def.name, def.tolled_waves, def.wave_s]
+	# The toll before the last ends tolled_waves - 2 gaps into its wave, and two more must fit behind it.
+	if def.tolled_waves > 1 and def.tolled_waves * NightTicks.of(WaveConstants.TOLL_GAP_S) > NightTicks.of(def.wave_s):
+		return "%s: %d tolled waves of %s s: the tolls run into one another" % [def.name, def.tolled_waves, def.wave_s]
 	return ""
 
 

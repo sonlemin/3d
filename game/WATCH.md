@@ -233,9 +233,11 @@ second of the tune's warning.
 In the editor, open *Debug > Customize Run Instances*, put one of these in *Main Run Args*, and
 press **F5**. In all three **the ally calls every warning** 2 s in (a short tone from the town pier
 and its words at the bottom of the view) and **the wind plays**. No clip is pinned. Each is five
-rounds of 75 s, about 6 minutes; then only the wind. Since story 2.8 **the town's bell rings in them
-too**, quietly, from the town: once as the night starts, twice at 2:00, three times at 4:00 (and four
-times at 6:00, if you are still there). It is no sign of a cry: it says which wave it is.
+rounds of 75 s, a little over 6 minutes. Since story 2.8 **the town's bell rings in them too**,
+quietly, from the town: once as the night starts, twice at 2:00, three times at 4:00 and four times at
+6:00, in the last round (then five times at 8:00 and six at 10:00, over nothing but the wind). It is no
+sign of a cry: it says which wave it is. From 2:00 on it falls under a cry here (the sobs at 2:00 and
+6:00, the shriek at 4:00; seen in the trace), so do not judge the bell in these three.
 
 ```
 -- --show=lantern_cues
@@ -399,21 +401,22 @@ on**, and press **F5**:
 You stand mid-span with the lantern, facing the far pier. Nothing attacks and nobody calls: all there
 is to hear is the wind and the bell. It takes about 75 seconds; then only the wind.
 
-| Seconds after the start | The bell rings |
-|---|---|
-| 0 | once, the moment the night opens (easy to miss) |
-| 20 | twice |
-| 40 | three times |
-| 60 | four times |
+The bell rings the moment the night opens, and again every 20 seconds, four times in all.
 
-Stand still and count. From the third ringing on, turn your head slowly left and right while it rings.
-After the fourth, turn round, walk to the town end (hold **W** about 5 seconds) and look at the board,
-on your left.
+1. Stand still. Count the rings each time.
+2. From the third time on (40 seconds in), turn slowly all the way round while it rings. Notice what you
+   are facing when the bell seems to come from straight ahead of you.
+3. After the fourth time, walk to the town end, where the gate's lamp is (hold **W** about 5 seconds),
+   and look at the board on your left.
 
 - **M1:** how many rings did you hear each time? (And was it on headphones or on the laptop's
   speakers?)
-- **M2:** as you turned your head while it rang, could you tell where the town was?
+- **M2:** when the bell seemed to come from straight ahead, what were you facing?
 - **M3:** how many lines were on the board?
+
+**Read this only after you have played.** It rang once as the night opened (easy to miss), twice at 20 s,
+three times at 40 s and four times at 60 s, always from the town behind the lit gate. The board then had
+four lines, one for each time.
 
 What is built, so you know what you are listening to and looking at:
 
@@ -423,19 +426,20 @@ What is built, so you know what you are listening to and looking at:
 - **Where it comes from:** one point in the town, 20 m behind the landing's town edge. It turns with
   your head as a cry does, it is as loud at the far pier as on the landing, and it is not duller behind
   you. **If you stand still on the bridge's middle line, a bell straight behind you and one straight
-  ahead reach your ears as the same signal** (measured): only turning your head tells them apart. That
-  is what M2 asks.
+  ahead reach your ears as the same signal** (measured). Turning your head should tell them apart; whether
+  it does is what M2 asks.
 - **How loud:** quiet on purpose, under the cries as the wind is (the loudness part below has the
-  numbers).
+  numbers). A single ring is 2.5 LU quieter than the wind it rings over, so the first one may be hard to
+  hear; M1 asks that too.
 - **The bell is a stand-in**, made by a script (no AI, no recording) until the real one arrives with
   story 5.9. It is the higher of the two you heard on 2026-12-22, and your choice.
 - **The board and the ally are gray boxes** until epic 7: the big board with the ally beside it, your
   choice of 2026-12-22. They stand on the pier's stone at the right edge of the landing as you face the
   far pier, where you cannot walk, and the gate's lamp lights them. The board shows its lines in every
   cue mode; from the fifth on they are grouped in fives, as on the forearm.
-- **Which nights ring.** Every night, up to its sixth wave, but the ten listening setups: the bell is
-  kept out of the listens you still owe (your choice of 2026-12-22), and the figure stands there beside an
-  empty board. In every other setup but this one a wave is 2 minutes long, so the bell rings once at the
+- **Which nights ring.** Every night, up to its sixth wave (this setup: up to its fourth), but the ten
+  listening setups: the bell is kept out of the listens you still owe (your choice of 2026-12-22), and the
+  figure stands there beside an empty board. In every other setup but this one a wave is 2 minutes long, so the bell rings once at the
   start, twice at 2:00 and three times at 4:00.
 
 Measured on frames (1920 x 1080, a virtual display and a software renderer: Forward+ on llvmpipe), not
@@ -457,8 +461,10 @@ on a tick (0 for none) and `tallies_at(ticks_run, def)` how many tallies the boa
 def's wave length and `WaveConstants.TOLL_GAP_S`. Step 5 of the tick emits them (`WaveRules.toll()`),
 after `NIGHT_STARTED` and before the warnings' gate: `BELL_STRUCK` (`sound`, and the stroke's number as
 `amount`), and right after a toll's last stroke `TALLY_CHALKED` (`amount`: how many the board now holds).
-A def whose waves cannot hold their tolls is the fault `wave.bad_toll` and rings nothing. `SfxAudio`
-plays a stroke on the `Town` bus at `SpanGeometry.town_bell_place()`, with no distance loss. `LandingView`
+A def whose waves cannot keep its tolls apart (at least 3 s, two gaps, from one toll's last stroke to the
+next one's first) or that tolls more waves than the board holds (`WaveConstants.TOLLED_WAVES_MAX`, 8) is
+the fault `wave.bad_toll` and rings nothing. `SfxAudio` plays a stroke on the `Town` bus at
+`SpanGeometry.town_bell_place()`, with no distance loss, and none that has no gain in a table. `LandingView`
 is a consumer that asks `tallies_at()` every tick and draws that many strokes in the forearm's own layout
 (`HandsView.strokes()`, made bigger); it reads no event. The bot path is `NightBot.toll`, and
 `tests/watch/toll_check.gd` (`TollCheck`) checks the toll on every tick of every bot night with its own
@@ -833,7 +839,8 @@ wind plays under it. About 3 minutes; then only the wind.
 Run B, with the window filling the laptop's 1080p screen. No cry. Six lines of text come and go at
 the bottom of the view, one every 5 seconds, each with its tone. The forearm is raised from the
 start with no key held; Tab lowers it and raises it again. About 4 minutes. The wind plays, and since
-story 2.8 the town's bell rings: once as the night starts, twice at 2:00, three times at 4:00.
+story 2.8 the town's bell rings: once as the night starts, twice at 2:00, three times at 4:00 (when the
+run is over).
 
 - **M6:** looking down at the deck, is each line easy to read? (The small word `deck` under the
   aim dot is the debug aid's, not the ally's words.)
@@ -1201,6 +1208,10 @@ Measured on 2026-12-22: one stroke reads -20.35 LUFS at 0 dB and a toll's loudes
 over it, so the bell's gain is -27.5 dB. The five older tables came out byte for byte. At their gains
 the cries are 0.11 LU apart, and 0.12 LU with the ten other sounds; the wind's line reads 24.12 as
 before. A run takes about 3 min 30 s for the 23 clips.
+
+**Each line judges one sound by itself.** Every night that tolls has the wind under the bell, and the two
+together, each at its loudest, are 20.9 LU under the quietest cry (worked out from 24.12 and 23.64), not 23.
+That is 3.9 dB under the quietest a cry can be, where the rule asks 6 of each sound. Open: DW-85, story 5.2.
 
 **A sound that is meant to lie far under the cries, and that ends, is read with its gain taken off
 again** (`is_far_down()`, `lufs_at_gain()`; today the bell alone). The meter leaves out every block under

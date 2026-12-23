@@ -25,10 +25,10 @@ func _after_all() -> void:
 	FakeSounds.clear()
 
 
-## A night of 10 s waves whose first `tolled` waves toll.
-func _tolling(tolled: int, sections: int = 6) -> NightSim:
+## A night of waves of `wave_s` seconds whose first `tolled` waves toll.
+func _tolling(tolled: int, sections: int = 6, wave_s: float = 10.0) -> NightSim:
 	var def: NightDef = _def_with(StartState.new(), sections)
-	def.wave_s = 10.0
+	def.wave_s = wave_s
 	def.tolled_waves = tolled
 	return _sim_with(def, 1)
 
@@ -92,8 +92,8 @@ func _test_the_board_and_the_ally_stand_where_the_geometry_says() -> void:
 				and absf((board.transform * leg.position).y - 0.75) < TOL)
 		var body: MeshInstance3D = view.get_node_or_null("AllyBody") as MeshInstance3D
 		var head: MeshInstance3D = view.get_node_or_null("AllyHead") as MeshInstance3D
-		_check("ally, %d sections: a body 1.44 m tall with its middle at (2.9, 0.72, 2.75)" % sections, body != null
-				and body.position.is_equal_approx(Vector3(2.9, 0.72, 2.75)) and (body.mesh as BoxMesh).size.is_equal_approx(Vector3(0.46, 1.44, 0.3))
+		_check("ally, %d sections: a body 1.46 m tall with its middle at (2.9, 0.73, 2.75), up to the head" % sections, body != null
+				and body.position.is_equal_approx(Vector3(2.9, 0.73, 2.75)) and (body.mesh as BoxMesh).size.is_equal_approx(Vector3(0.46, 1.46, 0.3))
 				and _color(body).is_equal_approx(Color(0.1, 0.1, 0.11)), str(body.position) if body != null else "none")
 		_check("ally, %d sections: a head at (2.9, 1.6, 2.75), where its voice comes from" % sections, head != null
 				and head.position.is_equal_approx(Vector3(2.9, 1.6, 2.75)) and (head.mesh as BoxMesh).size.is_equal_approx(Vector3(0.24, 0.28, 0.24))
@@ -186,6 +186,28 @@ func _test_the_strokes_are_the_forearms_tally_bigger() -> void:
 		var box: AABB = stroke.transform * (stroke.mesh as BoxMesh).get_aabb()
 		_check("tally: stroke %d lies on the slate, whole" % (i + 1), box.position.x > -0.75 and box.end.x < 0.75 and box.position.y > -0.525
 				and box.end.y < 0.525 and absf(box.position.z - 0.015) < TOL, str(box))
+	view.free()
+
+
+func _test_the_slate_holds_as_many_strokes_as_may_toll() -> void:
+	# Code review of story 2.8: WaveConstants.TOLLED_WAVES_MAX is the slate's own room. That many strokes lie on it,
+	# whole, and one more would not; a longer night is refused by WaveRules.toll_problem(), so nothing hangs beside the board.
+	var most: int = WaveConstants.TOLLED_WAVES_MAX
+	var sim: NightSim = _tolling(most, 6, 12.0)
+	for i: int in 720 * most:
+		sim.advance()
+	var view: LandingView = LandingView.new(sim.geometry)
+	view.on_tick([] as Array[NightEvent], sim)
+	var strokes: Array[MeshInstance3D] = _strokes(view)
+	var beside: PackedStringArray = []
+	for stroke: MeshInstance3D in strokes:
+		var box: AABB = stroke.transform * (stroke.mesh as BoxMesh).get_aabb()
+		if box.position.x <= -0.75 or box.end.x >= 0.75 or box.position.y <= -0.525 or box.end.y >= 0.525:
+			beside.append("%s %s" % [stroke.name, box])
+	_check("tally: eight strokes stand on the slate, whole", strokes.size() == 8 and beside.is_empty(), "%d %s" % [strokes.size(), beside])
+	# The next one, where the forearm's layout puts it: past the slate's edge.
+	var next: HandsView.Stroke = HandsView.strokes(most + 1)[most]
+	_check("tally: a ninth would hang beside it", -0.51 + next.x * 0.18 / HandsView.STROKE_GAP + 0.03 > 0.75, str(next.x))
 	view.free()
 
 

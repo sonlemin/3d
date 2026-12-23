@@ -886,7 +886,27 @@ status: open
 
 origin: gds-create-story and gds-dev-story for story 2.8, 2026-12-22 (worked out from the GDD's wave table and the measured levels; not heard)
 location: _bmad-output/planning-artifacts/gdds/gdd-3d_game-2026-11-19/gdd.md (Enemy Wave Design: waves 4, 5 and 6 each have a nest due at second 0); game/watch/sim/wave_rules.gd (`toll()`); game/watch/sound/sound_constants.gd (`SOUND_LEVEL_LU`, `ambience_floor_lu()`)
-owner: story 5.2 (the one night's timetable), which is the first night in which both sound
+owner: story 5.2 (the one night's timetable). Both already sound together in three show-me setups (below), whose timetables are not the game's
 severity: low
-reason: Two sides of the same moment, the start of a late wave. (1) The nest's first sob is 4.3 s long and starts with the toll, so it falls over the toll's first three strokes (0, 1.5 and 3.0 s) and may hide them: a near cry is 28.5 LU over one stroke, and in wave 5 it comes from the town pier, the bell's own side. A player who then counts three strokes in wave 6 is told the wrong wave. The board is the lasting cue, but it is read only from the town end (DW-31). (2) The other way round: each sound under the cries is held to the floor by itself (the wind 24.12 LU under the quietest cry, a toll 23.64). Together, both at their loudest, they are 20.8 LU under a near cry (worked out), so 3.8 dB and not 6 under the quietest a cry can be, and in waves 4 and 6 that quietest cry can be this very sob from the far pier. Options for story 5.2: start those nests after the toll (its last stroke comes 4.5, 6.0 and 7.5 s into waves 4, 5 and 6), leave it and listen, or judge the floor on the wind and a toll together.
+reason: (Corrected by the code review of story 2.8, 2026-12-23.) Two sides of the same moment, the start of a late wave. (1) The nest's first sob is 4.3 s long and starts with the toll, so it falls over the toll's first three strokes (0, 1.5 and 3.0 s) and may hide them: a near cry is 28.5 LU over one stroke, and in wave 5 it comes from the town pier, the bell's own side. The one who keeps coming back adds to it: their tune, 4.3 s long, starts 4 s into wave 6 and covers strokes 4 to 6 (4.5, 6.0 and 7.5 s), so there all six strokes ring under a cry; in wave 5 it starts at 6 s, on the fifth stroke. A player who counts too few is told the wrong wave. The board is the lasting cue, but it is read only from the town end (DW-31). Heard today only in `lantern_cues`, `gate_cues` and `cues_everywhere`, seen in their traces: at 2:00 a sob lies over both strokes, at 4:00 the Diver's second shriek over the first two of three, at 6:00 two sobs over all four. (2) The other way round: each sound under the cries is held to the floor by itself (the wind 24.12 LU under the quietest cry, a toll 23.64). Together, both at their loudest, they are 20.9 LU under the quietest near cry (worked out), so 3.9 dB and not 6 under the quietest a cry can be, and in waves 4 and 6 that quietest cry can be this very sob from the far pier. Options for story 5.2: start those nests and the returner after the toll (its last stroke comes 4.5, 6.0 and 7.5 s into waves 4, 5 and 6; moving the nests alone leaves the tune over it), leave it and listen, or judge the floor on the wind and a toll together.
+status: open
+
+## Deferred from: code review of story 2.8 (2026-12-23)
+
+### DW-86: From the bridge the tally board hides the ally
+
+origin: code review of story 2.8 (Blind Hunter), 2026-12-23; worked out, not looked at
+location: game/watch/sim/span_geometry.gd (`tally_board_place()`, `ally_feet()`); game/watch/night/landing_view.gd
+owner: the story that models the landing (epic 7), or the first story in which the ally does something that has to be seen
+severity: low
+reason: Seen from the bridge's middle line the board stands in front of the figure: from the middle of section 5 the board covers 14.7 to 21.4 degrees off the line to the town and the ally 14.6 to 17.0; from mid-span 8.4 to 11.5 and 8.6 to 10.0; from section 1 4.9 to 6.5 and 5.0 to 5.9. The figure is seen from the landing and from the last section. Nothing rests on seeing it today: its call is a voice and a caption, and its tally is on the board. The places are those of the picture Sonlm picked on 2026-12-22, so they were left. Levers: the ally on the board's other side, or a step nearer the lamp.
+status: open
+
+### DW-87: Far out, a player who cannot rely on hearing has no sign of which wave it is
+
+origin: code review of story 2.8 (Blind Hunter), 2026-12-23
+location: game/watch/content/sound_cues.gd (the row `town_bell`); game/watch/night/landing_view.gd
+owner: story 5.8 (the setting Show cues everywhere)
+severity: medium
+reason: The game's rule is that every sound that says something has a sign for the eye (AD-5). The toll's is the board, and the board's lines can be counted only from the town end; DW-31 settled that far out the count of the rings is the cue. That is a sound, so for a player who turned on Show cues everywhere because they cannot rely on hearing there is no cue at all on most of the bridge. Levers: a caption in that mode ("The town bell: 3"), the ally saying it, or one of the town's windows blinking the count (never faster than 3 a second).
 status: open

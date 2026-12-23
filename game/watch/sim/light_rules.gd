@@ -31,8 +31,9 @@ static func in_carried_light(point: Vector3, feet: Vector3, carried: bool) -> bo
 
 ## Pure: whether `point` lies in the light of the town gate's lamp, which cannot be moved or shuttered
 ## (GDD Game Mechanics 2 and 6): from the far edge of the span's last section to the landing's town
-## edge, both counted. Only z is read: the gate lights the bridge from rail to rail, and nothing of
-## the night lies beside it.
+## edge, both counted. Only z is read: the gate lights the bridge from rail to rail, and none of the dead's
+## signs lies beside it. The tally board and the ally do (story 2.8): nobody asks this rule about them, and
+## that the drawn light reaches them is LandingView's to hold (its test).
 static func in_gate_light(point: Vector3, geometry: SpanGeometry) -> bool:
 	return point.z >= geometry.world_z(geometry.section_start(geometry.last_section())) \
 			and point.z <= geometry.landing_box().end.z

@@ -11,8 +11,8 @@
 ## of fakes whose rope clip has a gain of 1.7 dB.
 ##
 ## Story 2.6 (AC 5; D12): it also carries out ALLY_CALLED. The ally's line plays on the Ally bus
-## from the ally's place on the landing, (2.9, 1.6, 2.75) on six sections (the figure's head, story
-## 2.8 D11); its volume is its clip's gain and nothing else, wherever the listener stands and faces
+## from the ally's place beside the landing, (2.9, 1.6, 2.75) on six sections (the figure's head, story
+## 2.8 D11, on the pier's stone); its volume is its clip's gain and nothing else, wherever the listener stands and faces
 ## (no distance loss, no rear shadow, and no wound's cut when epic 4 brings one); its panning narrows
 ## within 2 m (flat) of the ally. Nobody among the dead is looked up. The fake lines' clips have a
 ## gain of -0.4 dB.
@@ -587,7 +587,7 @@ func _test_the_allys_line() -> void:
 	_check("line: it plays 'Below!', the line's first clip", sfx.clip_of(voice) == FakeSounds.line_clip(&"ally_below")
 			and voice.stream == _sounds.stream_for(FakeSounds.line_clip(&"ally_below")), sfx.clip_of(voice))
 	_check("line: on the Ally bus", voice.bus == ALLY_BUS, str(voice.bus))
-	_check("line: at the ally's place on the landing, not at the warning's", voice.position.is_equal_approx(ALLY_PLACE),
+	_check("line: at the ally's place beside the landing, not at the warning's", voice.position.is_equal_approx(ALLY_PLACE),
 			str(voice.position))
 	_check("line: at its clip's gain", absf(voice.volume_db - LINE_GAIN_DB) < TOL, str(voice.volume_db))
 	# No distance loss, no rear shadow: the volume is the clip's gain with the listener 0, 15 and 34 m
@@ -815,4 +815,33 @@ func _test_a_stroke_with_no_row_or_no_clip() -> void:
 	_feed(sfx, sim, 1)
 	_check("bell: with no clip a stroke plays nothing and reports nothing", _playing(sfx).is_empty() and _audio_faults.total() == 0,
 			str(_audio_faults.codes()))
+	_close()
+	# Code review of story 2.8: a stroke whose clip no table gives a gain (no table at all, or one that does not name
+	# it) does not ring, and reports nothing: at the library's 0 dB it would ring about 27 dB over its level and over
+	# every cry (DW-68). It is a setup problem at start. A rope with no gain sounds as before, at 0 dB.
+	var listed: Dictionary = FakeSounds.good_listing()
+	var tables: Dictionary = FakeSounds.tables_for(listed, -3.0)
+	tables.erase("town")
+	tables.erase("bridge")
+	var no_table: WatchSoundLibrary = FakeSounds.library(listed, tables)
+	tables = FakeSounds.tables_for(listed, -3.0)
+	tables["town"] = {"gains_db": {}}
+	var not_named: WatchSoundLibrary = FakeSounds.library(listed, tables)
+	var without: Array[WatchSoundLibrary] = [no_table, not_named]
+	for library: WatchSoundLibrary in without:
+		library.discover()
+		sfx = _open(library)
+		sim = _tolling_night([])
+		_feed(sfx, sim, 1)
+		_check("bell: a clip with no gain is there and does not ring, with nothing reported", library.clips_of(&"town_bell").size() == 1
+				and not library.has_gain(FakeSounds.BELL_CLIP) and _playing(sfx).is_empty() and _audio_faults.total() == 0,
+				"%s %s" % [library.clips_of(&"town_bell"), _audio_faults.codes()])
+		_close()
+	sfx = _open(no_table)
+	sim = _night([WarningStart.grappler(3, RIGHT, 0)])
+	sim.advance()
+	sfx.on_tick(_events([_sounded(1, ROPE)]), sim)
+	var strained: Array[AudioStreamPlayer3D] = _playing(sfx)
+	_check("bell: a rope with no gain sounds all the same, at 0 dB less its distance (17.5 m: 10.5 dB)", strained.size() == 1
+			and absf(strained[0].volume_db + 10.5) < TOL, str(strained[0].volume_db) if strained.size() == 1 else str(strained.size()))
 	_close()

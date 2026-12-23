@@ -68,9 +68,9 @@ Readings taken while writing the story, where the documents leave room. Each is 
   - `tallies_at(ticks_run, def) -> int`: how many tallies are on the board once that many ticks have run. Wave n's is chalked on tick (n - 1) x (wave_ticks + 90), so it is 0 for 0 ticks and else `(ticks_run - 1) / (wave_ticks + 90) + 1`, at most `tolled_waves`. A consumer asks with `sim.tick`, which `advance()` has already moved on.
   - **Both return 0 at once when `tolled_waves` is 0, before any division:** a bare def's wave is 0 ticks long, and `toll_problem()` has nothing against it.
   - Both checked against a plain list of strokes: 1,225,980 comparisons, no difference ("Trial results").
-  - `WaveConstants.TOLL_GAP_S: float = 1.5` (GD-24; tuned at gate 2), in ticks as `NightTicks.toll_gap`. Not `WARNING_GAP_S`, though both are 1.5: they are two rules.
+  - `WaveConstants.TOLL_GAP_S: float = 1.5` (GD-24; tuned at gate 2), in ticks as `NightTicks.of(WaveConstants.TOLL_GAP_S)` in the toll's own functions, which take the def alone (code review: a field `NightTicks.toll_gap` stood beside it and no rule read it; taken out). Not `WARNING_GAP_S`, though both are 1.5: they are two rules.
   - Order in step 5: `NIGHT_STARTED`, then the stroke, then the tally on the toll's last stroke, then the gate (`WaveRules.tick()`). A wave's first stroke is on its first tick by construction, which is FR93. No state is added and the checksum does not change.
-- **D6. `WaveRules.toll_problem(def) -> String`.** Empty for a def that tolls nothing. A problem when `tolled_waves` is under 0; when the wave is not a finite number or is under a tick; and when `(tolled_waves - 1) * 90 >= wave_ticks`. That last line keeps every toll apart: the last one ends inside its wave, and after each earlier one more than 1.5 s goes by before the next begins (six waves need more than 7.5 s each). The sim reports `wave.bad_toll` once as it is built, beside `_apply_timetable()`, and `stroke_at()` and `tallies_at()` then give 0.
+- **D6. `WaveRules.toll_problem(def) -> String`.** Empty for a def that tolls nothing. A problem when `tolled_waves` is under 0; when the wave is not a finite number or is under a tick; when it is over 8, as many strokes as the board holds; and when there is more than one and `tolled_waves * 90 > wave_ticks`. That last line keeps every toll apart: at least 3 s, two gaps, go by between one toll's last stroke and the next one's first (six waves need at least 9 s each). (Corrected by the code review: the first rule, `(tolled_waves - 1) * 90 >= wave_ticks`, let two tolls come one gap and a tick apart, which is heard as one of eleven; and it had no upper limit.) The sim reports `wave.bad_toll` once as it is built, beside `_apply_timetable()`, and `stroke_at()` and `tallies_at()` then give 0.
 - **D7. Two events, on their own `Fields:` lines.**
   - `BELL_STRUCK`: `sound` is the row (`WaveRules.TOLL_SOUND`, `&"town_bell"`), `amount` the stroke's number, from 1. Fields: t, sound, amount.
   - `TALLY_CHALKED`: `amount` is how many tallies the board now holds. Fields: t, amount. On the same tick as the toll's last stroke and right after it.
@@ -89,7 +89,7 @@ Readings taken while writing the story, where the documents leave room. Each is 
   - The strokes are `NightDefs.one_night().tolled_waves` and the gap `WaveConstants.TOLL_GAP_S`, never typed again.
   - Judged by the sound's id, not by its bus: story 3.6 puts the town's windows on `Town` too. `_measure()` must hand back the recording it read, not only its number.
   - Every mode prints the toll's loudest 3 s and how far they are over one stroke (about 4.8 LU), as it does for the wind. `--verify` also prints the margin under the quietest cry and fails under 23. Expected: about 23.6 LU (23.7 under the cries' target, and the quietest cry sits 0.1 under that), gain about -27.5 dB.
-  - Each sound is judged by itself, as criterion 2 says. The wind and a toll together, both at their loudest, are 20.8 LU under a near cry (worked out): recorded in DW-85, not a failure here.
+  - Each sound is judged by itself, as criterion 2 says. The wind and a toll together, both at their loudest, are 20.9 LU under the quietest near cry (worked out; 20.8 before the code review, a rounding): recorded in DW-85, not a failure here.
   - `--write` makes `audio/watch/town/loudness.json`. Without it the bell plays 27.5 dB too loud (DW-68).
 
 **The board, the ally and the checks**
@@ -139,6 +139,26 @@ Build order (AD-46): failing tests, then constants, types and rules; the sim par
 - [x] **T11. Traces.** The ten listening setups: the same, event line for event line. The other fourteen: the same once the lines of the two new kinds are taken out. Leave `GAME_LEFT` out of both: its count varies with the wall clock.
 - [x] **T12. Frames at 1080p** (story 1.7's way): `toll` from the landing with four strokes on the board, from the middle of section 6 and of section 5; the board with six strokes (a scratch def with six waves of 10 s, run without drawing past tick 3,450: a `StartState` cannot start a night late). Count the strokes in each frame and say which cannot be counted. The renderer is Forward+ on llvmpipe.
 - [x] **T13. `tools/ci.sh`** on the final tree (the commit's own hook), then the end-of-story chores of `_bmad/custom/gds-dev-story.toml`. After the final CI, touch nothing under `game/` until the commit has landed.
+
+### Review Findings
+
+Code review of 2026-12-23 (gds-code-review; Blind Hunter, Edge Case Hunter, Acceptance Auditor; the diff of `9c89582` against `ca42297`; this file was the spec). Criteria 1, 3, 4 and 5 are met, criterion 2 except its listen, criterion 6 waits on M1 to M3. No decision was needed: Sonlm asked to play after the review (2026-12-23), so the patches were made at once. 11 patches, 2 deferred, 2 dismissed.
+
+- [x] [Review][Patch] A toll of nine would hang its strokes beside the board (the Blind Hunter and the Edge Case Hunter) — `HandsView.strokes()` starts a new row after 25, the board has one row and room for 8, and `toll_problem()` limits a night by time alone (80 waves of 120 s). No night has more than 6. [game/watch/sim/wave_rules.gd:81] Done: `WaveConstants.TOLLED_WAVES_MAX` 8 and its own problem; a test lays eight on the slate and shows that a ninth would leave it.
+- [x] [Review][Patch] The bell with no loudness table rings about 27 dB too loud, over every cry (the Edge Case Hunter) — the library gives 0 dB to a clip no table names, and `SfxAudio` did not ask; `AmbienceAudio` does for the wind. [game/watch/sound/sfx_audio.gd:139] Done: such a stroke does not ring; tests with no table and with a table that does not name it, and one that a rope with no gain sounds on.
+- [x] [Review][Patch] Two tolls could be heard as one (the Blind Hunter) — with six waves of 451 ticks the fifth toll's last stroke and the sixth's first are 91 ticks apart, and strokes are 90 apart; a test held that as good. No night in use is near it (10 s waves at least). [game/watch/sim/wave_rules.gd:90] Done: at least two gaps between two tolls; the test's border is now 540 and 539 ticks.
+- [x] [Review][Patch] The listening page printed the answers to M1 and M3 above the questions (the Blind Hunter), and never had Sonlm hear the bell while facing the town, as criterion 6 asks (the auditor). [game/WATCH.md:398] Done: three steps, three questions, and the answers after them; M2 asks what stood in front when the bell seemed straight ahead.
+- [x] [Review][Patch] When the bell rings in the three long cue setups was told only in part (the Blind Hunter), and not that cries lie over it there (the auditor) — five rounds of 75 s end at 6:15, so the four strokes of 6:00 are inside. [game/WATCH.md:236] Done: there and in the setups' own lines; the page says not to judge the bell in them.
+- [x] [Review][Patch] DW-85 understated how the cries cover the toll, and its numbers were a tenth off (the auditor) — in wave 6 the returner's tune covers strokes 4 to 6, and in three setups cries already lie over the bell. Seen in their traces. Done: DW-85, D10; `WATCH.md` gives the wind's and the toll's joint number.
+- [x] [Review][Patch] Three texts said as a fact what M2 is to judge (the auditor): that turning the head tells a bell ahead from one behind. [game/watch/sound/sfx_audio.gd:35] Done: there, in `WATCH.md` and in `project-context.md`; only the signal at each ear was measured.
+- [x] [Review][Patch] `toll` is judged by ear and is not in `EARS_ONLY`, against the rule in `project-context.md`, and nothing said why (the auditor). Done: the rule names the exception.
+- [x] [Review][Patch] `NightTicks.toll_gap` was read by no rule (the Blind Hunter and the auditor). [game/watch/sim/night_ticks.gd:51] Done: taken out; D5 says so.
+- [x] [Review][Patch] The advice in `tools/ci.sh` for the day the leaving night gets the wind or the bell would have passed with no cry playing (the Blind Hunter) — wind and bell are two players. [tools/ci.sh:275] Done: one more than those two make.
+- [x] [Review][Patch] Small untruths (the auditor, the Blind Hunter): the ally's head hung 2 cm over its body; comments that put the ally and the board on the landing, that left `Town` and the bell out of two lists, and that nothing of the night lies beside the bridge. [game/watch/night/landing_view.gd:47] Done.
+- [x] [Review][Defer] From the bridge the board hides the ally (the Blind Hunter) [game/watch/sim/span_geometry.gd:55] — deferred, DW-86: nothing rests on seeing it today, and the places are Sonlm's pick.
+- [x] [Review][Defer] Far out, a player who cannot rely on hearing has no sign of the wave (the Blind Hunter) [game/watch/content/sound_cues.gd] — deferred, DW-87: story 5.8 brings the setting for them.
+
+Dismissed: the floor judged on the wind and the toll each by itself (known: criterion 2 says so, and it is DW-85); one stroke is 2.5 LU under the wind and nothing says how quiet it may be (M1 asks just that).
 
 ## Dev Notes
 
@@ -243,10 +263,10 @@ The first stroke a tick late; the guard for a def with no toll; 89 for 90; wave 
 
 ### Manual checks for Sonlm (one run of `--show=toll`, about 75 s)
 
-Say first what it is for: the town's bell tells the player which wave it is and where home is. Steps for the editor: *Debug > Customize Run Instances > Main Run Args*: `-- --show=toll`. Have the sound on before you press **F5**: the first ringing, a single ring, comes the moment the night opens and is easy to miss. Stand still and count the rings (they come every 20 s). From the third ringing on, turn your head slowly left and right while it rings. After the fourth, walk to the town end and look at the board, on your left.
+Say first what it is for: the town's bell tells the player which wave it is and where home is. Steps for the editor: *Debug > Customize Run Instances > Main Run Args*: `-- --show=toll`. Have the sound on before you press **F5**: the first ringing, a single ring, comes the moment the night opens and is easy to miss. Stand still and count the rings (they come every 20 s). From the third ringing on, turn slowly all the way round while it rings, and notice what is in front when the bell seems to come from straight ahead. After the fourth, walk to the town end and look at the board, on your left. Do not give the answers in brackets before Sonlm has played.
 
 - **M1:** how many rings did you hear each time? (1, 2, 3, 4; "2, 3, 4" means the first was missed as the night opened, not that it cannot be counted.) Ask if it was on headphones or on the laptop's speakers.
-- **M2:** as you turned your head while it rang, could you tell where the town was?
+- **M2:** when the bell seemed to come from straight ahead, what were you facing? (The lit gate, the town's end. The far pier means that a bell behind was taken for one ahead. The question was changed by the code review: the first one, "could you tell where the town was?", never had Sonlm hear the bell while facing the town, as criterion 6 asks, and could be answered by the lamp.)
 - **M3:** how many lines were on the board? (4, one for each ringing.)
 
 "The bell stand-in reads as a bell" is not asked again: Sonlm picked it by ear as the town's bell on 2026-12-22 (D2). None of the three can be judged on the server; report them as NOT verified until Sonlm answers.
@@ -410,6 +430,7 @@ Agent time: 2026-12-22 20:00 +0700 to 2026-12-22 20:53 +0700, when the commit wa
 - `game/watch/night/hands.gd`
 - `game/watch/night/landing_view.gd`
 - `game/watch/night/night.gd`
+- `game/watch/sim/light_rules.gd` (code review)
 - `game/watch/sim/night_def.gd`
 - `game/watch/sim/night_defs.gd`
 - `game/watch/sim/night_event.gd`
@@ -426,3 +447,4 @@ Agent time: 2026-12-22 20:00 +0700 to 2026-12-22 20:53 +0700, when the commit wa
 
 - 2026-12-22: story file written (gds-create-story); three decisions by Sonlm (D1 to D3).
 - 2026-12-22: story implemented (gds-dev-story), T0 to T13. The toll and the tally as rules on the def, two events, `wave.bad_toll`; the bell an octave up, on the `Town` bus from the town, measured and held under the cries by its longest toll; the tally board and the ally's figure on the landing, the voice at its head; the trace's lines; the toll bot path with `TollCheck`; `--show=toll`, and no toll in the ten listening setups. Status: review. M1 to M3 are owed by Sonlm.
+- 2026-12-23: code review (gds-code-review): 11 patches, 2 deferred (DW-86, DW-87), 2 dismissed. Two tolls are at least 3 s apart and at most eight waves toll; a bell with no gain in a table is silent; M2 asks what stood in front when the bell seemed straight ahead. Status stays review until M1 to M3 are answered.
