@@ -11,7 +11,7 @@ First person, one night, one bridge. The player is the warden, an unarmed engine
 ## 2. The look
 
 Decided:
-- "Stylized, leaning to woodcut." A later full-screen treatment of ink and hatching makes all models read as one engraving. Its technique is not chosen. So a model's shape carries NO hatching and no drawn lines: clean shapes, the shared materials. **The finish is picked (Sonlm, 2026-12-23): C, real surfaces with ink lines on top.** The surface (grain, rust, worn edges, cloth) is written into the model's textures; the ink is drawn over it, in the pack's pictures by the painter, later in the game by its own treatment. `tools/surface.py` holds the recipes, `tools/dress.py` writes them into textures inside a .glb. Four models (plank_a, lantern_a, hammer_b, grappler_a) were looked at that way on 2026-12-23, in Godot with the values of the game's lantern (`tools/godot_look/`) and in an open Blender window: the surfaces hold. Not measured: the speed on a GTX 1050.
+- "Stylized, leaning to woodcut." A later full-screen treatment of ink and hatching makes all models read as one engraving. Its technique is not chosen. So a model's shape carries NO hatching and no drawn lines: clean shapes, the shared materials. **The finish is picked (Sonlm, 2026-12-23): C, real surfaces with ink lines on top.** The surface (grain, rust, worn edges, cloth) is written into the model's textures; the ink is drawn over it, in the pack's pictures by the painter, later in the game by its own treatment. `tools/surface.py` holds the painted recipes, `tools/photo.py` puts photographs of real wood, stone, plaster and rust in their place, `tools/dress.py` writes them into textures inside a .glb. Four models (plank_a, lantern_a, hammer_b, grappler_a) were looked at that way on 2026-12-23, in Godot with the values of the game's lantern (`tools/godot_look/`) and in an open Blender window: the surfaces hold. Not measured: the speed on a GTX 1050.
 - "Near-black world; warm living things; colorless dead; a true black abyss." Realism and low-poly gloom were both turned down.
 - Near-black piers, or the gaps between the planks stop reading as black.
 
@@ -26,7 +26,7 @@ The test it must pass: three people who see one screenshot lit by one lantern ca
 1. **A look nobody has picked goes to Sonlm as pictures** (section 8). Silence is not permission to choose. `DECISIONS.md` says what is open. Where no pick is asked, build in the proposed style and list what you invented.
 2. **Models stay in this folder.** The project's rule is "gray boxes until gate 2 passes"; nothing goes into `game/` before that.
 3. **Sizes.** `sizes` in the contract says whether they are the game's (exact) or a proposal of this pack. Keep to both, so that things fit. If one is wrong or hinders a good form, say so; only the orchestrator changes it.
-4. **Licences:** the repository is public, so only CC0 or CC BY 4.0 files, each with a line in `CREDITS.md`. No Mixamo, no store files. `SOURCES.md` lists checked finds. Reference photos: look, save nothing.
+4. **Licences:** the repository is public, so only CC0 or CC BY 4.0 files, each with a line in `CREDITS.md`. No Mixamo, no store files. `SOURCES.md` lists checked finds. Pictures of real things may be downloaded in any number to look at (`tools/refs.py`): they stay in `work/`, outside the repository.
 5. Nothing on the dead glows. Nothing flickers faster than 3 times a second. No text and no names on anything: the six names are not written yet.
 6. Only the materials in `assets.json`, by `kit.material(name)`: the game will recolour by these names.
 7. Never two agents in one open Blender (section 9).
@@ -71,6 +71,8 @@ blender --background --factory-startup --python-exit-code 1 --python <folder>/ma
 
 **Before you write a line of Blender code, read `BLENDER5.md`.** Nine of ten first failures are calls from older versions.
 
+**Begin with real things: section 13.** Sonlm asked for it on 2026-12-23, and side by side the difference is large: the first drafts were invented, clean and the same on every side.
+
 1. Read the order. Say in two sentences what the thing does in the game and how it is held together. List its parts with sizes, and for each part what it touches.
 2. Rough blocks first. Judge the outline before any detail.
 3. Main forms, then joints, then a few marks of use where the warden stands close.
@@ -89,6 +91,7 @@ One call may last 300 s through the official Blender connector, 180 s through th
 | `figure.py` | skeletons, weights and moves from poses |
 | `moves.py` with `make/dead_body.py` | the bodies and clips of the dead: hems that swing, hands and feet that stay where they hold. `make/grappler.py` is the worked example, `try_clip.py` draws one clip quickly |
 | `dress.py`, `sheet.py`, `ink.py` | the finish Sonlm picked, on the models and in a living scene: section 12 |
+| `refs.py`, `six.py`, `base.py`, `photo.py` | pictures of real things, six-sided sheets, downloaded models to build on, photographs of real surfaces: section 13 |
 
 Worked examples: `examples/make_figure.py`, `make_arms.py`; in `make/`: `side_beam.py` and `plank.py` (timber and joints), `rail_rope.py` (ropes), `far_pier.py` with `masonry.py` (stone), `tally_board.py` (a thing of many parts), `look_lantern.py` (a look round). The figure and the arms show the way of working, not the look. A bone that holds something points straight up at rest with roll 0 (tested in Godot).
 
@@ -132,7 +135,7 @@ State of 2026-12-23. `python <folder>/tools/kit.py list` prints the state of tod
 | `6_dead` | grappler, diver, hatchling on idea A, with all their clips | all three together | |
 | `7_around` | cliff_town, cliff_far, old_bridge, ridge, town_yard | | |
 
-The made ones set the house style, and Sonlm has not judged it yet: `pictures/look_span.png` shows them together. New models must look as if the same hands had built them. Look at that picture and at a made neighbour's script before you start.
+The made ones set the house style, and Sonlm has not judged it yet: `pictures/look_span.png` and `pictures/night_style.jpg` show them together. New models must look as if the same hands had built them. Look at that picture and at a made neighbour's script before you start.
 
 What holds everywhere: nothing kills the dead, there is no burial and no death on the deck. The hands and the lantern are the interface; nothing may cover the caption's band, the blue frame in the pictures.
 
@@ -140,8 +143,9 @@ What holds everywhere: nothing kills the dead, there is no burial and no death o
 
 1. Three quick drafts, `<asset>_a`, `_b`, `_c`, in one script `make/look_<asset>.py`: really different ideas, not three sizes of one. Outline and main forms only. The check knows a draft by its letter: moving parts, bones and clips may still be missing (LATER lines).
 2. Show each idea in the moments that matter: in the hand, in use, spent, from afar. `kit.column(name, [kit.view(...), ...])` draws one idea's column of pictures, each idea in its own Blender; `kit.board([...], "look_<asset>.png")` puts them side by side with letters. `make/look_lantern.py` is the pattern for a thing, `make/look_trapdoor.py` for a mechanism: it draws states on the whole bridge (`look_span.Bridge`) and makes no files in `out/`. `make/look_dead.py` puts several figures on the bridge at once. `kit.compare` is the short way: the nine views of each.
-3. Show Sonlm that picture with one plain sentence for each letter and say which you would take and why. Wait for the answer.
-4. Write the pick and the date into `DECISIONS.md` and as `"picked"` into the asset's entry. If the picked idea needs another box or another part, change the entry first. Then build the final model under the plain name (`hook`).
+3. Draw every idea once more where it will stand, at night and in finish C: `make/look_night.py`. Dress the drafts (`tools/dress.py`), add the group to `GROUPS` there (what is put where, from where it is seen), look at `plain:<group>` first, then draw it, then `board`. Sonlm said of the plain boards alone: "All of them still looks barebone". A plain board shows the form, the night shows what is left of it.
+4. Show Sonlm both with one plain sentence for each letter and say which you would take and why. Wait for the answer.
+5. Write the pick and the date into `DECISIONS.md` and as `"picked"` into the asset's entry. If the picked idea needs another box or another part, change the entry first. Then build the final model under the plain name (`hook`).
 
 ## 9. Several agents at once
 
@@ -176,11 +180,11 @@ The check says PASS; every picture was opened and judged; a fresh pair of eyes s
 
 Sonlm picked finish C on 2026-12-23 (real surfaces with ink lines on them) and said of everything made so far: "what about the environment and animation in blender. All of them still looks barebone". So a model is not judged alone on gray any more, but at night, among everything else, with its surface on and moving.
 
-**Steps 1 to 3 in one:** `uv run --no-project --with numpy --with pillow python tools/fresh.py` says what the scene lacks or has from an older model; `... tools/fresh.py do` makes it. In a fresh clone that is everything, half an hour or more; after a change of one model it is that model.
+**Steps 1 to 3 in one:** `uv run --no-project --with numpy --with pillow python tools/fresh.py` says what the scene lacks or has from an older model; `... tools/fresh.py do` makes it. In a fresh clone that is everything, downloads too, an hour or more; after a change of one model it is that model.
 
 | Step | Command | What comes out |
 |---|---|---|
-| 1 | `blender ... --python tools/dress.py -- grappler plank_a:2` | `work/dressed/grappler.glb` with its own textures, and its ink lines beside it. `plank_a:2` is the same plank with other grain. 20 s to 2 min each, up to 3 GB of memory: two at once at most. **Dress a model again whenever it was built again**, or the scene shows the old one |
+| 1 | `blender ... --python tools/dress.py -- grappler plank_a:2` | `work/scanned/grappler.glb` with its own textures, and its ink lines beside it. `plank_a:2` is the same plank with other grain. 20 s to 3 min each, up to 5 GB of memory: two at once at most. **Dress a model again whenever it was built again**, or the scene shows the old one |
 | 2 | `uv run --no-project --with numpy python tools/sheet.py stone_dark ...` | sheets that repeat, for what is too big for textures of its own: cliffs, houses, piers. Once |
 | 3 | `uv run --no-project --with numpy --with pillow python tools/half.py` | copies half as fine, for scenes in which everything stands at once: in full the textures fill 9 GB |
 | 4 | `blender ... --python make/night.py -- still:home still:edge:dawn` | one picture of the whole scene in `work/night/`. The views and moods are listed in its first lines |
@@ -194,7 +198,7 @@ Sonlm picked finish C on 2026-12-23 (real surfaces with ink lines on them) and s
 - `make/night.py` puts everything together and knows what moves by itself: clouds, mist, smoke, the gate's lamp a little. `make/film.py` adds the warden's way, the dead, and planks that give under a step.
 - **The game's signs stay signs.** A rope that shakes, fog that swirls overhead, dust that falls from a pier and a flame that leans mean that somebody comes (`packages/7_around.md`). In a scene they are used for that and for nothing else.
 - Judge the drawing at its final size: with one sample a pixel thin lines and far planks turn into dots, and in a film the dots crawl. Draw 1.5 or 2 times as wide and shrink the picture.
-- What no pick decides yet is drawn by a stand-in, and `DECISIONS.md` lists them: the bent branches of `make/look_branches.py`, the hand of `make/look_hand.py`. They lie in `work/`, not in `out/`.
+- What no pick decides yet is drawn by a stand-in, and `DECISIONS.md` lists them: the lantern poles of `make/real_branches.py`, the hand of `make/real_hand.py` (both in `work/`, not in `out/`), and all models with the letter d. `REAL` in `make/night.py` says what stands in for what.
 - `Figure.play()` gives back the second at which its **last** clip ends. If the figure walks off after its first clip, call it twice.
 - A soft card (smoke, mist, dust) shows its own colour. If it hangs far away, let it be seen through the air before it (`smoke()` in `tools/ink.py` does), or it is a cold hole in a warm glow. Give each card its origin in its own middle: Blender draws soft things in the order of their origins.
 - Never subtract light: where a sum falls below zero in green and blue but not in red, warm light turns blood red on black. Multiply by how much is let through instead.
@@ -202,3 +206,25 @@ Sonlm picked finish C on 2026-12-23 (real surfaces with ink lines on them) and s
 - An event must be seen when it happens. The first window went dark exactly while the gate's arch hid it: a ray from the eye to the thing says so before anything is drawn.
 - A picture of 1920 x 1080 takes about 5 s without a graphics card, and the first one a minute more. Look at moments (`at:`) before you draw a whole shot.
 - On a machine without a display Blender may crash while it quits, after all pictures are written: trust the files, not the exit code.
+
+## 13. Real things first
+
+Sonlm on 2026-12-23: "Can't you download your own pictures (just download a lot). Also make a six faced or four face when viewer looking from right left, forward backward. Up down to get a better. What about open source like PolyHaven to get a base design down first." So nothing is invented any more that somebody has already seen, photographed or scanned.
+
+| Step | Command | What for |
+|---|---|---|
+| 1 | `uv run --no-project --with pillow python tools/refs.py get hook "grappling hook" "grapnel iron" ...`, then `sheet hook` | fifty to a hundred pictures of the real thing, on numbered sheets. Open the ten best in full. Write down what they have that you would not have invented: how it is joined, where it is thick, what wears |
+| 2 | `python3 tools/base.py get wooden_axe_03:2k` | a real or scanned model to build on: Poly Haven by its name, the Cleveland Museum's four stone mourners, a hand with bones. All CC0. `SOURCES.md` lists more |
+| 3 | `blender ... --python tools/six.py -- <out folder> wooden_axe_03.gltf` | the real thing from six sides at one scale: front, right, back, left, top, bottom |
+| 4 | `make/<asset>.py` with `base.bring()` | build. `make/lantern.py` and `make/hammer.py` are the patterns: keep the real thing's boards, dents and crooked lines; change only what the game needs; take pieces out with `split`, `split_seen`, `drop`; bend with `form` |
+| 5 | `six.py` on yours, then `refs.py pair <out.jpg> "Real=..." "Ours=..."` (with `photos:hook/033,037,...` instead of a sheet, where no model of the real thing exists) | both sheets side by side. Compare outline, thickness, joints, wear, and what is not the same on two sides. Name three faults |
+| 6 | `blender ... --python tools/dress.py -- <name>` | the finish, with real photographs under the ink |
+| 7 | `blender ... --python make/look_night.py -- <group>:d` | the thing where it will stand, at night |
+
+- **`work/scanned/`** is where models get their surface and the scenes find them; `tools/fresh.py` makes all of it after a fresh clone. Another folder can be named with `DRESSED=<folder>` before a command, to try something beside it.
+- `tools/photo.py` says which photograph lies on which shared material (`TABLE`). The material keeps its own brightness, so all the numbers in `packages/` still hold. The ink lines follow what is in the photograph: grain, cracks, joints. On cloth over a body (`woven()`: the dead) they stand only where a fold turns into its shade: lines all over it looked like bandages at night and hid the folds. The hollow of a hood is black and has none.
+- A downloaded model brings its own photographs. They come in as a material called `scan_<its material>`; `assets.json` gives each one a colour of its own, because the painter tells materials apart by it. `base.use("<name>__<word>", metres)` lays the same photograph on something you built, so that it matches.
+- No text in this world: stamps and labels in a photograph are painted out (`photo.PATCHES`).
+- A scan has 85,000 triangles, a figure of ours 7,000. `base.bring(..., triangles=...)` thins it out; the photograph of its normals keeps the small folds.
+- Every downloaded thing that ends in a model gets its line in `CREDITS.md`, also when its licence does not ask for it.
+- What the real thing cannot give is a reason to build it yourself, not to take a worse one: `gate`, `town` and the bridge itself are measured to the game and only take real surfaces and single real stones.

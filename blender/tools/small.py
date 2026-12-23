@@ -1,4 +1,4 @@
-"""Makes the textures of the living scene small enough to be given away: work/dressed/ becomes scene/textures/.
+"""Makes the textures of the living scene small enough to be given away: work/scanned/ becomes scene/textures/.
 
     uv run --no-project --with numpy --with pillow --with openexr python tools/small.py            all of them
     ... tools/small.py grappler gate:1024                                                         only these; the gate at most 1024 texels
@@ -7,6 +7,7 @@ Colour, normal and roughness become JPEG, the finest side at most 2048 texels; t
 three numbers are rounded, so that they pack well. make/film.py -- give:<shot> writes a .blend beside them that uses these files.
 """
 import concurrent.futures
+import os
 import pathlib
 import sys
 
@@ -16,7 +17,7 @@ from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = None
 HERE = pathlib.Path(__file__).resolve().parent.parent
-DRESSED, SMALL = HERE / "work" / "dressed", HERE / "scene" / "textures"
+DRESSED, SMALL = HERE / "work" / os.environ.get("DRESSED", "scanned"), HERE / "scene" / "textures"
 MOST = 2048
 
 

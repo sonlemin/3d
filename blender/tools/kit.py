@@ -44,6 +44,7 @@ except ImportError:
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SPEC = json.loads((ROOT / "assets.json").read_text(encoding="utf-8"))
 OUT, WORK, PICTURES, REFERENCE = ROOT / "out", ROOT / "work", ROOT / "pictures", ROOT / "reference"
+DRESSED = WORK / os.environ.get("DRESSED", "scanned")      # the models with their surface on, made from photographs; "dressed": the first ones, painted
 FPS = 30
 
 

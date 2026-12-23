@@ -124,6 +124,7 @@ class Spot:
         self.fine = self.far * pixel / np.maximum(see, 0.12)           # metres to a pixel, any way
         self.key = np.round(self.item * 4096.0)
         self.turn = passes["turns"][self.key.astype(int)] if "turns" in passes else None   # the model's own axes, in the world's
+        self.grain = passes["grain"][chosen] if "grain" in passes else None      # which way the grain runs in a photograph
         self.facing = self.normal if self.turn is None else np.einsum("nji,nj->ni", self.turn, self.normal)
 
 
@@ -464,6 +465,15 @@ def powder(s, plain, paint=True):
 
 
 def recipe(name, s, paint, soot=None):
+    """What a material looks like at these spots: painted, and under a scan of the real thing where there is one (tools/photo.py)."""
+    import photo
+    if name in photo.SCANS:                                     # a piece of a base model (tools/base.py)
+        return photo.scanned(name, s, paint)
+    made = painted(name, s, paint, soot)
+    return None if made is None else photo.over(name, s, made, paint)
+
+
+def painted(name, s, paint, soot=None):
     if name == "wood_deck":
         return wood(s, tint("#c3bdaf"), tint("#8a745a"), tint("#ded6c4"), paint=paint)
     if name == "wood_beam":

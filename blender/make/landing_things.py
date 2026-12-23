@@ -1,0 +1,156 @@
+"""landing_things: what the warden and the carpenter left standing at the bridge's end. Real things of Poly Haven (CC0).
+
+    python3 tools/base.py get wooden_barrels_01:2k wooden_bucket_01:1k wooden_crate_01:1k wooden_stool_01:1k rusted_spade_01:1k crowbar_01:1k
+    blender --background --factory-startup --python-exit-code 1 --python <folder>/make/landing_things.py -- landing_things
+
+What it does in the game: nothing, and that is the point: the landing is where somebody works. By the end of the rail on the
+board's side stand the water barrel with a spade leaning on it and a bucket. By the gate stands the chest with the wooden pegs and
+the nails, open. Across from it a stool, where one sits until dusk. On the bare stone beside the practice pin lie the cut-off ends
+of three planks, a coil of line on them and the iron bar that lifts planks.
+
+Free stay: the middle 3 m, the ground before the board (the ally chalks there), before the pin, the flask and the bell. Nothing
+stands higher than 0.97 m: the slate begins there. No part of it is a supply: the game knows nothing to be picked up here.
+
+Local axes: those of the landing: x the warden's right, y toward the bridge (its edge at y 2), z 0 the paving's top.
+"""
+import math
+import pathlib
+import sys
+
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
+import base
+import kit
+import shape
+from mathutils import Matrix, Vector
+from real_things import Things, bounds, move, shut_barrel, small, strip, under, weather
+
+ENTRY = {"package": "2_landing", "sizes": "a proposal of this pack: keep to it so that things fit, and say so if it hinders a good form",
+         "origin": "the middle of the landing, at deck level", "box": [[-3.5, -2, -0.02], [3.5, 2, 1.0]], "fit": "inside", "tolerance": 0.02,
+         "triangles": 14000, "groups": 0, "closed": False,
+         "materials": ["scan_wooden_barrels_01_barrel01", "scan_wooden_bucket_01", "scan_wooden_crate_01", "scan_wooden_stool_01", "scan_rusted_spade_01",
+                       "scan_crowbar_01", "wood_deck", "wood_new", "iron", "rope"],
+         "game": {"eye": [0, 3], "at": [0, -2.4, 0.5], "places": [[0, -2, 0, 0]]}}
+UP = Vector((0, 0, 1))
+
+
+def offcut(things, x, y, z, long, turn, kind="wood_deck"):
+    """The end of one of the bridge's planks: 0.5 m wide, 8 cm thick, sawn at one end, broken or adzed at the other."""
+    some = things.chance.uniform
+    line = [(-.246, .012), (-.236, .0), (.238, .0), (.247, .010), (.246, .070), (.236, .080), (-.236, .080), (-.247, .072)]
+    rings = []
+    for share, rough in ((0.0, .002), (.30, .002), (.72, .003), (1.0, .010)):
+        rings.append([Vector((long * (share - .5) + some(-rough, rough) * 2.0, a + some(-.002, .002), b + some(-.0015, .0015))) for a, b in line])
+    item = things.own(shape.solid(rings), kind, "x", Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z"))
+    strip(item, lambda m, n: n[:, 2] < -.9)
+    for k, side in ((0, -.13), (1, .14)):                        # the old nails, still in it
+        things.own(shape.prism(shape.outline(.011, .010, .003), .076, .087), "iron", "x", Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ shape.at(-long * .28 + some(-.01, .01), side, 0, (some(-4, 4), some(-4, 4), some(0, 90))))
+    return item
+
+
+def peg(things, place, long=.13, thick=.012):
+    """A wooden peg, eight-sided, thinner at its foot."""
+    things.own(shape.lathe([(thick * .62, 0.0), (thick * .95, long * .25), (thick, long * .92), (thick * .8, long)], 6), "wood_new", "z", place @ Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Translation((0, 0, -long / 2)), 45.0)
+
+
+def nail(things, place, long=.10):
+    """A hand-made nail: square, a pointed foot, a broad head."""
+    things.own(shape.solid([[Vector((x * w, y * w, z)) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z, w in ((0.0, .0008), (long * .92, .0042), (long * .921, .0100), (long, .0075))]), "iron", "z",
+               place @ Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Translation((0, 0, -long / 2)))
+
+
+def barrel(things):
+    """The water barrel: its middle lies at (2.04, -0.56) on the bridge."""
+    x, y, tub = 2.04, 1.44, things.real("wooden_barrels_01", 2300, parts=["barrel01"], scale=.90, hidden=shut_barrel)
+    things.stand(tub, x, y, 0.0, turn=35)
+    way = math.radians(-52.0)                                    # the spade leans on its rim from there
+    spade = things.real("rusted_spade_01", 1100, scale=.88)
+    things.stand(spade, x + math.cos(way) * .605, y + math.sin(way) * .605, 0.0, turn=-52 - 90, lean=(17.0, 180 - 52))
+    things.on(spade, 0.0)
+
+
+def bucket(things):
+    """Its bail has fallen to the side and lies on the rim."""
+    x, y = 1.665, 1.05                                           # close to the barrel: before the slate the ally chalks
+    tub = things.real("wooden_bucket_01", 1250, scale=.92, drop=lambda low, high, stuff: high[2] > .42, hidden=under)
+    bail = things.real("wooden_bucket_01", 260, parts=["handle"], scale=.92, foot=False)
+    low, high = bounds(bail)
+    pivot = Vector(((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2] + .012))
+    along = Vector((1, 0, 0)) if high[0] - low[0] > high[1] - low[1] else Vector((0, 1, 0))
+    move(bail, Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(81.0), 4, along) @ Matrix.Translation(-pivot))
+    for item in (tub, bail):
+        things.stand(item, x, y, 0.0, turn=70)
+
+
+def chest(things):
+    """Pegs and nails. Its lid is off and leans on the side of the gate."""
+    x, y, turn = 1.98, -1.00, -14.0
+    there = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(turn), 4, "Z")
+    box = things.real("wooden_crate_01", 2300, parts=["wooden_crate_01"], drop=lambda low, high, stuff: low[2] > .235 and (high - low).max() > .5 or (low[2] > .23 and high[2] > .30 and (high - low).max() < .12), scale=.86, hidden=lambda m, n: under(m, n) | ((m[:, 2] < .10) & (n[:, 2] > .8)))
+    low, high = bounds(box)
+    print("chest: %s to %s" % (low.round(3), high.round(3)))
+    things.stand(box, x, y, 0.0, turn=turn)
+    lid = things.real("wooden_crate_01", 260, parts=["lid"], drop=small(.05), scale=.86)
+    low, high = bounds(lid)
+    wide = float(high[1] - low[1])
+    move(lid, Matrix.Translation((0, wide / 2, 0)))
+    move(lid, there @ Matrix.Translation((.05, -.262, 0.0)) @ Matrix.Rotation(math.radians(-4.0), 4, "Y") @ Matrix.Rotation(math.radians(76.0), 4, "X"))
+    things.on(lid, 0.0)
+    bed = things.own(shape.prism([(-.285, -.137), (.285, -.137), (.285, .137), (-.285, .137)], .012, .130), "wood_new", "x", there)     # what lies deeper is only a floor
+    strip(bed, lambda m, n: n[:, 2] < .9)
+    some = things.chance.uniform
+    for k in range(24):
+        spot = there @ Matrix.Translation((some(-.215, .02), some(-.085, .085), .135 + some(0.0, .030))) @ shape.at(turn=(some(0, 60), some(-13, 13), some(-38, 38)))
+        peg(things, spot, some(.11, .15), some(.010, .013))
+    for k in range(22):
+        spot = there @ Matrix.Translation((some(.09, .225), some(-.09, .09), .134 + some(0.0, .022))) @ shape.at(turn=(some(0, 90), some(-12, 12), some(0, 180)))
+        nail(things, spot, some(.085, .115))
+    for x_, y_, turn_ in ((-.52, -.05, 30), (-.47, -.20, -65), (.10, -.33, 12)):          # two pegs and a nail beside it
+        (peg if turn_ != 12 else nail)(things, there @ Matrix.Translation((x_, y_, .012)) @ Matrix.Rotation(math.radians(turn_), 4, "Z"))
+
+
+def stool(things):
+    seat = things.real("wooden_stool_01", 1700, scale=.95)
+    things.stand(seat, -1.96, -.94, 0.0, turn=22)
+
+
+def ends(things):
+    """On the bare stone outside the paving: cut-off plank ends, the line on them, the bar."""
+    offcut(things, -2.99, 1.66, .0, .93, 1.5)
+    offcut(things, -3.03, 1.665, .082, .84, -3.0)
+    offcut(things, -2.96, 1.68, .164, .78, 5.0, "wood_new")
+    things.coil(-3.10, 1.70, .245, .185, .0155, 3, 3, tail=[(-2.93, 1.60, .262), (-2.80, 1.585, .262), (-2.66, 1.60, .262), (-2.575, 1.62, .255), (-2.545, 1.625, .20), (-2.535, 1.62, .10), (-2.50, 1.60, .032), (-2.40, 1.56, .0175), (-2.26, 1.60, .0175)])
+    bar = things.real("crowbar_01", 420)
+    low, high = bounds(bar)
+    move(bar, Matrix.Translation((0, 0, -(low[2] + high[2]) / 2)))
+    move(bar, Matrix.Translation((-2.86, 1.80, .245)) @ Matrix.Rotation(math.radians(9.0), 4, "Z") @ Matrix.Rotation(math.radians(90.0), 4, "Y") @ Matrix.Rotation(math.radians(90.0), 4, "Z"))
+    things.on(bar, .2445)
+
+
+def chips(things):
+    """What the adze and the saw left, swept to the sides by feet."""
+    some = things.chance.uniform
+    for k in range(34):
+        side = -1 if k % 3 else 1
+        x, y = (some(-2.46, -1.95), some(1.15, 1.92)) if side < 0 else (some(1.55, 2.4), some(-.55, .62))
+        size = some(.016, .042)
+        things.own(shape.prism([(-size, -size * .35), (size * .9, -size * .5), (size * .5, size * .5)], 0.0, some(.004, .009)), "wood_new", "x",
+                   shape.at(x, y, .0015, (some(-7, 7), some(-7, 7), some(0, 360))))
+
+
+def build(name="landing_things"):
+    kit.SPEC["assets"].setdefault(name, ENTRY)
+    weather()
+    for word in ENTRY["materials"]:
+        if word.startswith("scan_"):
+            base.known(word[5:])
+    things = Things(kit.start(name, reference=False), 21, dense=0.62)
+    for part in (barrel, bucket, chest, stool, ends, chips):
+        before = len(things.parts)
+        part(things)
+        print("part: %s, %d triangles" % (part.__name__, sum(len(p.vertices) - 2 for i in things.parts[before:] for p in i.data.polygons)))
+    things.done(name)
+    return kit.export(name) and kit.check(name)
+
+
+if __name__ == "__main__":
+    sys.exit(0 if build() else 1)

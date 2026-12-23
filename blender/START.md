@@ -8,9 +8,18 @@ This folder is what you give to Claude to build the base game's models in Blende
    - **Best for looking and changing things together:** Claude Desktop with the official Blender connector. You see every step in the open Blender window.
 3. Paste one of the prompts below. In Claude Desktop also give the full path of the `blender` folder.
 4. Your part: look at the pictures and pick. Everything that is a matter of taste comes to you as pictures with letters.
-5. To see it all alive, open a file from `scene/` in Blender and press Space: you are the warden on the bridge at night, and the dead come, with the game's own sounds. F12 draws one picture with all its ink lines. `make/night.py` and `make/film.py` build these scenes; section 12 of `BRIEF.md` says how.
+5. To look around in it, open a file from `scene/` in Blender: you are the warden on the bridge at night. F12 draws one picture with all its ink lines.
+   - `look.blend`: everything that was built on real things, in one place. The dead in it stand still.
+   - `climb.blend`: press Space, and one of the dead climbs up beside you, with the game's own sounds. It is still the first model: the new ones have to learn to move.
+   - `make/look_night.py` and `make/film.py` build these scenes and more of them; section 12 of `BRIEF.md` says how.
 
 Models stay in this folder for now. Your own rule says no art in the game before gate 2 passes.
+
+## Built on real things
+
+On 2026-12-23 you asked for real pictures, for all six sides, and for open-source models as a base. That is how it is done now (section 13 of `BRIEF.md`): Claude downloads fifty to a hundred pictures of a thing, takes a real or scanned model to start from (Poly Haven and others, all free for any use), looks at it from six sides, changes only what the game needs, and puts both side by side. Lantern, hammer, hook, lantern poles, gate, the dead, the warden's hand and the things on the landing and in the yard are built this way. The cliffs keep the outline that Claude made, with the surface of a real rock wall pressed into them. The bridge itself, the piers and the town's houses still have Claude's own shapes, with surfaces from real photographs. `CREDITS.md` names everybody whose work is in it.
+
+After a fresh clone the downloads and the surfaces are not there. One command makes them, it takes an hour or more: `uv run --no-project --with numpy --with pillow python tools/fresh.py do`. You need it only to build or to draw. To look around, open a file from `scene/`.
 
 ## What is in here
 
@@ -25,27 +34,31 @@ Models stay in this folder for now. Your own rule says no art in the game before
 | `tools/`, `examples/` | the kit that checks and draws every model, the shared forms, a worked figure and a worked pair of arms; the finish you picked (`dress.py`, `ink.py`) |
 | `GAME.md` | what the game will have to do for these models, later |
 | `make/`, `out/`, `pictures/` | the scripts, the finished .glb files, the pictures |
-| `scene/` | the living scene, ready to open, and its textures |
+| `scene/` | two scenes, ready to open, and their textures |
 
-## Your picks come first
+## Your part
 
-You have picked the finish: **C, real surfaces with ink lines on them.** Everything that needed no pick is made: the bridge, the piers, the ropes, the tally board, and what stands round the bridge: cliffs, the old bridge in the fog, mountains, the town's yard. Some things were built on the idea Claude would take, so that the scene could move (`DECISIONS.md`, "Built before you picked"). The rest waits for you. The pictures are drawn, three ideas each, with letters:
+You have picked the finish: **C, real surfaces with ink lines on them.** What is left for you:
 
-`look_lantern.png`, `look_hammer.png`, `look_hook.png`, `look_trapdoor.png`, `look_swingbeam.png`, `look_pole.png`, `look_town.png`, `look_gate.png`, `look_dead.png` in `pictures/`.
+- **Say which of the rebuilt things you want to keep.** In `DECISIONS.md` they have the letter D. In `pictures/` look at `night_lantern_d.jpg`, `night_hammer_d.jpg` and so on, and at `six_lantern.jpg` and so on for the real thing beside yours, from six sides. "Keep it, but ..." is a good answer.
+- **Pick a letter for the trapdoor and the swing-beam:** `night_trapdoor.jpg`, `night_swingbeam.jpg`.
+- The town can wait. Its houses are still shapes that Claude made up; they should be built on real houses first, then you pick.
 
-`DECISIONS.md` says in one line what each letter is and which one Claude would take. You need not pick all at once. Lantern and hammer help most, because the warden's arms are built around them. "None of these, more like ..." is a good answer too.
+You need not do it all at once. Lantern and hammer help most, because the warden's arms are built around them.
 
-## Prompt 1: build what I picked
+## Prompt 1: finish what I keep
 
-> My picks: lantern A, hammer B. Read blender/BRIEF.md and blender/BLENDER5.md completely. Write the picks into blender/DECISIONS.md and blender/assets.json. Then read everything `kit.order("lantern")` prints and the draft in blender/make/look_lantern.py, and build the final lantern in blender/make/lantern.py. After each kit.finish open every picture it wrote, name three faults and mend them, until the check says PASS and the picture is good. Show me the pictures. Then do the same for the hammer. Change nothing in game/.
+> I keep lantern D and hammer D. Read blender/BRIEF.md and blender/BLENDER5.md completely. Write it into blender/DECISIONS.md and blender/assets.json. Then make the final models with blender/make/lantern.py and blender/make/hammer.py, and mend what the check still names, until it says PASS. Show me both at night. Change nothing in game/.
 
-## Prompt 2: a look round, for what has no board yet (ally, bell, oil flask, wedge, the warden's arms)
+## Prompt 2: a new thing, from real pictures
 
-> Read blender/BRIEF.md completely and blender/DECISIONS.md. Do the look round of section 8 for: the warden's arms. Three really different ideas, side by side in one picture. Say which one you would take and why, then wait for my pick. Write my pick into blender/DECISIONS.md and build the final model.
+> Read blender/BRIEF.md completely, above all section 13, and blender/DECISIONS.md. I need the town's bell. Download many pictures of real ones and show me the best on one sheet. Find an open-source model to start from. Show me the real one from six sides. Build ours on it, show both side by side, then ours at night on the bridge. Name three faults yourself and mend them before you show it to me.
+
+The same prompt works for the ally, the oil flask, the wedge, and for things nobody has thought of yet.
 
 ## Prompt 3: the swarm (Claude Code)
 
-> Read blender/BRIEF.md completely. You are the orchestrator of section 9. My picks: lantern A, hammer B, hook B, trapdoor C. Write them into blender/DECISIONS.md and blender/assets.json. Use subagents, at most four at once, one asset each, each with its own background Blender: they build the final models of what I picked. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Meanwhile prepare the look rounds for ally, bell and arms, and bring me the comparison pictures. Never pick a look for me. Change nothing in game/.
+> Read blender/BRIEF.md completely. You are the orchestrator of section 9. I pick trapdoor C and swing-beam A. Write it into blender/DECISIONS.md and blender/assets.json. Use subagents, at most four at once, one asset each, each with its own background Blender: they build the final models of what I picked, on real things, as section 13 says. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Never pick a look for me. Change nothing in game/.
 
 ## Prompt 4: a new moment in the living scene
 

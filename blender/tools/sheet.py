@@ -2,10 +2,11 @@
 
     uv run --no-project --with numpy --with pillow python <folder>/tools/sheet.py stone_dark town_roof
 
-Writes work/dressed/sheet_<material>_colour.jpg, _normal.jpg and _rough.jpg. A sheet is laid on by metres (SIZE says how
+Writes work/scanned/sheet_<material>_colour.jpg, _normal.jpg and _rough.jpg. A sheet is laid on by metres (SIZE says how
 many it covers); the recipes are those of tools/surface.py. The first and the last bit of each side are blended over each
 other, so the pattern runs on.
 """
+import os
 import pathlib
 import sys
 
@@ -15,7 +16,7 @@ from PIL import Image
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import surface
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "work" / "dressed"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "work" / os.environ.get("DRESSED", "scanned")
 SIZE = {"stone_dark": (8.0, 8.0), "stone_gate": (4.0, 4.0), "stone_landing": (4.0, 4.0), "town_wall": (5.04, 5.10), "town_dark": (5.04, 5.10), "town_roof": (4.5, 4.2)}
 TEXELS = 2048                   # to a side; wood lies in long sheets: 4 m by 1 m
 PLAIN = (4.0, 1.0)

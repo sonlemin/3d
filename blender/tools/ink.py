@@ -3,7 +3,7 @@ renderer (EEVEE, Blender 5) draws it, so a whole scene can move in it: in the vi
 
     import ink
     night = ink.Night(scene, {"lantern": {"at": (0, 13, 1.15), "reach": 4.162, "energy": 1.6, "decay": 0.5}, ...})
-    plank = ink.bring("plank_a_1")                # work/dressed/plank_a_1.glb; its objects, with the live material on them
+    plank = ink.bring("plank_a_1")                # work/scanned/plank_a_1.glb; its objects, with the live material on them
     ink.outlines(scene)                           # the thin black outlines (in the compositor)
 
 Each lamp becomes an empty called "lamp <name>": move it, or change "energy" among its custom properties, and every
@@ -21,7 +21,7 @@ import bpy
 import kit
 from mathutils import Vector
 
-DRESSED = kit.WORK / "dressed"
+DRESSED = kit.DRESSED
 PIXEL = 2.0 * math.tan(math.radians(37.5)) / 1080.0             # the angle of one pixel in the game's view, at 1080p
 WARM = (1.0, 0.57112, 0.21404)
 PALE = (0.93, 0.95, 1.0)
@@ -461,7 +461,7 @@ def _empty(name):
 
 
 def dressed(name, pale=False, lines=True):
-    """The live material for the textures of work/dressed/<name>."""
+    """The live material for the textures of work/scanned/<name>."""
     if "ink " + name in bpy.data.materials:
         return bpy.data.materials["ink " + name]
     material, net = _empty("ink " + name)
@@ -759,7 +759,7 @@ def bring(name, pale=False, file=None):
             elif old in CLEARS:
                 slot.material = clear(old, *CLEARS[old])
             else:
-                slot.material = tiled(old, name == "town") if old in kit.SPEC["materials"] else dressed(name, pale)
+                slot.material = tiled(old, name in ("town", "town_a", "town_b", "town_c")) if old in kit.SPEC["materials"] else dressed(name, pale)
     return new
 
 

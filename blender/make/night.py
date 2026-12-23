@@ -4,7 +4,7 @@
     ... -- still:ahead:sea        the same in another mood (MOODS)
     ... -- save                   writes work/night.blend: open it and press Space
 
-Everything comes from work/dressed/ (tools/dress.py and tools/sheet.py make it); what is not there is left out and named.
+Everything comes from work/scanned/ (tools/dress.py and tools/sheet.py make it); what is not there is left out and named.
 Where a look is not picked yet, idea A or the pack's recommendation stands in.
 """
 import math
@@ -23,7 +23,7 @@ from mathutils import Matrix, Vector
 FPS = 24
 NIGHT = kit.WORK / "night"
 PLANKS = {"a": ["plank_a_1", "plank_a_3"], "b": ["plank_b_1", "plank_b_2"], "c": ["plank_c_1", "plank_c_2"]}
-AROUND = {"gate": (0, -3.7, 0), "town": (0, -24, 0), "town_yard": (0, 0, 0), "cliff_town": (0, 0, 0), "cliff_far": None, "old_bridge": None, "ridge": None}
+AROUND = {"landing_things": (0, -2, 0), "gate": (0, -3.7, 0), "town": (0, -24, 0), "town_yard": (0, 0, 0), "yard_things": (0, 0, 0), "cliff_town": (0, 0, 0), "cliff_far": None, "old_bridge": None, "ridge": None}
 CARRIED = {"at": (0.0, 13.0, 1.15), "reach": 4.1620307, "energy": 1.6, "decay": 0.5, "halo": 0.0}
 GATE = {"at": (0.0, -3.1, 2.9), "reach": 8.603488, "energy": 4.0, "decay": 1.0, "halo": 1.0}
 HUNG = {"reach": 5.2, "energy": 1.6, "decay": 0.5, "halo": 0.5}      # a lantern on its pole
@@ -43,6 +43,7 @@ VIEWS = {  # feet (x, y), what is looked at (x, y, z), eye height, and how much 
     "far": ((0.0, 15.0), (0.0, 30.0, 1.2), 1.6),
     "home": ((0.5, 7.0), (0.0, -3.0, 1.4), 1.6),
     "gate": ((0.3, -0.6), (0.0, -24.0, 4.6), 1.6),
+    "yard": ((0.0, -2.2), (0.0, -20.0, 2.0), 1.6),
     "right": ((0.6, 15.0), (12.0, 27.0, 1.2), 1.6),
     "left": ((-0.4, 15.0), (-13.0, 23.0, 0.6), 1.6),
     "rail": ((1.75, 10.9), (2.75, 13.1, 0.62), 1.6),
@@ -81,10 +82,21 @@ class Finished(look_span.Bridge):
 
 
 kept, missing = {}, set()
+# what is built on a real thing (BRIEF.md, section 13) stands in for the older draft of it, wherever it is there with its surface
+REAL = {"warden_hand": "real_hand", "lantern_a": "lantern_d", "hook_b": "hook_d", "branch_a": "real_branch_a", "branch_b": "real_branch_b", "branch_c": "real_branch_c",
+        "gate": "gate_d", "town_yard": "town_yard_d", "cliff_town": "cliff_town_d", "cliff_far": "cliff_far_d"}
+as_it_is = ink.bring
 
 
 def made(name):
     return (ink.DRESSED / (name + ".glb")).exists()
+
+
+def bring(name, pale=False, file=None):
+    return as_it_is(REAL[name] if file is None and name in REAL and made(REAL[name]) else name, pale, file)
+
+
+ink.bring = bring
 
 
 def stand(home, name, at, pale=False):
@@ -144,13 +156,26 @@ class World:
         if missing:
             print("night: not made yet: %s" % ", ".join(sorted(missing)))
 
+    def loop(self, section):
+        """Where a lantern hangs on this section's pole: in the rope loop, if the pole is a real branch. Each has it a little elsewhere."""
+        spot = HOOK + Vector((0.0, look_span.base(section), 0.0))
+        near = [p for o in self.bridge.boxed["S%d_Pole" % section] if o.type == "MESH" and o.name.startswith("real_")
+                for p in (o.matrix_world @ v.co for v in o.data.vertices) if (p.xy - spot.xy).length < 0.15 and p.z > spot.z - 0.1]
+        if not near:
+            return spot
+        low = min(p.z for p in near)
+        under = [p for p in near if p.z < low + 0.012]
+        return Vector((sum(p.x for p in under) / len(under), sum(p.y for p in under) / len(under), low + 0.018))    # the wire runs over the cord
+
     def hang(self, section):
         """The lantern on a section's pole, its lamp and its glow: one thing with the pole, wherever that goes."""
         home, pole = folder(self.scene, "hung lantern"), self.bridge.boxed["S%d_Pole" % section][0]
         root = bpy.data.objects.new("hung lantern", None)
         root.empty_display_size = 0.1
         home.objects.link(root)
-        spot = HOOK + Vector((0.0, look_span.base(section), 0.0))
+        bpy.context.view_layer.update()
+        spot = self.loop(section)
+        self.night.lamps["hung%d" % section].location += spot - HOOK - Vector((0.0, look_span.base(section), 0.0))
         root.matrix_world = Matrix.Translation(spot) @ Matrix.Rotation(math.radians(24.0), 4, "Z")
         for item in ink.bring("lantern_a"):
             if item.name.startswith("seams"):

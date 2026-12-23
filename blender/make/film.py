@@ -26,7 +26,7 @@ import ink
 import kit
 import night
 from mathutils import Matrix, Vector
-from night import FPS, Figure, folder, frame, key
+from night import FPS, Figure, folder, frame
 
 FILM = kit.WORK / "film"
 EYE = 1.6
@@ -322,7 +322,7 @@ class Shot:
     def fall(self, section, spot, second, seed=3):
         """A section of the bridge breaks where something heavy lands on it: `spot` (x, y). The break runs outward from there;
         what is loose drops, turns over and is lost in the dark. The two ropes under it stay."""
-        chance, scene, bridge = random.Random(seed), self.world.scene, self.world.bridge
+        chance, bridge = random.Random(seed), self.world.bridge
         loose = [(name, items) for name, items in bridge.boxed.items() if name.startswith("S%d_" % section)]
         y, lamp = 5.0 * (6 - section), self.world.night.lamps.get("hung%d" % section)
         if lamp:                                                  # its lantern goes down with it: a light that sinks and is gone
@@ -482,7 +482,7 @@ def bait():
     if night.made("diver"):
         one = shot.one("diver")
         first, still = land - 1.0, land + 0.36                   # it drops for a second, and stands for a blink
-        end = one.play(first - 0.5, ("dive-loop", 1.5), ("land", None), ("fall-loop", 3.0))
+        one.play(first - 0.5, ("dive-loop", 1.5), ("land", None), ("fall-loop", 3.0))
         high = lambda t: 4.2 * (land - t) + 0.5 * G * (land - t) * (2.0 - (land - t))
         keys = [(first - 0.5 + 0.05 * k, (spot[0], spot[1] + 0.25 * max(0.0, land - (first - 0.5 + 0.05 * k)), max(0.0, high(first - 0.5 + 0.05 * k))), 0.0) for k in range(31)]
         keys += [(still, (spot[0], spot[1], 0.0), 0.0)] + [(still + t, (spot[0], spot[1] - 0.10 * t, -0.5 * G * t * t), 25.0 * t) for t in (0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.25, 1.5, 1.8)]
@@ -615,13 +615,40 @@ def plain(shot, name, times, spot=None, size=640, columns=4):
     print("plain: %s, %d moments" % (out, len(tiles)))
 
 
+def nameless(path, used):
+    """Takes the paths of this machine out of a saved .blend: Blender leaves the end of a longer path standing behind a shorter one, and keeps
+    the folder its file browser was in. Only what is exactly such a path, or its end from one zero to the next, becomes zeros."""
+    import zstandard                                                              # comes with Blender
+    with open(path, "rb") as file:
+        raw = bytearray(zstandard.ZstdDecompressor().stream_reader(file, read_across_frames=True).read())
+    found = 0
+    for whole in {str(w).encode() for w in (pathlib.Path.home(), path, "%s/" % path.parent, *used)}:
+        at = raw.find(whole + b"\0")
+        while at >= 0:                                                             # the path itself
+            raw[at:at + len(whole)] = b"//".ljust(len(whole), b"\0")
+            found, at = found + 1, raw.find(whole + b"\0", at + 1)
+        name = b"/" + whole.rstrip(b"/").rpartition(b"/")[2]
+        at = raw.find(name)
+        while at >= 0:                                                             # its end
+            first, last = raw.rfind(b"\0", 0, at) + 1, raw.find(b"\0", at)
+            if last - first > 5 and whole.endswith(bytes(raw[first:last])):
+                raw[first:last] = bytes(last - first)
+                found += 1
+            at = raw.find(name, at + 1)
+    new = path.with_suffix(".new")
+    new.write_bytes(zstandard.ZstdCompressor(level=12).compress(bytes(raw)))
+    new.replace(path)
+    return found
+
+
 def give(shot, name):
     """scene/<name>.blend, to be opened by hand: camera view, finish and ink lines on, small textures beside it (tools/small.py)."""
     scene, small = shot.world.scene, kit.ROOT / "scene" / "textures"
     ink.ready(scene, (1920, 1080))
     small.mkdir(parents=True, exist_ok=True)
-    out, used = kit.ROOT / "scene" / (name + ".blend"), 0
+    out, used, before = kit.ROOT / "scene" / (name + ".blend"), 0, []
     bpy.data.orphans_purge(do_recursive=True)                     # what came with the .glb files and has a live twin now
+    bpy.context.preferences.filepaths.save_version = 0            # no .blend1 beside it
     bpy.ops.wm.save_as_mainfile(filepath=str(out))                # so that "//" means its folder
     for image in list(bpy.data.images):
         if image.source != "FILE" or not image.filepath:
@@ -630,6 +657,7 @@ def give(shot, name):
         there = pathlib.Path(bpy.path.abspath(image.filepath))
         new = small / (there.stem + (".exr" if there.suffix == ".exr" else ".jpg"))
         assert new.exists(), "run tools/small.py first: %s" % new
+        before.append(there.resolve())
         image.filepath = "//textures/" + new.name
         used += new.stat().st_size
     sound = kit.ROOT / "scene" / (name + ".flac")                 # tools/cut_film.py scene: <name>
@@ -649,7 +677,8 @@ def give(shot, name):
                 space.shading.type, space.shading.use_compositor = "RENDERED", "ALWAYS"
                 space.region_3d.view_perspective, space.overlay.show_overlays, space.show_gizmo = "CAMERA", False, False
     bpy.ops.wm.save_mainfile(compress=True, relative_remap=False)
-    print("given: %s, %.1f MB, with textures of %.1f MB" % (out, out.stat().st_size / 1e6, used / 1e6))
+    gone = nameless(out, [sound, *before])
+    print("given: %s, %.1f MB, with textures of %.1f MB (%d ends of old paths taken out)" % (out, out.stat().st_size / 1e6, used / 1e6, gone))
 
 
 if __name__ == "__main__":
