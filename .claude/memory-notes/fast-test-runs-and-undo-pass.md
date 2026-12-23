@@ -76,5 +76,6 @@ Measured 2026-11-22 during story 1.6's code review on Sonlm's server:
   - Going through the acceptance criteria one by one after the undo pass found one that no test held (the board in the gate's light): name the check for each criterion before the commit.
   - A story file's own number can be wrong ("2 to 4 degrees in all ten setups" was 22 in one): measure it on every setup it names before copying it into a document.
   - Sonlm turned the advisor off on 2026-12-22 (`/advisor off`): the checks it used to raise are in the bullets above; make them without it.
+- Story 2.8's code review (2026-12-23): the commit's CI took 22 min 55 s (6106 tests) with four Blender builders beside it; the whole suite on the scratch copy 296 s. `scripts/warn_check.sh` takes a NEW folder first, then the source: swapped, it makes a copy inside the source.
 
 Related: [[tests-must-isolate-the-real-cue]].
