@@ -23,3 +23,5 @@ Sonlm asked on 2026-12-22 what to give a Claude in Blender to make the base game
 - Write a pick into DECISIONS.md and as `"picked"` into assets.json, then build the final model. Each of the three swing-beams changes the GDD (a beam that hangs from the 1 m rail cannot reach across 5 m), so that pick needs a GDD note too.
 - Looks go to Sonlm as rendered pictures ([[screens-must-read-on-sonlm-laptop]]), and every reason beside a picture must be true in that picture.
 - The game has ONE bridge, by Sonlm's own design (brainstorm of 2026-11-12, "One Bridge": variety from seasons, scars and rigs). On 2026-12-23 they thought there were several. The second bridge in the fog is only scenery. If they want more, that is a change of the GDD and the epics, not of the models.
+
+**Unfinished round (2026-12-23, 22:15):** Sonlm asked "Fix the not good yet" (the new dead move; planks, posts, ropes, piers and town on real things; trapdoor and swing-beam after real mechanisms). It stopped at the usage limit, with nothing of it in the repository or on the page yet. Read `~/blender_round_2026-12-23/STATE.md` first: what is done, what is not checked, what is left.
