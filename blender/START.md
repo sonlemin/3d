@@ -8,6 +8,7 @@ This folder is what you give to Claude to build the base game's models in Blende
    - **Best for looking and changing things together:** Claude Desktop with the official Blender connector. You see every step in the open Blender window.
 3. Paste one of the prompts below. In Claude Desktop also give the full path of the `blender` folder.
 4. Your part: look at the pictures and pick. Everything that is a matter of taste comes to you as pictures with letters.
+5. To see it all alive, open a file from `scene/` in Blender and press Space: you are the warden on the bridge at night, and the dead come, with the game's own sounds. F12 draws one picture with all its ink lines. `make/night.py` and `make/film.py` build these scenes; section 12 of `BRIEF.md` says how.
 
 Models stay in this folder for now. Your own rule says no art in the game before gate 2 passes.
 
@@ -21,13 +22,14 @@ Models stay in this folder for now. Your own rule says no art in the game before
 | `DECISIONS.md` | what you have picked, and what is still open |
 | `BLENDER5.md` | old Blender calls that no longer work, and the new ones |
 | `SOURCES.md`, `CREDITS.md` | free models and animations with checked licences; what was used |
-| `tools/`, `examples/` | the kit that checks and draws every model, the shared forms, a worked figure and a worked pair of arms |
+| `tools/`, `examples/` | the kit that checks and draws every model, the shared forms, a worked figure and a worked pair of arms; the finish you picked (`dress.py`, `ink.py`) |
 | `GAME.md` | what the game will have to do for these models, later |
 | `make/`, `out/`, `pictures/` | the scripts, the finished .glb files, the pictures |
+| `scene/` | the living scene, ready to open, and its textures |
 
 ## Your picks come first
 
-Everything that needed no pick is made: the bridge, the piers, the ropes, the tally board (`pictures/look_span.png` shows it all together). The rest waits for you. The pictures are drawn, three ideas each, with letters:
+You have picked the finish: **C, real surfaces with ink lines on them.** Everything that needed no pick is made: the bridge, the piers, the ropes, the tally board, and what stands round the bridge: cliffs, the old bridge in the fog, mountains, the town's yard. Some things were built on the idea Claude would take, so that the scene could move (`DECISIONS.md`, "Built before you picked"). The rest waits for you. The pictures are drawn, three ideas each, with letters:
 
 `look_lantern.png`, `look_hammer.png`, `look_hook.png`, `look_trapdoor.png`, `look_swingbeam.png`, `look_pole.png`, `look_town.png`, `look_gate.png`, `look_dead.png` in `pictures/`.
 
@@ -45,6 +47,10 @@ Everything that needed no pick is made: the bridge, the piers, the ropes, the ta
 
 > Read blender/BRIEF.md completely. You are the orchestrator of section 9. My picks: lantern A, hammer B, hook B, trapdoor C. Write them into blender/DECISIONS.md and blender/assets.json. Use subagents, at most four at once, one asset each, each with its own background Blender: they build the final models of what I picked. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Meanwhile prepare the look rounds for ally, bell and arms, and bring me the comparison pictures. Never pick a look for me. Change nothing in game/.
 
-## Prompt 4: mending
+## Prompt 4: a new moment in the living scene
+
+> Read blender/BRIEF.md, above all section 12, and the first lines of blender/make/film.py. Add a shot to make/film.py: <what happens, for example "a hatchling runs between my feet while a Grappler is on the rail">. Announce each of the dead by its sign, as the game does. Look at eight moments of it as plain shapes (`plain:`), then in full (`at:`), name three faults, mend them, then draw the shot and give me the video.
+
+## Prompt 5: mending
 
 > Read blender/BRIEF.md. In blender/pictures/<name>.png I do not like: <what>. Mend it in blender/make/<name>.py, run it, look at the new pictures, and show me before and after.

@@ -62,15 +62,18 @@ def scaled(height, joints=None):
     return {name: tuple(v * size for v in place) for name, place in joints.items()}
 
 
-def skeleton(collection, joints=None):
-    """The armature "rig" with sixteen bones, in `collection`. `joints`: places as in BODY."""
+def skeleton(collection, joints=None, more=()):
+    """The armature "rig" with sixteen bones, in `collection`. `joints`: places as in BODY; with "knuckles" among them the
+    hands end there and two bones "fingers" follow. `more`: further bones, parents first: (name, start, end, parent)."""
     joints = joints or BODY
     data = bpy.data.armatures.new("rig")
     rig = bpy.data.objects.new("rig", data)
     collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
-    for bone, start, end, parent in CHAIN:
+    chain = [("hand", "wrist", "knuckles", "forearm"), ("fingers", "knuckles", "fingers", "hand")] if "knuckles" in joints else []
+    chain = [c for c in CHAIN if not (chain and c[0] == "hand")] + chain
+    for bone, start, end, parent in chain:
         for side in ("",) if bone in MIDDLE else (".L", ".R"):
             made = data.edit_bones.new(bone + side)
             flip = Vector((-1.0 if side == ".R" else 1.0, 1.0, 1.0))
@@ -78,6 +81,11 @@ def skeleton(collection, joints=None):
             made.align_roll(Vector((0.0, -1.0, 0.0)) if abs(made.vector.normalized().y) < 0.8 else Vector((0.0, 0.0, 1.0)))
             if parent:
                 made.parent = data.edit_bones[parent if parent in MIDDLE else parent + side]
+    for bone, start, end, parent in more:
+        made = data.edit_bones.new(bone)
+        made.head, made.tail = Vector(start), Vector(end)
+        made.align_roll(Vector((0.0, -1.0, 0.0)) if abs(made.vector.normalized().y) < 0.8 else Vector((0.0, 0.0, 1.0)))
+        made.parent = data.edit_bones[parent]
     bpy.ops.object.mode_set(mode="OBJECT")
     for bone in rig.pose.bones:
         bone.rotation_mode = "QUATERNION"
@@ -221,9 +229,10 @@ class Poser:
                     continue
                 a, b, c = first + side, second + side, last + side
                 share = pose.get("hold " + kind + side, 1.0)
-                goal = place[c].lerp(Vector(pin), share)
-                keep = turn[c].copy()
-                way = goal - place[a]
+                if share <= 0.0:
+                    continue
+                free = {bone: turn[bone].copy() for bone in (a, b, c)}
+                way = Vector(pin) - place[a]
                 upper, lower = (self.head[b] - self.head[a]).length, (self.head[c] - self.head[b]).length
                 length = min(max(way.length, abs(upper - lower) * 1.01 + 1e-6), (upper + lower) * 0.9995)
                 way = way.normalized()
@@ -235,9 +244,14 @@ class Poser:
                 end = place[a] + way * length
                 for bone, tip, start, stop in ((a, b, place[a], middle), (b, c, middle, end)):
                     turn[bone] = self._frame(stop - start, toward) @ self._frame(self.head[tip] - self.head[bone], Vector(aim)).inverted()
-                place[b], place[c] = middle, end
                 face = pose.get("face " + kind + side)
-                turn[c] = _turn(face, c, True, self.ahead) if face is not None else keep
+                turn[c] = _turn(face, c, True, self.ahead) if face is not None else free[c]
+                if share < 1.0:  # taking hold or letting go: between the free limb and the pinned one
+                    for bone in (a, b, c):
+                        turn[bone] = free[bone].to_quaternion().slerp(turn[bone].to_quaternion(), share).to_matrix()
+                    middle = place[a] + turn[a] @ (self.head[b] - self.head[a])
+                    end = middle + turn[b] @ (self.head[c] - self.head[b])
+                place[b], place[c] = middle, end
                 for name in (b.name for b in self.bones):  # what hangs on the pinned hand comes along
                     if self.parent[name] in turn and name not in (a, b, c) and self._below(name, c):
                         up = self.parent[name]
@@ -258,7 +272,9 @@ class Poser:
         return Matrix((x, z.cross(x), z)).transposed()
 
     def key(self, pose, frame):
-        turn, _place = self.solve(pose)
+        self.write(self.solve(pose)[0], pose, frame)
+
+    def write(self, turn, pose, frame):
         for bone in self.rig.pose.bones:
             if bone.name not in turn:
                 continue
@@ -354,7 +370,15 @@ def walk(rig, name, seconds, speed, stance=0.62, lift=0.09, lean=6.0, bob=0.015,
     back that fast. `stance`: the share of the cycle a foot is down (over 0.5 walks, under 0.5 runs). `lift`:
     how high the feet come (a dragging foot: 0.03). `extra(phase)`: a pose laid over this one, for its character:
     angles are added; phase 0 to 1, at 0 the left foot lands. The hips sink by themselves until the legs reach."""
-    action, poser = _action(rig, name), Poser(rig)
+    poses, action, poser = stride(rig, seconds, speed, stance, lift, lean, bob, sway, hip_twist, swing, heel, extra), _action(rig, name), Poser(rig)
+    for frame, pose in enumerate(poses):
+        poser.key(pose, frame)
+    return action
+
+
+def stride(rig, seconds, speed, stance=0.62, lift=0.09, lean=6.0, bob=0.015, sway=0.02, hip_twist=6.0, swing=22.0, heel=38.0, extra=None):
+    """The poses of walk(), one for each frame, first to last."""
+    poser = Poser(rig)
     count, down = round(seconds * kit.FPS), speed * seconds * stance
     ankle, toes = {s: poser.head["foot" + s] for s in (".L", ".R")}, {s: poser.tail["foot" + s] for s in (".L", ".R")}
 
@@ -398,6 +422,4 @@ def walk(rig, name, seconds, speed, stance=0.62, lift=0.09, lean=6.0, bob=0.015,
         if worst <= 0.997 * leg:
             break
         sink += 0.005
-    for frame in range(count + 1):
-        poser.key(pose((frame / count) % 1.0, sink), frame)
-    return action
+    return [pose((frame / count) % 1.0, sink) for frame in range(count + 1)]

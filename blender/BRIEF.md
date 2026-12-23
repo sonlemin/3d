@@ -87,6 +87,8 @@ One call may last 300 s through the official Blender connector, 180 s through th
 | `kit.lump`, `kit.fuse` | clay barrels melted into one closed skin, for bodies and hands |
 | `kit.join`, `kit.crisp`, `kit.unwrap` | one object; hard edges where ink lines belong; UVs in metres along the grain |
 | `figure.py` | skeletons, weights and moves from poses |
+| `moves.py` with `make/dead_body.py` | the bodies and clips of the dead: hems that swing, hands and feet that stay where they hold. `make/grappler.py` is the worked example, `try_clip.py` draws one clip quickly |
+| `dress.py`, `sheet.py`, `ink.py` | the finish Sonlm picked, on the models and in a living scene: section 12 |
 
 Worked examples: `examples/make_figure.py`, `make_arms.py`; in `make/`: `side_beam.py` and `plank.py` (timber and joints), `rail_rope.py` (ropes), `far_pier.py` with `masonry.py` (stone), `tally_board.py` (a thing of many parts), `look_lantern.py` (a look round). The figure and the arms show the way of working, not the look. A bone that holds something points straight up at rest with roll 0 (tested in Godot).
 
@@ -123,11 +125,12 @@ State of 2026-12-23. `python <folder>/tools/kit.py list` prints the state of tod
 | Sheet | Made | Ideas are drawn, Sonlm picks | Nothing drawn yet |
 |---|---|---|---|
 | `1_span` | plank, side_beam, rail_rope, rail_post, gap_rope, far_pier, town_pier, landing | | |
-| `2_landing` | tally_board, chalk_stroke | gate, town | ally, bell, oil_flask; practice_pin comes after the trapdoor |
+| `2_landing` | tally_board, chalk_stroke; gate and town on idea C | gate, town | ally, bell, oil_flask; practice_pin comes after the trapdoor |
 | `3_tools` | | lantern, hammer, lantern_pole | wedge, together with the nest's crack |
 | `4_rigs` | hook_line, name_timber, dust | trap_pin (the trapdoor), swing_beam, hook | |
 | `5_warden` | | | arms, after lantern and hammer |
-| `6_dead` | | grappler, diver, hatchling, all three together | |
+| `6_dead` | grappler, diver, hatchling on idea A, with all their clips | all three together | |
+| `7_around` | cliff_town, cliff_far, old_bridge, ridge, town_yard | | |
 
 The made ones set the house style, and Sonlm has not judged it yet: `pictures/look_span.png` shows them together. New models must look as if the same hands had built them. Look at that picture and at a made neighbour's script before you start.
 
@@ -158,6 +161,7 @@ What holds everywhere: nothing kills the dead, there is no burial and no death o
 | `top`, `seen`, `smooth` | the top is flat to this many metres; the side a long thing is seen from; round shading is meant (ropes) |
 | `origin`, `space` | in words; "camera": the origin is the warden's eye |
 | `variants`, `ask`, `picked` | letters that must all exist; what Sonlm picks first; the pick |
+| `stand_in` | the idea a finished model was built on before Sonlm picked, so that the scene could live. If the pick is another one, the model is built again; clips, bones and tools stay |
 | `parts`, `foot`, `off` | moving objects with their pivots (null: free); those whose origin is the middle of their foot; those hidden at first |
 | `groups` | how many pieces may stand apart (1 if it is not there, 0 for any number) |
 | `animations` | `seconds`; `speed` over the ground; `ground` when something must stand on it; `look`, the view's pitch; `clear_of_caption`; `with`, where the other things are: on the last frame the hand or tool covers them in the picture (only ropes are really in reach) |
@@ -167,3 +171,34 @@ What holds everywhere: nothing kills the dead, there is no burial and no death o
 ## 11. Done means
 
 The check says PASS; every picture was opened and judged; a fresh pair of eyes saw it; the look was picked by Sonlm where `ask` stands; `make/<asset>.py` rebuilds it; sources are in `CREDITS.md`.
+
+## 12. The finish and the living scene
+
+Sonlm picked finish C on 2026-12-23 (real surfaces with ink lines on them) and said of everything made so far: "what about the environment and animation in blender. All of them still looks barebone". So a model is not judged alone on gray any more, but at night, among everything else, with its surface on and moving.
+
+**Steps 1 to 3 in one:** `uv run --no-project --with numpy --with pillow python tools/fresh.py` says what the scene lacks or has from an older model; `... tools/fresh.py do` makes it. In a fresh clone that is everything, half an hour or more; after a change of one model it is that model.
+
+| Step | Command | What comes out |
+|---|---|---|
+| 1 | `blender ... --python tools/dress.py -- grappler plank_a:2` | `work/dressed/grappler.glb` with its own textures, and its ink lines beside it. `plank_a:2` is the same plank with other grain. 20 s to 2 min each, up to 3 GB of memory: two at once at most. **Dress a model again whenever it was built again**, or the scene shows the old one |
+| 2 | `uv run --no-project --with numpy python tools/sheet.py stone_dark ...` | sheets that repeat, for what is too big for textures of its own: cliffs, houses, piers. Once |
+| 3 | `uv run --no-project --with numpy --with pillow python tools/half.py` | copies half as fine, for scenes in which everything stands at once: in full the textures fill 9 GB |
+| 4 | `blender ... --python make/night.py -- still:home still:edge:dawn` | one picture of the whole scene in `work/night/`. The views and moods are listed in its first lines |
+| 5 | `blender ... --python make/film.py -- plain:climb:1.0,4.2,9.0` | moments of a shot as plain coloured shapes, all in half a minute. **Begin here with every new movement**: four small ones once ran on the spot for a whole shot, and only this showed it |
+| 6 | the same with `at:climb:2.4,4.2` | the moments in full, with finish, light and mist. `frames:climb:1:379` draws the whole shot |
+| 7 | `uv run --no-project --with numpy --with imageio-ffmpeg python tools/cut_film.py bridge town climb bait nest home` | the shots joined to `work/film/bridge.mp4`, 1280 wide, with the game's own sounds, each from its place. Was only a sound moved: `sound:climb` first, no new pictures |
+| 8 | `uv run --no-project --with numpy --with pillow --with openexr python tools/small.py`, then `... tools/cut_film.py scene: climb` as in step 7, then `give:climb` | `scene/climb.blend` with small textures and its sound beside it, to be opened by hand: press Space. A model that stands far away in it can be coarser still: `small.py gate:1024` |
+
+- The outermost row of pixels is not quite right where the outlines are laid on: `tools/cut_film.py` cuts two rows away. Do the same with a single picture.
+- `tools/ink.py` is finish C, live: the first lines say how to use it. It reckons the game's own light (Godot's formula), the mist and the lines in shader nodes, so no lamp of Blender's is needed and none would do anything.
+- `make/night.py` puts everything together and knows what moves by itself: clouds, mist, smoke, the gate's lamp a little. `make/film.py` adds the warden's way, the dead, and planks that give under a step.
+- **The game's signs stay signs.** A rope that shakes, fog that swirls overhead, dust that falls from a pier and a flame that leans mean that somebody comes (`packages/7_around.md`). In a scene they are used for that and for nothing else.
+- Judge the drawing at its final size: with one sample a pixel thin lines and far planks turn into dots, and in a film the dots crawl. Draw 1.5 or 2 times as wide and shrink the picture.
+- What no pick decides yet is drawn by a stand-in, and `DECISIONS.md` lists them: the bent branches of `make/look_branches.py`, the hand of `make/look_hand.py`. They lie in `work/`, not in `out/`.
+- `Figure.play()` gives back the second at which its **last** clip ends. If the figure walks off after its first clip, call it twice.
+- A soft card (smoke, mist, dust) shows its own colour. If it hangs far away, let it be seen through the air before it (`smoke()` in `tools/ink.py` does), or it is a cold hole in a warm glow. Give each card its origin in its own middle: Blender draws soft things in the order of their origins.
+- Never subtract light: where a sum falls below zero in green and blue but not in red, warm light turns blood red on black. Multiply by how much is let through instead.
+- One drawing of the whole scene takes about 7 GB of memory without a graphics card: one at a time. `plain:` takes under 1 GB and may run beside it.
+- An event must be seen when it happens. The first window went dark exactly while the gate's arch hid it: a ray from the eye to the thing says so before anything is drawn.
+- A picture of 1920 x 1080 takes about 5 s without a graphics card, and the first one a minute more. Look at moments (`at:`) before you draw a whole shot.
+- On a machine without a display Blender may crash while it quits, after all pictures are written: trust the files, not the exit code.

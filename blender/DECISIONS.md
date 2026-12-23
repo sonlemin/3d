@@ -18,6 +18,10 @@ Only Sonlm picks. What stands under "Claude would take" is an idea of 2026-12-23
 | Gate | `look_gate.png` | A the barn; B stone posts; C the arch | C: stone says home, wood says bridge. From section 6 a straight beam hides the lower half of four windows, the arch hides none. At its sides it is 2.45 m high, enough for everyone | open |
 | The dead (Grappler, Diver, hatchling) | `look_dead.png` | A still in their work clothes; B bare and thin; C wrapped for burial | A: one sees at once that they were people, and sad ones, which is what the game wants to say later. Its coats can open in the dive and swing in the fall. C has the best single Diver, and a mix is possible | open |
 
+## Built before you picked
+
+So that the scene could move, these were built in full on the idea Claude would take: **gate C, town C, the dead A** (`"stand_in"` in `assets.json`). In pictures and films also: lantern A, hook B, three bent branches for pole B (`make/look_branches.py`), and one plain hand in a coat's sleeve for the warden (`make/look_hand.py`), which is no idea for the arms yet. That is not your pick. If you take another letter, the model is built again; the bones, the clips and the tools stay.
+
 ## Not drawn yet
 
 | Question | Ideas, the proposal first | Pick |
@@ -27,6 +31,7 @@ Only Sonlm picks. What stands under "Claude would take" is an idea of 2026-12-23
 | Which forearm carries the ink? | The left | open |
 | Do the hands show crossing a gap, climbing back, edging and being knocked down? | Yes, as a second round of `arms`; the documents say nothing of the hands there | open |
 | Is a circling Diver ever seen? | No, only heard (the architecture gives it a body when it dives; the GDD says "circling overhead") | open |
+| Where does a Diver land when a lantern hangs over the middle of its section? | Half a metre beside it: in the middle it would go through the lantern (seen while making the film's third shot) | open |
 | Does the one who keeps coming back look different? | No: only its tune tells | open |
 | How does the one whose name is called pass, and how do the rest sink back at dawn? | none yet | open |
 | The nest's crack | none yet | open |

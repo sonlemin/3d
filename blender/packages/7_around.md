@@ -1,6 +1,6 @@
 # 7. Around the bridge
 
-What stands round the bridge. The gray-box game draws none of it: until now everything beyond the deck is empty black. Sonlm on 2026-12-23: "Also what about the environment and animation in blender. All of them still looks barebone". Everything on this sheet is a proposal of that day.
+What stands round the bridge. The gray-box game draws none of it: until now everything beyond the deck is empty black. Sonlm on 2026-12-23: "Also what about the environment and animation in blender. All of them still looks barebone". Everything on this sheet is a proposal of that day, and all five models are made (`make/<name>.py`). `make/night.py` puts them round the bridge.
 
 What the documents fix:
 
@@ -44,6 +44,7 @@ The long bridge behind the far pier: what is left of it, bending away to the rig
 - Each pier is a relative of the far pier: 7 m wide, 4 m thick, from z -32 up to z 3 or more, some with the stump of a gate arch or a wall, one leaning, one broken off below the deck. No two alike.
 - Between them what is left of the decks: the same side beams, planks and rail ropes as ours, once whole: one span with only its ropes left, hanging in a curve; one whose deck has come loose at one end and hangs down like a ladder; one nearly whole, sagging, with holes one can see the fog through; beams that stick out into nothing.
 - Right behind the far pier a few metres of broken beams and planks at deck height.
+- As built its deck climbs about 8 m on the way, so its first pier shows over the far pier, and its ropes are of `wood_beam`: nobody sees at 85 m what a rope is made of.
 - Seen at 85 to 190 m as a black shape: a rope is 1 pixel, a plank 2, a beam 4. Make ropes 14 cm thick here and planks a little too thick, or they are lost.
 
 ## `ridge`

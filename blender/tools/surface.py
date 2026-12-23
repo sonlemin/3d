@@ -358,6 +358,111 @@ def stone(s, plain, paint=True):
     return {**out, "base": base, "rough": np.full(len(x), 0.9, dtype=np.float32), "metal": 0.0}
 
 
+def block(s, plain, stain, worn, paint=True):
+    """Cut stone, walked on or rained on: patches, pits, hair cracks, dark runs, edges rubbed pale."""
+    x, y, z = s.local.T
+    out = {"line": (z + 0.30 * x + 0.35 * y) / 0.018 + 1.4 * noise(x * 4, y * 4, z * 4, seed=83), "way": "any", "size": 0.018}
+    if not paint:
+        return out
+    patch = cloud(x * 3.1, y * 3.1, z * 3.1, seed=84, octaves=5, rough=0.6)
+    grain = lambda a, b, c: cloud(a * 31, b * 31, c * 31, seed=85, octaves=4, rough=0.65)
+    hole = lambda a, b, c: step(0.60, 0.82, noise(a * 85, b * 85, c * 85, seed=87))
+    pitted = step(0.42, 0.66, cloud(x * 5.3, y * 5.3, z * 5.3, seed=89, octaves=3)) * seen(0.010, s.fine)
+    fine = grain(x, y, z)
+    base = np.broadcast_to(plain, (len(x), 3)) * (0.40 + 0.62 * patch + 0.55 * fine)[:, None]
+    base = mix(base, stain, 0.68 * step(0.48, 0.70, cloud(x * 2.2, y * 2.2, z * 0.8, seed=86, octaves=5) + 0.12 * (fine - 0.5)))
+    split = np.abs(cloud(x * 2.3, y * 2.3, z * 2.3, seed=88, octaves=5, rough=0.62) - 0.5)
+    crack = (1.0 - step(0.0025, 0.0110, split)) * step(0.50, 0.62, noise(x * 1.7, y * 1.7, z * 1.7, seed=93)) * seen(0.010, s.fine)
+    base = base * (1.0 - 0.50 * hole(x, y, z) * pitted - 0.85 * crack)[:, None]
+    base = mix(base, stain * 0.45, 0.80 * (1.0 - step(0.30, 0.97, s.open)))
+    rub = np.clip(s.wear * 2.1 * (0.30 + 1.1 * noise(x * 24, y * 24, z * 24, seed=94)) - 0.10, 0.0, 1.0)
+    base = mix(base, worn, 0.70 * rub)
+    height = lambda a, b, c: 0.0050 * grain(a, b, c) - 0.0022 * hole(a, b, c)
+    out["solid"] = _around(height, x, y, z, 0.0022) * (0.35 + 0.65 * pitted)[:, None]
+    return {**out, "base": base, "rough": np.full(len(x), 0.92, dtype=np.float32) - 0.20 * rub, "metal": 0.0}
+
+
+def plaster(s, plain, stain, under, paint=True):
+    """Lime plaster on a house wall: trowelled, stained by rain, and fallen off here and there, so that the wall shows."""
+    u, v = s.u, s.v
+    out = {"line": (v + 0.16 * u) / 0.024 + 1.2 * noise(u * 3.0, v * 3.0, seed=120), "way": "any", "size": 0.024, "ink": 0.75}
+    if not paint:
+        return out
+    trowel = cloud(u * 5.0 + s.key, v * 9.0, seed=121, octaves=4)
+    run = cloud(u * 7.0 + s.key, v * 0.7, seed=122, octaves=4)
+    base = np.broadcast_to(plain, (len(u), 3)) * (0.66 + 0.60 * trowel)[:, None]
+    base = mix(base, stain, 0.60 * step(0.46, 0.74, run))
+    gone = cloud(u * 1.6 + s.key * 0.7, v * 1.6, seed=123, octaves=5, rough=0.60)
+    bare = step(0.600, 0.612, gone)
+    rim = step(0.575, 0.600, gone) * (1.0 - bare)
+    courses = v / 0.085
+    brick = u / 0.21 + 0.5 * (np.floor(courses) % 2)
+    joint = np.maximum(step(0.40, 0.47, np.abs(courses - np.floor(courses) - 0.5)), step(0.44, 0.48, np.abs(brick - np.floor(brick) - 0.5)))
+    wall = under[None, :] * (0.70 + 0.65 * chance(np.floor(brick) + 57.0 * np.floor(courses), 0, 124))[:, None] * (1.0 - 0.62 * joint)[:, None]
+    base = mix(base, wall, bare)
+    base = base * (1.0 + 0.22 * rim)[:, None]
+    split = np.abs(cloud(u * 1.9 + s.key, v * 1.9, seed=125, octaves=5) - 0.5)
+    base = base * (1.0 - 0.75 * (1.0 - step(0.002, 0.009, split)) * (1.0 - bare) * step(0.5, 0.6, noise(u * 0.9, v * 0.9, seed=126)))[:, None]
+    base = mix(base, stain * 0.40, 0.78 * (1.0 - step(0.30, 0.96, s.open)))
+
+    def height(a, b):
+        return 0.0030 * cloud(a * 5.0 + s.key, b * 9.0, seed=121, octaves=4) - 0.0100 * step(0.600, 0.612, cloud(a * 1.6 + s.key * 0.7, b * 1.6, seed=123, octaves=5, rough=0.60))
+    out["slope"] = slopes(height, u, v, 0.004)
+    return {**out, "base": base, "rough": np.full(len(u), 0.95, dtype=np.float32), "metal": 0.0}
+
+
+def shingles(s, plain, dark, worn, row=0.21, paint=True):
+    """Split shingles in rows (rows lie across v), each its own tint, dark where the next one covers it."""
+    u, v = s.u + 0.013 * noise(s.v * 9.0, s.u * 2.0, seed=130), s.v
+    out = {"line": v / (row / 4.0) + 0.25 * noise(u * 6.0, v * 6.0, seed=131), "way": "any", "size": row / 4.0}
+    if not paint:
+        return out
+    rows = v / row
+    level = np.floor(rows)
+    across = u / 0.15 + 7.3 * chance(level, 1, 132)
+    one = np.floor(across) + 131.0 * level
+    down = rows - level + 0.10 * (chance(one, 2, 133) - 0.5)
+    gap = step(0.43, 0.49, np.abs(across - np.floor(across) - 0.5))
+    grain = 0.55 * noise(u * 160.0, v * 5.0, seed=134) + 0.45 * noise(u * 55.0, v * 2.0, seed=135)
+    base = np.broadcast_to(plain, (len(u), 3)) * (0.55 + 0.80 * chance(one, 3, 136))[:, None] * (0.62 + 0.72 * grain)[:, None]
+    base = mix(base, dark, 0.85 * step(0.72, 0.99, down))
+    base = mix(base, worn, 0.45 * (1.0 - step(0.02, 0.16, down)) * grain)
+    base = base * (1.0 - 0.80 * gap)[:, None]
+    base = mix(base, dark * 0.5, 0.70 * (1.0 - step(0.30, 0.96, s.open)))
+    height = lambda a, b: 0.016 * (1.0 - (b / row - np.floor(b / row))) - 0.004 * step(0.43, 0.49, np.abs(a / 0.15 + 7.3 * chance(np.floor(b / row), 1, 132) - np.floor(a / 0.15 + 7.3 * chance(np.floor(b / row), 1, 132)) - 0.5))
+    out["slope"] = tuple(np.clip(x, -0.6, 0.6) for x in slopes(height, u, v, 0.005))
+    return {**out, "base": base, "rough": np.full(len(u), 0.93, dtype=np.float32), "metal": 0.0}
+
+
+def slates(s, plain, dust, paint=True):
+    """A writing slate: scratched, and gray where chalk has been wiped away."""
+    x, y, z = s.local.T
+    out = {"line": (z + 0.42 * x + 0.2 * y) / 0.011 + 0.4 * noise(x * 9, y * 9, z * 9, seed=140), "way": "any", "size": 0.011, "ink": 0.6}
+    if not paint:
+        return out
+    base = np.broadcast_to(plain, (len(x), 3)) * (0.75 + 0.55 * cloud(x * 9, y * 9, z * 9, seed=141, octaves=5))[:, None]
+    wiped = cloud(x * 3.0 + z * 1.2, y * 3.0, z * 6.5 - x * 2.0, seed=142, octaves=5, rough=0.62)
+    base = mix(base, dust, 0.10 * step(0.44, 0.72, wiped) * (0.6 + 0.8 * noise(x * 60, y * 60, z * 420, seed=143)))
+    scratch = step(0.90, 0.97, noise(x * 9 + z * 210, y * 40, z * 90 - x * 140, seed=144)) * seen(0.004, s.fine)
+    base = base * (1.0 + 0.9 * scratch)[:, None]
+    base = mix(base, plain * 0.5, 0.7 * (1.0 - step(0.30, 0.96, s.open)))
+    base = mix(base, plain * 3.4, np.clip(s.wear * 1.8 - 0.12, 0.0, 1.0) * 0.6)
+    layer = lambda a, b, c: 0.0030 * cloud(a * 11, b * 11, c * 11, seed=145, octaves=4)
+    out["solid"] = _around(layer, x, y, z, 0.002) * 0.7
+    return {**out, "base": base, "rough": np.full(len(x), 0.66, dtype=np.float32), "metal": 0.0}
+
+
+def powder(s, plain, paint=True):
+    """Chalk, and whatever has no surface of its own yet: one colour, a little uneven."""
+    x, y, z = s.local.T
+    out = {"line": (z + 0.4 * x + 0.3 * y) / 0.012, "way": "any", "size": 0.012, "ink": 0.0}
+    if not paint:
+        return out
+    grain = 0.5 * noise(x * 260, y * 260, z * 260, seed=150) * seen(0.004, s.fine) + 0.5 * cloud(x * 60, y * 60, z * 60, seed=151, octaves=3)
+    base = np.broadcast_to(plain, (len(x), 3)) * (0.62 + 0.62 * grain)[:, None]
+    return {**out, "base": base, "rough": np.full(len(x), 0.95, dtype=np.float32), "metal": 0.0}
+
+
 def recipe(name, s, paint, soot=None):
     if name == "wood_deck":
         return wood(s, tint("#c3bdaf"), tint("#8a745a"), tint("#ded6c4"), paint=paint)
@@ -386,6 +491,30 @@ def recipe(name, s, paint, soot=None):
         return cloth(s, tint(plain), tint(worn), sewn=name == "dead_cloth", paint=paint)
     if name == "stone_dark":
         return stone(s, tint("#1f1f1f"), paint)
+    if name == "stone_landing":
+        return block(s, tint("#a39d92"), tint("#55493b"), tint("#c4beb0"), paint)
+    if name == "stone_dust":
+        return block(s, tint("#b2ada3"), tint("#6b6255"), tint("#cdc8bc"), paint)
+    if name == "stone_gate":
+        return block(s, tint("#5b5852"), tint("#2a2620"), tint("#837d73"), paint)
+    if name == "town_wall":
+        return plaster(s, tint("#6d6250"), tint("#372e25"), tint("#4a3a30"), paint)
+    if name == "town_dark":
+        return plaster(s, tint("#0d0d0f"), tint("#070708"), tint("#0a0a0b"), paint)
+    if name == "town_roof":
+        return shingles(s, tint("#30302f"), tint("#0c0c0e"), tint("#53514d"), paint=paint)
+    if name == "wood_board":
+        return wood(s, tint("#443a31"), tint("#1f1814"), tint("#6e6153"), spacing=0.0080, paint=paint)
+    if name == "wood_new":
+        return wood(s, tint("#d2bd92"), tint("#a88a5c"), tint("#e6d6b2"), knots=0, spacing=0.0050, half=0.06, rough=0.8, tall=0.4, paint=paint)
+    if name == "slate":
+        return slates(s, tint("#17171a"), tint("#b9b6ac"), paint)
+    if name == "chalk":
+        return powder(s, tint("#ebe8db"), paint)
+    if name == "bell_metal":
+        return iron(s, tint("#6e5c3c"), rust=0.15, bright=0.25, paint=paint)
+    if name == "ally_dark":
+        return cloth(s, tint("#1a1a1c"), tint("#29292c"), thread=0.0030, sewn=False, paint=paint)
     return None
 
 

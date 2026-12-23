@@ -1,0 +1,677 @@
+"""A film of the bridge at night, as the warden sees it: some shots of a few seconds, drawn by Blender from make/night.py.
+
+    blender --background --factory-startup --python-exit-code 1 --python <folder>/make/film.py -- plain:climb:1.0,4.2,9.0
+                                     moments of a shot as plain shapes, in half a minute: do they move, does the eye follow. Begin here
+    ... -- plain:bait:2.9,3.4:-7.5,14.5,1.6>0,17.6,1      the same from beside: from where to where one looks
+    ... -- at:climb:1.0,4.2          moments in full, with the finish, in work/film/at_climb/; sheet:climb:12 gives twelve small ones
+    ... -- frames:climb:1:379        draws the pictures of a shot into work/film/climb/, 5 s each; then tools/cut_film.py joins them
+    ... -- sound:climb               only the list of its sounds, for tools/cut_film.py, when a sound was moved and no picture
+    ... -- give:climb                scene/climb.blend with small textures beside it, to be opened by hand (tools/small.py first)
+
+The shots are in SHOTS: town, climb, bait, nest, home. 24 pictures a second. The eye never bobs, as in the game. Every move of the dead is a clip of their model. Each of them is announced as
+the game does it (GDD, Game Mechanics 1), with the sizes of game/watch/night/cue_views.gd: a rail's rope shakes for one from below, the
+fog overhead swirls for one from above, dust falls from a pier's stones for one inside, and the lantern's flame leans toward the cry.
+"""
+import bisect
+import json
+import math
+import pathlib
+import random
+import sys
+import time
+
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
+import bpy
+import ink
+import kit
+import night
+from mathutils import Matrix, Vector
+from night import FPS, Figure, folder, frame, key
+
+FILM = kit.WORK / "film"
+EYE = 1.6
+G = 9.81
+
+
+def smooth(points, t):
+    """A calm run through [(second, number, number, ...)] : it has the mean speed at each point and stands still at both ends."""
+    times = [p[0] for p in points]
+    if t <= times[0]:
+        return list(points[0][1:])
+    if t >= times[-1]:
+        return list(points[-1][1:])
+    k = bisect.bisect_right(times, t) - 1
+    a, b = points[k], points[k + 1]
+    wide = b[0] - a[0]
+    u, out = (t - a[0]) / wide, []
+    for i in range(1, len(a)):
+        def speed(j):
+            if j == 0 or j == len(points) - 1:
+                return 0.0
+            before, after = (points[j][i] - points[j - 1][i]) / (points[j][0] - points[j - 1][0]), (points[j + 1][i] - points[j][i]) / (points[j + 1][0] - points[j][0])
+            return 0.0 if before * after <= 0.0 else 2.0 * before * after / (before + after)      # never runs past a point
+        m, n = speed(k) * wide, speed(k + 1) * wide
+        out.append((2 * u ** 3 - 3 * u * u + 1) * a[i] + (u ** 3 - 2 * u * u + u) * m + (3 * u * u - 2 * u ** 3) * b[i] + (u ** 3 - u * u) * n)
+    return out
+
+
+class Shot:
+    """A world, the eye's way through it, and who else is there."""
+
+    def __init__(self, seconds, mood="black", **about):
+        self.world, self.seconds, self.steps, self.sounds = night.World(mood, **about), seconds, [], []
+        night.alive(self.world)
+        self.world.scene.frame_end = int(round(seconds * FPS))
+        self.dead = folder(self.world.scene, "the dead")
+
+    def eye(self, *points):
+        """points: (second, x, y, turn, tilt): the feet; turn 0 looks at the far pier, 90 to the left; tilt is up. Metres and degrees."""
+        world, last = self.world, int(round(self.seconds * FPS)) + 1
+        lamp = world.night.lamps["lantern"]
+        world.eye.rotation_mode = "XYZ"
+        for f in range(1, last + 1):
+            x, y, turn, tilt = smooth(points, (f - 1) / FPS)
+            world.eye.location, world.eye.rotation_euler = (x, y, EYE), (math.radians(90.0 + tilt), 0.0, math.radians(turn))
+            lamp.location = (x, y, night.CARRIED["at"][2])
+            for item, path in ((world.eye, "location"), (world.eye, "rotation_euler"), (lamp, "location")):
+                item.keyframe_insert(data_path=path, frame=f)
+        self.steps.append((lambda t: smooth(points, t)[1], 0.005))
+        self.look = lambda t: smooth(points, t)
+        night.carry(world)
+        return self
+
+    def sound(self, name, start, place, loud=0.0):
+        """A sound of the game (game/audio/watch/), "crack" or "thump", from `place` (x, y); `loud` in dB. tools/cut_film.py mixes them."""
+        self.sounds.append((name, start, place, loud))
+
+    def steps_of(self, points, start, stop, beat=0.55, loud=-15.0):
+        """The sound of someone's feet on the planks: points (second, x, y, ...) are their way, `beat` the time from step to step."""
+        times, t, k = [p[0] for p in points], start, 0
+        while t < stop:
+            j = min(max(bisect.bisect_right(times, t) - 1, 0), len(points) - 2)
+            a, b = points[j], points[j + 1]
+            share = min(1.0, max(0.0, (t - a[0]) / (b[0] - a[0])))
+            self.sound("knock%d" % (k * 7 % 5), t, (a[1] + (b[1] - a[1]) * share, a[2] + (b[2] - a[2]) * share), loud - 1.5 * (k % 2))
+            t, k = t + beat, k + 1
+
+    def told(self, name):
+        """What tools/cut_film.py has to know of a shot: where the eye is in each picture, and the sounds."""
+        FILM.mkdir(parents=True, exist_ok=True)
+        eye = [[round(v, 4) for v in self.look((f - 1) / FPS)[:3]] for f in range(1, self.world.scene.frame_end + 1)]
+        (FILM / (name + ".json")).write_text(json.dumps({"eye": eye, "sounds": self.sounds}))
+
+    def shake(self, section, side, start, stop):
+        """The rope of one rail shakes: someone below it whispers. `side`: L or R."""
+        for item in self.world.bridge.boxed["S%d_Rail%s" % (section, side)]:
+            night.sway(item, [(0.0, 0.0), (start, 0.0), (start + 0.35, night.SHAKE[0]), (stop - 0.6, night.SHAKE[0]), (stop, 0.0)])
+
+    def hook(self, x, y, start):
+        """A hook over a rail's rope and the line that hangs from it, from `start` on."""
+        side = 1.0 if x > 0 else -1.0
+        new = night.stand(self.dead, "hook_b", Matrix.Translation((x, y, 1.04)) @ Matrix.Rotation(0.0 if x > 0 else math.pi, 4, "Z"))
+        for k in range(6):
+            new += night.stand(self.dead, "hook_line", Matrix.Translation((x + 0.05 * side, y, 1.0 - k)))
+        for item in new:
+            for f, gone in ((0, True), (int(frame(start)), False)):
+                item.hide_render = item.hide_viewport = gone
+                item.keyframe_insert(data_path="hide_render", frame=f)
+                item.keyframe_insert(data_path="hide_viewport", frame=f)
+
+    def lean(self, *cries):
+        """cries: (start, stop, (x, y)). The flame leans toward a cry inside its light for as long as it sounds."""
+        flame, last = self.world.flame, int(round(self.seconds * FPS)) + 1
+        flame.rotation_mode = "QUATERNION"
+        now = Vector((0.0, 0.0))
+        for f in range(1, last + 1):
+            t = (f - 1) / FPS
+            x, y, turn, _tilt = self.look(t)
+            want = Vector((0.0, 0.0))
+            for start, stop, spot in cries:
+                if start <= t <= stop:
+                    way = Vector((spot[0] - x, spot[1] - y)).normalized()
+                    a = math.radians(turn + 17.0)                                       # the eye's turn, and the lantern's in the hand
+                    want = Vector((way.x * math.cos(a) + way.y * math.sin(a), -way.x * math.sin(a) + way.y * math.cos(a)))
+            now = now.lerp(want, 0.18)                                                   # the game eases it by 0.15 a tick
+            angle = math.radians(35.0) * min(1.0, now.length)
+            axis = Vector((-now.y, now.x, 0.0)).normalized() if now.length > 1e-4 else Vector((1, 0, 0))
+            flame.rotation_quaternion = Matrix.Rotation(angle, 3, axis).to_quaternion()
+            flame.keyframe_insert(data_path="rotation_quaternion", frame=f)
+
+    def swirl(self, spot, start, stop, seed=2):
+        """The fog over a section turns in a ring, once in five seconds, 2.4 m over the head: someone circles above it."""
+        chance = random.Random(seed)
+        for layer, (radius, high, speed) in enumerate(((1.55, 2.75, 0.20), (2.15, 3.25, 0.17), (2.85, 3.95, 0.14))):
+            shares, many = (0.05, 0.25, 0.45, 0.65, 0.85, 1.0), 28
+            points = [(math.cos(math.tau * k / many) * radius * r, math.sin(math.tau * k / many) * radius * r, 0.22 * radius * r * r) for r in shares for k in range(many)]
+            mesh = bpy.data.meshes.new("swirl")
+            mesh.from_pydata(points, [], [(j * many + k, j * many + (k + 1) % many, (j + 1) * many + (k + 1) % many, (j + 1) * many + k) for j in range(len(shares) - 1) for k in range(many)])
+            layer_uv = mesh.uv_layers.new(name="card")
+            for loop in mesh.loops:
+                x, y, _z = points[loop.vertex_index]
+                layer_uv.data[loop.index].uv = (x / radius * 0.5 + 0.5, y / radius * 0.5 + 0.5)
+            mesh.materials.append(ink.swirl())
+            disc = bpy.data.objects.new("swirl", mesh)            # its origin in its middle, or it is drawn in the wrong order
+            disc.location, disc.rotation_euler = (spot[0], spot[1], high), (math.radians(chance.uniform(-5.0, 5.0)), math.radians(chance.uniform(-5.0, 5.0)), 0.0)
+            self.dead.objects.link(disc)
+            disc["seed"], disc["speed"], late = chance.uniform(0.0, 40.0), speed, 0.35 * layer
+            keys = [(start + late, 0.0), (start + late + 1.0, 1.0), (stop, 1.0), (stop + 0.5, 0.0)]
+            for second, value in ([(0.0, 0.0)] if start + late > 0.0 else []) + keys:      # fog that turns before the shot begins is there from its first picture
+                disc["fades"] = value
+                disc.keyframe_insert(data_path='["fades"]', frame=frame(second))
+
+    def trickle(self, start, stop, y=29.9, top=3.0, many=12, step=0.4, seed=6):
+        """Dust and crumbs fall from the top of a pier's wall: a nest sobs inside. The far pier, if nothing else is said."""
+        chance = random.Random(seed)
+        for k in range(many):
+            x, wide = (k - (many - 1) / 2.0) * step + chance.uniform(-0.1, 0.1), chance.uniform(0.16, 0.26)
+            card = ink.card("trickle", [(x - wide, y - 0.02 * (k % 3), 0.0), (x + wide, y - 0.02 * (k % 3), 0.0), (x + wide, y, top), (x - wide, y, top)], ink.trickle(top))
+            self.dead.objects.link(card)
+            card["seed"] = chance.uniform(0.0, 9.0)
+            late = chance.uniform(0.0, 0.7)
+            for second, value in ((0.0, 0.0), (start + late, 0.0), (start + late + 0.4, 1.0), (stop - 0.2, 1.0), (stop + 0.6, 0.0)) if start > 0 else ((0.0, 1.0), (stop - 0.2, 1.0), (stop + 0.6, 0.0)):
+                card["fades"] = value
+                card.keyframe_insert(data_path='["fades"]', frame=frame(second))
+        stone = next(m for item in self.world.bridge.parts["far_pier"][0] for m in item.data.materials)
+        for k in range(46):
+            r = chance.uniform(0.006, 0.022)
+            mesh = bpy.data.meshes.new("crumb")
+            mesh.from_pydata([(r * chance.uniform(.6, 1.2) * a, r * chance.uniform(.6, 1.2) * b, r * chance.uniform(.6, 1.2) * c) for a, b, c in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))], [],
+                             [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)])
+            u, v = chance.uniform(0, 4), chance.uniform(0, 4)
+            for name in ("UVMap", "metres"):
+                layer = mesh.uv_layers.new(name=name)
+                for loop in mesh.loops:
+                    a, b, c = mesh.vertices[loop.vertex_index].co
+                    layer.data[loop.index].uv = (u + a + c, v + b)
+            mesh.attributes.new("shade", "FLOAT", "POINT").data.foreach_set("value", [1.0] * 6)
+            mesh.materials.append(stone)
+            crumb = bpy.data.objects.new("crumb", mesh)
+            self.dead.objects.link(crumb)
+            t0, x, off = chance.uniform(max(0.0, start), stop), chance.uniform(-2.3, 2.3), chance.uniform(0.0, 0.10)
+            fall = math.sqrt(2.0 * (top - r) / G)
+            out, spin = chance.uniform(0.05, 0.45), [chance.uniform(-9, 9) for _k in range(3)]
+            first = int(frame(t0))
+            for f in range(first, first + int((fall + 0.42) * FPS) + 2):                    # it falls, hops once and lies
+                t = (f - first) / FPS
+                if t < fall:
+                    at, turn = (x, y - off, top - 0.5 * G * t * t), t
+                else:
+                    u2 = min(t - fall, 0.40)
+                    at, turn = (x + 0.10 * spin[0] / 9.0 * u2 / 0.4, y - off - out * u2 / 0.4, r * 0.7 + max(0.0, 1.96 * u2 - 0.5 * G * u2 * u2)), fall + u2
+                crumb.location, crumb.rotation_euler = at, [s * turn for s in spin]
+                crumb.keyframe_insert(data_path="location", frame=f)
+                crumb.keyframe_insert(data_path="rotation_euler", frame=f)
+            for f, gone in ((1, first > 1), (first, False)):
+                crumb.hide_render = crumb.hide_viewport = gone
+                crumb.keyframe_insert(data_path="hide_render", frame=f)
+                crumb.keyframe_insert(data_path="hide_viewport", frame=f)
+
+    def crack(self, x, second, y=30.0, seed=1):
+        """A joint in a pier's wall opens: a black rift half a metre up, and stones that fly. A stand-in: the nest's look is not picked."""
+        chance = random.Random(seed)
+        heights = [0.20, 0.32, 0.46, 0.60, 0.74, 0.88, 1.02, 1.20, 1.42]
+        wide = [0.0, 0.10, 0.20, 0.25, 0.255, 0.22, 0.15, 0.06, 0.0]
+        points, drift = [], 0.0
+        for z, w in zip(heights, wide):
+            drift += chance.uniform(-0.045, 0.045)
+            points += [(drift - w * chance.uniform(0.75, 1.1), -0.012, z), (drift + w * chance.uniform(0.75, 1.1), -0.012, z)]
+        mesh = bpy.data.meshes.new("crack")
+        mesh.from_pydata(points, [], [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(heights) - 1)])
+        mesh.materials.append(ink.glowing("the dark inside", (0.0, 0.0, 0.0)))
+        rift = bpy.data.objects.new("crack", mesh)
+        self.dead.objects.link(rift)
+        rift.location = (x, y, 0.0)
+        night.key(rift, "scale", [(0.0, (0.05, 1.0, 0.8)), (max(0.02, second - 1.2), (0.07, 1.0, 0.85)), (max(0.04, second - 0.10), (0.16, 1.0, 0.95)), (second + 0.10, (1.0, 1.0, 1.0))])
+        stone = next(m for item in self.world.bridge.parts["far_pier"][0] for m in item.data.materials)
+        for k in range(22):
+            r = chance.uniform(0.012, 0.045)
+            mesh = bpy.data.meshes.new("stone")
+            mesh.from_pydata([(r * chance.uniform(.6, 1.2) * a, r * chance.uniform(.6, 1.2) * b, r * chance.uniform(.6, 1.2) * c) for a, b, c in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))], [],
+                             [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)])
+            for name in ("UVMap", "metres"):
+                layer = mesh.uv_layers.new(name=name)
+                for loop in mesh.loops:
+                    a, b, c = mesh.vertices[loop.vertex_index].co
+                    layer.data[loop.index].uv = (k * 0.31 + a + c, k * 0.17 + b)
+            mesh.attributes.new("shade", "FLOAT", "POINT").data.foreach_set("value", [1.0] * 6)
+            mesh.materials.append(stone)
+            bit = bpy.data.objects.new("stone", mesh)
+            self.dead.objects.link(bit)
+            z0, sx, sy, sz, t0 = chance.uniform(0.2, 0.95), chance.uniform(-1.3, 1.3), -chance.uniform(0.7, 3.2), chance.uniform(-0.2, 2.2), second + chance.uniform(-0.04, 0.10)
+            land = (sz + math.sqrt(sz * sz + 2.0 * G * (z0 - r))) / G
+            spin, first = [chance.uniform(-13, 13) for _k in range(3)], int(frame(t0))
+            for f in range(first, first + int((land + 0.35) * FPS) + 2):
+                t = (f - first) / FPS
+                u, v = min(t, land), min(max(0.0, t - land), 0.32)
+                bit.location = (x + sx * (u + 0.35 * v), y - 0.05 + sy * (u + 0.35 * v), r * 0.7 + max(0.0, z0 - r + sz * u - 0.5 * G * u * u) + max(0.0, 1.5 * v - 0.5 * G * v * v))
+                bit.rotation_euler = [s * (u + 0.5 * v) for s in spin]
+                bit.keyframe_insert(data_path="location", frame=f)
+                bit.keyframe_insert(data_path="rotation_euler", frame=f)
+            for f, gone in ((1, True), (first, False)):
+                bit.hide_render = bit.hide_viewport = gone
+                bit.keyframe_insert(data_path="hide_render", frame=f)
+                bit.keyframe_insert(data_path="hide_viewport", frame=f)
+        self.puff((x, y - 0.25), second, 5, seed)
+
+    def one(self, kind):
+        return Figure(self.dead, kind)
+
+    def ground(self, x, y):
+        """How high the ground lies there: 0 on the bridge and the landing, a little lower behind the gate."""
+        if y > -3.9:
+            return 0.0
+        bpy.context.view_layer.update()
+        hit, at, *_rest = self.world.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector((x, y, 1.2)), Vector((0.0, 0.0, -1.0)), distance=3.0)
+        return at.z if hit else 0.0
+
+    def way(self, figure, points, weight=0.012):
+        """points: (second, x, y, turn) on the deck, in straight lines between; turn 0 walks home."""
+        if min(p[2] for p in points) < -3.9:                     # off the landing: a step every quarter of a metre, on what lies there
+            fine = []
+            for (t0, x0, y0, a0), (t1, x1, y1, a1) in zip(points, points[1:]):
+                many = max(1, round(math.hypot(x1 - x0, y1 - y0) / 0.25))
+                fine += [tuple(p + (q - p) * k / many for p, q in ((t0, t1), (x0, x1), (y0, y1), (a0, a1))) for k in range(many)]
+            fine.append(points[-1])
+            high = [self.ground(x, y) for _t, x, y, _a in fine]
+            soft = [sum(high[max(0, k - 2):k + 3]) / len(high[max(0, k - 2):k + 3]) for k in range(len(high))]
+            print("way: the ground runs from %.2f to %.2f" % (max(high), min(high)))
+            figure.go(*((t, (x, y, z), turn) for (t, x, y, turn), z in zip(fine, soft)))
+        else:
+            figure.go(*((t, (x, y, 0.0), turn) for t, x, y, turn in points))
+        times = [p[0] for p in points]
+
+        def along(t):
+            k = min(max(bisect.bisect_right(times, t) - 1, 0), len(points) - 2)
+            a, b = points[k], points[k + 1]
+            return a[2] + (b[2] - a[2]) * min(1.0, max(0.0, (t - a[0]) / (b[0] - a[0])))
+        if weight:
+            self.steps.append((along, weight))
+
+    def give(self, start=0.0):
+        """Each plank gives a little under whoever stands on it."""
+        last = int(round(self.seconds * FPS)) + 1
+        for name, items in self.world.bridge.boxed.items():
+            if "_Plank" not in name:
+                continue
+            base = items[0].location.z
+            before = None
+            for f in range(1, last + 1):
+                t = (f - 1) / FPS
+                low = sum(much * math.exp(-((items[0].location.y - y(t)) / 0.42) ** 2) for y, much in self.steps)
+                low = round(low, 4)
+                if low != before:
+                    for item in items:
+                        item.location.z = base - low
+                        item.keyframe_insert(data_path="location", index=2, frame=f)
+                    before = low
+            for item in items:
+                item.location.z = base
+
+    def out(self, number, start, seconds=2.2):
+        """One of the town's windows sinks and goes out: slowly, never in a flicker."""
+        pane, glow, burns = self.world.panes[number]
+        run = [(0.0, 1.0), (0.22, 0.45), (0.40, 0.70), (0.72, 0.16), (1.0, 0.0)]
+        for share, value in run:
+            f = frame(start + share * seconds)
+            for item in (pane, glow):
+                item["burns"] = value
+                item.keyframe_insert(data_path='["burns"]', frame=f)
+            burns.default_value = value * night.PANE
+            burns.keyframe_insert(data_path="default_value", frame=f)
+
+    def fall(self, section, spot, second, seed=3):
+        """A section of the bridge breaks where something heavy lands on it: `spot` (x, y). The break runs outward from there;
+        what is loose drops, turns over and is lost in the dark. The two ropes under it stay."""
+        chance, scene, bridge = random.Random(seed), self.world.scene, self.world.bridge
+        loose = [(name, items) for name, items in bridge.boxed.items() if name.startswith("S%d_" % section)]
+        y, lamp = 5.0 * (6 - section), self.world.night.lamps.get("hung%d" % section)
+        if lamp:                                                  # its lantern goes down with it: a light that sinks and is gone
+            for item, path, whole in ((lamp, '["energy"]', lamp["energy"]), (self.world.glow[section], '["burns"]', 1.0)):
+                for t, share in ((0.0, 1.0), (second + 1.15, 1.0), (second + 1.85, 0.0)):
+                    item[path[2:-2]] = whole * share
+                    item.keyframe_insert(data_path=path, frame=frame(t))
+        loose += [("timber", items) for items in bridge.parts.get("name_timber", []) if section == 3]
+        for name, items in loose:
+            low, high = kit._bounds(items)
+            middle = Vector([(a + b) / 2 for a, b in zip(low, high)])
+            far = abs(middle.y - spot[1]) + (0.0 if "Plank" in name else 0.35)
+            wait = 0.05 + far / 7.5 + chance.uniform(0.0, 0.09) + (0.16 if "Rail" in name or "Post" in name else 0.0)
+            spin = Vector((chance.uniform(-1.9, 1.9), chance.uniform(-1.3, 1.3), chance.uniform(-0.5, 0.5)))
+            push = Vector((chance.uniform(-0.25, 0.25), (0.5 if middle.y > spot[1] else -0.5) * chance.uniform(0.2, 1.0), chance.uniform(0.0, 0.7) if far < 1.2 else 0.0))
+            tip = chance.choice((-1.0, 1.0))                      # one end lets go first
+            if "Rail" in name:
+                for item in items:
+                    night.sway(item, 0.0, chance.uniform(0.0, 5.0), limp=[(0.0, 0.0), (second + wait, 0.0), (second + wait + 0.35, 0.45), (second + wait + 1.1, 1.25)])
+            first, last = int(math.ceil(frame(second + wait))), int(frame(second + wait + 1.75))
+            still = [(item, item.matrix_world.copy()) for item in items]
+            for item, _at in still:
+                item.rotation_mode = "QUATERNION"
+            for f in range(first, last + 1):
+                t = (f - 1) / FPS - second - wait
+                turn = Matrix.Rotation(tip * min(0.55, 2.4 * t * t) + spin.y * t, 4, "Y") @ Matrix.Rotation(spin.x * t, 4, "X") @ Matrix.Rotation(spin.z * t, 4, "Z")
+                hinge = middle + Vector((-tip * 2.3 * max(0.0, 1.0 - t / 0.35), 0.0, 0.0)) if "Plank" in name else middle       # held at the other side for a moment
+                if name.endswith("_Pole"):                        # leans in over the hole, its foot still on the beam that sinks
+                    hinge, push = Vector((2.375, y + 2.5, -0.08)), Vector((-0.25, 0.0, 0.0))
+                    turn = Matrix.Rotation(-min(1.2, 0.10 * t + 0.75 * t * t), 4, "Y") @ Matrix.Rotation(0.25 * spin.x * t, 4, "X")
+                move = Matrix.Translation(hinge + push * t - Vector((0, 0, 0.5 * G * t * t))) @ turn @ Matrix.Translation(-hinge)
+                for item, at in still:
+                    item.matrix_world = move @ at
+                    item.keyframe_insert(data_path="location", frame=f)
+                    item.keyframe_insert(data_path="rotation_quaternion", frame=f)
+            for item, at in still:
+                item.matrix_world = at
+                item.keyframe_insert(data_path="location", frame=first - 1)
+                item.keyframe_insert(data_path="rotation_quaternion", frame=first - 1)
+                for each in [item] + [c for c in item.children_recursive if c.type == "MESH"]:
+                    for f, gone in ((first - 1, False), (last + 1, True)):
+                        each.hide_render = each.hide_viewport = gone
+                        each.keyframe_insert(data_path="hide_render", frame=f)
+                        each.keyframe_insert(data_path="hide_viewport", frame=f)
+                    each.hide_render = each.hide_viewport = False
+        ropes = night.stand(self.dead, "gap_rope", Matrix.Translation((0.0, y + 2.5, -0.1))) if night.made("gap_rope") else []
+        for k, item in enumerate(ropes):
+            night.sway(item, [(0.0, 0.0), (second, 0.16), (second + 1.5, 0.10), (self.seconds, 0.04)], k, speed=0.7)
+            for f, gone in ((1, True), (int(frame(second)), False)):
+                item.hide_render = item.hide_viewport = gone
+                item.keyframe_insert(data_path="hide_render", frame=f)
+                item.keyframe_insert(data_path="hide_viewport", frame=f)
+        self.dust(spot, second)
+
+    def puff(self, spot, second, many=9, seed=8):
+        """A cloud of dust that opens and sinks."""
+        chance = random.Random(seed)
+        for k in range(many):
+            way = math.tau * (k + chance.uniform(-0.3, 0.3)) / many
+            out, size = Vector((math.cos(way), math.sin(way), 0.0)), chance.uniform(0.55, 0.95)
+            card = ink.card("dust", [(-size, 0, -size * 0.55), (size, 0, -size * 0.55), (size, 0, size * 0.75), (-size, 0, size * 0.75)], ink.wisp(0.62, 0.30, 0.0, "ink dust"))
+            self.dead.objects.link(card)
+            card.rotation_euler.z = chance.uniform(-0.5, 0.5)
+            card["fades"] = 0.0
+            for t, far, wide, much in ((-0.02, 0.05, 0.10, 0.0), (0.06, 0.25, 0.45, 1.0), (0.45, 0.85, 1.0, 0.75), (1.4, 1.35, 1.5, 0.35), (3.2, 1.7, 1.9, 0.0)):
+                f = frame(second + t)
+                card.location = Vector((spot[0], spot[1], 0.18 + 0.22 * t)) + out * far
+                card.scale = (wide,) * 3
+                card["fades"] = much
+                for path in ("location", "scale", '["fades"]'):
+                    card.keyframe_insert(data_path=path, frame=f)
+
+    def dust(self, spot, second, many=9, seed=8):
+        """Dust and splinters where something struck the planks."""
+        self.puff(spot, second, many, seed)
+        chance = random.Random(seed + 1)
+        plank = self.world.bridge.boxed["S1_Plank4"][0].data.materials[0]
+        for k in range(26):
+            long, wide = chance.uniform(0.05, 0.22), chance.uniform(0.008, 0.03)
+            mesh = bpy.data.meshes.new("splinter")
+            mesh.from_pydata([(-long, -wide, 0), (-long * 0.6, wide, 0), (long, 0, 0), (0, 0, wide)], [], [(0, 2, 1), (0, 3, 2), (2, 3, 1), (1, 3, 0)])
+            u, v = chance.uniform(0.2, 0.8), chance.uniform(0.2, 0.8)
+            for name in ("UVMap", "metres"):
+                layer = mesh.uv_layers.new(name=name)
+                for loop in mesh.loops:
+                    x, y, _z = mesh.vertices[loop.vertex_index].co
+                    layer.data[loop.index].uv = (u + x * 0.2, v + y * 0.2)
+            mesh.materials.append(plank)
+            chip = bpy.data.objects.new("splinter", mesh)
+            self.dead.objects.link(chip)
+            way, fast, up = chance.uniform(0, math.tau), chance.uniform(0.6, 2.8), chance.uniform(1.6, 4.6)
+            spin = [chance.uniform(-14, 14) for _k in range(3)]
+            start = int(frame(second))
+            for f in range(start, start + 34):
+                t = (f - start) / FPS
+                chip.location = (spot[0] + math.cos(way) * (0.15 + fast * t), spot[1] + math.sin(way) * (0.15 + fast * t), 0.03 + up * t - 0.5 * G * t * t)
+                chip.rotation_euler = [s * t for s in spin]
+                chip.keyframe_insert(data_path="location", frame=f)
+                chip.keyframe_insert(data_path="rotation_euler", frame=f)
+            for f, gone in ((1, True), (start, False), (start + 34, True)):
+                chip.hide_render = chip.hide_viewport = gone
+                chip.keyframe_insert(data_path="hide_render", frame=f)
+                chip.keyframe_insert(data_path="hide_viewport", frame=f)
+
+
+# ------------------------------------------------------------------------------------------------------ the shots
+def town():
+    """Home first: twelve lit windows behind the gate. Then past the tally board, and out on to the bridge."""
+    shot = Shot(9.5)
+    shot.eye((0.0, 0.25, -0.70, -180.0, 6.5), (1.9, 0.25, -0.75, -178.0, 6.5), (3.9, 0.30, -0.95, -98.0, -3.0), (5.0, 0.28, -0.85, -40.0, -6.0), (6.1, 0.20, 0.10, -2.0, -8.0), (7.4, 0.08, 3.9, 3.0, -7.0),
+             (9.5, -0.05, 10.2, -1.0, -5.0))
+    for k in range(4):                                           # the town's bell: as many strokes as on the board, the fourth wave
+        shot.sound("town/placeholder_bell_1.wav", 0.4 + 1.5 * k, (0.0, -24.0), 4.0)
+    shot.give()
+    return shot
+
+
+def climb():
+    """A Grappler hauls itself over the edge, gets up, walks past the warden and on toward the lit gate: it wants to go home."""
+    late = 2.8                                                   # first the warning
+    shot = Shot(13.0 + late)
+    one = shot.one("grappler")
+    begin, up = late - 2.0, late + 4.0                           # the haul lasts 6 s; its first hand slaps on the planks after 2.8
+    one.play(begin, ("haul", None), ("walk-loop", 9.9))
+    way = [(0.0, 2.05, 15.6, -90.0), (up, 2.05, 15.6, -90.0)]
+    for k in range(1, 7):                                        # a quarter turn, 0.8 m wide, at its own pace
+        a = math.radians(15.0 * k)
+        way.append((up + 0.8 * a / 1.2, 2.05 - 0.8 * math.sin(a), 14.8 + 0.8 * math.cos(a), -90.0 + 15.0 * k))
+    end = late + 13.2
+    way.append((end, 0.75, 14.8 - 1.2 * (end - way[-1][0]), 3.0))
+    shot.way(one, way)
+    shot.eye((0.0, 0.00, 13.20, 0.0, -9.0), (0.9, 0.02, 13.75, -6.0, -10.0), (2.3, 0.12, 14.10, -52.0, -18.0), (late + 1.0, 0.25, 14.25, -60.0, -23.0), (late + 3.2, 0.10, 14.30, -66.0, -20.0),
+             (late + 4.7, -0.35, 14.15, -78.0, -16.0), (late + 6.0, -0.60, 13.80, -116.0, -14.0), (late + 7.6, -0.55, 12.80, -166.0, -11.0), (late + 10.0, -0.40, 10.40, -180.0, -9.0),
+             (late + 13.0, -0.20, 6.90, -180.0, -6.0))
+    shot.hook(2.5, 15.6, 0.5)
+    shot.sound("cries/below/832739_evamusik_1.wav", 0.35, (2.5, 15.9), -1.0)
+    shot.sound("bridge/placeholder_strain_1.wav", 0.9, (2.5, 15.6), -13.0)
+    shot.sound("bridge/placeholder_strain_1.wav", 4.3, (2.4, 15.6), -11.0)
+    for k, (t, loud) in enumerate(((3.58, -9.0), (4.16, -9.0), (5.32, -12.0), (5.64, -12.0), (4.98, -10.0), (6.48, -10.0))):      # its hands and feet on the planks
+        shot.sound("knock%d" % k, t, (2.0, 15.6), loud)
+    shot.steps_of(way, up + 0.3, shot.seconds)
+    shot.shake(3, "R", 0.4, 4.2)
+    shot.lean((0.4, 3.6, (2.4, 16.2)))
+    shot.give()
+    return shot
+
+
+def bait():
+    """The plan that works: a lantern hangs over a section with four planks. A Diver comes to the light, the section breaks under it, and
+    the lantern goes down with them (GDD, Game Mechanics 3 and 6; one of its three "clip moments")."""
+    shot = Shot(7.5, gone={3: [3, 7, 5, 1]}, hung=(3,))
+    spot, land = (-0.62, 17.80), 3.0
+    shot.eye((0.0, 0.10, 13.3, -1.0, 3.0), (1.2, 0.10, 14.00, 0.0, 8.0), (2.1, 0.10, 14.25, 2.0, 16.0), (2.9, 0.10, 14.30, 5.0, -4.0), (3.3, 0.10, 14.30, 5.0, -13.0), (3.9, 0.10, 14.10, 3.0, -34.0), (4.7, 0.08, 13.85, 0.0, -46.0),
+             (5.7, 0.05, 13.75, 0.0, -38.0), (7.5, 0.05, 13.80, 0.0, -17.0))
+    shot.swirl((-0.2, 17.6), -2.0, land - 0.35)
+    shot.lean((-1.0, land - 0.5, spot))
+    if night.made("diver"):
+        one = shot.one("diver")
+        first, still = land - 1.0, land + 0.36                   # it drops for a second, and stands for a blink
+        end = one.play(first - 0.5, ("dive-loop", 1.5), ("land", None), ("fall-loop", 3.0))
+        high = lambda t: 4.2 * (land - t) + 0.5 * G * (land - t) * (2.0 - (land - t))
+        keys = [(first - 0.5 + 0.05 * k, (spot[0], spot[1] + 0.25 * max(0.0, land - (first - 0.5 + 0.05 * k)), max(0.0, high(first - 0.5 + 0.05 * k))), 0.0) for k in range(31)]
+        keys += [(still, (spot[0], spot[1], 0.0), 0.0)] + [(still + t, (spot[0], spot[1] - 0.10 * t, -0.5 * G * t * t), 25.0 * t) for t in (0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.25, 1.5, 1.8)]
+        one.go(*keys)
+    shot.fall(3, spot, land + 0.26)
+    shot.sound("cries/above/384213_vidrik_2.wav", -0.6, (-0.2, 17.6), -4.0)
+    shot.sound("bridge/placeholder_strain_1.wav", 0.6, (0.0, 17.5), -8.0)
+    shot.sound("thump", land, spot, 1.0)
+    shot.sound("crack", land + 0.24, spot, 11.0)                   # a whole section goes: the loudest thing of the night
+    shot.sound("crack", land + 0.50, (1.1, 18.6), 5.0)
+    shot.sound("thump", land + 0.60, (1.0, 18.5), -5.0)
+    for k, (late, x, loud) in enumerate(((0.95, -1.4, -6.0), (1.20, 1.2, -9.0), (1.62, 0.2, -12.0), (2.15, -0.6, -16.0))):      # what knocks together on its way down
+        shot.sound("knock%d" % k, land + late, (x, 17.5), loud)
+    shot.give()
+    return shot
+
+
+def nest():
+    """A nest opens in the far pier. Dust has run from its stones while it sobbed; now four small ones break out, hands first, and run
+    past the warden toward the town: three metres a second, too fast to follow."""
+    shot = Shot(9.0)
+    open_, wall = 2.6, 30.0
+    shot.eye((0.0, 1.45, 26.6, 13.0, 6.0), (1.4, 1.52, 26.95, 20.0, 1.0), (2.7, 1.62, 26.90, 24.0, -9.0), (3.4, 1.72, 26.70, 29.0, -15.0), (4.0, 1.75, 26.60, 46.0, -19.0), (4.4, 1.75, 26.55, 66.0, -20.0),
+             (4.8, 1.74, 26.50, 93.0, -19.0), (5.3, 1.70, 26.40, 122.0, -15.0), (5.8, 1.62, 26.25, 140.0, -11.0), (6.6, 1.45, 25.9, 153.0, -8.0), (9.0, 1.20, 25.4, 168.0, -5.0))
+    shot.trickle(-1.0, open_ + 0.1)
+    shot.lean((-1.0, open_, (0.2, wall)))
+    shot.sound("cries/inside/172738_alucardsbride_2.wav", -1.7, (0.0, wall), 0.0)
+    for x, seed in ((-1.05, 1), (0.45, 5)):
+        shot.crack(x, open_, wall, seed)
+        shot.sound("crack", open_ + 0.02 * seed, (x, wall), 5.0)
+    for k, (x, late, to) in enumerate(((-1.05, 0.0, -1.25), (0.45, 0.10, 0.05), (0.45, 0.62, 0.25), (-1.05, 0.74, -0.70))):
+        one = shot.one("hatchling")
+        start = open_ + late
+        out = one.play(start, ("burst", None))                   # the clip itself travels 1 m, out of a wall at its y 1.0
+        one.play(out, ("run-loop", shot.seconds + 0.8 - out))
+        gone = out + 26.0 / 3.0
+        turn = math.degrees(math.atan2(to - x, 3.0))
+        way = [(0.0, x, wall - 1.0, 0.0), (out, x, wall - 1.0, 0.0), (out + 1.0, to, wall - 4.0, turn), (gone, to * 0.8, wall - 27.0, 0.0)]
+        shot.way(one, way, weight=0.006)
+        for item in one.body:
+            for f, hidden in ((1, True), (int(frame(start)), False)):
+                item.hide_render = item.hide_viewport = hidden
+                item.keyframe_insert(data_path="hide_render", frame=f)
+                item.keyframe_insert(data_path="hide_viewport", frame=f)
+        shot.steps_of(way, out, 6.8, beat=0.2, loud=-10.0)
+    shot.give()
+    return shot
+
+
+def home():
+    """One of them gets through. It wants nothing but to go home; and the first of the twelve windows goes out."""
+    shot = Shot(9.5)
+    one = shot.one("grappler")
+    one.play(0.0, ("walk-loop", 9.9))
+    shot.way(one, [(0.0, 0.25, 0.2, -3.0), (4.0, 0.0, -4.6, -3.0), (9.9, -0.30, -11.7, -3.0)])
+    shot.eye((0.0, 0.05, 5.0, -180.0, -3.0), (3.6, 0.05, 1.5, -180.0, 1.0), (6.0, 0.08, -0.2, -179.0, 5.5), (9.5, 0.10, -0.5, -179.0, 7.5))
+    shot.out(1, 7.1)                                             # from here on the top window stands clear of the arch
+    shot.sound("thump", 7.25, (-6.0, -26.0), 4.0)                  # one small sound from the town
+    shot.steps_of([(0.0, 0.25, 0.2), (4.0, 0.0, -4.6), (9.9, -0.30, -11.7)], 0.3, 8.5, loud=-4.0)
+    shot.give()
+    return shot
+
+
+SHOTS = {"town": town, "climb": climb, "bait": bait, "nest": nest, "home": home}
+
+
+# ------------------------------------------------------------------------------------------------------ drawing
+def draw(shot, name, frames, size, folder_name=None):
+    scene, where = shot.world.scene, FILM / (folder_name or name)
+    where.mkdir(parents=True, exist_ok=True)
+    ink.ready(scene, (size, size * 9 // 16))
+    shot.world.night.mist["finer"] = shot.world.held.mist["finer"] = 1080.0 / (size * 9 // 16)
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.compression = 20
+    began = time.time()
+    for k, f in enumerate(frames):
+        out = where / ("%04d.png" % f)
+        scene.frame_set(f)
+        scene.render.filepath = str(out)
+        bpy.ops.render.render(write_still=True)
+        if k in (0, 1) or k % 24 == 0:
+            held = next(line.split()[1] for line in open("/proc/self/status") if line.startswith("VmRSS")) if pathlib.Path("/proc/self/status").exists() else "0"
+            print("film: %s %d, %.0f s so far, %.1f GB" % (name, f, time.time() - began, int(held) / 1e6), flush=True)
+
+
+AIRY = ("wisp", "smoke", "glow", "dust", "swirl", "trickle", "sky", "ridge")
+
+
+def plain(shot, name, times, spot=None, size=640, columns=4):
+    """Moments of a shot as plain coloured shapes on black, in seconds instead of minutes: whether everybody moves, and whether the eye
+    follows. `spot`: "x,y,z>x,y,z", from where to where one looks; without it one sees with the warden's eye."""
+    import numpy as np
+    scene, r = shot.world.scene, shot.world.scene.render
+    for item in scene.objects:
+        if item.type == "MESH" and (item.name.startswith(AIRY) or (spot and any(c.name.startswith("in the hand") for c in item.users_collection))):
+            if item.name.startswith(AIRY):
+                item.animation_data_clear()
+            item.hide_render = True
+    if spot:
+        a, b = [Vector([float(v) for v in place.split(",")]) for place in spot.split(">")]
+        scene.camera = bpy.data.objects.new("beside", bpy.data.cameras.new("beside"))
+        scene.collection.objects.link(scene.camera)
+        scene.camera.location, scene.camera.rotation_euler = a, (b - a).to_track_quat("-Z", "Y").to_euler()
+        scene.camera.data.sensor_fit, scene.camera.data.angle, scene.camera.data.clip_end = "VERTICAL", math.radians(50.0), 300.0
+    r.engine, r.use_compositing, r.resolution_x, r.resolution_y, r.resolution_percentage = "BLENDER_WORKBENCH", False, size, size * 9 // 16, 100
+    look = scene.display.shading
+    look.light, look.color_type, look.show_cavity, look.cavity_type, look.show_object_outline = "STUDIO", "RANDOM", True, "BOTH", True
+    r.image_settings.file_format = "PNG"
+    FILM.mkdir(parents=True, exist_ok=True)
+    out, tiles = FILM / ("plain_%s.png" % name), []
+    for t in times:
+        scene.frame_set(int(round(frame(t))))
+        r.filepath = str(out)
+        bpy.ops.render.render(write_still=True)
+        image = bpy.data.images.load(str(out), check_existing=False)
+        tile = np.empty(len(image.pixels), np.float32)
+        image.pixels.foreach_get(tile)
+        tiles.append(tile.reshape(image.size[1], image.size[0], 4)[::-1])
+        bpy.data.images.remove(image)
+    high, wide = tiles[0].shape[:2]
+    whole = np.zeros(((len(tiles) + columns - 1) // columns * high, min(columns, len(tiles)) * wide, 4), np.float32)
+    for k, tile in enumerate(tiles):
+        y, x = k // columns * high, k % columns * wide
+        whole[y + 2:y + high, x + 2:x + wide] = tile[2:, 2:]
+    whole[..., 3] = 1.0
+    image = bpy.data.images.new("plain", whole.shape[1], whole.shape[0])
+    image.pixels.foreach_set(whole[::-1].ravel())
+    image.filepath_raw, image.file_format = str(out), "PNG"
+    image.save()
+    print("plain: %s, %d moments" % (out, len(tiles)))
+
+
+def give(shot, name):
+    """scene/<name>.blend, to be opened by hand: camera view, finish and ink lines on, small textures beside it (tools/small.py)."""
+    scene, small = shot.world.scene, kit.ROOT / "scene" / "textures"
+    ink.ready(scene, (1920, 1080))
+    small.mkdir(parents=True, exist_ok=True)
+    out, used = kit.ROOT / "scene" / (name + ".blend"), 0
+    bpy.data.orphans_purge(do_recursive=True)                     # what came with the .glb files and has a live twin now
+    bpy.ops.wm.save_as_mainfile(filepath=str(out))                # so that "//" means its folder
+    for image in list(bpy.data.images):
+        if image.source != "FILE" or not image.filepath:
+            print("give: no file for the image %r, users %d, packed %s" % (image.name, image.users, bool(image.packed_file)))
+            continue
+        there = pathlib.Path(bpy.path.abspath(image.filepath))
+        new = small / (there.stem + (".exr" if there.suffix == ".exr" else ".jpg"))
+        assert new.exists(), "run tools/small.py first: %s" % new
+        image.filepath = "//textures/" + new.name
+        used += new.stat().st_size
+    sound = kit.ROOT / "scene" / (name + ".flac")                 # tools/cut_film.py scene: <name>
+    if sound.exists():
+        scene.sequence_editor_create()
+        strip = scene.sequence_editor.strips.new_sound(name, str(sound), 1, 1)
+        strip.sound.filepath = "//" + sound.name
+        scene.render.use_sequencer = False
+    scene.sync_mode = "AUDIO_SYNC"                               # at the right speed, whatever pictures it takes
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == "FILE_BROWSER" and space.params:
+                    space.params.directory = b"//"               # nothing about the machine it was made on
+            if area.type == "VIEW_3D":
+                space = area.spaces.active
+                space.shading.type, space.shading.use_compositor = "RENDERED", "ALWAYS"
+                space.region_3d.view_perspective, space.overlay.show_overlays, space.show_gizmo = "CAMERA", False, False
+    bpy.ops.wm.save_mainfile(compress=True, relative_remap=False)
+    print("given: %s, %.1f MB, with textures of %.1f MB" % (out, out.stat().st_size / 1e6, used / 1e6))
+
+
+if __name__ == "__main__":
+    for word in sys.argv[sys.argv.index("--") + 1:]:
+        what, name, *rest = word.split(":")
+        shot = SHOTS[name]()
+        last = shot.world.scene.frame_end
+        if what == "sheet":
+            many = int(rest[0]) if rest else 12
+            draw(shot, name, [1 + round(k * (last - 1) / max(1, many - 1)) for k in range(many)], int(rest[1]) if len(rest) > 1 else 640, "sheet_" + name)
+        elif what == "frames":
+            first, final = int(rest[0]), min(int(rest[1]), last)
+            shot.told(name)
+            draw(shot, name, range(first, final + 1), int(rest[2]) if len(rest) > 2 else 1920)
+        elif what == "at":                                       # at:climb:1.0,5.5   some seconds of a shot in full
+            draw(shot, name, [int(round(frame(float(t)))) for t in rest[0].split(",")], int(rest[1]) if len(rest) > 1 else 1920, "at_" + name)
+        elif what == "plain":                                    # plain:climb:1.0,5.5   or, from beside:   plain:bait:2.9,3.4:-7.5,14.5,1.6>0,17.6,1
+            plain(shot, name, [float(t) for t in rest[0].split(",")], rest[1] if len(rest) > 1 else None)
+        elif what == "give":                                     # give:climb   a .blend to open by hand, with small textures beside it
+            give(shot, name)
+        elif what == "sound":                                    # sound:climb   only what the sound needs, no pictures
+            shot.told(name)
+        elif what == "save":
+            ink.ready(shot.world.scene, (1920, 1080))
+            bpy.ops.wm.save_as_mainfile(filepath=str(kit.WORK / ("film_%s.blend" % name)), compress=True)

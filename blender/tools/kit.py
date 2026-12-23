@@ -996,7 +996,7 @@ class Stage:
         settings.file_format, settings.color_mode, settings.color_depth = "OPEN_EXR", "RGBA", "32"
         scene.view_settings.view_transform = "Standard"
         data = bpy.data.cameras.new("eye")
-        data.sensor_fit, data.clip_start, data.clip_end = "VERTICAL", 0.01, 500.0
+        data.sensor_fit, data.clip_start, data.clip_end = "VERTICAL", 0.01, 5000.0
         self.camera = bpy.data.objects.new("eye", data)
         scene.collection.objects.link(self.camera)
         scene.camera = self.camera
@@ -1431,6 +1431,10 @@ def _in_the_game(stage, entry, model):
                 else:
                     twin = item.copy()
                     twin.parent = None
+                    if any(m.type == "ARMATURE" for m in item.modifiers):      # a body as it stands: on the first one's bones it would be torn
+                        bpy.context.view_layer.update()
+                        twin.modifiers.clear()
+                        twin.data = bpy.data.meshes.new_from_object(item.evaluated_get(bpy.context.evaluated_depsgraph_get()))
                     stage.scene.collection.objects.link(twin)
                     twin.matrix_world = move @ rest[item]
     return stage, tuple(feet) if view.get("lantern", True) else None
@@ -1742,7 +1746,7 @@ def _main(words):
             wanted = [key + "_" + letter for letter in entry["variants"]] if "variants" in entry else [key]
             drafts = [key + "_" + letter for letter in "abcdef" if "variants" not in entry and (OUT / (key + "_" + letter + ".glb")).exists()]
             print("%-16s %-12s %-22s %s%s" % (key, entry["package"], "done" if all((OUT / (n + ".glb")).exists() for n in wanted) else "to make: " + ", ".join(
-                n for n in wanted if not (OUT / (n + ".glb")).exists()), "picked: " + entry["picked"] if "picked" in entry else "Sonlm picks " + entry["ask"] if "ask" in entry else "", "; drafts: " + ", ".join(drafts) if drafts else ""))
+                n for n in wanted if not (OUT / (n + ".glb")).exists()), "picked: " + entry["picked"] if "picked" in entry else ("Sonlm picks " + entry["ask"] + ("; until then built on idea " + entry["stand_in"].upper() if "stand_in" in entry else "")) if "ask" in entry else "", "; drafts: " + ", ".join(drafts) if drafts else ""))
         return 0
     if task == "compare":
         files = [n for n in names if n.endswith(".png")]

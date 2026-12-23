@@ -1,11 +1,18 @@
 """Puts the surface on the model itself: what tools/surface.py paints is written into textures inside the .glb.
 
-    blender --background --factory-startup --python-exit-code 1 --python <folder>/tools/dress.py -- hammer_b plank_a
+    blender --background --factory-startup --python-exit-code 1 --python <folder>/tools/dress.py -- hammer_b plank_a:2
 
 Reads out/<name>.glb and writes work/dressed/<name>.glb: the same parts and names, one material "<name>" with three
 textures (colour with the dirt in it, normal, roughness and metal) in place of the shared ones. What glows, burns or is
-clear keeps its own material. The first UV set is the textures' own; the second is the old one, in metres along the grain,
-for lines that the game draws itself.
+clear keeps its own material. The first UV set is the textures' own; the second is the old one, in metres along the grain.
+"plank_a:2" gives plank_a_2, the same plank with other grain in it (any whole number).
+
+What is too big for textures of its own (WIDE) keeps the shared materials, which tools/sheet.py paints as sheets that
+repeat; it gets a "shade" for each corner instead: 1 in the open, 0 deep in a corner.
+
+Beside it lies <name>_lines.exr, half as fine, for ink lines that are drawn live (tools/ink.py): red counts the lines (one
+runs wherever it is a whole number), green says how many metres lie between two of them (below 0: count the slant of the
+surface any way, not only across the grain), blue how strong they are.
 """
 import concurrent.futures
 import math
@@ -22,8 +29,10 @@ import numpy as np
 import surface
 
 OWN = {"flame", "seam_glow", "window_lit", "glass", "oil"}                                  # these keep their material
-DENSE = {"hammer": 3000, "lantern": 2200, "hook": 3000, "plank": 819, "grappler": 700, "diver": 700, "hatchling": 900}  # texels to a metre
+DENSE = {"hammer": 3000, "lantern": 2200, "hook": 3000, "plank": 819, "grappler": 700, "diver": 700, "hatchling": 900,
+         "rail_rope": 780, "gap_rope": 780, "side_beam": 780, "name_timber": 700, "warden_hand": 2600, "branch": 600, "landing": 380, "gate": 300}      # texels to a metre
 THIN = {"hammer", "lantern", "hook"}
+WIDE = {"cliff_town": 3.0, "cliff_far": 3.0, "ridge": 40.0, "old_bridge": 1.5, "far_pier": 0.8, "town_pier": 0.8, "town": 0.35, "town_yard": 0.4}  # metres that the shade looks out
 PAD = 5
 PART = 250000                # texels painted in one go
 
@@ -140,11 +149,19 @@ def picture(name, values, colour):
     return image
 
 
-def dress(name):
-    kind = name.rsplit("_", 1)[0] if name[-2] == "_" else name
+def dress(word):
+    source, _colon, other = word.partition(":")
+    name = source + "_" * bool(other) + other
+    kind = source.rsplit("_", 1)[0] if source[-2] == "_" else source
     dense = DENSE.get(kind, 1000)
     stage = kit.Stage()
-    model = kit._import(kit.OUT / (name + ".glb"))
+    stage.scene.render.fps = kit.FPS
+    there = kit.OUT / (source + ".glb")
+    model = kit._import(there if there.exists() else kit.WORK / (source + ".glb"))      # a stand-in that is no asset lies in work/
+    rigs = [o for o in model if o.type == "ARMATURE"]
+    for rig in rigs:                                             # painted as it was built, not in a step
+        rig.data.pose_position = "REST"
+    bpy.context.view_layer.update()
     items = [o for o in model if o.type == "MESH" and any(s.material.name.split(".")[0] not in OWN for s in o.material_slots)]
     for item in items:
         item.data = item.data.copy()
@@ -181,7 +198,7 @@ def dress(name):
     passes["uv"], passes["local"], passes["tangent"] = (passes["uv"] - 0.5) * 20.0, (passes["local"] - 0.5) * 20.0, surface.unit(passes["tangent"] * 2.0 - 1.0)
     passes["place"] = passes["local"]
     passes["fine"] = np.full((height, width, 2), 1.0 / dense, dtype=np.float32)
-    base, bumps, rough = np.zeros((height, width, 3), dtype=np.float32), np.zeros((height, width, 3), dtype=np.float32), np.zeros((height, width, 3), dtype=np.float32)
+    base, bumps, rough, lines = (np.zeros((height, width, 3), dtype=np.float32) for _k in range(4))
     names = {m.name.split(".")[0] for item in items for m in item.data.materials} - OWN
     left = there.copy()
     todo = []
@@ -211,6 +228,8 @@ def dress(name):
         shut = 0.25 + 0.75 * np.clip(s.open, 0, 1) ** 1.3
         base.reshape(-1, 3)[spots] = made["base"] * shut[:, None]
         bumps.reshape(-1, 3)[spots] = np.stack([(bent * t).sum(-1), (bent * b).sum(-1), (bent * n).sum(-1)], -1) * 0.5 + 0.5
+        apart = made["size"] * 8.0 / made.get("apart", 8.0) * (1.0 if made["way"] == "v" else -1.0)
+        lines.reshape(-1, 3)[spots] = np.stack([np.round(made["line"] * 256.0) / 256.0, np.full(len(s.u), apart), np.full(len(s.u), made.get("ink", 1.0))], -1)
         rough.reshape(-1, 3)[spots] = np.stack([np.ones(len(s.u)), np.clip(made["rough"], 0, 1), 0.55 * np.broadcast_to(made["metal"], len(s.u))], -1)     # full metal would be black by one small lamp
     with concurrent.futures.ThreadPoolExecutor(3) as pool:        # small parts: a big texture would not fit into memory at once
         list(pool.map(paint, todo))
@@ -219,6 +238,7 @@ def dress(name):
     (kit.WORK / "dressed").mkdir(parents=True, exist_ok=True)
     images = [picture(name + "_colour", surface.display(spread(base, there, 6)), True),
               picture(name + "_normal", spread(bumps, there, 6), False), picture(name + "_rough", spread(rough, there, 6), False)]
+    exact(name + "_lines", spread(lines, there, 8)[1::2, 1::2], stage.scene)
     material = bpy.data.materials.new(name)
     if material.node_tree is None:
         material.use_nodes = True
@@ -253,12 +273,68 @@ def dress(name):
     bpy.ops.object.select_all(action="DESELECT")
     for item in model:
         item.select_set(True)
+    for rig in rigs:
+        rig.data.pose_position = "POSE"
+    bpy.context.view_layer.update()
     out = kit.WORK / "dressed" / (name + ".glb")
-    bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", use_selection=True, export_yup=True, export_texcoords=True,
+    moves = dict(export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_step=1, export_anim_slide_to_zero=True,
+                 export_skins=True, export_influence_nb=4, export_all_influences=False, export_def_bones=True, export_leaf_bone=False) if rigs else {}
+    bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", use_selection=True, export_yup=True, export_texcoords=True, **moves,
                               export_normals=True, export_tangents=False, export_materials="EXPORT", export_image_format="JPEG", export_image_quality=93, export_extras=True)
     print("dressed: %s, %.1f MB" % (out, out.stat().st_size / 1e6))
 
 
+def shade(name):
+    """How open each corner of a big model lies, as a colour on its corners. The materials stay the shared ones."""
+    stage = kit.Stage()
+    model = kit._import(kit.OUT / (name + ".glb"))
+    items = [o for o in model if o.type == "MESH"]
+    stage.scene.render.engine, stage.scene.cycles.samples = "CYCLES", 24
+    for item in items:
+        item.data = item.data.copy()
+        item.color = (0.01, WIDE[name], 0.0, 1.0)
+        item.pass_index = 1
+        made = item.data.color_attributes.new("shade", "FLOAT_COLOR", "CORNER")
+        item.data.color_attributes.active_color = made
+        kept = [slot.material for slot in item.material_slots]
+        mask = kit._pass_material("mask", None)
+        for slot in item.material_slots:
+            slot.material = mask
+        bpy.ops.object.select_all(action="DESELECT")
+        item.select_set(True)
+        bpy.context.view_layer.objects.active = item
+        bpy.ops.object.bake(type="EMIT", target="VERTEX_COLORS", margin=0, use_clear=True)
+        got = np.empty(len(made.data) * 4, dtype=np.float32)
+        made.data.foreach_get("color", got)
+        got = got.reshape(-1, 4)
+        got[:, 0], got[:, 2], got[:, 3] = got[:, 1], got[:, 1], 1.0
+        made.data.foreach_set("color", got.ravel())
+        for slot, material in zip(item.material_slots, kept):
+            slot.material = material
+        print("%s: shade %.2f on the whole, a tenth of it under %.2f" % (item.name, got[:, 1].mean(), np.quantile(got[:, 1], 0.1)))
+    bpy.ops.object.select_all(action="DESELECT")
+    for item in model:
+        item.select_set(True)
+    (kit.WORK / "dressed").mkdir(parents=True, exist_ok=True)
+    out = kit.WORK / "dressed" / (name + ".glb")
+    bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", use_selection=True, export_yup=True, export_texcoords=True, export_normals=True,
+                              export_materials="EXPORT", export_vertex_color="ACTIVE", export_extras=True)
+    print("dressed: %s, %.1f MB" % (out, out.stat().st_size / 1e6))
+
+
+def exact(name, values, scene):
+    """Numbers that must stay what they are: 32 bits each, not a picture to look at."""
+    height, width = values.shape[:2]
+    image = bpy.data.images.new(name, width, height, alpha=False, float_buffer=True, is_data=True)
+    full = np.ones((height, width, 4), dtype=np.float32)
+    full[..., :3] = values
+    image.pixels.foreach_set(full.ravel())
+    kept = scene.render.image_settings
+    kept.file_format, kept.color_mode, kept.color_depth, kept.exr_codec = "OPEN_EXR", "RGB", "32", "ZIP"
+    image.save_render(str(kit.WORK / "dressed" / (name + ".exr")), scene=scene)
+    bpy.data.images.remove(image)
+
+
 if __name__ == "__main__":
     for word in sys.argv[sys.argv.index("--") + 1:]:
-        dress(word)
+        shade(word) if word in WIDE else dress(word)

@@ -38,12 +38,12 @@ Comes from below: throws a hook over a rail, hauls itself up in 6 s, walks for t
 
 - Proposal for the outline: bent forward like its own hook, a head that hangs lower than the shoulders, arms down to the knees, thick forearms, big hands. About 1.6 m tall as it stands. Clothes torn off at the knee, so the legs are free to climb.
 - `walk-loop`, 1.2 m/s: heavy, hands swinging late, as if it still pulled on something.
-- `haul`, 6 s, from below the deck to standing. The boxes in the strip are the rail's rope (1.0 m up), the deck and the side beam under its edge: the rope hangs right over the beam's outer face, so below the deck there is only air to stand on. Beats: three long pulls on the line, hand over hand; a hand on the beam; both hands on the rope, the head comes up over the deck's edge at about half of the time; a knee on the deck; a leg over the rope; stands up in the last second.
-- When no rail is left, the hook bites into the deck's edge and there is no rope to hold on to. `haul` does not cover that yet: a second clip, once the first is liked.
+- `haul`, 6 s, from below the deck to standing. The boxes in the strip are the rail's rope (1.0 m up), the deck and the side beam under its edge: the rope hangs right over the beam's outer face, so below the deck there is only air to stand on. Beats: three long pulls on the line, hand over hand (to 2.3 s); a hand slaps on to the planks (2.8), the hood comes up over the edge and looks (3.0), the other hand (3.4); it presses itself up, a foot beside the hand (4.2); in **under** the rope on hands and feet; it rises in the last second, the head last.
+- It goes in under the rope and not over it: a leg over a rope 1.0 m up needs hips higher than a stooped figure has, hands on the planks are what the lantern shows first, and the same clip then also serves where no rail is left and the hook has bitten into the deck's edge.
 - `slip`, when its hook is struck: drops half a metre, jerks to a stop on the line, both hands locked. Then it hauls again from the start.
 - `hang-loop`: hangs by both hands, turning a little.
-- `cross-loop`: along a line over a gap; 5 m in 12 s, so 67 cm for each loop. Proposal: hand over hand, legs dragging behind.
-- `edge-loop`: sideways along a side beam; 5 m in 12 s, so 67 cm for each loop. Proposal: face to the rope, both hands on it. If the rope was stripped there is nothing to hold: open.
+- `cross-loop`: along a line over a gap; 5 m in 12 s, so 67 cm for each loop. Hand over hand, legs dragging behind.
+- `edge-loop`: sideways along a side beam, to its own left; 5 m in 12 s, so 50 cm for each loop of 1.2 s (a longer loop would need steps wider than its legs). It faces the bridge, leans back from the rope and hangs by both hands. Played backwards it goes to its right. If the rope was stripped there is nothing to hold: open.
 - `shove`: one arm sweeps the warden aside without looking at them.
 - `fall-loop`: arms still reaching for the rope that is gone; turns slowly over.
 - The one who keeps coming back is a Grappler with a tune. Whether it looks different is open; the documents say that only its tune and a swaying rope show it.
@@ -59,8 +59,12 @@ Comes from above: circles unseen and shrieks for 8 s, drops onto a section in 1 
 - `recover`, 2 s: stays folded for the first half, then unfolds from the back, the head last. This is the moment when the warden can spring a trap: it must read as "not yet up".
 - `take_off`: folds and is pulled upward by the shoulders, feet last. It happens when it is stranded beyond a gap.
 - `walk-loop`, 1.0 m/s: small, stiff steps, head thrown back, looking up where it came from.
-- `edge-loop`: 5 m in 12 s, like the Grappler.
+- `edge-loop`: 5 m in 12 s, 50 cm for each loop of 1.2 s, like the Grappler.
 - Whether anyone ever sees it circle is open. The GDD says "8 s circling overhead"; the architecture gives it a body only when it dives (AD-8).
+- Built on idea A (`make/diver.py`, 6980 triangles, 32 bones, all eight clips): a man with long hair who holds his coat shut with both hands. In the dive the coat opens into two wings on each side; he strikes with his feet and the right hand, and the cloth comes down last.
+- Not perfect yet: in `shove` the coat's front edge cuts 4 cm into the left leg for 0.3 s (dark on dark, seen only from his left); in `fall-loop` the cape folds sharply at the shoulders; the hair moves as one piece. Two bones for each strip of the coat are few: fast folds show a crease.
+- For the next figure in a long coat take `Drape` and `Skirt` from `make/diver.py` rather than `Hems` in `tools/moves.py`: they know a slit in front and a vent behind, the ground, wind that changes during a clip, and a leg that steps sideways.
+- The check looks only at the ends of a clip for hands in the planks. Look at every frame of `recover` and `shove` yourself: a hand was 6 cm under the deck there, and the check said PASS.
 
 ## `hatchling`
 
@@ -69,6 +73,11 @@ Four at a time break out of a nest in a pier and run for the town: 3 m/s, 10 s f
 - Proposal for the outline: a low bundle, 65 to 75 cm high, all cloth and long pale hands. It runs on feet and hands. **No child's body and no child's face.**
 - `run-loop` has two gallops a second and a half: very low, the back nearly level, the hands reach far ahead.
 - `burst`: comes out of a crack folded small, both hands first, and opens as it lands.
-- `edge-loop`: along the beam on all fours, twice as quick as the others: 5 m in 6 s, 67 cm for each loop.
+- `edge-loop`: along the beam on all fours, head first (its beam runs ahead of it, not beside it), twice as quick as the others: 5 m in 6 s, 67 cm for each loop.
 - `fall-loop`: a ball of cloth, two hands out of it.
 - Four side by side must not look copied: the game starts each at another moment of the loop. If the budget allows, a second one with another bundle.
+- Built on idea A (`make/hatchling.py`, 3490 triangles, 24 bones, all five clips): a coat with a hood, a pale face that is no child's, two long hands. `burst`: the hands clap on to the stone, face and shoulders work through, a long dive, the legs last.
+- What the game has to know: `burst` needs a hole 60 cm wide, from 0.5 to 1.2 m up, with the wall's face 1.0 m behind the clip's origin; the spare block "N" of the far pier only begins at 0.775 m. On the side beam every rail post stands in its way: the game has to swing the body inward at each post, no clip can.
+- In a gallop the feet do not fall as in a walk: left foot at 0, right foot at 0.07, left hand at 0.53, right hand at 0.67 of the loop. Hang the sounds on these.
+- Not perfect yet: the face is coarse; the hood looks like an egg from the side; in `shove` the shoulder rises to a peak and the clip starts with a jerk; a dark trouser panel shows at the hip; the run skims more than it leaps.
+- For another low figure in a coat take `Drape` from `make/hatchling.py`: `Hems` in `tools/moves.py` only knows cloth on an upright body.
