@@ -1,0 +1,55 @@
+# 7. Around the bridge
+
+What stands round the bridge. The gray-box game draws none of it: until now everything beyond the deck is empty black. Sonlm on 2026-12-23: "Also what about the environment and animation in blender. All of them still looks barebone". Everything on this sheet is a proposal of that day.
+
+What the documents fix:
+
+- "The world is near-black, lit only by lanterns and soft fog. The living are warm, the dead are colorless, and the abyss is true black."
+- The warden holds "the last 30 m of a long bridge over a bottomless abyss". So the bridge goes on behind the far pier.
+- At the last wave "the sky pales". Until then no sky is seen.
+
+So two kinds of things stand here:
+
+- **Near things** (within 9 m of the gate's lamp or 4 m of the carried lantern): really lit. They get real forms, joints, marks of use.
+- **Far things**: never lit. A pale soft fog stands behind them, and they are dark shapes before it. Only their outline is ever seen: at mid-bridge one degree is 14 pixels (1080p). Make the outline good and spend nothing on the rest.
+
+What must not happen, for all of them:
+
+- **Nothing shows through the deck.** The planks are counted by the black between them. So nothing at y 0.3 to 29.7 with |x| under 6 stands higher than z -7.
+- **Nothing falls, swings or swirls.** Falling dust, shaking and swaying ropes, swirling fog and leaning flames are the game's signs for a cry. A hanging rope of the ruin hangs still.
+- **No light of its own.** The lamp at the gate and the twelve windows are the town's only lights. Lights draw the Divers, and the windows are the score.
+- **The windows stay free.** From the bridge (x -2.2 to 2.2, y 5 to 30, eye 1.6 m up) all twelve are seen. At the plane of the gate (y -4) the view to them passes x -5 to 5, z 1 to 7: nothing new stands in there.
+- Near-black stone (`stone_dark`) wherever the deck is before it.
+- No text, no names, no graves, no crosses, no bones: what the bridge is, the player finds out late. No sign of a period or a country.
+
+## `cliff_town`
+
+The town's side of the gorge. Today the town pier hangs in the air; here is what carries it.
+
+- The pier is a block at x -3.5 to 3.5, y -4 to 0, z -2 to 0, the paving on it x -2.5 to 2.5. The rock holds it from behind and below: under the pier from z -2 down, out to y -0.4 at most. Let the masonry grow out of the rock: a stepped foot, rock let in between stones.
+- The edge of the cliff runs left and right from the pier, never straight: about y -6 at x -10, y -3 at x -22, y -5 at x 9, y 1 at x 22. From there the wall falls to z -32 with ledges, overhangs and deep cracks, steeper than one would like.
+- Behind the edge the ground runs back to the houses at y -24, z about -0.2 at the gate and -0.6 before the houses, with a worn path of flat stones 2.4 m wide from the gate (`stone_landing`), a little bent.
+- Rock shoulders rise left and right of the landing at |x| 7.5 and more, up to 5 or 6 m over the deck, uneven: the left one higher. They frame the gate like a pass. They must not stand in the view to the windows (see above).
+- Within 9 m of the lamp (0, -3.1, 3.0) its light falls on it: there the forms count.
+
+## `cliff_far`
+
+What carries the far pier (a block at x -3.5 to 3.5, y 30 to 34, z -2 to 3): a masonry foot that widens from z -2 to about -8, and under it a needle of rock that goes down to z -32 and is lost. Alone in the gorge, thinner than one would like. The foot is seen from sections 1 and 2 over the rail and through a missing plank: near-black stone.
+
+## `old_bridge`
+
+The long bridge behind the far pier: what is left of it, bending away to the right into the fog. The strongest picture this sheet has.
+
+- Its line begins at (0, 34), runs along +y and turns right with a radius of 85 m: after s metres it is at x = 85 (1 - cos(s / 85)), y = 34 + 85 sin(s / 85). A pier every 36 m: s 36, 72, 108, 144, 180. From mid-bridge the far pier hides everything within 13 degrees of straight ahead, so the first pier is hidden, the second stands at 19 degrees, the third at 31, the fourth at 43.
+- Each pier is a relative of the far pier: 7 m wide, 4 m thick, from z -32 up to z 3 or more, some with the stump of a gate arch or a wall, one leaning, one broken off below the deck. No two alike.
+- Between them what is left of the decks: the same side beams, planks and rail ropes as ours, once whole: one span with only its ropes left, hanging in a curve; one whose deck has come loose at one end and hangs down like a ladder; one nearly whole, sagging, with holes one can see the fog through; beams that stick out into nothing.
+- Right behind the far pier a few metres of broken beams and planks at deck height.
+- Seen at 85 to 190 m as a black shape: a rope is 1 pixel, a plank 2, a beam 4. Make ropes 14 cm thick here and planks a little too thick, or they are lost.
+
+## `ridge`
+
+The mountains round the gorge: two rows, one about 260 m away and 3 to 7 degrees high, one about 420 m away and 5 to 10 degrees high, all the way round. Steep, with hard flat faces, like the pack's stone. Higher behind the town than ahead. Left of the bridge a gap where the gorge goes on. The foot goes down to z -60: below the horizon nothing is seen. As few triangles as the outline needs.
+
+## `town_yard`
+
+Things people left between the gate and the houses, seen through the gate's opening by its lamp: a stack of spare planks and two beams on blocks, coils of rope on a peg rail, a hand cart, a chopping block with a woodpile, two barrels, a bench, a trough. Left and right of the path (|x| 1.9 to 6.5, y -6 to -13), so that the path stays free. All of it bridge carpenter's stuff: this is where the planks and ropes come from. It says that people live here and work for the bridge. Within reach of the lamp the forms count, farther back only outlines.
