@@ -8,7 +8,7 @@
     ... -- sound:climb               only the list of its sounds, for tools/cut_film.py, when a sound was moved and no picture
     ... -- give:climb                scene/climb.blend with small textures beside it, to be opened by hand (tools/small.py first)
 
-The shots are in SHOTS: town, climb, bait, drop, log, nest, home. 24 pictures a second. The eye never bobs, as in the game. Every move of the dead is a clip of their model. Each of them is announced as
+The shots are in SHOTS: town, climb, bait, drop, log, nest, home; those of the models of 2026-12-24 in make/film_new.py. 24 pictures a second. The eye never bobs, as in the game. Every move of the dead is a clip of their model. Each of them is announced as
 the game does it (GDD, Game Mechanics 1), with the sizes of game/watch/night/cue_views.gd: a rail's rope shakes for one from below, the
 fog overhead swirls for one from above, dust falls from a pier's stones for one inside, and the lantern's flame leans toward the cry.
 """
@@ -325,115 +325,24 @@ class Shot:
                 bit.keyframe_insert(data_path="hide_viewport", frame=f)
 
     def nest_stone(self, second, seed=4):
-        """The nest's stone in the far pier (block N of make/far_pier.py) gives way: pushed twice from inside, then it breaks. Two holes, 60 cm wide each, and
-        a shard left standing between them. How a nest looks when it opens is still open; this is the wall's own stone, broken."""
-        import bmesh
-        chance = random.Random(seed)
-        pier = next(o for o in self.world.bridge.parts["far_pier"][0] if o.type == "MESH")
-        bpy.context.view_layer.update()
-        world = pier.matrix_world.copy()
-        whole = bmesh.new()
-        whole.from_mesh(pier.data)
-        whole.faces.ensure_lookup_table()
-        spot = lambda v: tuple(round(c, 4) for c in v.co)
-        faces_at = {}
-        for face in whole.faces:
-            for v in face.verts:
-                faces_at.setdefault(spot(v), []).append(face)
-        middle, seen, block = Vector((0.0, 30.0, 1.2)), set(), None
-        for start in sorted(whole.faces, key=lambda f: ((world @ f.calc_center_median()) - middle).length)[:40]:      # the piece in the middle that is no part of the wall
-            if start.index in seen:
-                continue
-            piece, stack = {start.index}, [start]
-            while stack:
-                for v in stack.pop().verts:
-                    for near in faces_at[spot(v)]:
-                        if near.index not in piece:
-                            piece.add(near.index)
-                            stack.append(near)
-            seen |= piece
-            if len(piece) < 1500:
-                block = piece
-                break
-        assert block, "the far pier has no nest stone of its own"
-        stone, wall = whole.copy(), whole
-        for shape, keep in ((stone, True), (wall, False)):
-            shape.faces.ensure_lookup_table()
-            bmesh.ops.delete(shape, geom=[f for f in shape.faces if (f.index in block) != keep], context="FACES")
-        pier.data = pier.data.copy()
-        wall.to_mesh(pier.data)
-        wall.free()
-        stone.transform(world)
-        bmesh.ops.remove_doubles(stone, verts=stone.verts, dist=1e-4)
-        dark = next(k for k, m in enumerate(pier.data.materials) if m.name.endswith("stone_dark"))
-        cells = [(-0.50, 1.44), (-0.24, 1.49), (-0.46, 1.10), (-0.21, 0.98), (0.005, 1.13), (0.26, 1.50), (0.52, 1.40), (0.23, 1.04), (0.50, 0.99)]      # x, z; the fifth one stays
-        stays = 4
-        for k, (x, z) in enumerate(cells):
-            piece = stone.copy()
-            for j, (x2, z2) in enumerate(cells):
-                if j != k:
-                    way = Vector((x2 - x, chance.uniform(-0.05, 0.05) if j > k else 0.0, z2 - z))
-                    at = Vector(((x + x2) / 2.0, 29.97, (z + z2) / 2.0))
-                    if stays in (j, k):                          # the shard is slim: 14 cm
-                        at = Vector((0.005 + math.copysign(0.07, (x2 - x) if k == stays else (x - x2)), 29.97, (z + z2) / 2.0))
-                        way = Vector((x2 - x, 0.0, 0.25 * (z2 - z)))
-                    bmesh.ops.bisect_plane(piece, geom=piece.verts[:] + piece.edges[:] + piece.faces[:], dist=1e-5, plane_co=at, plane_no=way.normalized(), clear_outer=True)
-            before = set(piece.faces)
-            bmesh.ops.holes_fill(piece, edges=[e for e in piece.edges if e.is_boundary], sides=0)
-            shade = piece.verts.layers.float.get("shade")
-            for face in piece.faces:
-                if face not in before:
-                    face.material_index = dark
-                    for loop in face.loops:
-                        p = loop.vert.co
-                        for layer in piece.loops.layers.uv.values():
-                            loop[layer].uv = (p.x + p.y * 0.8 + 0.37 * k, p.z + p.y * 0.6)
-            if not piece.verts:
-                continue
-            low, high = [Vector([pick(v.co[i] for v in piece.verts) for i in range(3)]) for pick in (min, max)]
-            home = (low + high) / 2.0
-            bmesh.ops.translate(piece, verts=piece.verts[:], vec=-home)
-            mesh = pier.data.copy()
-            mesh.name = "nest stone"
-            piece.to_mesh(mesh)
-            piece.free()
-            chunk = bpy.data.objects.new("nest stone", mesh)
-            self.dead.objects.link(chunk)
-            chunk.location = home
-            if k == stays:
-                night.key(chunk, "location", [(0.0, home), (second - 0.02, home), (second + 0.10, home + Vector((0.012, 0.02, -0.004)))])
-                continue
-            push, size = (chance.uniform(0.7, 1.3) for _k in range(2))
-            keys = [(0.0, home, (0, 0, 0))]
-            for t0, out in ((second - 1.15, 0.010), (second - 0.50, 0.024)):       # twice someone leans against it from inside
-                at, turn = home - Vector((0, out * push, 0)), (chance.uniform(-.02, .02), chance.uniform(-.02, .02), chance.uniform(-.02, .02))
-                keys += [(t0, *keys[-1][1:]), (t0 + 0.09, at, turn)]
-            thick = min((high - low)[i] for i in range(3)) / 2.0
-            start, first = Vector(keys[-1][1]), second + chance.uniform(0.0, 0.07)
-            sx, sy, sz = chance.uniform(-0.5, 0.5) + 0.7 * math.copysign(1.0, x) * (abs(x) > 0.3), -chance.uniform(0.75, 1.5), chance.uniform(0.0, 0.9)
-            spin = Vector((chance.uniform(2.0, 5.0), chance.uniform(-2.0, 2.0), chance.uniform(-2.5, 2.5)))
-            drop = start.z - thick * 0.9
-            land = (sz + math.sqrt(sz * sz + 2.0 * G * drop)) / G
-            keys.append((first, tuple(start), keys[-1][2]))
-            for n in range(1, int((land + 0.45) * FPS) + 2):
-                t = n / FPS
-                u, v = min(t, land), min(max(0.0, t - land), 0.40)
-                slide = 0.45 * (v - v * v / 0.8)
-                at = (start.x + sx * (u + slide), start.y + sy * (u + slide), start.z - drop + max(0.0, drop + sz * u - 0.5 * G * u * u) + max(0.0, 0.9 * v - 0.5 * G * v * v))
-                keys.append((first + t, at, tuple(spin * (u + 0.35 * slide))))
-            night.key(chunk, "location", [(t, at) for t, at, _turn in keys])
-            night.key(chunk, "rotation_euler", [(t, turn) for t, _at, turn in keys])
-            self.sound("thump", first + land, (start.x, 29.4), chance.uniform(-13.0, -8.0))
-        stone.free()
-        deep = bpy.data.meshes.new("the hole")
-        deep.from_pydata([(-0.72, 30.165, 0.70), (0.75, 30.165, 0.70), (0.75, 30.165, 1.70), (-0.72, 30.165, 1.70)], [], [(0, 1, 2, 3)])
-        deep.materials.append(ink.glowing("the dark inside", (0.0, 0.0, 0.0)))
-        self.dead.objects.link(bpy.data.objects.new("the hole", deep))
+        """The nest's stone in the far pier gives way (make/nests.py, picked on 2026-12-24): one breath after the other lifts it, it is pushed twice from inside,
+        and breaks open at `second`. One hole, 65 cm wide and 60 high, its foot 77 cm over the deck."""
+        import nests
+        for item in [o for o in self.world.bridge.parts["far_pier"][0] if o.name.startswith("nest_stone")]:
+            self.world.bridge.parts["far_pier"][0].remove(item)
+            bpy.data.objects.remove(item)
+        stone = Figure(self.dead, "nest_crack", 0.0, pale=False)
+        stone.root.location = nests.SPOT["nest_crack"]
+        begins = second - nests.OPEN
+        stone.play(begins - 2.0 * math.ceil(begins / 2.0), ("sob", 2.0 * math.ceil(begins / 2.0)))
+        stone.play(begins, ("burst", None))
+        for late, x, loud in ((0.62, -0.7, -9.0), (0.66, 0.5, -8.0), (0.74, -0.3, -12.0)):
+            self.sound("thump", second + late, (x, 28.2), loud)
         for t0, many in ((second - 1.12, 3), (second - 0.47, 4)):
             self.puff((0.0, 29.80), t0, many, seed + int(10 * t0), high=0.9, size=0.55)
-        self.crumbs(second, [(-0.45, 1.2), (0.45, 1.2), (-0.2, 1.0), (0.25, 1.4)], 34, seed)
-        self.puff((-0.35, 29.7), second, 5, seed)
-        self.puff((0.40, 29.7), second + 0.05, 5, seed + 1)
+        self.crumbs(second, [(-0.25, 1.2), (0.25, 1.1), (-0.1, 0.9), (0.1, 1.35)], 34, seed)
+        self.puff((-0.15, 29.7), second, 5, seed)
+        self.puff((0.20, 29.7), second + 0.05, 5, seed + 1)
 
     def one(self, kind):
         return Figure(self.dead, kind)
@@ -811,7 +720,7 @@ def bait():
 
 def nest():
     """A nest opens in the far pier. Dust has run from its stones while it sobbed; its stone is pushed from inside, twice, and breaks. Four small ones come
-    out of the two holes, hands first, and run past the warden toward the town: three metres a second, too fast to follow."""
+    out of the hole one after another, hands first, and run past the warden toward the town: three metres a second, too fast to follow."""
     shot = Shot(9.0)
     open_, wall = 2.6, 30.0
     shot.eye((0.0, 1.45, 26.6, 13.0, 6.0), (1.1, 1.52, 26.95, 22.0, 0.0), (2.6, 1.60, 26.95, 25.0, -8.0), (3.4, 1.72, 26.70, 29.0, -15.0), (4.0, 1.75, 26.60, 46.0, -19.0), (4.4, 1.75, 26.55, 66.0, -20.0),
@@ -825,7 +734,7 @@ def nest():
     shot.sound("stone", open_ - 0.02, (0.0, wall), 7.5)            # loud, but a section that breaks is louder
     # The clip comes out of a hole half a metre up; the nest's holes begin 28 cm higher, so it is carried down as it leaps.
     high = ((0.0, .28), (.46, .28), (.54, .25), (.62, .19), (.71, .12), (.79, .06), (.90, .015), (1.0, 0.0))
-    for x, late, to in ((-0.375, 0.13, -1.25), (0.375, 0.22, 0.15), (0.375, 0.72, 0.40), (-0.375, 0.84, -0.70)):
+    for x, late, to in ((-0.09, 0.10, -1.25), (0.10, 0.42, 0.15), (0.04, 0.86, 0.40), (-0.06, 1.22, -0.70)):
         one = shot.one("hatchling")
         start = open_ + late
         out = one.play(start, ("burst", None))                   # the clip itself travels 1 m, out of a wall at its y 1.0
@@ -1080,8 +989,8 @@ def give(shot, name):
     print("given: %s, %.1f MB, with textures of %.1f MB (%d ends of old paths taken out)" % (out, out.stat().st_size / 1e6, used / 1e6, gone))
 
 
-if __name__ == "__main__":
-    for word in sys.argv[sys.argv.index("--") + 1:]:
+def main(words):
+    for word in words:
         what, name, *rest = word.split(":")
         shot = SHOTS[name]()
         last = shot.world.scene.frame_end
@@ -1103,3 +1012,7 @@ if __name__ == "__main__":
         elif what == "save":
             ink.ready(shot.world.scene, (1920, 1080))
             bpy.ops.wm.save_as_mainfile(filepath=str(kit.WORK / ("film_%s.blend" % name)), compress=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[sys.argv.index("--") + 1:])

@@ -39,7 +39,7 @@ DENSE = {"hammer": 3000, "lantern": 2200, "hook": 3000, "plank": 819, "grappler"
          "trapdoor": 384, "practice_pin": 840,
          "arms": 2600, "oil_flask": 1200, "wedge": 1200, "ally": 500, "bell": 700}      # texels to a metre
 THIN = {"hammer", "lantern", "hook"}
-WIDE = {"cliff_town": 3.0, "cliff_far": 3.0, "ridge": 40.0, "old_bridge": 1.5, "far_pier": 0.8, "far_crest": 0.8, "town_pier": 0.8, "town": 0.35, "town_yard": 0.4, "nest_crack": 0.8}  # metres that the shade looks out
+WIDE = {"cliff_town": 3.0, "cliff_far": 3.0, "ridge": 40.0, "old_bridge": 1.5, "far_pier": 0.8, "far_crest": 0.8, "town_pier": 0.8, "town": 0.35, "town_yard": 0.4, "nest_crack": 0.8, "nest_slab": 0.6}  # metres that the shade looks out
 PAD = 5
 PART = 250000                # texels painted in one go
 

@@ -14,6 +14,7 @@ import numpy as np
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
 import kit
+import landing
 import scanwall
 from scanwall import smooth
 from far_pier import grown
@@ -77,9 +78,10 @@ def build(name):
             lay((x0, near + GAP, low), (x1, far - GAP + (0.014 if k == 0 else 0.0), 1.0), first + k, 176 if k == 0 else 128, skin={back: 0.0, "+z": .10, out: .45}, plain=hidden)
     for k, (a, b) in enumerate(zip(FRONT, FRONT[1:])):           # their tops are the paving's bed
         lay((a + GAP, 1.10, low), (b - GAP, 2.0 + 0.012 * (-1) ** k, 0.9995), 60 + k, 74, skin={"+z": 0.0, "-y": 0.0, "-x": .2, "+x": .2, "+y": .5}, rim=(0.006, 0.022), plain=("-z", "-y", "-x", "+x"))
-    v = np.array([(x, y, z) for z in (low, 0.9995) for y in (-1.995, 1.105) for x in (-inner, inner)])
-    f = scanwall.upright(v, np.array([(0, 1, 3), (0, 3, 2), (4, 5, 7), (4, 7, 6), (0, 1, 5), (0, 5, 4), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 3, 7), (1, 7, 5)]))
-    parts.append(scanwall.put(collection, v, f, "bed"))
+    for k, (a, b) in enumerate(landing.round_a_hole((-inner, -1.995), (inner, 1.105), *landing.hole(), slit=0.0011)):      # round the hole of the town's nest (make/nests.py)
+        v = np.array([(x, y, z) for z in (low, 0.9995) for y in (a[1], b[1]) for x in (a[0], b[0])])
+        f = scanwall.upright(v, np.array([(0, 1, 3), (0, 3, 2), (4, 5, 7), (4, 7, 6), (0, 1, 5), (0, 5, 4), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 3, 7), (1, 7, 5)]))
+        parts.append(scanwall.put(collection, v, f, "bed%d" % k))
     return kit.join(parts, name)
 
 

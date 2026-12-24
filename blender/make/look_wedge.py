@@ -1,10 +1,9 @@
 """look_wedge.py: three ideas for the wooden wedge the warden hammers into a nest's stone, each with the crack it goes into.
 
-    ../ink/light.sh timeout 300 ../blender-5.2.6/blender --background --factory-startup --python-exit-code 1 --python make/look_wedge.py -- wood wall a b c
+    ../ink/light.sh timeout 300 ../blender-5.2.6/blender --background --factory-startup --python-exit-code 1 --python make/look_wedge.py -- wood a b c
         wood      work/bases/split_wood/: the photograph of fresh split wood for the cut sides
-        wall      work/far_pier_h.glb: the far pier with the hole of block N
-        a b c     out/wedge_<letter>.glb and out/nest_crack_<letter>.glb (its part "loose" is what bursts out later: about 60 cm wide)
-        d         out/nest_crack_d.glb: not a fourth idea; the same for the town pier, a slab of its paving heaved and broken from below, for one picture
+        a b       out/wedge_<letter>.glb and out/nest_crack_<letter>.glb (its part "loose" is what bursts out later: about 60 cm wide)
+        c         out/wedge.glb: the picked one. Its stone, and the slab of the town's landing, are finished and move: make/nests.py, which builds with what is here
 
 The stone is always block N itself (make/far_pier.py: the same measured rock, the same outline); it is broken here, not modelled anew.
 
@@ -788,31 +787,10 @@ def stone_c(home):
 SLOT = {"a": (0.160, 0.058), "b": (0.070, 0.136), "c": (0.184, 0.054)}      # the opening a wedge of ours needs in the floor
 
 
-def stone_d(home, wedge_="c"):
-    """The place at the town pier: a slab of the landing, broken by blows from below, its pieces lifted round the hole."""
-    s = Slab(6)
-    wide, long = SLOT[wedge_]
-    s.crack([(0.0, 0.0, 0.010), (-0.13, 0.055, 0.0085), (-0.27, 0.015, 0.0070), (-0.47, 0.12, 0.0060)], rough=0.012)
-    s.crack([(0.0, 0.0, 0.010), (0.14, 0.075, 0.0085), (0.24, 0.060, 0.0070), (0.47, 0.21, 0.0060)], rough=0.012)
-    s.crack([(0.02, 0.01, 0.009), (-0.03, 0.20, 0.0075), (0.05, 0.42, 0.0060), (-0.01, 0.62, 0.0052), (0.06, 0.85, 0.0050)], rough=0.012)
-    s.crack([(0.0, 0.0, 0.010), (0.075, -0.16, 0.0080), (0.040, -0.33, 0.0070), (0.17, -0.50, 0.0060), (0.13, -0.85, 0.0050)], rough=0.012)
-    s.crack([(0.060, -0.20, 0.0070), (-0.12, -0.27, 0.0062), (-0.24, -0.23, 0.0055), (-0.47, -0.36, 0.0050)], rough=0.011)
-    s.hole([(-wide / 2, -long / 2), (wide / 2, -long / 2), (wide / 2 - 0.004, long / 2), (-wide / 2 + 0.003, long / 2)])
-    flakes = ((0.0, 0.0, 0.16, 0.034), (-0.27, 0.015, 0.07, 0.030), (0.05, 0.40, 0.08, 0.030), (0.24, 0.060, 0.06, 0.028), (0.045, -0.33, 0.08, 0.032))
-    loose = []
-    for mask, (x, z) in s.broken():
-        far = math.hypot(x, z)
-        over = min(2.2, 0.9 * min(0.44 / max(abs(x), 1e-3), 0.80 / max(abs(z), 1e-3)))      # it leans on the slab's edge, there
-        lift = s.chance.uniform(8.5, 11.5) if far < 0.38 else s.chance.uniform(4.0, 6.0)
-        turn = (lift * -z / far, 0.0, lift * x / far)
-        loose.append(s.piece(home, mask, (0, 0.002, 0), turn, (x * over, z * over), deep=0.060, apart=0.11, off=0.0034, flakes=flakes, bare=0.012))
-    return s, [], loose, (0.0, 0.0)
-
-
 def nest_crack(letter):
     name = kit.named("nest_crack", letter)
     home = kit.start(name, reference=False)
-    s, rest, loose, (x, z) = {"a": stone_a, "b": stone_b, "c": stone_c, "d": stone_d}[letter](home)
+    s, rest, loose, (x, z) = {"a": stone_a, "b": stone_b}[letter](home)
     rest.append(s.black(home))
     PLACE[letter] = (round(x, 4), round(1.2 + z, 4))
     whole, burst = kit.join(rest, name), kit.join(loose, "loose")
@@ -824,17 +802,6 @@ def nest_crack(letter):
     return kit.check(name)
 
 
-def wall():
-    """work/far_pier_h.glb: the pier with the hole."""
-    kit.SPEC["assets"].setdefault("far_pier_h", kit.SPEC["assets"]["far_pier"])
-    whole = far_pier.build("far_pier_h", without="N")
-    bpy.ops.object.select_all(action="DESELECT")
-    whole.select_set(True)
-    out = kit.WORK / "far_pier_h.glb"
-    bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", use_selection=True, export_yup=True, export_texcoords=True, export_normals=True, export_materials="EXPORT")
-    print("wall:", out, sum(len(p.vertices) - 2 for p in whole.data.polygons), "triangles")
-
-
 # ------------------------------------------------------------------------------------------------------------------ at night, for make/look_night.py
 WHERE = {"a": (0.0, 0.8180), "b": (0.001, 0.8150), "c": (0.004, 0.7680)}
 
@@ -843,21 +810,11 @@ def at_night(crack, wedge_, k):
     """The cracked stone in the far pier and the wedge at it: k 0 set, k 1 driven home."""
     import night
     home = bpy.context.scene.collection
+    for item in [o for o in bpy.data.objects if o.name.startswith("nest_stone") and o.matrix_world.translation.y > 10.0]:      # the whole stone that lies there
+        bpy.data.objects.remove(item)
     night.stand(home, crack, Matrix.Translation((0.0, FACE, 1.2)))
     x, z = WHERE[kit.letter(wedge_)]
     night.stand(home, wedge_, Matrix.Translation((x, (SET, HOME)[k], z)))
-
-
-def in_town(crack, wedge_, k):
-    """The proposal for the town pier: the slab right of the way, before the tally board; the wedge goes straight down."""
-    import landing
-    import night
-    corners = next(part for n, _k, part, _kinds, _photo in landing.laid() if n == 20)
-    x, y = (corners.min(0) + corners.max(0)) / 2 - (0.0, 2.0)
-    floor = Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(math.radians(-90.0), 4, "X")
-    home = bpy.context.scene.collection
-    night.stand(home, crack, floor)
-    night.stand(home, wedge_, floor @ Matrix.Translation((0.0, (SET, HOME)[k] - FACE - 0.05, 0.0 if kit.letter(wedge_) == "b" else -SLOT[kit.letter(wedge_)][1] / 2 + 0.008)))
 
 
 if __name__ == "__main__":
@@ -865,9 +822,7 @@ if __name__ == "__main__":
     for word in sys.argv[sys.argv.index("--") + 1:]:
         if word == "wood":
             fresh_wood()
-        elif word == "wall":
-            wall()
         else:
-            good = (word == "d" or wedge(word)) and good
-            good = (nest_crack(word) or word == "d") and good              # d is only there for one picture: how it looks at the town pier
+            good = wedge(word) and good
+            good = (word == "c" or nest_crack(word)) and good              # c's stone: make/nests.py
     print("places:", PLACE)

@@ -203,6 +203,17 @@ def laid():
         left += broad + GAP
 
 
+def hole():
+    """The hole for the nest under the loose slab: its low and its high corner, a little wider than the slab."""
+    spots = np.concatenate([part for number, _k, part, _kinds, _photo in laid() if number == CRACK[0]])
+    return tuple(spots.min(0) - 0.006), tuple(spots.max(0) + 0.006)
+
+
+def round_a_hole(low, high, a, b, slit=0.0008):
+    """Four fields that leave a hole from a to b free; a hair apart, so that no two sides lie in each other."""
+    return [(low, (a[0], high[1])), ((b[0], low[1]), high), ((a[0] + slit, low[1]), (b[0] - slit, a[1])), ((a[0] + slit, b[1]), (b[0] - slit, high[1]))]
+
+
 def between(points, y, k):
     """The k-th value at y of a line through points sorted by their first value."""
     for a, b in zip(points, points[1:]):
@@ -364,15 +375,18 @@ def build(name):
     import shape
     collection = kit.start(name, reference=False)
     stone = base.use(NAME, WIDE)
-    parts = [Slab(number, piece, corners, kinds, photo).put(collection, "slab", stone) for number, piece, corners, kinds, photo in laid()]
-    bed = shape.put(collection, masonry.core((-2.485, -1.985, -0.0495), (2.485, 1.965, BED)), "bed", "stone_dark")
-    layer = bed.data.uv_layers.new(name="UVMap").data
-    for loop in bed.data.loops:                                  # only a dark line in the joints: one small spot of the stone is enough
-        layer[loop.index].uv = [0.01 * c for c in bed.data.vertices[loop.vertex_index].co[:2]]
-    parts.append(bed)
-    whole = kit.join(parts, name)
-    print("landing: %d slabs" % (len(parts) - 1))
-    return whole
+    parts, loose = [], []
+    for number, piece, corners, kinds, photo in laid():
+        (loose if number == CRACK[0] else parts).append(Slab(number, piece, corners, kinds, photo).put(collection, "slab", stone))
+    kit.join(loose, "nest_stone")                                # the old cracked slab lies there by itself: under it is the town's nest (make/nests.py)
+    print("landing: %d slabs, and the loose one" % len(parts))
+    for k, (low, high) in enumerate(round_a_hole((-2.485, -1.985), (2.485, 1.965), *hole())):
+        bed = shape.put(collection, masonry.core((*low, -0.0495), (*high, BED)), "bed%d" % k, "stone_dark")
+        layer = bed.data.uv_layers.new(name="UVMap").data
+        for loop in bed.data.loops:                              # only a dark line in the joints: one small spot of the stone is enough
+            layer[loop.index].uv = [0.01 * c for c in bed.data.vertices[loop.vertex_index].co[:2]]
+        parts.append(bed)
+    return kit.join(parts, name)
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["get"]:

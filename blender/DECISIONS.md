@@ -59,6 +59,14 @@ What the base game still had no look for. Each idea is made after a thing that p
 
 So that the scene could move, these were built in full on the idea Claude would take: **gate C, town C, the dead A** (`"stand_in"` in `assets.json`; for gate and town the letter now only means the plan: the opening, and the places of the twelve windows). In the film also: the arms of the rigger (C), because one pair had to be finished with all its movements first; with other arms the film is drawn again. The rebuilt things of the first table stand in for lantern, hammer, hook, poles, planks, piers, gate, town and the dead: the three dead of D play the clips made for A, fitted to their own bodies. That is not your pick. If you take another letter, the model is built again; the bones, the clips and the tools stay.
 
+## Built because it was missing: 2026-12-24, in the evening
+
+Sonlm: "Is there more things to model or asset? do them". Claude compared the design with the models and built what was not there. Nobody had asked for a look first, so each row is a proposal that stands: a word from Sonlm changes it.
+
+| Thing | Picture in `pictures/` | What it is, and why so |
+|---|---|---|
+| The town's nest, and both nests break open | `night_nests.jpg` | Under the old cracked slab of the landing, left of the way: nearest to where the sobbing comes from, and nothing stands on it. It breaks from below in a star, stands up, takes the wedge straight down, or bursts. The stones of both nests fall as real stones would |
+| Icon, cover and banner for the game's page | `../store/` | The lantern as icon; one of the dead walking home as cover, with and without the name (a working title); the whole bridge as banner. Drawn from the models. They show the finished look, which the game itself does not have yet |
 ## Not drawn yet
 
 | Question | Ideas, the proposal first | Pick |
@@ -70,6 +78,7 @@ So that the scene could move, these were built in full on the idea Claude would 
 | Does the one who keeps coming back look different? | No: only its tune tells | open |
 | How does the one whose name is called pass, and how do the rest sink back at dawn? | none yet | open |
 | Does the wedge stay in the stone? | Yes: the stone stays closed and shows what was done | open |
+| A nest that was closed, or has burst, in wave 4 sobs again in wave 6. How, if its stone is wedged or lies in pieces? | Between two waves, while nobody looks, the bridge heals: the stone is whole again and the wedge is gone. Or: the second time it sobs behind another stone, higher up (not built) | open |
 | What carries the warden where planks are missing? (DW-46; Sonlm on the gray box: "like i am walking on air") | Thin joists from side beam to side beam that go with the last plank, for an empty section cannot be stood on; a rope to hold; nothing | open |
 | How thick and pale is the rail rope? (DW-83, story 2.9) | 8 cm, three pale strands, as in `night_style.jpg` | open |
 | Has the gate doors? | No: an open gate that has to be defended | open |

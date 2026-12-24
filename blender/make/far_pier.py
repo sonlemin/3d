@@ -8,7 +8,7 @@ N, the nest's stone, 1.3 x 0.86 m, its middle at (0, the face, 1.2 m over the de
 stand out 5 cm under the ends of the side beams and carry them; along the top a ledge, from which the dust falls. The beds have sunk 5 cm in the middle, and
 the face has come forward there, most at N, where the nest sits.
 
-To swap the nest's stone later: build(name, without="N") makes the wall with a hole, nest_block(collection) is the block that fits it, to be cracked.
+The nest's stone is the part "nest_stone": when the nest sobs for the first time the game hides it and shows make/nests.py's nest_crack in the hole.
 The rail posts, the ropes and the side beams all end at the plane of the wall, so the stones behind them keep back.
 """
 import pathlib
@@ -121,10 +121,10 @@ def build(name, without=""):
     wall = scanwall.carve(face, 8400, looked, loose, joint=joint, hole=HOLE, snap=exact, least=0.024)
     top = lambda u: np.interp(u - MIDDLE, *zip(*[(a + d, h) for (a, _o, h), (b, _p, _q) in zip(LEDGE, LEDGE[1:]) for d in (0.03, b - a - 0.03)]))
     v, f = scanwall.solid(face, BOX, wall, top)
-    parts = [scanwall.put(collection, v, f, "wall", face, BOX, wall[2])]
+    whole = scanwall.put(collection, v, f, name, face, BOX, wall[2])
     if "N" not in without.split():
-        parts.append(nest_block(collection))
-    return kit.join(parts, name)
+        nest_block(collection, "nest_stone")                     # a part of its own: the game takes it away when the nest breaks it, and shows nest_crack
+    return whole
 
 
 if __name__ == "__main__":

@@ -205,10 +205,10 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
              "views": [*[((0.95, 1.25), (1.8, -2.15, 1.0), (0.27, 0.24, 0.77, 0.74))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86)),
                        *[((0.0, 10.0), (1.8, -2.15, 1.0), (0.39, 0.33, 0.65, 0.59))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86))]},      # from the bridge, 3.5 m away: at rest, while it calls; from the landing while it draws a stroke; from section 4: at rest, while it calls; from the landing, at rest
     "arms": {"put": lambda l, k: __import__("look_arms").at_night(kit.named("arms", l), k), "views": [((0.25, 13.3), (-0.02, 16.6, 0.42), None)] * 2},      # both arms as they are seen all night; the left forearm held up to be read
-    "wedge": {"instead": lambda l: {"far_pier": "far_pier_h"}, "put": lambda l, k: __import__("look_wedge").at_night(idea(kit.named("nest_crack", l)), idea(kit.named("wedge", l)), k), "hand": True,
+    "wedge": {"put": lambda l, k: __import__("look_wedge").at_night(idea(kit.named("nest_crack", l)), idea(kit.named("wedge", l)), k), "hand": True,
               "views": [(*night.VIEWS["nest"][:2], None)] * 2},      # the wedge set, and driven home
-    "nest_town": {"put": lambda l, k: __import__("look_wedge").in_town("nest_crack_d", idea(kit.named("wedge", l)), k), "hand": True,
-                  "views": [((1.30, -3.05), (2.05, -1.98, 0.05), None)] * 2},      # the proposed place of the town pier's nest; one letter is enough: nest_town:c
+    "nests": {"put": lambda l, k: __import__("nests").at_night(k), "letters": "c", "hand": True, "views": [((0.55, 27.6), (-0.10, 30.0, 0.66), None), ((-0.05, 0.95), (-0.85, -2.1, 0.05), None),
+                                                                                                               ((-0.55, -1.02), (-0.93, -2.1, 0.0), None), ((0.35, 0.55), (-0.93, -2.2, 0.15), None)]},
     "bell": {"put": lambda l, k: __import__("look_bell").at_night(idea(kit.named("bell", l)), k), "hand": True,      # as one sees it on the way home; and as the one who pulls it: his place is another before each
              "views": [((0.6, 1.2), (-2.9, -2.75, 1.72), (0.25, 0.25, 0.75, 0.75)), type("Ringer", (), {"__iter__": lambda _view: iter(__import__("look_bell").ringer())})()]},
     "practice_pin": {"put": lambda l, k: night.stand(bpy.context.scene.collection, idea("practice_pin"), Matrix.Translation((-2.75, -0.8, 0.0)) @ Matrix.Rotation(math.radians(97.0), 4, "Z")), "letters": "d",

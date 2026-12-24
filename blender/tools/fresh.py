@@ -36,7 +36,7 @@ SCRIPTS = {  # what must be built here first, because the repository does not ha
     "make/diver_d.py": (["folds"], ["work/bases/diver_d/folds.npz"]),
     "make/hatchling_d.py": (["folds"], ["work/bases/hatchling_d/folds.npz"]),
     "make/look_bell.py": (["bronze", "oak", "sally"], ["work/bases/bell_%s/photographs.json" % n for n in ("bronze", "oak", "sally")]),
-    "make/look_wedge.py": (["wood", "wall"], ["work/bases/split_wood/photographs.json", "work/far_pier_h.glb"]),
+    "make/look_wedge.py": (["wood"], ["work/bases/split_wood/photographs.json"]),
     "make/look_arms.py": (["skin:c"], ["work/bases/arms_%s_c/photographs.json" % what for what in ("skin", "worn")]),
     "make/ally_c.py": (["ally", "/", "paint"], ["out/ally.glb", "work/bases/ally_worn_c/photographs.json"]),      # two runs: build, then paint
 }
@@ -47,8 +47,8 @@ MODELS = ["plank_a", "plank_b", "plank_c", "plank_d", "plank_e", "plank_f", "rai
           "lantern", "hammer", "hook", "hook_line", "lantern_pole_a", "lantern_pole_b", "lantern_pole_c", "real_hand", "grappler_d", "diver_d", "hatchling_d",
           "far_pier", "far_crest", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things",
           "trapdoor", "swing_beam", "practice_pin"]
-MODELS += ["bell", "oil_flask", "wedge", "nest_crack", "far_pier_h", "ally", "arms"]      # picked on 2026-12-24
-IDEAS = ["%s_%s" % (n, l) for n, letters in (("bell", "bc"), ("oil_flask", "ac"), ("nest_crack", "ab"), ("wedge", "ab"), ("ally", "ab"), ("arms", "ab")) for l in letters]      # the others that were drawn: only made when they are asked for by name. The far pier with a hole is for the wedges
+MODELS += ["bell", "oil_flask", "wedge", "nest_crack", "nest_slab", "ally", "arms"]      # picked on 2026-12-24
+IDEAS = ["%s_%s" % (n, l) for n, letters in (("bell", "bc"), ("oil_flask", "ac"), ("nest_crack", "ab"), ("wedge", "ab"), ("ally", "ab"), ("arms", "ab")) for l in letters]      # the others that were drawn: only made when they are asked for by name
 IDEA_SCRIPTS = {  # the same as SCRIPTS, for the ideas
     "make/look_arms.py": (["skin:a", "skin:b", "skin:c"], ["work/bases/arms_%s_%s/photographs.json" % (what, l) for l in "abc" for what in ("skin", "worn")]),
     **{"make/ally_%s.py" % l: (["ally_" + l, "/", "paint"], ["out/ally_%s.glb" % l, "work/bases/ally_worn_%s/photographs.json" % l]) for l in "ab"},

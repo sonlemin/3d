@@ -81,15 +81,15 @@ Six times one model must not look copied. The game turns every second plank by h
 - Beams, posts and ropes end exactly in the plane of its face (y -2). Behind them no stone may stand out; elsewhere up to 6 cm.
 - The carried lantern reaches 4 m, so the wall is black until the warden is on the last planks. It is judged from 1 to 2 m.
 - Dust falls from the top of this wall (12 places, 0.4 m apart) while a nest sobs inside. A little ledge along the top gives the dust a place to come from. The broken stones above the ledge are a model of their own (`far_crest`, sheet 7): this one keeps the game's size.
-- The nest's crack is not decided. The stone is whole; one larger block at (0, face, 1.2) can be swapped for a cracked one later.
-- Made: `make/far_pier.py`. `build(name, without="N")` leaves the nest's block out, and `nest_block(collection)` is that block. In the finished model it is a piece of its own, 1.3 x 0.86 m, with a niche 19 cm deep behind it: `nest_stone()` in `make/film.py` breaks it into lumps, as a stand-in until the nest's look is picked.
+- The larger block over the nest, 1.3 x 0.86 m, middle (0, 30, 1.2), is a part of its own, `nest_stone`, with a niche 19 cm deep behind it. When the nest sobs for the first time the game hides it and shows `nest_crack` there (below).
+- Made: `make/far_pier.py`.
 
 ## `town_pier`
 
 - The same stone. Its top is flat, to 1 cm, because the paving lies on it. It is 7 m wide and the paving only 5, so a bare metre of it shows on each side in the gate's light: there stand the gate's posts, the tally board and the ally. Give that metre as much care as the face.
 - Made: `make/town_pier.py`, the wall from the same scan, on it a course of fifteen big dressed blocks. Under the paving its top lies half a millimetre lower, so that it shows as a dark line in the paving's joints.
 - The face is seen from below the deck when the warden crosses or hangs, and past section 6.
-- A nest can sob in this pier too, and nobody has decided where its crack is. Leave it whole.
+- A nest sobs in this pier too, in waves 5 and 6. It lies under the landing's old cracked slab (`nest_slab`, below), so the bed under the paving has a hole there, 62 x 138 cm.
 
 ## `landing`
 
@@ -98,3 +98,15 @@ Six times one model must not look copied. The game turns every second plank by h
 - The courses run along the way on purpose. Laid across it, the long slabs looked like more planks of the bridge. For the same reason the stone is grayer than in the photograph: brown with long layers passes for wood by lamplight.
 - The feet have worn the middle course, the one with the biggest slabs, and rounded its edge toward the bridge.
 - Nothing stands on it. The game has no collisions, so whatever the warden could walk through stands beside it, beyond x 2.5, on the pier's own stone.
+- Slab number 8, the one with an old crack, left of the way (middle (-0.93, -2.10), 60 x 137 cm), is a part of its own, `nest_stone`: under it is the town's nest. The game hides it as it does at the far pier.
+
+## `nest_crack` and `nest_slab`
+
+A nest sobs for 40 s inside a pier: wave 4 in the far one, wave 5 in the town's, wave 6 in both. Whoever hears it hammers a wedge in, six blows in 3 s; or it bursts, and four hatchlings come out.
+
+- `nest_crack` is the far pier's stone, picked C: its dark face has flaked off in a shell and lies open, pale. `nest_slab` is a slab of the landing, broken from below in a star, its pieces standing up like a low tent, 12 cm high in the middle. It was chosen for its place: the sobbing sounds from under the middle of the landing, this slab is nearest to it, it was cracked already, and neither the bell, the flask, the stool nor the ally stands on it.
+- Each loose stone hangs on its own bone. Clips: `heave` (1.2 s, only the slab: it breaks and stands up), `sob` (2.0 s, one breath: the stones lift a few millimetres), `shut` (3.0 s, six blows; the bone `wedge` goes in with each, 25 cm in all: hang the wedge on it), `burst` (2.6 s: pushed at 0.10 and 0.65 s, open at 1.20 s; the hatchlings start then), `burst_gap` (the far one when the planks before it are gone: the stones fall into the dark).
+- How the stones fall is worked out, not drawn: Blender's sums for solid bodies let each fly with its weight, strike the others and come to rest. `make/nests.py` tries up to 144 pushes and keeps the one after which the stones lie beside the hole, not far off and not in the hatchlings' way. If the bodies are too large for their gaps they are shot away: a run without any push shows it, nothing may move faster than it falls.
+- Behind both is a rough hole that ends in black, 57 cm deep in the wall and 37 cm deep in the floor.
+- Not on any single photograph: a pier stone broken like this one. The shell and the open joint are two real ones put together (`make/look_wedge.py` names them).
+- Made: `make/nests.py`.
