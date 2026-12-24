@@ -128,10 +128,10 @@ State of 2026-12-24. `python <folder>/tools/kit.py list` prints the state of tod
 | Sheet | Made | Ideas are drawn, Sonlm picks | Nothing drawn yet |
 |---|---|---|---|
 | `1_span` | plank, side_beam, rail_rope, rail_post, gap_rope, far_pier, town_pier, landing | | |
-| `2_landing` | tally_board, chalk_stroke; gate and town, letter D | gate, town: keep or change | ally, bell, oil_flask; practice_pin comes after the trapdoor |
-| `3_tools` | lantern, hammer, lantern_pole, letter D | keep or change | wedge, together with the nest's crack |
-| `4_rigs` | hook_line, name_timber, dust; hook, letter D | trap_pin (the trapdoor) and swing_beam: three each, built ready and used, not taken apart yet; hook: keep or change | |
-| `5_warden` | | | arms, after lantern and hammer |
+| `2_landing` | tally_board, chalk_stroke, practice_pin; gate and town, letter D | bell, oil_flask, ally: three each, with their movements; gate, town: keep or change | |
+| `3_tools` | lantern, hammer, lantern_pole | wedge with the nest's crack: three | |
+| `4_rigs` | trapdoor and swing_beam, both picked (C), with their movements; hook, hook_line, name_timber, dust | | |
+| `5_warden` | the arms' base with its movements | arms: three; where the lantern goes while the right hand works: three | |
 | `6_dead` | grappler, diver, hatchling, letter D, with all their clips (those of idea A are still there) | keep or change | |
 | `7_around` | cliff_town, cliff_far, far_crest, old_bridge, ridge, town_yard | | |
 
@@ -229,6 +229,7 @@ Sonlm on 2026-12-23: "Can't you download your own pictures (just download a lot)
 - A downloaded model brings its own photographs. They come in as a material called `scan_<its material>`; `assets.json` gives each one a colour of its own, because the painter tells materials apart by it. `base.use("<name>__<word>", metres)` lays the same photograph on something you built, so that it matches.
 - No text in this world: stamps and labels in a photograph are painted out (`photo.PATCHES`).
 - **A statue that has to move:** `make/drapery.py` takes away what it holds in its hands (`unroll`, `mend`: folds of another statue over the hole) and gives cloth an edge (`hem`); `make/robed.py` puts the pieces on bones and keeps the folds in a map; the clips of the first figures fit the new body through `figure.like()`. `make/grappler_d.py` is the worked example. Under a coat paint the thighs black (`dim=`): pale skin that comes through the cloth for three frames is all one sees.
+- **A living person** (`make/dressed.py`, `make/ally_wear.py`): MakeHuman's body in clothes that somebody really cut, and for every piece a photograph of its own cloth, its own dye, its seams, hems and wear. The first three allies had one cloth for all of it, as the dead have: at night they looked like brown clay.
 - **Between two frames:** `blender ... --python tools/between.py -- out/<name>.glb` finds a limb that swings once round between two frames that both look right. A short thigh with a long shin, folded tight, did that: `Poser.solve()` now keeps one side for the whole limb. What is left are real ways that are too long for one frame.
 - **How open a spot lies is asked of the fine model alone** (`clay._open_material`). Blender's own bake of it "from selected to active" also hits the thin model that lies in the same place: half of every figure came out black, with hard edges, like a cow's hide.
 - **A photographed wall as real stones:** `tools/find_stones.py` finds each stone and its height, `make/scanwall.py` cuts the wall. As one height field on 9,000 triangles it turned to mush.

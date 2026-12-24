@@ -30,25 +30,26 @@ Its light is the gate's lamp, which can never be shut or moved. It lights the la
 
 - The one friend. Stands beside the board on the stone, cannot be hurt, calls the level of every cry, and chalks the board.
 - "A silhouette": it is read by its outline alone, near-black in the gate's light. **No lit lantern:** one was tried and reads as the warden's own flame. Tools may show.
-- Gray box 1.74 m tall. Who stands there (age, dress, tools) is Sonlm's pick. The outline must not look like one of the dead: upright, at rest, tools square and clear.
-- `idle-loop` 4 s: a breath and a shift of weight. `call`: the head and one hand toward the bridge.
-- `chalk` is only a gesture for now: the strokes are 1.1 to 1.9 m from the ally's feet, so no arm reaches them. How the ally gets to the slate (two steps, a long stick, not shown) is open.
+- Three ideas are drawn, `ally_a`, `ally_b`, `ally_c`, and Sonlm picks: a: the listener, an old man in a broad hat and a long coat, his ear on a listening stick, a coil of rope over the shoulder, after the men who keep watch above Salzburg while others knock on the cliff. b: the one who is awake, a woman with the long light cane of a knocker-up, who woke people at their windows; her dress is that of the fishwives of Newhaven, photographed in 1843-47. c: the log driver, a big man in a cap, shirt sleeves and tall boots with a hook pole, after photographs from the rivers of Norway. With their tools they are 1.76, 2.09 and 2.08 m high; about 12,000 triangles and 17 to 23 bones each. Proposed place: (1.80, -2.15), turned by -165 degrees. Where the gray boxes have the ally, at (2.9, -2.75), the slate hides head and breast from section 6 and from everything farther out. The outline must not look like one of the dead: upright, at rest, tools square and clear.
+- `idle-loop` 4 s: a breath and a shift of weight. `call` 1.5 s: the head and one hand toward the bridge. `chalk` 1.5 s: the end of the long tool draws the fourth stroke on the slate, from 0.62 to 0.88 s, right for that stroke and for this place only. The other strokes need an aim of their own: open.
 
 ## `bell`
 
-- Where it hangs is open. Proposal: left of the paving, across from the board.
 - The warden's own bell. Its rope starts the night, and later calls the name: one pull, 1 s, with the right hand. Not to be mixed up with the town's big bell, which is only heard and never seen.
-- `bell_rope` hangs where a hand reaches it from 1 m away: its lower end 1.0 to 1.4 m above the ground, a knot or a worn grip at that height. `bell_body` turns about its hanger.
-- It must say "pull me" without any sign. The rope is the lightest thing about it.
+- Three ideas are drawn, `bell_a`, `bell_b`, `bell_c`, each after a real one, and each with its place left of the paving, across from the board. Sonlm picks: a: an old forked oak post at the edge of the paving, the bell between its two arms under a small shingle roof, swung by a lever, after the bell post of Lavice in Moravia. b: a wall bell on a forged iron bracket at the gate's left pier, after the one at St. Helena near Neumarkt. c: a low arch of dry stone; the bell hangs still and the rope pulls its clapper, after the bell wall of Pala in California. Place, turn, and where the ringer's feet are: a (-2.95, -2.60), 135 degrees, (-2.04, -1.84); b (-2.80, -3.16), 180 degrees, (-2.98, -2.59); c (-3.02, -2.45), 115 degrees, (-2.28, -1.91). Each is one mesh on the bones `frame`, `bell`, `clapper`, `hold` and `rope_1` to `rope_8` (b: to `rope_7`).
+- Its rope hangs where the ringer's right hand finds it: a worn grip 1.68 m above the ground, the loose end 1.2 to 1.3 m above it. The rope is the lightest thing about it: it must say "pull me" without any sign.
+- `pull`, 3 s: the hand has the rope at 0.12 s, draws it down 0.35 m until 0.50 s, the clapper strikes at 0.45 s, the rope rises until 0.95 s, the bell swings out. That is the hands' `bell_pull`. The bone `hold` is where the hand is.
 
 ## `oil_flask`
 
-- One spare filling for the lantern, for the whole night. The lantern is held to it for 4 s.
-- Full or empty is seen at the town pier; proposal: at a glance from 2 m, where E begins to work: a glass belly, the oil as a part of its own that the game scales down to nothing from its foot.
+- One spare filling for the lantern, for the whole night. The lantern is held under its mouth for 4 s.
+- Three ideas are drawn, `oil_flask_a`, `oil_flask_b`, `oil_flask_c`, and Sonlm picks: a: a glass bottle in an iron strap basket, hung neck down in a wooden trestle, after a bottle in a Swedish museum. b: the glass measure of a filler from a miners' lamp room, on a hooped log in a crib of timber. c: a glass balloon with a tap in a slatted wooden frame. Their mouths are 0.92, 0.86 and 0.88 m above the ground.
+- Full or empty is seen at a glance from 2 m, where E begins to work: a glass belly, and the oil in it is a part of its own. The clip `fill`, 4.0 s, turns the tap; the part `stream` is shown from 0.3 to 3.7 s and hidden in the file. The oil goes down with s from 1 to 0 and is hidden at 0.05: b by z = s; a by x, y and z = s, for its origin lies in the bottle's throat; c by z = s and x, y = 0.60 + 0.38 s. Measured: it stays inside the glass. **Open:** the lantern's filler cap sits behind its panes, so one side of the lantern has to open, and the spouts of b and c have to be 7 and 4 cm longer. That is made with the flask that is picked.
 
 ## `practice_pin`
 
-- For the lesson at dusk: strike it once. Build it after the trapdoor is picked. Proposal: a copy of the trapdoor's pin in a stump or a short post, at the same height above the ground, so that the blow learned here is the blow used later.
+- For the lesson at dusk: strike it once. The trapdoor's own toggle in a frame that a carpenter nails together out of two plank ends: two ropes, one from each side, and their loops lie one on the other round the pin, as at the trap. It lies on the landing at (-2.75, -0.8), turned by 97 degrees, left of the way to the bridge. The part `pin` goes 12 cm down and is lifted again.
+- The blow learned here is the blow used later: the same toggle as the trapdoor's, with the same bright, beaten head.
 
 ## `town`
 

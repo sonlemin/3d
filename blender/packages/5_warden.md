@@ -8,7 +8,7 @@ There is no HUD: "the hands are the interface, so the action picker must explain
 
 ## `arms`
 
-One file with both arms, seen from the warden's own eyes. The eye is the origin, x right, y ahead, z up. `figure.arms()` makes the skeleton: arm, forearm, hand, grip, and two bones for each finger. What the hands hold is not in this file: `grip.L` carries the hammer, `grip.R` the lantern by its ring.
+One file with both arms, seen from the warden's own eyes. The eye is the origin, x right, y ahead, z up. `make/arms_base.py` makes the skeleton: 40 bones, and 15 more with the movements (`strap.R`, `wire.R`, `load`, and six for each hauled rope). What the hands hold is not in this file: `grip.L` carries the hammer, `grip.R` the lantern by its wire. Only the leather strap and the two ropes that a hand hauls are.
 
 **What the picture shows at a distance from the eye** (metres):
 
@@ -37,11 +37,12 @@ So a resting hand lives at the left or right of the band, or above it: `(-0.50, 
 | `wedge_drive` | left | 3 | six even blows, the last heavier. Never more than three a second |
 | `rope_ready` | right | 0.25 | the open hand toward the rope, fingers spread, thumb up |
 | `rope_strip` | right | 3 | the rope comes in: four pulls, each closes the hand, draws to the chest and lets go; the last is a jerk that frees it |
-| `rope_haul` | right | 6 | eight long, slow pulls against a weight, the last one locks it. Used for the trapdoor (6 s) and, slower, for the swing-beam (10 s) |
+| `haul_ready` | right | 0.25 | the open hand goes down to the hauling rope |
+| `rope_haul` | right | 6 | eight pulls of 0.75 s against a weight, the last one locks it. The trapdoor takes all eight; the swing-beam's 10 s are thirteen pulls at the same speed (`GAME.md`) |
 | `bell_ready` | right | 0.25 | the open hand toward the bell's rope |
-| `bell_pull` | right | 1 | takes the bell's rope, pulls it down once to the hip, lets it rise |
+| `bell_pull` | right | 1 | takes the bell's rope, pulls it down once to the chest, lets it rise |
 | `lantern_ready` | right | 0.25 | the lantern lifts toward the hook of a pole |
-| `lantern_hang` | right | 0.5 | the ring goes over the hook and the hand comes away open. Taking it is the same clip backwards |
+| `lantern_hang` | right | 0.5 | the wire goes over the hook and the hand comes away open. Taking it is the same clip backwards |
 | `plank_ready` | right | 0.25 | the end of a plank held over the gap |
 | `plank_lay` | right | 3 | set down, pushed home, two blows with the heel of the hand, the last heavier |
 | `flask_ready` | right | 0.25 | the lantern tips toward the flask, reservoir open |
@@ -58,11 +59,23 @@ Lengths of strikes and holds are the game's. The quarter-second poses, `let_go`,
 
 **The forearm is the only number display.** The game draws the ink itself: a row of strokes for planks, led by a small bar; a row for ropes, led by a small ring; strokes in fives; one name. So the inner side stays bare and calm: no veins, scars or hair, one gently curved face, with u of its UVs along the arm in metres. The gray plate is 27 x 12 cm at 35 cm from the eye; a real forearm, 19 x 8.5 cm, looks just as large at 25 cm.
 
+**Made.** Three ideas, `arms_a` (night watchman), `arms_b` (herring woman), `arms_c` (rigger), and Sonlm picks. `make/arms_base.py` has the bare forearms and the skeleton, `make/arms_skin.py` the skin from photographs, `make/arms_cloth.py` the clothes, `make/look_arms.py` puts them together. All three share one skeleton, so the movements of `make/arms_moves.py` fit each: 55 bones with them, 40 of them the arms' own.
+- **The movements come on last:** `python tools/dress.py arms_c`, then `make/look_arms.py -- clips:c`. Arms that already have clips take more memory in the finish than 16 GB.
+- **What they add:** `wrist_strap`, `haul_rope`, `haul_rope_right`, parts that are shown only while a hand hauls.
+- **Field for the ink:** on the inner side of the left forearm, from 3 to 22 cm above the wrist and 8.5 cm wide. It is bare in all three ideas.
+
 **Build it so.**
 - Do not start from nothing: hands are the hardest thing here. `SOURCES.md`, section 1, lists free ones (CC0): the Godot XR Tools hands, WRAD ARMS, or arms cut from an MPFB body. Bring one in, scale it to `figure.ARMS`, cut it to the game's planes, hang it on the skeleton with `figure.hang`.
 - Work-worn, not old: broad knuckles, short nails, a thick thumb. Sleeve rolled above the elbow so that its end hides where the arm stops.
 - The curl that grips a 3 cm handle is about 75 to 85 degrees. Look at the strip from the palm's side too: fingers that pass through the handle are the commonest fault.
 
-**Open, and it blocks half of the clips:** the lantern stays in the right hand, lit, through every hold, yet the same hand hauls ropes, lays planks and pulls the bell. Three ideas to show Sonlm: it slides back over the wrist by its bail and hangs there, flame in view (proposal); it hooks to the belt at the lower right edge of the picture; the left hand takes it over and the hammer hangs from its thong.
+**Where the lantern goes while the right hand works.** All 26 clips are made for the strap at the right wrist; Sonlm still picks (`DECISIONS.md`). The wire's opening is 8 x 3.5 cm, so no hand goes through it: a leather strap joins wire and wrist. With the belt or the other hand nearly all clips of the right hand are made again, with the other hand those of the left too.
+
+**Weak points of the movements.** 
+- While the right hand works, one looks 25 to 55 degrees down and sees the lantern's hood, its glow and the lit planks, but not the flame. No pose of the arm changes that. A way out for the game: let the pierced holes of the hood glow.
+- In `bell_pull` and `cannot_right` the lantern leaves the picture for up to 0.45 s.
+- `lantern_hang`: the hook is 1.75 m from the eye and the arm 0.6 m long, so the lantern glides the rest of the way in 0.15 s.
+- There is no pose yet for an empty right hand while the lantern hangs on a pole.
+- Clips of a quarter second last 0.267 s, eight pictures.
 
 **Second round, not in the contract yet.** The documents describe these moves but say nothing of the hands: crossing a gap hand over hand (ten reaches of 0.8 s, 0.48 s of it pulling), climbing back over the edge (5 s; a hand lying on the deck is in view from 26 cm ahead), edging along a beam (4 s), being knocked down (1.5 s). Ask Sonlm once the first round is liked.

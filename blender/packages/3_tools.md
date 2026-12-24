@@ -55,11 +55,13 @@ Nobody has described it. It must be believable for four jobs, with one head:
 - Closes a sobbing nest: driven into the cracked stone by 3 s of blows, costs one plank. So: split from a deck plank, fresh pale wood (`wood_new`) on the cut sides, one old gray side (`wood_deck`).
 - About 42 cm long, thick end 12 x 14 cm with a crushed, fibrous head. The thin end points to +y.
 - Whether it stays in the stone after the wave is open.
+- Three ideas are drawn, `wedge_a`, `wedge_b`, `wedge_c`, each with the crack it is driven into (`nest_crack_a` and so on), and Sonlm picks: a: a wedge with a bundled, beaten head, driven into the lowest of a row of old wedge holes; b: a wedge with an iron ring, in a star of cracks; c: a broad wedge under a patch where the dark skin of the stone has flaked off. All 43 cm long; heads 16 x 9, 10 x 16 and 21 x 8 cm, for a plank is 8 cm thick. The game drives it 25 cm along +y: the thin end goes from 2 cm before the wall to 23 cm behind it, at x 0.00, z 0.82 (a, b) or 0.77 (c). `nest_crack` fills the hole of the far pier's block over the nest; its part `loose` is what bursts out.
 
 ## `lantern_pole`
 
 - One for each section, on a side beam: six are always there, seen in a row. They are part of the bridge; the player does not build them. It holds a lantern over the middle of the section, 2.5 m from each edge.
 - It stays when the trapdoor drops and when the swing-beam sweeps, and falls only with its section. So its foot stands on the beam alone, touches no plank, and the whole post stays outside x 2.25. Up to the deck's top it has only the slot between planks 4 and 5: y -0.06 to 0.06 in its own file.
 - `hang_point` is an empty at the hook, 2.3 m above the deck in the contract: a hung lantern ends 1.94 m up, over the warden's head, and is in easy reach (the hands reach 2 m from the eye; 3.6 m would be the limit).
-- A 2.4 m arm needs a brace. Three ideas are drawn: `make/look_pole.py`, `pictures/look_pole.png`.
+- A 2.4 m arm needs a brace. Three ideas were drawn first: `make/look_pole.py`, `pictures/look_pole.png`.
+- Made (a, b, c): `make/lantern_pole.py`, three real dead trees, bent over the way, hewn at the foot and held by an iron strap on the outer side of the beam. Each has a rope loop, and `hang_point` is where the lantern's wire lies in it, 2.39 m up. On the bridge from the town: a, c, b, a, c, b, so that no two neighbours are alike.
 - From the walking eye the arm must not hide the way ahead: thin, above 2.3 m.

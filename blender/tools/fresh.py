@@ -43,11 +43,12 @@ MODELS = ["plank_a", "plank_b", "plank_c", "plank_d", "plank_e", "plank_f", "rai
           "lantern", "hammer", "hook", "hook_line", "lantern_pole_a", "lantern_pole_b", "lantern_pole_c", "real_hand", "grappler_d", "diver_d", "hatchling_d",
           "far_pier", "far_crest", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things",
           "trapdoor", "swing_beam", "practice_pin"]
-IDEAS = ["%s_%s" % (n, l) for n in ("bell", "oil_flask", "nest_crack", "wedge", "ally", "arms") for l in "abc"]      # drawn, but not picked yet: only made when they are asked for by name
+IDEAS = ["%s_%s" % (n, l) for n in ("bell", "oil_flask", "nest_crack", "wedge", "ally", "arms") for l in "abc"] + ["far_pier_h"]      # drawn, but not picked yet: only made when they are asked for by name. The far pier with a hole is for the wedges
 IDEA_SCRIPTS = {  # the same as SCRIPTS, for the ideas
     "make/look_bell.py": (["bronze", "oak"], ["work/bases/bell_bronze/photographs.json", "work/bases/bell_oak/photographs.json"]),
-    "make/look_wedge.py": (["wood"], ["work/bases/split_wood/photographs.json"]),
+    "make/look_wedge.py": (["wood", "wall"], ["work/bases/split_wood/photographs.json", "work/far_pier_h.glb"]),
     "make/look_arms.py": (["skin:a", "skin:b", "skin:c"], ["work/bases/arms_%s_%s/photographs.json" % (what, l) for l in "abc" for what in ("skin", "worn")]),
+    **{"make/ally_%s.py" % l: (["ally_" + l, "/", "paint"], ["out/ally_%s.glb" % l, "work/bases/ally_worn_%s/photographs.json" % l]) for l in "abc"},      # two runs: build, then paint
 }
 
 
@@ -82,8 +83,15 @@ def make(label, files, work, change=True):
     return good
 
 
+def script(name):
+    """Runs a script of make/ with its words; a "/" among them parts one run from the next."""
+    return "".join(blender(name, *words.split()) for words in " ".join(SCRIPTS[name][0]).split(" / "))
+
+
 def dress(name):
     """The surface of one model. The trapdoor has ten parts that move: it is dressed as one still thing and taken apart again (make/trapdoor.py)."""
+    if name.startswith("arms_"):                                                  # their 26 clips come on after the surface: with them the painting takes more memory than there is
+        return blender("tools/dress.py", name) + blender("make/look_arms.py", "clips:" + name[-1])
     if name != "trapdoor":
         return blender("tools/dress.py", name[:-2] + ":" + name[-1] if source(name).stem != name else name)
     script = str(HERE / "make" / "trapdoor.py")
@@ -105,7 +113,7 @@ def main(words):
     needed = set(names)                                                           # the models, and what their surfaces take from make/: scan_old_iron is work/bases/old_iron
     assets = json.loads((HERE / "assets.json").read_text())["assets"]
     for n in names:
-        needed |= {m[5:] for m in (assets.get(n) or assets.get(n[:-2]) or {}).get("materials", []) if m.startswith("scan_")} | ({"old_iron"} if n.startswith("real_branch") else set())
+        needed |= {m[5:] for m in (assets.get(n) or assets.get(n[:-2]) or {}).get("materials", []) if m.startswith("scan_") and not (m[-2] == n[-2] == "_" and m[-1] != n[-1])} | ({"old_iron"} if n.startswith("real_branch") else set())
     wood = [n for n in PIER if (not names or n in needed) and not (WORK / "bases" / n / "photographs.json").exists()]
     floor = [n for n in FLOOR if (not names or n in needed) and not (WORK / "bases" / n / "photographs.json").exists()]
     scripts = [s for s, (_words, files) in SCRIPTS.items() if any(old(HERE / f, HERE / s) for f in files if not names or {pathlib.Path(f).stem, pathlib.Path(f).parent.name} & needed)]
@@ -126,7 +134,7 @@ def main(words):
     if wood:
         good.append(make("the bridge's wood and rope", [WORK / "bases" / n / "photographs.json" for n in wood], lambda: run(sys.executable, str(HERE / "make" / "boards.py"), "get")))
     good += [make(n, [WORK / "bases" / n / "photographs.json"], lambda n=n: run(sys.executable, str(HERE / FLOOR[n]), "get")) for n in floor]
-    good += [make(s, [HERE / f for f in SCRIPTS[s][1]], lambda s=s: blender(s, *SCRIPTS[s][0]), change=False) for s in scripts]
+    good += [make(s, [HERE / f for f in SCRIPTS[s][1]], lambda s=s: script(s), change=False) for s in scripts]
     DRESSED.mkdir(parents=True, exist_ok=True)
     if sheets:
         good.append(make("sheets", [DRESSED / ("sheet_%s_colour.jpg" % s) for s in sheets], lambda: run(sys.executable, str(HERE / "tools" / "sheet.py"), *sheets)))

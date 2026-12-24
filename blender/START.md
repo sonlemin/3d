@@ -17,7 +17,7 @@ Models stay in this folder for now. Your own rule says no art in the game before
 
 ## Built on real things
 
-On 2026-12-23 you asked for real pictures, for all six sides, and for open-source models as a base. That is how it is done now (section 13 of `BRIEF.md`): Claude downloads fifty to a hundred pictures of a thing, takes a real or scanned model to start from (Poly Haven and others, all free for any use), looks at it from six sides, changes only what the game needs, and puts both side by side. Nearly everything in the scene is built this way now: lantern, hammer, hook and lantern poles; the bridge's planks, beams, posts and ropes, and its two piers; the paving, the slate on which the night is counted, the gate and the town's houses; the dead with all their movements; the warden's hand; the things on the landing and in the yard. The cliffs and the mountains stand where Claude put them, with a real wall of rock pressed into them. Still Claude's own shape: the ruin of the old bridge, far off in the fog, where only its outline is seen. The three trapdoors and the three swing-beams follow machines that people really built. `CREDITS.md` names everybody whose work is in it.
+On 2026-12-23 you asked for real pictures, for all six sides, and for open-source models as a base. That is how it is done now (section 13 of `BRIEF.md`): Claude downloads fifty to a hundred pictures of a thing, takes a real or scanned model to start from (Poly Haven and others, all free for any use), looks at it from six sides, changes only what the game needs, and puts both side by side. Nearly everything in the scene is built this way now: lantern, hammer, hook and lantern poles; the bridge's planks, beams, posts and ropes, and its two piers; the paving, the slate on which the night is counted, the gate and the town's houses; the dead with all their movements; the warden's hand; the things on the landing and in the yard. The cliffs and the mountains stand where Claude put them, with a real wall of rock pressed into them. Still Claude's own shape: the ruin of the old bridge, far off in the fog, where only its outline is seen. The two traps you picked, and the bell, the oil flask, the wedge, the ally's clothes and the warden's arms, follow things that people really built, wore and used. `CREDITS.md` names everybody whose work is in it.
 
 After a fresh clone the downloads and the surfaces are not there. One command makes them, it takes an hour or more: `uv run --no-project --with numpy --with pillow python tools/fresh.py do`. You need it only to build or to draw. To look around, open a file from `scene/`.
 
@@ -38,27 +38,27 @@ After a fresh clone the downloads and the surfaces are not there. One command ma
 
 ## Your part
 
-You have picked the finish: **C, real surfaces with ink lines on them.** What is left for you:
+You have picked the finish (**C**, real surfaces with ink lines on them), the trapdoor (**C**, the strung planks) and the swing-beam (**C**, the hung log). Both traps are finished and move. What is left for you:
 
-- **Say which of the rebuilt things you want to keep.** In `DECISIONS.md` they have the letter D. In `pictures/` look at `night_lantern_d.jpg`, `night_hammer_d.jpg` and so on, and at `six_lantern.jpg` and so on for the real thing beside yours, from six sides. "Keep it, but ..." is a good answer.
-- **Trapdoor and swing-beam are picked** (2026-12-24: C and C, the strung planks and the hung log). They are being built now as finished models that move.
-- **Town, bridge and piers** have the letter D too since 2026-12-24: `night_town_d.jpg`, `night_span_d.jpg`, `night_piers_d.jpg`.
+- **Pick a letter for five new things:** the bell (`night_bell_a.jpg` to `_c`), the oil flask (`night_flask_a.jpg` to `_c`), the wedge (`night_wedge_a.jpg` to `_c`), the ally who stands by the board (`night_ally_a.jpg` to `_c`), and your own arms (`night_arms_a.jpg` to `_c`). All in `pictures/`. `DECISIONS.md` says which one Claude would take, and why.
+- **Say where the lantern goes while your right hand hauls a rope:** `night_lamp_a.jpg` over the wrist, `_b` on the belt, `_c` in the other hand.
+- **Everything else stays as it is** until you say what to change. In `DECISIONS.md` it has the letter D.
 
-You need not do it all at once. Lantern and hammer help most, because the warden's arms are built around them.
+You need not do it all at once.
 
-## Prompt 1: finish what I keep
+## Prompt 1: finish what I pick
 
-> I keep lantern D and hammer D. Read blender/BRIEF.md and blender/BLENDER5.md completely. Write it into blender/DECISIONS.md and blender/assets.json. Then make the final models with blender/make/lantern.py and blender/make/hammer.py, and mend what the check still names, until it says PASS. Show me both at night. Change nothing in game/.
+> I pick bell <letter>. Read blender/BRIEF.md and blender/BLENDER5.md completely. Write it into blender/DECISIONS.md and blender/assets.json. Then make the final model under its plain name, `bell`, from the script that drew the idea, and mend what the check still names, until it says PASS. Show me six sides of it and how it looks at night. Change nothing in game/.
 
-## Prompt 2: a new thing, from real pictures
+## Prompt 2: none of them is right
 
-> Read blender/BRIEF.md completely, above all section 13, and blender/DECISIONS.md. I need the town's bell. Download many pictures of real ones and show me the best on one sheet. Find an open-source model to start from. Show me the real one from six sides. Build ours on it, show both side by side, then ours at night on the bridge. Name three faults yourself and mend them before you show it to me.
+> Read blender/BRIEF.md completely, above all section 13, and blender/DECISIONS.md. None of the three oil flasks is right for me: <what is missing>. Download many pictures of <what kind of thing> and show me the best on one sheet. Find an open-source model to start from. Show me the real one from six sides. Build a fourth idea on it, show both side by side, then ours at night on the bridge. Name three faults yourself and mend them before you show it to me.
 
-The same prompt works for the ally, the oil flask, the wedge, and for things nobody has thought of yet.
+The same prompt works for things nobody has thought of yet.
 
 ## Prompt 3: the swarm (Claude Code)
 
-> Read blender/BRIEF.md completely. You are the orchestrator of section 9. I pick trapdoor <letter> and swing-beam <letter>. Write it into blender/DECISIONS.md and blender/assets.json. Use subagents, at most four at once, one asset each, each with its own background Blender: they build the final models of what I picked, on real things, as section 13 says. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Never pick a look for me. Change nothing in game/.
+> Read blender/BRIEF.md completely. You are the orchestrator of section 9. I pick bell <letter>, oil flask <letter>, wedge <letter>, ally <letter>, arms <letter>, and the lantern goes <over the wrist / on the belt / into the other hand>. Write it into blender/DECISIONS.md and blender/assets.json. Use subagents, at most four at once, one asset each, each with its own background Blender: they build the final models of what I picked, on real things, as section 13 says. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Never pick a look for me. Change nothing in game/.
 
 ## Prompt 4: a new moment in the living scene
 

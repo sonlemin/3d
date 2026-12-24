@@ -50,24 +50,24 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `lantern.py`, `photo.py` | Wooden Lantern 01 | James Ray Cock | CC0 1.0 | https://polyhaven.com/a/wooden_lantern_01 |
 | `landing_things.py`, `real_things.py`, `yard_real.py` | Wooden Stool 01 | Kuutti Siitonen | CC0 1.0 | https://polyhaven.com/a/wooden_stool_01 |
 | `scanwall.py`, `photo.py` | Broken Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/broken_wall |
-| `look_arms.py`, `photo.py` | Brown Leather | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_leather |
+| `look_arms.py`, `photo.py`, `ally_wear.py` | Brown Leather | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_leather |
 | `boards.py` | Brown Planks 09 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_planks_09 |
-| `real_hand.py`, `look_arms.py`, `photo.py` | Caban | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/caban |
-| `photo.py` | Hessian 380 | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/hessian_380 |
+| `real_hand.py`, `look_arms.py`, `photo.py`, `ally_wear.py` | Caban | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/caban |
+| `photo.py`, `ally_wear.py` | Hessian 380 | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/hessian_380 |
 | `boards.py` | Planks Brown 10 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/planks_brown_10 |
 | `photo.py` | Plastered Stone Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/plastered_stone_wall |
 | `landing.py` | Red Sandstone Pavement | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/red_sandstone_pavement |
 | `scanwall.py`, `photo.py` | Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rock_face_03 |
 | `photo.py` | Rock Wall 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rock_wall_02 |
 | `photo.py` | Roof Slates 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/roof_slates_02 |
-| `look_arms.py`, `photo.py` | Rough Linen | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rough_linen |
+| `look_arms.py`, `photo.py`, `ally_wear.py` | Rough Linen | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rough_linen |
 | `photo.py`, `look_bell.py` | Rough Wood | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rough_wood |
 | `hook.py`, `photo.py` | Rust Coarse 01 | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rust_coarse_01 |
 | `photo.py` | Rustic Stone Wall 02 | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/rustic_stone_wall_02 |
 | `look_wedge.py`: the split wood of the wedges | Silver Oak Veneer 01 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/silver_oak_veneer_01 |
 | `tally_board.py` | Slab Tiles | Dario Barresi, Dimitrios Savva | CC0 1.0 | https://polyhaven.com/a/slab_tiles |
 | `photo.py` | White Rough Plaster | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/white_rough_plaster |
-| `photo.py` | Wood Table Worn | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/wood_table_worn |
+| `photo.py`, `ally_wear.py` | Wood Table Worn | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/wood_table_worn |
 | `look_bell.py`: the bronze | Photographs of a Monastery Bell, 1879 (89.4.1466) | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/502041 |
 | `look_bell.py`: the bronze | Photographs of a Yoke Bell, 10th to 9th century BC (1986.232.1) | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/53953 |
 | `look_bell.py`: the bronze | The back of the medal Elijah in the Fiery Chariot, about 1520 (17.190.1405) | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/194000 |
