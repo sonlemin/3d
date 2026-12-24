@@ -28,3 +28,5 @@ Sonlm asked on 2026-12-22 what to give a Claude in Blender to make the base game
 - Write a pick into DECISIONS.md and as `"picked"` into assets.json, then build the final model. A pick that changes the GDD gets a GD number in its decision log and a line in DW-62.
 - Looks go to Sonlm as rendered pictures ([[screens-must-read-on-sonlm-laptop]]), and every reason beside a picture must be true in that picture.
 - The game has ONE bridge, by Sonlm's own design (brainstorm of 2026-11-12, "One Bridge": variety from seasons, scars and rigs). On 2026-12-23 they thought there were several. The second bridge in the fog is only scenery. If they want more, that is a change of the GDD and the epics, not of the models.
+
+**Weather and light (asked 2026-12-24):** "What about creating more models and environment like rain, fog, smog, thunder, lightning, mist, cloud (volumetric or something), shadow and light, sun, moon, half moon, sunlight, moonlight, rainbow,..." **How to apply:** draw them in Blender as options with letters on a page of their own; say plainly what each does to hearing the dead first; none goes into `game/` before gate 2.

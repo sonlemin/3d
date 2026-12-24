@@ -54,6 +54,7 @@ BLADE = (0.015, -0.096, 0.194)                                     # the middle 
 BLOWS = (0.060, 0.050, 0.045, 0.035, 0.030, 0.030)                 # how far each of six blows drives the wedge on (DRIVEN in all)
 YAW = -17.0                                                        # the lantern's turn about the upright, as it hangs from the hand
 STRAP = 0.088                                                      # from the middle of the wrist to the lantern's wire, when it hangs from its strap
+AGAINST = 6.5                                                      # degrees by which the bell's rope pushes the hanging lantern aside
 UP_ARM = 0.030                                                     # so far up the forearm from the wrist is that middle
 BAND, LEATHER = (0.020, 0.0078), 0.0024                            # the strap's band: how far up the forearm from the wrist its middle lies, half of its width; how thick it is
 LEAVES, CLASP = 130.0, 300.0                                       # degrees round the wrist (0 the thumb's side, 90 the palm, 270 the back): where its tail leaves it for the lantern, and where its end is buttoned down
@@ -965,7 +966,8 @@ class Moves(Hands):
 
         def at(now):
             s = {**arm(now), "fingers": fingers(now)}
-            s["lantern"], strap = self.hangs(s, 0.0, 1.0, swing(now))
+            right, ahead = swing(now)                             # the rope's loose end hangs just where the lantern would: it leans against it
+            s["lantern"], strap = self.hangs(s, 0.0, 1.0, (right + AGAINST * float(takes(now)[0]), ahead))
             return {".L": self.still(".L"), ".R": s, "more": strap}
         return T, 0.0, at
 
