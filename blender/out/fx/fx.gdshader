@@ -33,6 +33,8 @@ instance uniform float much : hint_range(0.0, 1.0) = 1.0;         // how much of
 instance uniform float glow = 0.0;              // its own light
 instance uniform float ahead = 0.0;             // stands == 1: so many metres nearer to the eye than its place (the burst's window)
 
+instance uniform float hem = 0.0;               // over a hole: so much of its height, from below, is torn away (0: it stands on a floor)
+
 varying vec3 to_right;
 varying vec3 to_up;
 varying vec3 to_eye;
@@ -86,8 +88,9 @@ void fragment() {
 	six_a = mix(textureGrad(light_a, one, dx, dy).rgb, textureGrad(light_a, two, dx, dy).rgb, share);
 	six_b = mix(textureGrad(light_b, one, dx, dy).rgb, textureGrad(light_b, two, dx, dy).rgb, share);
 
-	float gone = (1.0 - much) * 0.35;            // it wears away from its thin places
-	hides = clamp((hides - gone) / (1.0 - gone), 0.0, 1.0) * (1.0 - (1.0 - much) * (1.0 - much));
+	float stays = hem > 0.0 ? min(much, smoothstep(0.0, 1.0, (1.0 - UV.y) / hem)) : much;
+	float gone = (1.0 - stays) * (hem > 0.0 ? 0.8 : 0.35);            // it wears away from its thin places
+	hides = clamp((hides - gone) / (1.0 - gone), 0.0, 1.0) * (1.0 - (1.0 - stays) * (1.0 - stays));
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth, SCREEN_UV).r, 1.0);
 	hides *= clamp((VERTEX.z - behind.z / behind.w) / soft, 0.0, 1.0);
 	hides *= smoothstep(near.x, near.y, -VERTEX.z);

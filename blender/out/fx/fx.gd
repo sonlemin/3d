@@ -44,6 +44,8 @@ class Sign extends Node3D:
 	var amount := 1.0                           ## how much of it there is, once it has come (the sobs change it)
 	var settles := 1.0                          ## where `amount` sinks to
 	var sinks := 0.0                            ## and in how many seconds
+	var falls := 0.0                            ## metres a second it goes down after what fell, once it has caught up ...
+	var late := 0.5                             ## ... which takes about so many seconds
 	var leaves := false
 
 	func go() -> void:
@@ -56,6 +58,8 @@ class Sign extends Node3D:
 		there = wanted if slow <= 0.0 else move_toward(there, wanted, delta / slow)
 		if sinks > 0.0:
 			amount = lerpf(amount, settles, 1.0 - exp(-3.0 * delta / sinks))
+		if falls > 0.0:
+			position.y -= falls * (1.0 - exp(-second / late)) * delta
 		for k in cards.size():
 			var pace: float = about[k]["pace"]
 			cards[k].set_instance_shader_parameter(&"second", second * pace + float(about[k]["second"]))
@@ -185,7 +189,12 @@ func dust_burst(place: Vector3, what: String) -> Sign:
 		var item := _card(it, "dust_burst", _quad(own, size, false), own_card)
 		item.set_instance_shader_parameter(&"ahead", float(own["before"]) * size)      # the shader sets it before the break, on the eye's side
 		item.extra_cull_margin = float(own["before"]) * size
+		if what in own["hole"]["at"]:
+			item.set_instance_shader_parameter(&"hem", float(own["hole"]["hem"]))
 	it.length = float(own["pictures"]) / float(own["fps"]) * sqrt(size)
+	if what in own["hole"]["at"]:
+		it.falls = own["hole"]["falls"]
+		it.late = own["hole"]["late"]
 	return it
 
 

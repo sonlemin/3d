@@ -6,7 +6,7 @@ What moves in the air. All of it is made by our own fluid solver (`make/fx_fluid
 |---|---|---|
 | `swirl` | 8 s over the section that a Diver has picked | the fog turns, 6.2 m wide, clockwise seen from below. After photographs of an aeroplane's trailing vortex and Leonardo's drawings of a deluge |
 | `dust_fall` | from the joints around a nest, while it sobs | loose clumps with gaps, single crumbs. The first try read as water: even, unbroken and shining is water, uneven with pauses is dust |
-| `dust_burst` | once, when a nest, a section or a trapdoor goes | 1.5 s. It comes low and wide out of the wall, falls on the planks and rolls out over them. Twice as wide as high |
+| `dust_burst` | once, when a nest, a section or a trapdoor goes | 1.5 s. It comes low and wide out of the wall, falls on the planks and rolls out over them. Twice as wide as high. Over a hole (a section, a trapdoor) it is torn below and sinks after the wood |
 | `smoke` | over each chimney of the town | goes out when the house goes dark |
 | `fog_card`, `fog_noise` | beside and under the bridge | banks 6 m wide; the noise is for real fog, should the game use it |
 | `footfall`, `cue_glow` | "Cues everywhere": signs for players who cannot hear | pale outlines on rope and planks, a pale mark where a foot falls. The only things on this bridge that shine by themselves, together with the next row |
@@ -16,4 +16,4 @@ What moves in the air. All of it is made by our own fluid solver (`make/fx_fluid
 - One effect again: `make/fx.py <name>`, then `make/fx_facts.py`, which writes the numbers. `make/look_night.py -- fx:d` shows them at night.
 - The dust stays faint on purpose; its `white` in `make/fx_facts.py` makes it stronger.
 - `dust_burst` swells from inside: a push outward alone does nothing in air that cannot be pressed together. Its light is drawn for a lantern in the right hand; light from the left does not move its shadows.
-- Not perfect yet: the smoke is fainter and more upright than a real chimney's; on the low setting the dust falls from one corner only; 0.25 s after the break the burst is still a tight clump; from 15 m one sees that a shut lantern leans, but hardly which way; the burst of a section and of a trapdoor has not been tried with the planks gone.
+- Not perfect yet: the smoke is fainter and more upright than a real chimney's; on the low setting the dust falls from one corner only; 0.25 s after the break the burst is still a tight clump; from 15 m one sees that a shut lantern leans, but hardly which way.

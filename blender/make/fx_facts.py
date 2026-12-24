@@ -11,7 +11,7 @@ OUT, WORK = HERE / "out" / "fx", HERE / "work" / "fx"
 STONE = [1.0, 0.86, 0.68]       # the pier's stone (work/scanned), by its brightest part: dust of a stone is no whiter than the stone
 
 READ = {
-    "axes": "metres; x to the warden's right as he looks to the far pier, y along the bridge to the far pier, z up. In Godot: (x, z, -y).",
+    "axes": "metres; x to the warden's right, looking to the far pier, y along the bridge to the far pier, z up. In Godot: (x, z, -y).",
     "thick": "one channel: the share of what lies behind that a spot hides, 0 to 255, straight (not multiplied into the light)",
     "light_a": "how much light reaches a spot from the picture's right (R), left (G), above (B)",
     "light_b": "from its below (R), from the front, the side of the eye (G), from behind (B)",
@@ -48,7 +48,8 @@ GAME = {
         "use": "a nest bursts, a section breaks off, a trapdoor falls: once",
         "stands": "upright", "cards": [{"up": 0.0, "size": 1.0, "second": 0.0, "pace": 1.0}],
         "white": 0.70, "even": 1.0, "sharp": 1.0, "tint": STONE, "reach": 1.0, "soft": 0.05,
-        "sizes": {"nest": 1.0, "slab": 0.8, "section": 1.5, "trapdoor": 0.75}, "under": {"nest": 1.2, "slab": 0.0, "section": 1.2, "trapdoor": 1.2}, "nearest": 0.42,
+        "sizes": {"nest": 1.0, "slab": 0.8, "section": 1.5, "trapdoor": 1.2}, "under": {"nest": 1.2, "slab": 0.0, "section": 1.2, "trapdoor": 1.2}, "nearest": 0.42,
+        "hole": {"at": ["section", "trapdoor"], "hem": 0.7, "falls": 1.7, "late": 0.5, "words": "where the floor itself goes: the lowest `hem` of the cloud is torn away, and it sinks after the wood, `falls` metres a second after about `late` seconds"},
         "comes": 0.0, "goes": 0.0, "low": {"cards": 1, "move": False, "texture": 1024},
         "words": "the window is drawn for an eye 1.6 m up and 2.6 m from the break. It stands upright and turns to the eye about the upright, its lower edge `under` * size metres under the spot that breaks (the floor, "
                  "or below the deck when the deck itself goes), and `before` * size metres nearer to the eye than that spot, but never more than `nearest` of the way to it. "

@@ -1,6 +1,6 @@
 {
  "read": {
-  "axes": "metres; x to the warden's right as he looks to the far pier, y along the bridge to the far pier, z up. In Godot: (x, z, -y).",
+  "axes": "metres; x to the warden's right, looking to the far pier, y along the bridge to the far pier, z up. In Godot: (x, z, -y).",
   "thick": "one channel: the share of what lies behind that a spot hides, 0 to 255, straight (not multiplied into the light)",
   "light_a": "how much light reaches a spot from the picture's right (R), left (G), above (B)",
   "light_b": "from its below (R), from the front, the side of the eye (G), from behind (B)",
@@ -251,7 +251,7 @@
     "nest": 1.0,
     "slab": 0.8,
     "section": 1.5,
-    "trapdoor": 0.75
+    "trapdoor": 1.2
    },
    "under": {
     "nest": 1.2,
@@ -260,6 +260,16 @@
     "trapdoor": 1.2
    },
    "nearest": 0.42,
+   "hole": {
+    "at": [
+     "section",
+     "trapdoor"
+    ],
+    "hem": 0.7,
+    "falls": 1.7,
+    "late": 0.5,
+    "words": "where the floor itself goes: the lowest `hem` of the cloud is torn away, and it sinks after the wood, `falls` metres a second after about `late` seconds"
+   },
    "comes": 0.0,
    "goes": 0.0,
    "low": {
