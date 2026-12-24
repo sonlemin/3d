@@ -34,7 +34,7 @@ import surface
 OWN = {"flame", "seam_glow", "window_lit", "glass", "oil"}                                  # these keep their material
 DENSE = {"hammer": 3000, "lantern": 2200, "hook": 3000, "plank": 819, "grappler": 700, "diver": 700, "hatchling": 900,
          "rail_rope": 780, "gap_rope": 780, "side_beam": 780, "name_timber": 700, "warden_hand": 2600, "branch": 600, "landing": 512, "gate": 300,
-         "trap_ready": 400, "trap_spent": 400, "sweep_ready": 400, "sweep_spent": 400, "pole": 600}      # texels to a metre
+         "lantern_pole": 600, "trap_ready": 400, "trap_spent": 400, "sweep_ready": 400, "sweep_spent": 400, "pole": 600}      # texels to a metre
 THIN = {"hammer", "lantern", "hook"}
 WIDE = {"cliff_town": 3.0, "cliff_far": 3.0, "ridge": 40.0, "old_bridge": 1.5, "far_pier": 0.8, "far_crest": 0.8, "town_pier": 0.8, "town": 0.35, "town_yard": 0.4}  # metres that the shade looks out
 PAD = 5

@@ -194,7 +194,7 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
                  "views": [((0.15, NEAR - 1.05), (0.0, NEAR + 1.5, -0.10), None)] * 2},      # pin, hook and levers at the town's edge are all in it
     "swingbeam": {"put": lambda l, k: on_section("sweep_%s_%s" % (("ready", "spent")[k], l)),
                   "views": [((-0.55, NEAR - 1.30), (-0.95, NEAR + 1.7, 0.72), None), ((0.45, NEAR - 1.20), (0.45, NEAR + 1.9, 0.66), None)]},      # before: the block. After: where the timber rests
-    "pole": {"instead": lambda l: {} if l == "d" else {n: "pole_" + l for n in ("branch_a", "branch_b", "branch_c")}, "world": {"hung": (look_trapdoor.SECTION,)},
+    "pole": {"instead": lambda l: {} if l == "d" else {n: "pole_" + l for n in ("lantern_pole_a", "lantern_pole_b", "lantern_pole_c")}, "world": {"hung": (look_trapdoor.SECTION,)},
              "views": [((-0.5, NEAR - 0.7), (0.55, MIDDLE, 1.55), (0.22, 0.17, 0.86, 0.81))]},
     "gate": {"instead": lambda l: {} if l == "d" else {"gate": "gate_" + l, "town": "town_c"}, "poles": (1, 2, 3, 4), "views": [((0.4, 4.6), (0.0, -3.7, 2.05), (0.235, 0.17, 0.785, 0.72))]},
     "town": {"instead": lambda l: {"gate": "gate_c", "town": "town_" + l}, "poles": (1, 2, 3, 4), "views": [((0.0, 8.0), (0.0, -12.0, 2.6), (0.2, 0.1, 0.8, 0.7))]},

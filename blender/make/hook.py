@@ -1,7 +1,7 @@
 """hook: the Grappler's hook, a forged grapnel after real ones (photographs of old grapnels in museums, public domain and CC0).
 
     python3 <folder>/tools/photo.py get;  python3 <folder>/tools/base.py get cross_pein_hammer:2k          rust and worn iron (Poly Haven, CC0)
-    blender --background --factory-startup --python-exit-code 1 --python <folder>/make/hook.py -- hook_d
+    blender --background --factory-startup --python-exit-code 1 --python <folder>/make/hook.py -- hook
 
 What it does in the game: it comes flying over the rail's rope and holds the line on which a Grappler climbs. The warden stands
 over it and strikes it. How it is made: three rods, laid side by side and welded to one shank, their free ends drawn out to points

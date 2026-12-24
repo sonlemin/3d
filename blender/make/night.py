@@ -30,7 +30,7 @@ CARRIED = {"at": (0.0, 13.0, 1.15), "reach": 4.1620307, "energy": 1.6, "decay": 
 GATE = {"at": (0.0, -3.1, 2.9), "reach": 8.603488, "energy": 4.0, "decay": 1.0, "halo": 1.0}
 HUNG = {"reach": 5.2, "energy": 1.6, "decay": 0.5, "halo": 0.5}      # a lantern on its pole
 HOOK = Vector((0.0, 2.5, 2.30))                                      # where it hangs, from the near end of its section
-POLES = {1: "branch_a", 2: "branch_c", 3: "branch_b", 4: "branch_a", 5: "branch_c", 6: "branch_b"}      # make/look_branches.py: stand-ins
+POLES = {1: "lantern_pole_a", 2: "lantern_pole_c", 3: "lantern_pole_b", 4: "lantern_pole_a", 5: "lantern_pole_c", 6: "lantern_pole_b"}      # no two neighbours alike
 SMOKE = [(3.27, -2.58, 6.62, 0.36), (-7.69, -4.97, 13.42, 0.50), (9.35, -4.61, 13.50, 0.34)]  # the chimneys of the lit houses, in the town: x, y, where it comes out under the slab, half its width
 PANE = 1.2                                                         # how strongly a lit window shines on its own house
 MOODS = {  # what the gorge and the air are like
@@ -87,7 +87,7 @@ class Finished(look_span.Bridge):
 
 kept, missing = {}, set()
 # what is built on a real thing (BRIEF.md, section 13) stands in for the older draft of it, wherever it is there with its surface
-REAL = {"warden_hand": "real_hand", "lantern_a": "lantern_d", "hook_b": "hook_d", "branch_a": "real_branch_a", "branch_b": "real_branch_b", "branch_c": "real_branch_c",
+REAL = {"warden_hand": "real_hand", "lantern_a": "lantern", "hook_b": "hook",
         "gate": "gate_d", "town_yard": "town_yard_d", "cliff_town": "cliff_town_d", "cliff_far": "cliff_far_d", "grappler": "grappler_d", "diver": "diver_d", "hatchling": "hatchling_d"}
 MOVING = {"grappler", "diver", "hatchling"}                      # these stand in only when they have learned to move
 as_it_is = ink.bring
@@ -174,9 +174,9 @@ class World:
             print("night: not made yet: %s" % ", ".join(sorted(missing)))
 
     def loop(self, section):
-        """Where a lantern hangs on this section's pole: in the rope loop, if the pole is a real branch. Each has it a little elsewhere."""
+        """Where a lantern hangs on this section's pole: in its rope loop (the pole's own `hang_point`). Each has it a little elsewhere."""
         spot = HOOK + Vector((0.0, look_span.base(section), 0.0))
-        near = [p for o in self.bridge.boxed["S%d_Pole" % section] if o.type == "MESH" and o.name.startswith("real_")
+        near = [p for o in self.bridge.boxed["S%d_Pole" % section] if o.type == "MESH" and o.name.startswith("lantern_pole")
                 for p in (o.matrix_world @ v.co for v in o.data.vertices) if (p.xy - spot.xy).length < 0.15 and p.z > spot.z - 0.1]
         if not near:
             return spot
@@ -334,10 +334,10 @@ RODS = {  # what of each kind throws a shadow
 
 
 class Figure:
-    """One of the dead: plays its clips one after another, and is carried along as they need it."""
+    """Whatever has clips: one of the dead, or a trap (`pale=False`: in its own colours). It plays them one after another, and is carried along as they need it."""
 
-    def __init__(self, home, name, turn=0.0):
-        items = ink.bring(name, pale=True)
+    def __init__(self, home, name, turn=0.0, pale=True):
+        items = ink.bring(name, pale=pale)
         self.rig = next(o for o in items if o.type == "ARMATURE")
         self.body = [o for o in items if o.type == "MESH"]
         there = self.rig.animation_data
@@ -370,11 +370,21 @@ class Figure:
         low, high = self.clips[clip].frame_range
         return (high - low) / FPS
 
-    def play(self, start, *clips):
-        """clips: (name, how many seconds; None: once through). Gives the second at which the last one ends."""
+    def play(self, start, *clips, into=0.0):
+        """clips: (name, how many seconds; None: once through). Gives the second at which the last one ends. `into`: seconds in which the first of
+        them takes over from what is being played: a walk that turns into a fall."""
+        if into:
+            self.track = self.rig.animation_data.nla_tracks.new(prev=self.track)
         for name, seconds in clips:
             action, whole = self.clips[name], self.length(name)
             strip = self.track.strips.new(name, int(math.ceil(frame(start))) + 2, action)      # clear of the strip before; moved to its place below
+            if into:
+                strip.blend_in, strip.extrapolation, into = into * FPS, "HOLD_FORWARD", 0.0
+                strip.frame_start_ui = frame(start)
+                if seconds is not None:
+                    strip.repeat = seconds / whole
+                start += whole if seconds is None else seconds
+                continue
             strip.extrapolation = "HOLD"
             if seconds is not None:
                 strip.repeat = seconds / whole
@@ -393,9 +403,9 @@ class Figure:
         strip.frame_start_ui = 1
 
     def go(self, *points):
-        """[(second, (x, y, z), degrees)]: where it is, in straight lines between."""
-        key(self.root, "location", [(t, at) for t, at, _turn in points])
-        key(self.root, "rotation_euler", [(t, (0.0, 0.0, math.radians(turn))) for t, _at, turn in points])
+        """[(second, (x, y, z), degrees, and, if it tips over, by how many degrees to the right)]: where it is, in straight lines between."""
+        key(self.root, "location", [(p[0], p[1]) for p in points])
+        key(self.root, "rotation_euler", [(p[0], (0.0, math.radians(p[3]) if len(p) > 3 else 0.0, math.radians(p[2]))) for p in points])
 
 
 def alive(world):

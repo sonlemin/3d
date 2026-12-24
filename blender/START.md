@@ -41,7 +41,7 @@ After a fresh clone the downloads and the surfaces are not there. One command ma
 You have picked the finish: **C, real surfaces with ink lines on them.** What is left for you:
 
 - **Say which of the rebuilt things you want to keep.** In `DECISIONS.md` they have the letter D. In `pictures/` look at `night_lantern_d.jpg`, `night_hammer_d.jpg` and so on, and at `six_lantern.jpg` and so on for the real thing beside yours, from six sides. "Keep it, but ..." is a good answer.
-- **Pick a letter for the trapdoor and the swing-beam:** `night_trapdoor.jpg`, `night_swingbeam.jpg`. Six films of 3 seconds show how they go off: `move_trapdoor_a.mp4` to `move_swingbeam_c.mp4`.
+- **Trapdoor and swing-beam are picked** (2026-12-24: C and C, the strung planks and the hung log). They are being built now as finished models that move.
 - **Town, bridge and piers** have the letter D too since 2026-12-24: `night_town_d.jpg`, `night_span_d.jpg`, `night_piers_d.jpg`.
 
 You need not do it all at once. Lantern and hammer help most, because the warden's arms are built around them.

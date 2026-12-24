@@ -29,8 +29,8 @@ BASES = {  # the real things that are built on, and how fine their photographs a
 PIER = ["pier_deck", "pier_beam", "pier_pole", "pier_rope", "bridge_plank", "bridge_plank_side", "bridge_beam", "bridge_post", "bridge_rope"]      # what make/boards.py paints from the old pier
 FLOOR = {"landing_slab": "make/landing.py", "tally_slate": "make/tally_board.py"}      # photographs that one model's own script makes from a real thing
 SCRIPTS = {  # what must be built here first, because the repository does not have it, or because its surface needs a file that only the script writes
-    "make/hook.py": (["hook_d"], ["out/hook_d.glb", "work/bases/hook_iron/photographs.json", "work/bases/old_iron/photographs.json"]),
-    "make/real_branches.py": ([], ["work/real_branch_a.glb", "work/real_branch_b.glb", "work/real_branch_c.glb", "work/bases/dead_quiver_trunk_night/photographs.json"]),
+    "make/hook.py": (["hook"], ["out/hook.glb", "work/bases/hook_iron/photographs.json", "work/bases/old_iron/photographs.json"]),
+    "make/lantern_pole.py": (["lantern_pole_a", "lantern_pole_b", "lantern_pole_c"], ["out/lantern_pole_a.glb", "out/lantern_pole_b.glb", "out/lantern_pole_c.glb", "work/bases/dead_quiver_trunk_night/photographs.json"]),
     "make/real_hand.py": ([], ["work/real_hand.glb", "work/bases/coat_wool/photographs.json"]),
     "make/grappler_d.py": (["folds"], ["work/bases/grappler_d/folds.npz"]),
     "make/diver_d.py": (["folds"], ["work/bases/diver_d/folds.npz"]),
@@ -40,7 +40,7 @@ SHEETS = ["slate", "stone_dark", "stone_gate", "stone_landing", "town_dark", "to
 SHEETS += ["stone_path", "stone_pier", "town_shingle", "town_stone"]
 MODELS = ["plank_a", "plank_b", "plank_c", "plank_d", "plank_e", "plank_f", "rail_post_a", "rail_post_b", "rail_rope", "gap_rope",
           "side_beam_a", "side_beam_b", "name_timber", "landing", "landing_things", "tally_board", "chalk_stroke_a", "chalk_stroke_b", "chalk_stroke_c", "gate_d",
-          "lantern_d", "hammer_d", "hook_d", "hook_line", "real_branch_a", "real_branch_b", "real_branch_c", "real_hand", "grappler_d", "diver_d", "hatchling_d",
+          "lantern", "hammer", "hook", "hook_line", "lantern_pole_a", "lantern_pole_b", "lantern_pole_c", "real_hand", "grappler_d", "diver_d", "hatchling_d",
           "far_pier", "far_crest", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things"]
 
 

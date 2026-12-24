@@ -417,18 +417,19 @@ def own(move, mend=None, **hang):
 
 
 def shove(m, need):
-    """In passing: a stride of 15 frames, its leap three frames longer than the gallop's. It gathers, turned a little to its right; it leaps, lets the right
-    shoulder drop and throws shoulder, forearm and hand at the warden's shins (6), looking up; its left hand lands (9.7) and it gallops on."""
+    """In passing: a stride of 15 frames, its leap three frames longer than the gallop's. It gathers and draws its right arm out to the side, wide open (3);
+    it leaps, and the whole arm swings in across its way, shoulder first, against the warden's shins (6), looking up; its left hand lands (9.7) and it
+    gallops on. From before it one sees the arm open and close: thrown straight ahead it was hidden behind its own hand."""
     need("run-loop")
     n, late = 15, 15 - RUN
     held = lambda f, a, b: f - late * float(moves._smooth(a, b, f))
     zero = (0, 0, 0)
     more = {"at": [(3.0, (.03, .02, -.010)), (6.0, (-.11, -.06, -.030)), (7.8, (-.07, .01, -.025)), (9.8, (.005, 0, 0))],
             "hips": [(2.8, (2, 2, -3)), (5.8, (0, -4, 6)), (7.8, (0, -2, 1))], "spine": [(3.0, (2, 3, -6)), (6.0, (2, -7, 9)), (7.8, (0, -4, 2)), (9.6, (0, 2, -3))],
-            "chest": [(3.0, (4, 5, -12)), (6.0, (6, -15, 20)), (7.8, (0, -8, 4)), (9.6, (-1, 5, -7))]}
+            "chest": [(3.0, (0, 7, -20)), (6.0, (-6, -7, 26)), (7.8, (-4, -4, 9)), (9.6, (-1, 5, -7))]}
     more = {key: first.line([(0, zero), *keys, (12, zero), (n, zero)]) for key, keys in more.items()}
-    blow = first.line([(0, (.27, -.30, .10, -30, 8, -20)), (2.6, (.31, -.20, .22, -34, 16, -34)), (4.4, (.36, -.52, .36, 16, 24, -4)), (5.8, (.36, -.800, .37, 48, 12, 12)),
-                       (6.9, (.34, -.790, .33, 40, 8, -8)), (8.4, (.30, -.68, .24, 14, 10, -28)), (10.5, (.24, -.66, .10, 16, 6, -10))])
+    blow = first.line([(0, (.27, -.30, .10, -30, 8, -20)), (2.4, (.50, -.14, .34, -10, 46, -10)), (3.9, (.58, -.36, .47, 26, 40, 14)), (5.1, (.46, -.66, .47, 46, 14, 14)),
+                       (6.1, (.22, -.800, .42, 48, -18, 10)), (7.2, (.08, -.760, .33, 36, -30, -8)), (8.6, (.16, -.68, .22, 14, -8, -28)), (10.5, (.24, -.66, .10, 16, 6, -10))])
     face = first.line([(0, zero), (3, (-4, 0, -6)), (5, (-22, 6, -14)), (6.4, (-34, 9, -20)), (8.2, (-28, 5, -14)), (10.2, (-10, 0, -4)), (n, zero)])
     rows = []
     for f in range(n + 1):

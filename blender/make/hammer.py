@@ -1,7 +1,7 @@
 """The warden's hammer, built from two real tools of Poly Haven (CC0): the head of an old hammer on the crooked handle of an old axe.
 
     python3 blender/tools/base.py get wooden_axe_03:2k cross_pein_hammer:2k
-    blender --background --factory-startup --python-exit-code 1 --python blender/make/hammer.py -- hammer_d
+    blender --background --factory-startup --python-exit-code 1 --python blender/make/hammer.py -- hammer
 
 One head for four jobs. Its square face strikes pins and drives wedges. Its other end, thin across in the real one, is forged
 out here to a broad blade that bends down: it cuts a holding rope and lifts a plank. Raw hide is lashed round the neck, wet,

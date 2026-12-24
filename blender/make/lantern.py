@@ -1,7 +1,7 @@
 """The warden's lantern, built on a real one: "Wooden Lantern 01" by Poly Haven (CC0), with what the game needs put into it.
 
     python3 blender/tools/base.py get wooden_lantern_01:2k
-    blender --background --factory-startup --python-exit-code 1 --python blender/make/lantern.py -- lantern_d
+    blender --background --factory-startup --python-exit-code 1 --python blender/make/lantern.py -- lantern
 
 Kept from the real one: its boards, posts and pegs, the door with the ring, the bent wire, the tin hood, and its photographs.
 Made after the pierced tin lanterns in museums (18th and 19th century): a tin sleeve that stands up out of the roof while the

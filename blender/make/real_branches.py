@@ -343,7 +343,7 @@ def foot(home, trunk, chance):
     kit.crisp(strap, 30.0), kit.unwrap(strap, "z")
     parts = [strap]
     for x, z, way in ((0.1295, -0.075, (1, 0, 0)), (0.1295, -0.205, (1, 0, 0)), (side(0.235), 0.235, (1, 0, 0.1))):              # spikes, their heads beaten flat
-        head = shape.Face((x + 0.002, chance.uniform(-0.004, 0.004), z), out=way, along=(0, 0, 1)).cone(0, 0, 0.0105, 0.0070, 0.006, -0.0055, sides=6, turn=chance.uniform(0, 1))
+        head = shape.Face((x + 0.002, chance.uniform(-0.004, 0.004), z), out=way, along=(0, 0, 1)).cone(0, 0, 0.0105, 0.0070, 0.0045, -0.0055, sides=6, turn=chance.uniform(0, 1))
         item = shape.put(home, head, "spike", "scan_old_iron")
         kit.crisp(item, 30.0), kit.unwrap(item, "z")
         parts.append(item)
@@ -404,13 +404,13 @@ def pole_c(home, chance):
 POLES = {"real_branch_a": (pole_a, 5), "real_branch_b": (pole_b, 9), "real_branch_c": (pole_c, 16)}
 
 
-def build(name):
+def whole(name, home):
+    """One pole as one mesh in the collection `home`."""
     import hook
     if not (base.HERE / "old_iron" / "photographs.json").exists():
         hook.iron()
     make, seed = POLES[name]
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    home, chance = bpy.context.scene.collection, random.Random(seed)
+    chance = random.Random(seed)
     limbs, trunk, arm, ties = make(home, chance)
     parts = foot(home, trunk, chance)
     for k, (spot, way, turns, thick) in enumerate(ties):
@@ -423,14 +423,20 @@ def build(name):
         key = item.name.split(".")[0]
         count[key] = count.get(key, 0) + sum(len(p.vertices) - 2 for p in item.data.polygons)
     print("parts:", count)
-    whole = kit.join(limbs + parts, name)
+    return kit.join(limbs + parts, name)
+
+
+def build(name):
+    """The stand-in of the pictures: work/<name>.glb. The game's own three are written by make/lantern_pole.py."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    made = whole(name, bpy.context.scene.collection)
     bpy.ops.object.select_all(action="DESELECT")
-    whole.select_set(True)
+    made.select_set(True)
     kit.WORK.mkdir(parents=True, exist_ok=True)
     out = kit.WORK / (name + ".glb")
     bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", use_selection=True, export_yup=True, export_texcoords=True, export_normals=True, export_materials="EXPORT", export_extras=True)
-    low, high = kit._bounds([whole])
-    print("built: %s, %d triangles, %s to %s" % (out.name, sum(len(p.vertices) - 2 for p in whole.data.polygons), [round(v, 3) for v in low], [round(v, 3) for v in high]))
+    low, high = kit._bounds([made])
+    print("built: %s, %d triangles, %s to %s" % (out.name, sum(len(p.vertices) - 2 for p in made.data.polygons), [round(v, 3) for v in low], [round(v, 3) for v in high]))
 
 
 if __name__ == "__main__":
