@@ -14,6 +14,7 @@ a floor, for a hand must be readable in any dark.
     ../ink/light.sh ... --python make/hands.py -- plain:arms_base:idle        work/night/plain_hands_arms_base_idle.png, in seconds
     ../ink/turn.sh  ... --python make/hands.py -- draw:arms_a:idle,read       work/night/hands_arms_a_idle.png ... : idle, read, or <clip>@<second>
 """
+import math
 import os
 import pathlib
 import sys
@@ -146,6 +147,14 @@ class Hands(night.Figure):
         self.things[bone] = items
         return onto
 
+    def door(self, open_=True):
+        """The lantern's door, for the clips at the flask."""
+        import lantern
+        for item in self.things.get("grip.R", []):
+            if item.name.startswith("door"):
+                item.rotation_mode = "XYZ"
+                item.rotation_euler.z = math.radians(lantern.OPEN if open_ else 0.0)
+
     def stand(self, pose):
         """Stands still in a pose of make/arms_base.py. Arms with clips: the strap and the ropes lie as at the beginning of "idle-loop", the ropes out of sight."""
         more = {}
@@ -164,6 +173,7 @@ class Hands(night.Figure):
         """Stands still in one moment of a clip: night.Figure.hold(); `hold` is the empty on the eye here, as night.carry() calls it."""
         self.free()
         night.Figure.hold(self, clip, second)
+        self.door(clip == "flask_fill")
         self.still = True
 
     def play(self, start, *clips, into=0.0):

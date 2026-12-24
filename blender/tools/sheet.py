@@ -19,6 +19,7 @@ import surface
 OUT = pathlib.Path(__file__).resolve().parent.parent / "work" / os.environ.get("DRESSED", "scanned")
 SIZE = {"stone_dark": (8.0, 8.0), "stone_gate": (4.0, 4.0), "stone_landing": (4.0, 4.0), "town_wall": (5.04, 5.10), "town_dark": (5.04, 5.10), "town_roof": (4.5, 4.2)}
 SIZE["stone_pier"], SIZE["stone_path"] = (5.4, 5.4), (3.612, 3.612)
+SIZE["stone_break"] = (2.6, 2.6)
 SIZE["town_stone"], SIZE["town_shingle"] = (2.2, 2.2), (3.0, 3.0)      # each one photograph: it meets by itself
 TEXELS = 2048                   # to a side; wood lies in long sheets: 4 m by 1 m
 PLAIN = (4.0, 1.0)

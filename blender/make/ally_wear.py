@@ -18,6 +18,7 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
 import clay
+import kit
 import numpy as np
 import photo
 import surface
@@ -334,16 +335,15 @@ def paint(name, looks, shade=0.62, folds=1.6, crease=0.68, bleached=0.125, never
     x, y, z = (bent * t).sum(-1), (bent * b).sum(-1), np.maximum((bent * n).sum(-1), 0.25)
     w = np.stack([x / z - np.clip(slopes[0], -1.0, 1.0), y / z - np.clip(slopes[1], -1.0, 1.0), np.ones_like(x)], -1)
     way[there] = unit(np.clip(w, -2.2, 2.2))
-    import kit
     from arms_skin import keep, spread
     inside = (skins >= 0).reshape(SIDE, SIDE)
-    where = clay.BASES / ("ally_worn_" + name[-1]) / "textures"
+    where = clay.BASES / ("ally_worn_" + kit.letter(name)) / "textures"
     keep(where / "colour.png", kit.display(spread(colour.reshape(SIDE, SIDE, 3), inside, 6)))
     way = spread(way.reshape(SIDE, SIDE, 3), inside, 6)
     keep(where / "normal.png", np.where(np.abs(way).sum(-1, keepdims=True) > 0, way, np.array([0.0, 0.0, 1.0], dtype=np.float32)) * 0.5 + 0.5)
     keep(where / "arm.png", spread(arm.reshape(SIDE, SIDE, 3), inside, 6))
     note = where.parent / "_new_photographs.json"
-    note.write_text(json.dumps({"ally_worn_" + name[-1]: {k: "textures/%s.png" % k for k in ("colour", "normal", "arm")}}, indent=1))
+    note.write_text(json.dumps({"ally_worn_" + kit.letter(name): {k: "textures/%s.png" % k for k in ("colour", "normal", "arm")}}, indent=1))
     os.replace(note, where.parent / "photographs.json")
     print("wear: painted %s: %d skins, %d texels, mean light %.3f" % (name, len(looks), total, float(colour[there].mean())), flush=True)
     return metres
@@ -352,7 +352,7 @@ def paint(name, looks, shade=0.62, folds=1.6, crease=0.68, bleached=0.125, never
 def material(name):
     """The sheet as the material of the figure (in assets.json)."""
     import base
-    return base.use("ally_worn_" + name[-1], float(np.load(clay.BASES / name / "wear.npz")["metres"]))
+    return base.use("ally_worn_" + kit.letter(name), float(np.load(clay.BASES / name / "wear.npz")["metres"]))
 
 
 # ------------------------------------------------------------------------------------------------ what more than one of them has

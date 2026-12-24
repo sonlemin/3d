@@ -11,6 +11,7 @@ After real things: the men who steered the timber down the rivers of Norway with
 Only looked at (Norwegian Forest Museum, CC BY-NC-ND): one from behind, cap, arm high on the pole, fist on the hip: https://www.europeana.eu/item/651/_021016974046
 The body, the cut of shirt and breeches and the boots are MakeHuman's (CC0, see make/dressed.py); the cloth fell by Blender's own simulation.
 """
+import math
 import pathlib
 import sys
 
@@ -26,7 +27,7 @@ import robed
 from clay import smooth
 from surface import cloud, noise, step
 
-NAME = "ally_c"
+NAME = kit.named("ally", "c")
 SHAPE, TALL = {"caucasian-male-young": .70, "caucasian-male-old": .30, "universal-male-young-maxmuscle-averageweight": .50, "universal-male-old-averagemuscle-maxweight": .30,
                "universal-male-young-averagemuscle-averageweight": .20}, 1.80
 SOLE = 0.012
@@ -426,6 +427,9 @@ def build(look=None, only=False):
 TOP, END = dressed.on_slate()                                    # one stroke on the slate, in his own frame: the board stands to his right
 
 
+LIFTED, LEANS, ROUND = np.array([.04, .19, .235]), np.array([.12, 0, 0]), np.array([.08, -.05, 0])      # when he calls: so far his pole hand goes up and back beside the shoulder (the arm is 52 cm long: further out it loses the pole), so much the pole leans, so far it goes round
+
+
 def clips(rig, only=None):
     g = dressed.facts(NAME)
     m = dressed.Acts(rig, hangs=(0.0, 1.0), rides=("chest", "hips"))
@@ -438,10 +442,21 @@ def clips(rig, only=None):
             "spine": [(0, (0, 0, 0)), (1.6, (1.2, .8, .6)), (3.1, (-.5, -1.5, -1.2)), (4, (0, 0, 0))],
             "chest": [(0, (0, 0, 0)), (1.6, (-3.3, .5, -.8)), (3.4, (.6, 0, .3)), (4, (0, 0, 0))],
             "head": [(0, (0, 0, 0)), (.8, (.5, .4, .6)), (1.5, (1.8, 4, -19)), (2.3, (1.5, 3.5, -23)), (3.3, (-.7, 0, 2)), (4, (0, 0, 0))]})
-    if want("call"):                                             # the thumb leaves the belt, the arm goes up: all of him shouts
+    if want("call"):                                             # the thumb leaves the belt, the arm goes up; the pole goes up on his other side, before the lit gate: all of him shouts
         loud = {"at": (.006, -.022, -.002), "hips": (0, 0, 1), "spine": (-1, 2, 2), "chest": (-1, 4, 3), "head": (-8, 1, -12)}
         turn = dressed.turning(g["right"], (-.30, -.22, .93), (.15, -.95, -.20))
         far = np.array([-.455, -.235, 1.925]) - m.head["hand.R"]
+        butt, grip = m.head["tool"], m.head["hand.L"]
+        axis = np.array(m.poser.tail["tool"]) - butt
+        axis /= np.linalg.norm(axis)
+        long = float((grip - butt) @ axis)
+
+        def pole(now):
+            up = float(smooth(.05, .46, now) * (1 - smooth(.98, 1.44, now)))
+            pump = .018 * math.sin(math.pi * min(1.0, max(0.0, (now - .50) / .40))) ** 2
+            at = butt + axis * long + up * LIFTED + up * np.array([0, 0, pump]) + ROUND * math.sin(math.pi * up)      # out and round his shoulder, not through it
+            way = axis + up * LEANS
+            return at - way / np.linalg.norm(way) * long, way / np.linalg.norm(way) * long, 0.0, 0.0
         m.play("call", 1.5, {
             "at": [(.08, (0, 0, 0)), (.44, loud["at"]), (.95, loud["at"]), (1.46, (0, 0, 0))],
             "hips": [(0, (0, 0, 0)), (.42, loud["hips"]), (.95, loud["hips"]), (1.44, (0, 0, 0))],
@@ -451,7 +466,8 @@ def clips(rig, only=None):
             "with hand.R": [(.06, (1, 0, 0)), (.36, (0, 0, 0)), (1.02, (0, 0, 0)), (1.40, (1, 0, 0))],
             "reach hand.R": [(.06, (0, 0, 0)), (.22, (-.17, -.17, .25)), (.46, tuple(far)), (.64, tuple(far + (.012, -.01, .012))), (.98, tuple(far)), (1.22, (-.17, -.16, .28)), (1.47, (0, 0, 0))],
             "elbow.R": [(.06, None), (.42, (-.85, .35, -.30)), (1.0, (-.85, .35, -.30)), (1.44, None)],
-            "turn hand.R": [(.10, (0, 0, 0)), (.46, turn), (.98, turn), (1.42, (0, 0, 0))]})
+            "elbow.L": [(.05, None), (.44, (.80, .45, -.40)), (1.0, (.80, .45, -.40)), (1.44, None)],
+            "turn hand.R": [(.10, (0, 0, 0)), (.46, turn), (.98, turn), (1.42, (0, 0, 0))]}, tool=pole)
     if want("chalk"):                                            # the pole swings up, its foot with the chalk draws one stroke down the slate
         body = {"at": (.016, -.040, -.006), "hips": (0, 1, -7), "spine": (4, 1, -10), "chest": (5, 2, -13), "head": (-7, -3, -10)}
         about = m.roll(body, TOP, np.array([.270, -.500, 1.44]) - TOP)

@@ -38,17 +38,22 @@ After a fresh clone the downloads and the surfaces are not there. One command ma
 
 ## Your part
 
-You have picked the finish (**C**, real surfaces with ink lines on them), the trapdoor (**C**, the strung planks) and the swing-beam (**C**, the hung log). Both traps are finished and move. What is left for you:
+You have picked the finish (**C**, real surfaces with ink lines on them), the trapdoor (**C**, the strung planks) and the swing-beam (**C**, the hung log). On 2026-12-24 you said "Take your pick" about the six open letters, so Claude took what it had proposed:
 
-- **Pick a letter for five new things:** the bell (`night_bell_a.jpg` to `_c`), the oil flask (`night_flask_a.jpg` to `_c`), the wedge (`night_wedge_a.jpg` to `_c`), the ally who stands by the board (`night_ally_a.jpg` to `_c`), and your own arms (`night_arms_a.jpg` to `_c`). All in `pictures/`. `DECISIONS.md` says which one Claude would take, and why.
-- **Say where the lantern goes while your right hand hauls a rope:** `night_lamp_a.jpg` over the wrist, `_b` on the belt, `_c` in the other hand.
-- **Everything else stays as it is** until you say what to change. In `DECISIONS.md` it has the letter D.
+| Thing | Picked | Why, in one line |
+|---|---|---|
+| Your own bell | **A**, the forked post | it stands free beside the gate, and its rope has a thick wool grip that you find from the bridge |
+| The oil flask | **B**, the glass measure | one sees at once whether it is full |
+| The wedge and the crack | **C** | a pale patch in the dark stone is found at once |
+| The ally | **C**, the log driver | the outline that looks least like the dead |
+| Your arms | **C**, the rigger | bare wrists, so every turn of the hand shows |
+| The lantern, while your right hand works | on the right wrist | it stays in the picture, and the hammer stays ready |
 
-You need not do it all at once.
+All of them are finished and stand in the night; bell, flask, ally, arms and lantern have their movements. **You need not do anything.** If one of them is wrong for you, say which letter you want instead, or use prompt 2. `DECISIONS.md` has all pictures side by side.
 
 ## Prompt 1: finish what I pick
 
-> I pick bell <letter>. Read blender/BRIEF.md and blender/BLENDER5.md completely. Write it into blender/DECISIONS.md and blender/assets.json. Then make the final model under its plain name, `bell`, from the script that drew the idea, and mend what the check still names, until it says PASS. Show me six sides of it and how it looks at night. Change nothing in game/.
+> I pick bell <letter> after all. Read blender/BRIEF.md and blender/BLENDER5.md completely. Write it into blender/DECISIONS.md and blender/assets.json. Then make the final model under its plain name, `bell`, from the script that drew the idea, and mend what the check still names, until it says PASS. Show me six sides of it and how it looks at night. Change nothing in game/.
 
 ## Prompt 2: none of them is right
 
@@ -58,7 +63,7 @@ The same prompt works for things nobody has thought of yet.
 
 ## Prompt 3: the swarm (Claude Code)
 
-> Read blender/BRIEF.md completely. You are the orchestrator of section 9. I pick bell <letter>, oil flask <letter>, wedge <letter>, ally <letter>, arms <letter>, and the lantern goes <over the wrist / on the belt / into the other hand>. Write it into blender/DECISIONS.md and blender/assets.json. Use subagents, at most four at once, one asset each, each with its own background Blender: they build the final models of what I picked, on real things, as section 13 says. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Never pick a look for me. Change nothing in game/.
+> Read blender/BRIEF.md completely. You are the orchestrator of section 9. I want these things new or better: <things>. Use subagents, at most four at once, one asset each, each with its own background Blender: they work on real things, as section 13 says, and give me three ideas where nothing is picked yet. Give each finished model to a fresh agent that only looks at the pictures and names faults, and have them mended. Never pick a look for me. Change nothing in game/.
 
 ## Prompt 4: a new moment in the living scene
 

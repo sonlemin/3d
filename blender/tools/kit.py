@@ -61,6 +61,16 @@ def draft(name):
     return name not in SPEC["assets"] and "variants" not in spec(name)
 
 
+def named(asset, letter):
+    """The file's name of an idea: the one that is picked has the plain name of its asset ("bell"), the others keep their letter ("bell_b")."""
+    return asset if SPEC["assets"][asset].get("picked") == letter else "%s_%s" % (asset, letter)
+
+
+def letter(name):
+    """Which idea a name means: "bell_b" is b, and "bell" the picked one."""
+    return SPEC["assets"][name].get("picked", "") if name in SPEC["assets"] else name[-1]
+
+
 # ---------------------------------------------------------------------------------------- colours
 
 

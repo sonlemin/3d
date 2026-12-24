@@ -510,6 +510,8 @@ def painted(name, s, paint, soot=None):
         return stone(s, tint("#1f1f1f"), paint)
     if name in ("stone_landing", "stone_path"):
         return block(s, tint("#a39d92"), tint("#55493b"), tint("#c4beb0"), paint)
+    if name == "stone_break":
+        return block(s, tint("#8b8478"), tint("#4d453a"), tint("#a8a192"), paint)
     if name == "stone_dust":
         return block(s, tint("#b2ada3"), tint("#6b6255"), tint("#cdc8bc"), paint)
     if name == "stone_gate":

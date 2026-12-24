@@ -28,6 +28,7 @@ What the flame says, by moving:
   - `glass`: thin, clear, no thick rims in front of the flame.
   - `oil`: the filling of a glass reservoir at the bottom, origin at its foot; the game will scale it in height. Its level must be read at arm's length from slightly above. Light has to shine through it, or full oil looks darker than a quarter of it.
   - `shutter`: one simple move only, either a slide along z or a turn about z; say which in the script's first lines. Origin where it turns.
+  - `door`: the real lantern's own door, on the left, with its pane and its ring. Origin on its two pegs; -95 degrees about z is open. It is open only while the lantern is filled.
   - `seams`: thin glowing slits, shown only when shut. With the setting "Cues everywhere" the glow of a shut lantern still leans toward the cry: make the slits tall enough that a lean shows.
 - `lantern` itself is the body: the ring on top (what hand and hook hold, the origin), roof, posts, base. Lantern iron, dark: at night it is the black frame that makes the flame bright.
 - In the hand, 36 cm of lantern are a third of the screen's height. Hold it to the right of the caption band. Tried out: ring at (0.585, 0.60, -0.03) from the eye, turned -44 degrees about z so that its front faces the eye.
@@ -54,8 +55,8 @@ Nobody has described it. It must be believable for four jobs, with one head:
 
 - Closes a sobbing nest: driven into the cracked stone by 3 s of blows, costs one plank. So: split from a deck plank, fresh pale wood (`wood_new`) on the cut sides, one old gray side (`wood_deck`).
 - About 42 cm long, thick end 12 x 14 cm with a crushed, fibrous head. The thin end points to +y.
-- Whether it stays in the stone after the wave is open.
-- Three ideas are drawn, `wedge_a`, `wedge_b`, `wedge_c`, each with the crack it is driven into (`nest_crack_a` and so on), and Sonlm picks: a: a wedge with a bundled, beaten head, driven into the lowest of a row of old wedge holes; b: a wedge with an iron ring, in a star of cracks; c: a broad wedge under a patch where the dark skin of the stone has flaked off. All 43 cm long; heads 16 x 9, 10 x 16 and 21 x 8 cm, for a plank is 8 cm thick. The game drives it 25 cm along +y: the thin end goes from 2 cm before the wall to 23 cm behind it, at x 0.00, z 0.82 (a, b) or 0.77 (c). `nest_crack` fills the hole of the far pier's block over the nest; its part `loose` is what bursts out.
+- Proposal: it stays in the stone after the wave, so that one sees what was done.
+- **Picked on 2026-12-24 (Sonlm: "Take your pick"): c, with the crack c.** They are `wedge` and `nest_crack` now (`make/look_wedge.py -- c`). The three ideas, each with its crack: a: a wedge with a bundled, beaten head, driven into the lowest of a row of old wedge holes; b: a wedge with an iron ring, in a star of cracks; c: a broad wedge under a patch where the dark skin of the stone has flaked off. All 43 cm long; heads 16 x 9, 10 x 16 and 21 x 8 cm, for a plank is 8 cm thick. The game drives it 25 cm along +y: the thin end goes from 2 cm before the wall to 23 cm behind it, at x 0.00, z 0.82 (a, b) or 0.77 (c). `nest_crack` fills the hole of the far pier's block over the nest; its part `loose` is what bursts out.
 
 ## `lantern_pole`
 

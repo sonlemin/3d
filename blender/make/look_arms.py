@@ -295,7 +295,7 @@ def together(collection, w, name, materials):
 
 
 def model(letter, fresh=False, paint=True):
-    name, began = "arms_" + letter, time.time()
+    name, began = kit.named("arms", letter), time.time()
     collection = kit.start(name, reference=False)
     h = shaped(base_arm.right(), BUILD[letter])
     if paint:
@@ -325,7 +325,7 @@ def at_night(name, k):
 
 def photographs(letter, fresh=False):
     """Only what the finish reads: skin and clothes as photographs. No model is written."""
-    kit.start("arms_" + letter, reference=False)
+    kit.start(kit.named("arms", letter), reference=False)
     h = shaped(base_arm.right(), BUILD[letter])
     arms_skin.paint("arms_skin_" + letter, h, SKIN[letter])
     w = cloth.Worn(h, fresh)
@@ -338,12 +338,12 @@ def moving(letter):
     and the strap keep their shared materials, which make/hands.py gives a surface. The arms without them are kept in work/arms/, so it can be done again."""
     import arms_moves
     import night
-    file, still = kit.DRESSED / ("arms_%s.glb" % letter), kit.WORK / "arms" / ("arms_%s_finished_plain.glb" % letter)
-    if not night.clips("arms_" + letter):                            # fresh from tools/dress.py
+    file, still = kit.DRESSED / (kit.named("arms", letter) + ".glb"), kit.WORK / "arms" / ("arms_%s_finished_plain.glb" % letter)
+    if not night.clips(kit.named("arms", letter)):                            # fresh from tools/dress.py
         still.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(file, still)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    home = bpy.data.collections.new("arms_" + letter)
+    home = bpy.data.collections.new(kit.named("arms", letter))
     bpy.context.scene.collection.children.link(home)
     for item in kit._import(still):
         for old in list(item.users_collection):
@@ -369,8 +369,8 @@ def finish(letter, fresh=False, clips=False):
     if clips:                                                       # all 24 of them (make/arms_moves.py): for the idea that is picked
         import arms_moves
         arms_moves.moves(rig)
-    kit.export("arms_" + letter)
-    return kit.check("arms_" + letter)
+    kit.export(kit.named("arms", letter))
+    return kit.check(kit.named("arms", letter))
 
 
 if __name__ == "__main__":

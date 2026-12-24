@@ -18,7 +18,7 @@ import kit
 import numpy as np
 from mathutils import Vector
 
-WHO = {"ally_a": ("idle-loop", 0.0), "ally_b": ("idle-loop", 0.0), "ally_c": ("idle-loop", 0.0), "grappler_d": ("walk-loop", 0.5), "diver_d": ("walk-loop", 0.5), "hatchling_d": ("run-loop", 0.25)}
+WHO = {"ally_a": ("idle-loop", 0.0), "ally_b": ("idle-loop", 0.0), kit.named("ally", "c"): ("idle-loop", 0.0), "grappler_d": ("walk-loop", 0.5), "diver_d": ("walk-loop", 0.5), "hatchling_d": ("run-loop", 0.25)}
 WAYS = {"from the bridge, near": 4.5, "from the bridge, far": -21.0, "from the side": 90.0}          # degrees round the figure, from its front to its left
 SPAN, BASE, GRAY = 2.304, -0.10, 0.42
 

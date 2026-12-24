@@ -676,7 +676,7 @@ PLACE = {}                                               # letter: (x, z) of the
 
 
 def wedge(letter):
-    name = "wedge_" + letter
+    name = kit.named("wedge", letter)
     home, chance = kit.start(name, reference=False), random.Random({"a": 4, "b": 12, "c": 21}[letter])
     if letter == "a":                                      # as broad as a hand, plain
         made = billet(chance, 0.42, (0.128, 0.140), (0.012, 0.076), 5, crush=0.0060, checks={2: 0.17, 4: 0.075}, splinters=12, burst=True)
@@ -810,7 +810,7 @@ def stone_d(home, wedge_="c"):
 
 
 def nest_crack(letter):
-    name = "nest_crack_" + letter
+    name = kit.named("nest_crack", letter)
     home = kit.start(name, reference=False)
     s, rest, loose, (x, z) = {"a": stone_a, "b": stone_b, "c": stone_c, "d": stone_d}[letter](home)
     rest.append(s.black(home))
@@ -844,7 +844,7 @@ def at_night(crack, wedge_, k):
     import night
     home = bpy.context.scene.collection
     night.stand(home, crack, Matrix.Translation((0.0, FACE, 1.2)))
-    x, z = WHERE[wedge_[-1]]
+    x, z = WHERE[kit.letter(wedge_)]
     night.stand(home, wedge_, Matrix.Translation((x, (SET, HOME)[k], z)))
 
 
@@ -857,7 +857,7 @@ def in_town(crack, wedge_, k):
     floor = Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(math.radians(-90.0), 4, "X")
     home = bpy.context.scene.collection
     night.stand(home, crack, floor)
-    night.stand(home, wedge_, floor @ Matrix.Translation((0.0, (SET, HOME)[k] - FACE - 0.05, 0.0 if wedge_[-1] == "b" else -SLOT[wedge_[-1]][1] / 2 + 0.008)))
+    night.stand(home, wedge_, floor @ Matrix.Translation((0.0, (SET, HOME)[k] - FACE - 0.05, 0.0 if kit.letter(wedge_) == "b" else -SLOT[kit.letter(wedge_)][1] / 2 + 0.008)))
 
 
 if __name__ == "__main__":

@@ -199,16 +199,17 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
     "gate": {"instead": lambda l: {} if l == "d" else {"gate": "gate_" + l, "town": "town_c"}, "poles": (1, 2, 3, 4), "views": [((0.4, 4.6), (0.0, -3.7, 2.05), (0.235, 0.17, 0.785, 0.72))]},
     "town": {"instead": lambda l: {"gate": "gate_c", "town": "town_" + l}, "poles": (1, 2, 3, 4), "views": [((0.0, 8.0), (0.0, -12.0, 2.6), (0.2, 0.1, 0.8, 0.7))]},
     "dead": {"put": lambda l, k: family(l), "views": [(look_dead.FEET, (0.05, 16.2, 0.72), (0.167, 0.155, 0.857, 0.845))]},
-    "flask": {"put": lambda l, k: __import__("look_flask").at_night(idea("oil_flask_" + l), k), "views": [((-1.30, -1.15), (-2.58, -1.68, 0.90), (0.27, 0.14, 0.79, 0.90))] * 2},      # full, and used up
-    "ally": {"put": lambda l, k: __import__("look_ally").at_night(idea("ally_" + l), k),
+    "flask": {"put": lambda l, k: __import__("look_flask").at_night(idea(kit.named("oil_flask", l)), k), "hand": (2,),
+              "views": [((-1.30, -1.15), (-2.58, -1.68, 0.90), (0.27, 0.14, 0.79, 0.90))] * 2 + [((-2.034, -1.665), (-3.034, -1.665, 0.761), None)]},      # full, and used up; and as the warden sees it while he fills the lantern
+    "ally": {"put": lambda l, k: __import__("look_ally").at_night(idea(kit.named("ally", l)), k),
              "views": [*[((0.95, 1.25), (1.8, -2.15, 1.0), (0.27, 0.24, 0.77, 0.74))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86)),
                        *[((0.0, 10.0), (1.8, -2.15, 1.0), (0.39, 0.33, 0.65, 0.59))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86))]},      # from the bridge, 3.5 m away: at rest, while it calls; from the landing while it draws a stroke; from section 4: at rest, while it calls; from the landing, at rest
-    "arms": {"put": lambda l, k: __import__("look_arms").at_night("arms_" + l, k), "views": [((0.25, 13.3), (-0.02, 16.6, 0.42), None)] * 2},      # both arms as they are seen all night; the left forearm held up to be read
-    "wedge": {"instead": lambda l: {"far_pier": "far_pier_h"}, "put": lambda l, k: __import__("look_wedge").at_night(idea("nest_crack_" + l), idea("wedge_" + l), k), "hand": True,
+    "arms": {"put": lambda l, k: __import__("look_arms").at_night(kit.named("arms", l), k), "views": [((0.25, 13.3), (-0.02, 16.6, 0.42), None)] * 2},      # both arms as they are seen all night; the left forearm held up to be read
+    "wedge": {"instead": lambda l: {"far_pier": "far_pier_h"}, "put": lambda l, k: __import__("look_wedge").at_night(idea(kit.named("nest_crack", l)), idea(kit.named("wedge", l)), k), "hand": True,
               "views": [(*night.VIEWS["nest"][:2], None)] * 2},      # the wedge set, and driven home
-    "nest_town": {"put": lambda l, k: __import__("look_wedge").in_town("nest_crack_d", idea("wedge_" + l), k), "hand": True,
+    "nest_town": {"put": lambda l, k: __import__("look_wedge").in_town("nest_crack_d", idea(kit.named("wedge", l)), k), "hand": True,
                   "views": [((1.30, -3.05), (2.05, -1.98, 0.05), None)] * 2},      # the proposed place of the town pier's nest; one letter is enough: nest_town:c
-    "bell": {"put": lambda l, k: __import__("look_bell").at_night(idea("bell_" + l), k), "hand": True,      # as one sees it on the way home; and as the one who pulls it: his place is another before each
+    "bell": {"put": lambda l, k: __import__("look_bell").at_night(idea(kit.named("bell", l)), k), "hand": True,      # as one sees it on the way home; and as the one who pulls it: his place is another before each
              "views": [((0.6, 1.2), (-2.9, -2.75, 1.72), (0.25, 0.25, 0.75, 0.75)), type("Ringer", (), {"__iter__": lambda _view: iter(__import__("look_bell").ringer())})()]},
     "practice_pin": {"put": lambda l, k: night.stand(bpy.context.scene.collection, idea("practice_pin"), Matrix.Translation((-2.75, -0.8, 0.0)) @ Matrix.Rotation(math.radians(97.0), 4, "Z")), "letters": "d",
                      "views": [((-1.3, -0.3), (-2.75, -0.8, 0.1), None), ((-1.3, -0.3), (-2.75, -0.8, 0.1), (0.28, 0.28, 0.72, 0.72))]},      # on the landing, in the light of the gate; and nearer
@@ -298,14 +299,19 @@ def style(words, plain=False):
         shoot(world, aim(world, feet, at, crop, high), "style_" + name, plain)
 
 
-def draw(group, letters=None, plain=False, give=None):
-    """Draws a group's pictures. `give`: writes scene/<give>.blend of the first one instead, to be opened by hand."""
+def draw(group, letters=None, plain=False, give=None, only=""):
+    """Draws a group's pictures; `only`: "13" draws the first and the third of each letter. `give`: writes scene/<give>.blend of the first one instead, to be opened by hand."""
     about, smoke = GROUPS[group], night.SMOKE
     letters = letters or about.get("letters", "abc")
     night.SMOKE = smoke if give else []                         # it belongs to the chimneys of the finished town
     kept = dict(night.POLES)
+    if night.made("arms"):                                      # picked and finished: they hold the lantern and the hammer in every picture
+        import hands
+        hands.instead("arms")
     for letter in letters:
         for k, view in enumerate(about["views"]):
+            if only and str(k + 1) not in only:
+                continue
             OTHER.clear()
             OTHER.update(about["instead"](letter) if "instead" in about else {})
             night.POLES = {section: name for section, name in kept.items() if section in about.get("poles", kept)}   # none before the gate
@@ -313,7 +319,7 @@ def draw(group, letters=None, plain=False, give=None):
             if "put" in about:
                 about["put"](letter, k)
             finer = aim(world, *view)
-            if about.get("hand"):
+            if about.get("hand") is True or k in (about.get("hand") or ()):
                 night.carry(world)
                 world.held.mist["finer"] = finer
             if give:
@@ -342,6 +348,6 @@ if __name__ == "__main__":
         elif what == "plain" and rest[0] == "style":
             style(rest[1].split(",") if len(rest) > 1 else (), plain=True)
         elif what == "plain":
-            draw(rest[0], rest[1] if len(rest) > 1 else None, plain=True)
+            draw(rest[0], rest[1] if len(rest) > 1 else None, plain=True, only=rest[2] if len(rest) > 2 else "")
         else:
-            draw(what, rest[0] if rest else None)
+            draw(what, rest[0] if rest else None, only=rest[1] if len(rest) > 1 else "")

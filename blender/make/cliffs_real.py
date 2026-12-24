@@ -450,6 +450,7 @@ def town(name):
         for stone, move in cliff.course(luck, *one):
             add(stone, "stone_dark", move)
     add(masonry.core((-3.6, -4.6, -3.5), (3.6, -0.85, -2.03)))
+    add(masonry.core((11.9, -7.0, -6.0), (12.6, -4.4, -3.0)))    # behind a crack left of the gate: under a bright sky the flat wall far behind it shone through
     for key, (line, heights) in cliff.PARAPET.items():
         for stone, move in cliff.parapet(luck("parapet " + key), line, heights):
             add(stone, "stone_dark", move)

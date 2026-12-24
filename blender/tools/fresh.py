@@ -35,20 +35,23 @@ SCRIPTS = {  # what must be built here first, because the repository does not ha
     "make/grappler_d.py": (["folds"], ["work/bases/grappler_d/folds.npz"]),
     "make/diver_d.py": (["folds"], ["work/bases/diver_d/folds.npz"]),
     "make/hatchling_d.py": (["folds"], ["work/bases/hatchling_d/folds.npz"]),
+    "make/look_bell.py": (["bronze", "oak", "sally"], ["work/bases/bell_%s/photographs.json" % n for n in ("bronze", "oak", "sally")]),
+    "make/look_wedge.py": (["wood", "wall"], ["work/bases/split_wood/photographs.json", "work/far_pier_h.glb"]),
+    "make/look_arms.py": (["skin:c"], ["work/bases/arms_%s_c/photographs.json" % what for what in ("skin", "worn")]),
+    "make/ally_c.py": (["ally", "/", "paint"], ["out/ally.glb", "work/bases/ally_worn_c/photographs.json"]),      # two runs: build, then paint
 }
 SHEETS = ["slate", "stone_dark", "stone_gate", "stone_landing", "town_dark", "town_roof", "town_wall", "wood_beam", "wood_board", "wood_deck"]
-SHEETS += ["stone_path", "stone_pier", "town_shingle", "town_stone"]
+SHEETS += ["stone_break", "stone_path", "stone_pier", "town_shingle", "town_stone"]
 MODELS = ["plank_a", "plank_b", "plank_c", "plank_d", "plank_e", "plank_f", "rail_post_a", "rail_post_b", "rail_rope", "gap_rope",
           "side_beam_a", "side_beam_b", "name_timber", "landing", "landing_things", "tally_board", "chalk_stroke_a", "chalk_stroke_b", "chalk_stroke_c", "gate_d",
           "lantern", "hammer", "hook", "hook_line", "lantern_pole_a", "lantern_pole_b", "lantern_pole_c", "real_hand", "grappler_d", "diver_d", "hatchling_d",
           "far_pier", "far_crest", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things",
           "trapdoor", "swing_beam", "practice_pin"]
-IDEAS = ["%s_%s" % (n, l) for n in ("bell", "oil_flask", "nest_crack", "wedge", "ally", "arms") for l in "abc"] + ["far_pier_h"]      # drawn, but not picked yet: only made when they are asked for by name. The far pier with a hole is for the wedges
+MODELS += ["bell", "oil_flask", "wedge", "nest_crack", "far_pier_h", "ally", "arms"]      # picked on 2026-12-24
+IDEAS = ["%s_%s" % (n, l) for n, letters in (("bell", "bc"), ("oil_flask", "ac"), ("nest_crack", "ab"), ("wedge", "ab"), ("ally", "ab"), ("arms", "ab")) for l in letters]      # the others that were drawn: only made when they are asked for by name. The far pier with a hole is for the wedges
 IDEA_SCRIPTS = {  # the same as SCRIPTS, for the ideas
-    "make/look_bell.py": (["bronze", "oak"], ["work/bases/bell_bronze/photographs.json", "work/bases/bell_oak/photographs.json"]),
-    "make/look_wedge.py": (["wood", "wall"], ["work/bases/split_wood/photographs.json", "work/far_pier_h.glb"]),
     "make/look_arms.py": (["skin:a", "skin:b", "skin:c"], ["work/bases/arms_%s_%s/photographs.json" % (what, l) for l in "abc" for what in ("skin", "worn")]),
-    **{"make/ally_%s.py" % l: (["ally_" + l, "/", "paint"], ["out/ally_%s.glb" % l, "work/bases/ally_worn_%s/photographs.json" % l]) for l in "abc"},      # two runs: build, then paint
+    **{"make/ally_%s.py" % l: (["ally_" + l, "/", "paint"], ["out/ally_%s.glb" % l, "work/bases/ally_worn_%s/photographs.json" % l]) for l in "ab"},
 }
 
 
@@ -90,8 +93,8 @@ def script(name):
 
 def dress(name):
     """The surface of one model. The trapdoor has ten parts that move: it is dressed as one still thing and taken apart again (make/trapdoor.py)."""
-    if name.startswith("arms_"):                                                  # their 26 clips come on after the surface: with them the painting takes more memory than there is
-        return blender("tools/dress.py", name) + blender("make/look_arms.py", "clips:" + name[-1])
+    if name.startswith("arms"):                                                  # their 26 clips come on after the surface: with them the painting takes more memory than there is
+        return blender("tools/dress.py", name) + blender("make/look_arms.py", "clips:" + (name[-1] if name != "arms" else "c"))
     if name != "trapdoor":
         return blender("tools/dress.py", name[:-2] + ":" + name[-1] if source(name).stem != name else name)
     script = str(HERE / "make" / "trapdoor.py")

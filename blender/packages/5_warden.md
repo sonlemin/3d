@@ -45,8 +45,8 @@ So a resting hand lives at the left or right of the band, or above it: `(-0.50, 
 | `lantern_hang` | right | 0.5 | the wire goes over the hook and the hand comes away open. Taking it is the same clip backwards |
 | `plank_ready` | right | 0.25 | the end of a plank held over the gap |
 | `plank_lay` | right | 3 | set down, pushed home, two blows with the heel of the hand, the last heavier |
-| `flask_ready` | right | 0.25 | the lantern tips toward the flask, reservoir open |
-| `flask_fill` | right | 4 | held still and slowly righted as it fills |
+| `flask_ready` | right | 0.25 | the lantern tips toward the flask; the game opens its door in the same time |
+| `flask_fill` | right | 4 | the open door under the spout, held still and slowly righted as it fills. Made for a warden who stands 0.65 m from the spout: here the hand is where the thing is, not only on the picture |
 | `shutter` | right | 0.3 | a flick of the thumb |
 | `tool_ready` | both | 0.25 | the tool comes out at a build spot: the sign that 1, 2 and R will do something |
 | `build` | both | 4 | tie, tighten, one blow. Once for taking a rig down, twice for a trapdoor (8 s), three times for a swing-beam (12 s): so it must repeat without a jump |
@@ -59,7 +59,7 @@ Lengths of strikes and holds are the game's. The quarter-second poses, `let_go`,
 
 **The forearm is the only number display.** The game draws the ink itself: a row of strokes for planks, led by a small bar; a row for ropes, led by a small ring; strokes in fives; one name. So the inner side stays bare and calm: no veins, scars or hair, one gently curved face, with u of its UVs along the arm in metres. The gray plate is 27 x 12 cm at 35 cm from the eye; a real forearm, 19 x 8.5 cm, looks just as large at 25 cm.
 
-**Made.** Three ideas, `arms_a` (night watchman), `arms_b` (herring woman), `arms_c` (rigger), and Sonlm picks. `make/arms_base.py` has the bare forearms and the skeleton, `make/arms_skin.py` the skin from photographs, `make/arms_cloth.py` the clothes, `make/look_arms.py` puts them together. All three share one skeleton, so the movements of `make/arms_moves.py` fit each: 55 bones with them, 40 of them the arms' own.
+**Made.** **Picked on 2026-12-24 (Sonlm: "Take your pick"): c, the rigger**, and the lantern hangs from a strap at the right wrist while that hand works. These arms are `arms` now (`make/look_arms.py -- c`, the finish, then `-- clips:c`). The other two ideas: `arms_a` (night watchman), `arms_b` (herring woman). `make/arms_base.py` has the bare forearms and the skeleton, `make/arms_skin.py` the skin from photographs, `make/arms_cloth.py` the clothes, `make/look_arms.py` puts them together. All three share one skeleton, so the movements of `make/arms_moves.py` fit each: 55 bones with them, 40 of them the arms' own.
 - **The movements come on last:** `python tools/dress.py arms_c`, then `make/look_arms.py -- clips:c`. Arms that already have clips take more memory in the finish than 16 GB.
 - **What they add:** `wrist_strap`, `haul_rope`, `haul_rope_right`, parts that are shown only while a hand hauls.
 - **Field for the ink:** on the inner side of the left forearm, from 3 to 22 cm above the wrist and 8.5 cm wide. It is bare in all three ideas.

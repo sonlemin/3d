@@ -36,6 +36,7 @@ from mathutils import Matrix, Vector
 from real_traps import move
 
 MOUTH = {}                                               # letter: where the oil comes out; filled while building
+LONGER = 0.040                                           # b's spout is this much longer than the real one's: it reaches through the lantern's open door to its cap
 FILL, OPEN, SHUT = 120, 8, 112                           # frames: the clip, open from, shutting from
 
 
@@ -55,7 +56,7 @@ def arc(middle, radius, start, end, count, plane="yz"):
 
 class Flask:
     def __init__(self, letter, seed):
-        self.letter, self.name = letter, "oil_flask_" + letter
+        self.letter, self.name = letter, kit.named("oil_flask", letter)
         self.home = kit.start(self.name, reference=False)
         self.m = real_traps.Made(seed, home=self.home)
         self.parts = {"glass": [], "oil": [], "tap": [], "stream": []}
@@ -374,9 +375,10 @@ def b(seed=7):
     f.lathe([(0.0, 0.032), (0.0095, 0.032), (0.0085, 0.040), (0.0120, 0.052), (0.0165, 0.078), (0.0170, 0.098), (0.0125, 0.124), (0.0095, 0.136), (0.0130, 0.146), (0.0135, 0.156), (0.0085, 0.166), (0.0, 0.168)], "wood_tool", 12, grip, "tap")
     f.origins["tap"] = Vector((0, 0, z))
     slant = Matrix.Translation((0, -0.012, z - 0.004)) @ turn("X", 90.0 + 36.0)
-    f.lathe([(0.0, 0.0), (0.017, 0.0), (0.017, 0.030), (0.021, 0.032), (0.021, 0.046), (0.0165, 0.049), (0.0135, 0.062), (0.0100, 0.125), (0.0078, 0.206), (0.0093, 0.208), (0.0093, 0.216), (0.0045, 0.216), (0.0045, 0.210), (0.0, 0.210)],
+    f.lathe([(0.0, 0.0), (0.017, 0.0), (0.017, 0.030), (0.021, 0.032), (0.021, 0.046), (0.0165, 0.049), (0.0135, 0.062), (0.0100, 0.140), (0.0078, 0.206 + LONGER), (0.0093, 0.208 + LONGER), (0.0093, 0.216 + LONGER),
+             (0.0045, 0.216 + LONGER), (0.0045, 0.210 + LONGER), (0.0, 0.210 + LONGER)],
             "bell_metal", 12, slant)
-    mouth = slant @ Vector((0, 0, 0.217))
+    mouth = slant @ Vector((0, 0, 0.217 + LONGER))
     # the glass between its plates, five rods with nuts above and below, two bands of leather that make it tight
     low, high = floor - 0.013, floor + tall
     f.lathe([(0.0, low - 0.006), (0.060, low - 0.006), (0.066, low), (0.106, low), (0.108, low + 0.004), (0.108, floor - 0.003), (0.105, floor), (0.0, floor)], "bell_metal", 30, None, None, 30.0)
@@ -482,24 +484,35 @@ def c(seed=9):
 
 
 # ---------------------------------------------------------------------------------------------------- at night, for make/look_night.py
-PLACE = Matrix.Translation((-2.7, -1.7, 0.0)) @ turn("Z", 90.0)      # left of the paving, its mouth toward the way
+PLACE = Matrix.Translation((-2.7, -1.7, 0.0)) @ turn("Z", 168.0)     # left of the paving, its mouth toward the bridge; the warden fills the lantern standing on the paving, the dark gorge behind the glass
+FILLS = (-2.034, -1.665)                                 # there stand his feet then, and he looks along -x: MOUTH and SPOUT in make/arms_moves.py, as this flask stands
 
 
 def at_night(name, k):
-    """Puts a flask at the town pier; k = 1: it has been used up. Its glass has a rim and light shines through its oil, as the game's materials should do it:
-    the two flat colours of tools/ink.py say neither."""
+    """Puts a flask at the town pier; k = 1: it has been used up; k = 2: half of it has run into the lantern that the warden holds under it. Its glass has a
+    rim and light shines through its oil, as the game's materials should do it: the two flat colours of tools/ink.py say neither."""
     import ink
     import night
     glass, oil = through(ink)
     for item in night.stand(bpy.context.scene.collection, name, PLACE):
         word = item.name.split(".")[0]
-        if word in ("stream", "oil")[:1 + k]:
+        if word in (("stream",), ("stream", "oil"), ())[k]:
             bpy.data.objects.remove(item)
         elif word in ("glass", "oil"):
             item.data = item.data.copy()
             for slot in item.material_slots:
                 if slot.material.name.startswith(("ink glass", "ink oil")):
                     slot.material = glass if word == "glass" else oil
+            if k == 2 and word == "oil":
+                item.scale.z = 0.5
+    if k == 2:
+        import hands
+        before = night.carry
+
+        def carry(world):
+            night.carry = before                                 # only for this one picture
+            return hands.take(world, "arms", "flask_fill", 1.8).hold
+        night.carry = carry
 
 
 def through(ink, lamp=(0.0, -3.1, 2.9)):

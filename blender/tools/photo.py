@@ -28,6 +28,7 @@ TABLE = {
     "town_roof": ("roof_slates_02", 3.0, 3.0, False, 0.25, 1.10, 1.0),
     "stone_pier": ("broken_wall", 5.4, 5.4, False, 0.10, 1.00, 0.90),      # laid 1.8 times as big as it is; make/scanwall.py cuts the piers from the same wall's depth
     "stone_path": ("landing_slab", 3.612, 3.612, False, 1.00, 1.00, 1.00),      # the slabs of make/landing.py once more: the path behind the gate is laid of them
+    "stone_break": ("rock_boulder_dry", 1.3, 1.3, True, 0.35, 1.25, 1.5),      # where the pier's stone has burst: pale, in shells
     "town_stone": ("rustic_stone_wall_02", 2.2, 2.2, False, 0.22, 1.00, 1.0),
     "town_shingle": ("roof_slates_02", 3.0, 3.0, False, 0.40, 1.10, 1.1),
 }
@@ -36,7 +37,7 @@ EXACT = {"stone_pier", "stone_path"}                                          # 
 ROWS |= EXACT
 ROWS |= {"town_stone", "town_shingle"}                          # the town's dry stone and the shingles on its walls: laid in rows too
 FILES = {"colour": "Diffuse", "normal": "nor_gl", "rough": "Rough", "height": "Displacement"}
-SIZE = {"rough_wood": "1k", "wood_table_worn": "1k", "white_rough_plaster": "1k", "caban": "1k", "rough_linen": "1k", "hessian_380": "1k"}      # the others in 2k
+SIZE = {"rough_wood": "1k", "wood_table_worn": "1k", "white_rough_plaster": "1k", "caban": "1k", "rough_linen": "1k", "hessian_380": "1k", "curly_teddy_natural": "1k"}      # the others in 2k
 
 
 def there(name):
@@ -116,7 +117,7 @@ def laid(name, s):
     return tuple(p * (1 - (share[:, None] if p.ndim == 2 else share)) + q * (share[:, None] if p.ndim == 2 else share) for p, q in zip(one, two)), mean
 
 
-SPAN = {"rough_wood": 0.5, "wood_table_worn": 0.55, "rock_face_03": 2.7, "rock_wall_02": 2.0, "plastered_stone_wall": 2.5, "white_rough_plaster": 1.0, "roof_slates_02": 3.0, "broken_wall": 3.0}      # metres, in truth
+SPAN = {"rough_wood": 0.5, "wood_table_worn": 0.55, "rock_face_03": 2.7, "rock_wall_02": 2.0, "plastered_stone_wall": 2.5, "white_rough_plaster": 1.0, "roof_slates_02": 3.0, "broken_wall": 3.0, "rock_boulder_dry": 1.8}      # metres, in truth
 SPAN["rustic_stone_wall_02"], SPAN["landing_slab"] = 1.5, 3.612
 OURS = {"landing_slab"}                                          # not to be downloaded: a script of make/ writes them
 
@@ -155,7 +156,7 @@ def over(name, s, made, paint):
 def _plain():
     from surface import tint
     return {k: np.asarray(tint(v), dtype=np.float32) for k, v in {"wood_deck": "#a69a86", "wood_beam": "#574d43", "wood_board": "#352c25", "wood_tool": "#6b4e33", "stone_dark": "#1f1f1f",
-            "stone_gate": "#4e4b46", "stone_landing": "#8b8579", "town_wall": "#5f5546", "town_roof": "#292928"}.items()}
+            "stone_gate": "#4e4b46", "stone_break": "#7d7669", "stone_landing": "#8b8579", "town_wall": "#5f5546", "town_roof": "#292928"}.items()}
 
 
 class _Later(dict):
@@ -309,8 +310,8 @@ def woven(name, s, made, tone):
 
 
 def wanted():
-    """The photographs that TABLE and WOVEN use, the rust that make/hook.py mixes, and the leather of make/look_arms.py."""
-    return sorted(({row[0] for row in [*TABLE.values(), *WOVEN.values()]} | {"rust_coarse_01", "brown_leather"}) - OURS)
+    """The photographs that TABLE and WOVEN use, the rust that make/hook.py mixes, the leather of make/look_arms.py, and the fleece of make/look_bell.py."""
+    return sorted(({row[0] for row in [*TABLE.values(), *WOVEN.values()]} | {"rust_coarse_01", "brown_leather", "curly_teddy_natural"}) - OURS)
 
 
 def fetch():

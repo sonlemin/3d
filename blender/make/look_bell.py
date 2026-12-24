@@ -543,6 +543,31 @@ def oak():
     write("bell_oak", colour, high, rough, np.zeros((SIZE, SIZE), np.float32), OAK)
 
 
+SALLY, TURN = 0.300, 0.150                                       # the wool's picture: metres to a side; so far once round the thick part of the grip
+
+
+def sally():
+    """work/bases/bell_sally/: the wool on a bell rope, where hands take it, as English ringers have it ("sally"): tufts of cream and red yarn, wound in bands. Looked at: Skipton,
+    public domain, https://commons.wikimedia.org/wiki/File:Bell_ropes_in_Skipton.JPG ; East Barnet and St Botolph (CC BY-SA, only looked at). The pile is a real fleece."""
+    folder = HERE.parent / "work" / "photos" / "curly_teddy_natural"
+    if not (folder / "colour.jpg").exists():
+        photo.fetch()
+    size = 512
+    skin, deep = (photo.read(folder / (n + ".jpg"))[::-1] for n in ("colour", "height"))
+    skin, deep = linear(skin).astype(np.float32).mean(-1), deep.mean(-1)
+    k = skin.shape[0] // size
+    skin, deep = (a[:size * k, :size * k].reshape(size, k, size, k).mean((1, 3)) for a in (skin, deep))
+    skin, deep = skin / skin.mean(), (deep - deep.min()) / (deep.max() - deep.min())
+    v, u = np.meshgrid((np.arange(size, dtype=np.float32) + 0.5) / size * SALLY, (np.arange(size, dtype=np.float32) + 0.5) / size * SALLY, indexing="ij")
+    ragged = 0.10 * (deep - 0.5) + 0.05 * np.sin(u * math.tau / 0.0300 + 2.0) * np.sin(v * math.tau / 0.0500)       # tufts of one colour stand into the other
+    band = (u / TURN + v / 0.075 + ragged) % 1.0
+    red = step(0.0, 0.05, band) * step(0.36, 0.31, band)
+    grime = 0.5 + 0.5 * np.sin(u * math.tau / 0.150 + 1.0) * np.sin(v * math.tau / 0.300)
+    cream, madder = np.float32((0.340, 0.285, 0.205)), np.float32((0.118, 0.034, 0.026))      # old wool: brighter, it shone like candy by lantern light
+    colour = (cream * (1.0 - red[..., None]) + madder * red[..., None]) * np.clip(0.30 + 0.70 * skin ** 1.6, 0.18, 1.30)[..., None] * (0.70 + 0.30 * grime)[..., None]
+    write("bell_sally", colour, 0.0042 * deep, np.full((size, size), 0.95), np.zeros((size, size)), SALLY)
+
+
 # ------------------------------------------------------------------------------------------------ the pull, reckoned
 G, STEP = 9.81, 1.0 / 4000.0
 HAS, DOWN, FREE, DRAWN = 0.12, 0.50, 0.95, 0.35                  # the hand has the rope, is down, is up again (seconds); how far it draws it (metres)
@@ -738,7 +763,7 @@ class Bell(real_traps.Made):
     """The pieces of one idea."""
 
     def __init__(self, name, seed):
-        self.name, self.key = name, name[-1]
+        self.name, self.key = name, kit.letter(name)
         super().__init__(seed, kit.start(name, reference=False))
         self.lip, self.axle = HANG[self.key]["lip"], HANG[self.key]["lip"] + HANG[self.key]["axle"]
         self.bones = {"frame": (Vector((0, 0, 0)), Vector((0, 0, 0.25)), None)}
@@ -890,6 +915,28 @@ class Bell(real_traps.Made):
             path.append(Vector((x, y, high - 0.012 - pitch * k / many)) + out * (core + 0.0012 * math.sin(k * 1.7)))
             ups.append(out + UP * -0.16)                         # the lower edge stands out a little
         self.leather(path, 0.026, 0.0034, ups)
+
+    def sally(self, x, y, top, line, sides=11):
+        """The wool on the rope: `line` = [(metres below `top`, radius)], each ring a little out of round, as wool is."""
+        made = bmesh.new()
+        layer, before, way = made.loops.layers.uv.new("UVMap"), None, 0.0
+        for n, (down, r) in enumerate(line):
+            if n:
+                way += math.hypot(down - line[n - 1][0], r - line[n - 1][1])
+            now = [made.verts.new((x, y, top - down))] * sides if r == 0.0 else [
+                made.verts.new((x + q * math.cos(math.tau * (k + 0.5 * (n % 2)) / sides), y + q * math.sin(math.tau * (k + 0.5 * (n % 2)) / sides), top - down + self.chance.uniform(-0.002, 0.002)))
+                for k in range(sides) for q in [r * self.chance.uniform(0.93, 1.07)]]
+            spot = lambda k, m, w: ((k + 0.5 * (m % 2)) / sides * TURN, -w)
+            for k in range(sides) if before else ():
+                j, (last, back) = (k + 1) % sides, before
+                a, b = (last[k], spot(k, n - 1, back)), (last[j], spot(k + 1, n - 1, back))
+                c, d = (now[j], spot(k + 1, n, way)), (now[k], spot(k, n, way))
+                for corners in ([(a, d, c)] if len(set(last)) == 1 else [(a, d, b)] if len(set(now)) == 1 else [(a, d, c), (a, c, b)] if n % 2 == 0 else [(a, d, b), (b, d, c)]):
+                    for loop, (_p, uv) in zip(made.faces.new([p for p, _uv in corners]).loops, corners):
+                        loop[layer].uv = uv
+            before = (now, way)
+        made.normal_update()
+        return self.add(self._object(made, base.use("bell_sally", SALLY), 75.0, "sally"))
 
     def knot(self, x, y, z, thick, turns=3.1, sides=6):
         """A stopper: the end goes back round its own rope and under the turns."""
@@ -1372,10 +1419,10 @@ def bell_a(name):
     some = m.chance.uniform
     m.rope([(x, y, end[1] - 0.060)] + [(x + some(-0.0025, 0.0025), y + some(-0.0025, 0.0025), end[1] - 0.060 - (end[1] - 0.060 - last - 0.004) * k / 12) for k in range(1, 13)], thick, sides=7)
     m.tie_along(joints, names)
-    m.served(x, y, low, high, thick * 0.47, many=7)
-    for z in (high - 0.010, low + 0.004):
-        m.wound((x, y, z), (0, 0, 1), (thick * 0.40, thick * 0.40), 0.007, 2.0, 0.0068, 0.004, 0.022, 4)
-    m.tie(names[4])
+    top_ = HOLD + 0.330                                           # thick wool, so that it is found from the bridge; thinner where hands have pressed it for years
+    m.sally(x, y, top_, [(0.0, 0.0), (0.004, 0.0125), (0.035, 0.0215), (0.085, 0.0255), (0.150, 0.0262), (0.215, 0.0240), (0.265, 0.0195), (0.300, 0.0168), (0.345, 0.0165), (0.385, 0.0190),
+                             (0.430, 0.0240), (0.485, 0.0258), (0.540, 0.0232), (0.580, 0.0170), (0.602, 0.0120), (0.606, 0.0)])
+    m.tie_along(joints, names)
     m.knot(x, y, last + 0.068, thick)
     m.tie_along(joints, names)
     m.frayed(x, y, last + 0.010, 0.075, thick)
@@ -1700,10 +1747,10 @@ IDEAS = {"bell_a": bell_a, "bell_b": bell_b, "bell_c": bell_c}
 
 
 def build(name):
-    for called, make in (("bell_bronze", bronze), ("bell_oak", oak)):
+    for called, make in (("bell_bronze", bronze), ("bell_oak", oak), ("bell_sally", sally)):
         if not (base.HERE / called / "photographs.json").exists():
             make()
-    IDEAS[name](name)
+    IDEAS["bell_" + kit.letter(name)](name)
     path = kit.export(name)
     for made in kit.Glb(path).json["materials"]:                 # do the photographs lie as large in the file as they were laid here?
         here, there = bpy.data.materials[made["name"]].get("metres"), made.get("extras", {}).get("metres")
@@ -1733,7 +1780,7 @@ def ringer(key=None):
 
 def _arms():
     """Whose hand pulls: finished arms that have the pull among their clips, else the bare ones of make/arms_moves.py, else nobody's."""
-    for file in [*(kit.DRESSED / ("arms_%s.glb" % one) for one in "abc"), kit.OUT / "arms_moves.glb"]:
+    for file in [kit.DRESSED / "arms.glb", *(kit.DRESSED / ("arms_%s.glb" % one) for one in "abc"), kit.OUT / "arms_moves.glb"]:
         if file.exists() and any(clip["name"] == "bell_pull" for clip in kit.Glb(file).json.get("animations", [])):
             return file.stem
 
@@ -1742,8 +1789,8 @@ def at_night(name, k, second=None):
     """Puts a bell at its place by the gate, at a moment of its pull. k = 1: as the one who pulls it sees it, his hand on the rope."""
     import night
     second = (0.20 if k else 0.0) if second is None else second
-    _last[0] = name[-1]
-    x, y, turn = PLACES[name[-1]]
+    _last[0] = kit.letter(name)
+    x, y, turn = PLACES[_last[0]]
     figure = night.Figure(bpy.context.scene.collection, name, turn, pale=False)
     figure.hold("pull", second)
     figure.root.location = (x, y, 0.0)
@@ -1762,13 +1809,14 @@ def at_night(name, k, second=None):
 if __name__ == "__main__":
     words = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for word in words:
-        if word in ("bronze", "oak"):
+        if word in ("bronze", "oak", "sally"):
             globals()[word]()
         elif word == "reckon":
             for key in "abc":
                 frames, blows = reckoned(key)
                 print(key, "strikes", blows, " ".join("%.0f/%.0f" % (math.degrees(p), math.degrees(q)) for p, q in frames[::3]))
         elif word in IDEAS:
-            build(word)
+            name = kit.named("bell", word[-1])
+            build(name)
             if "pictures" in words:
-                kit.pictures(word, ["pull"])
+                kit.pictures(name, ["pull"])

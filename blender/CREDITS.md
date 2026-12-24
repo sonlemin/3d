@@ -53,11 +53,13 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `look_arms.py`, `photo.py`, `ally_wear.py` | Brown Leather | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_leather |
 | `boards.py` | Brown Planks 09 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_planks_09 |
 | `real_hand.py`, `look_arms.py`, `photo.py`, `ally_wear.py` | Caban | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/caban |
+| `look_bell.py`: the wool grip on the bell's rope; `photo.py` | Curly Teddy Natural | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/curly_teddy_natural |
 | `photo.py`, `ally_wear.py` | Hessian 380 | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/hessian_380 |
 | `boards.py` | Planks Brown 10 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/planks_brown_10 |
 | `photo.py` | Plastered Stone Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/plastered_stone_wall |
 | `landing.py` | Red Sandstone Pavement | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/red_sandstone_pavement |
 | `scanwall.py`, `photo.py` | Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rock_face_03 |
+| `photo.py`: the burst stone of the nest | Rock Boulder Dry | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rock_boulder_dry |
 | `photo.py` | Rock Wall 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rock_wall_02 |
 | `photo.py` | Roof Slates 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/roof_slates_02 |
 | `look_arms.py`, `photo.py`, `ally_wear.py` | Rough Linen | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rough_linen |

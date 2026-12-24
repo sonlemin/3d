@@ -45,7 +45,8 @@ RAIL, RAIL_FAR = (0.63, 0.62, -0.60), (0.63, 1.80, -0.60)          # the rail's 
 HOOK = (0.0, 1.60, 0.70)                                           # the hook of a pole: there the lantern's wire hangs at the end of "lantern_hang"
 EDGE = (0.0, 0.95, -1.60)                                          # the near edge of the plank that is pried up, or laid
 WEDGE, DRIVEN = (0.0, 0.75, -0.80), 0.25                           # the thick end of the wedge before the first blow, and how far six blows drive it on
-MOUTH = (0.25, 0.95, -0.72)                                        # the flask's mouth
+MOUTH = (0.18, 0.62, -0.76)                                        # the flask's mouth
+SPOUT = -78.0                                                      # its spout comes from ahead and so many degrees from the right (minus: from the left)
 RIG = (0.03, 1.00, -1.45)                                          # where a trap is tied together
 
 # ------------------------------------------------------------------------------------------------ the things in the hands
@@ -1327,16 +1328,18 @@ class Moves(Hands):
         return T, look, self.busy(way, fingers, T, look, more)
 
     # ---------------------------------------------------------------------------------------- oil for the lantern
-    CAP = (0.030, 0.028, -0.2762)                                  # the lantern's filler cap, from the top of its wire
+    CAP = (-0.030, 0.014, -0.2762)                                 # the lantern's filler cap, from the top of its wire: just inside its door (make/lantern.py)
+    ASIDE, WRIST = 30.0, 0.0                                       # degrees between the door's own way and the spout, so that the open door hangs clear of it; how far the hand turns in for that
     TIPPED, FULL = 34.0, 8.0                                       # degrees that the lantern leans when it is empty and when it is full
 
-    def tipped(self, look, lean, sink=0.0, near=0.68):
-        """(place of the wire, turn of the lantern, turn of the hand) when the lantern leans `lean` degrees, its top to the warden and to the right, and its cap is under
-        the flask's mouth (on the picture; it is only `near` as far away)."""
-        lean_ = Matrix.Rotation(math.radians(lean), 3, Vector((0.89, 0.45, 0.0)))
-        turn = tilt(look) @ lean_ @ Matrix.Rotation(math.radians(YAW), 3, "Z")
-        hand = tilt(look) @ Matrix.Rotation(math.radians(lean * 0.85), 3, Vector((0.89, 0.45, 0.0))) @ axes((-0.12, 0.98, -0.16), (-0.98, -0.12, -0.04))
-        return seen(Vector(MOUTH) - Vector((0.0, 0.0, sink)), look) * near - turn @ Vector(self.CAP), turn, hand
+    def tipped(self, look, lean, sink=0.0):
+        """(place of the wire, turn of the lantern, turn of the hand) when the lantern's open door looks at the flask, its top leans `lean` degrees away from it, and its
+        cap is under the flask's mouth."""
+        away = Vector((math.cos(math.radians(SPOUT)), -math.sin(math.radians(SPOUT)), 0.0))
+        lean_ = Matrix.Rotation(math.radians(lean), 3, away)
+        turn = tilt(look) @ lean_ @ Matrix.Rotation(math.radians(-90.0 - SPOUT - self.ASIDE), 3, "Z")
+        hand = tilt(look) @ Matrix.Rotation(math.radians(lean * 0.85), 3, away) @ Matrix.Rotation(math.radians(self.WRIST), 3, "Z") @ axes((-0.12, 0.98, -0.16), (-0.98, -0.12, -0.04))
+        return seen(Vector(MOUTH) - Vector((0.0, 0.0, sink)), look) - turn @ Vector(self.CAP), turn, hand
 
     def flask_ready(self):
         look = ABOUT["flask_fill"]["look"]

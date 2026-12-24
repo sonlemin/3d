@@ -4,6 +4,8 @@
     blender --background --factory-startup --python-exit-code 1 --python blender/make/lantern.py -- lantern
 
 Kept from the real one: its boards, posts and pegs, the door with the ring, the bent wire, the tin hood, and its photographs.
+The door turns on its two pegs, as the real one does: the part `door`, its origin on the line of the pegs, -95 degrees about z is open. Through it the
+flask's spout reaches the filler cap (CAP), which stands just behind it.
 Made after the pierced tin lanterns in museums (18th and 19th century): a tin sleeve that stands up out of the roof while the
 lantern burns. Let down (0.090 m along z) it stands before the flame, and the light comes only through the punched holes.
 Where the candle stood: a glass tank with a tin lid and a burner. A dark core fills the tank, so that the oil is seen as a
@@ -20,6 +22,9 @@ import kit
 import shape
 from mathutils import Matrix
 
+PEGS = (-0.0624, 0.0438)         # the line that the door turns about, and how far it goes
+OPEN = -95.0
+CAP = (-0.030, 0.014)            # the filler cap on the tank's lid, just inside the door
 SHUT = -0.090                    # how far the sleeve slides along z
 WIDE = 0.70                      # the real one is 22 cm wide
 LINE = [(-0.013, -0.3600), (0.003, -0.3515), (0.028, -0.3335), (0.056, -0.3175), (0.295, -0.1915), (0.325, -0.1755), (0.346, -0.1585), (0.372, -0.1375), (0.45, -0.080), (0.5205, 0.0)]
@@ -121,19 +126,24 @@ def lantern(name):
     base.drop(body, lambda low, high, stuff: max(abs(low[0]), abs(high[0]), abs(low[1]), abs(high[1])) < inner and high[2] < -0.190)
     hood = base.split(body, lambda low, high, stuff: low[2] > -0.160 and max(abs(low[0]), high[0]) < 0.0530, "hood")
     eyes = base.split(body, lambda low, high, stuff: low[2] > -0.160 and min(abs(low[0]), abs(high[0])) > 0.0530 and max(abs(low[1]), abs(high[1])) < 0.008, "eyes")
-    for item in (body, door):                                   # the door to the right: a wide window looks at the eye
-        item.data.transform(turned(90))
+    for item in (body, door):                                   # the door to the left, where no arm hides it when the lantern is filled
+        item.data.transform(turned(270))
         for spot in item.data.attributes["keep"].data:
-            spot.vector = turned(90).to_3x3() @ spot.vector
+            spot.vector = turned(270).to_3x3() @ spot.vector
+    low, high = (f(v.co.z for v in door.data.vertices if abs(v.co.y) > 0.048) for f in (min, max))       # its frame, without the pegs
+    over = Matrix.Translation((0, 0, low + high)) @ Matrix.Rotation(math.pi, 4, "X")      # turned over: its pegs come to the back, its ring to the front, where the eye sees it
+    door.data.transform(over)
+    for spot in door.data.attributes["keep"].data:
+        spot.vector = over.to_3x3() @ spot.vector
     # the hood goes up onto the sleeve, its open ends to the front
     lift = Matrix.Translation((0, 0, -0.1585 + 0.0020)) @ Matrix.Diagonal((0.98, 0.98, 0.80, 1.0)) @ Matrix.Translation((0, 0, 0.1585))
     hood.data.transform(lift)
     # panes, tank, oil, burner
     out = shape.outline
-    panes = []
+    panes, leaf = [], []
     for turn in (0, 90, 180, 270):                              # no pane sits quite straight in its groove
-        half = 0.0300 if turn == 90 else 0.0515
-        panes.append(shape.put(collection, shape.prism(out(half, 0.0008), -0.3185, -0.1905), "pane", "glass", turned(turn) @ Matrix.Translation((0, -0.0592, 0)) @ turned(1.2 if turn % 180 else 1.5)))
+        half = 0.0300 if turn == 270 else 0.0515
+        (leaf if turn == 270 else panes).append(shape.put(collection, shape.prism(out(half, 0.0008), -0.3185, -0.1905), "pane", "glass", turned(turn) @ Matrix.Translation((0, -0.0592, 0)) @ turned(1.2 if turn % 180 else 1.5)))
     glass = kit.join(panes + [shape.put(collection, shape.band(out(0.0440, 0.0440, 0.006), 0.0016, -0.3204, -0.2829), "tank", "glass")], "glass")
     oil = shape.put(collection, shape.prism(out(0.0430, 0.0430, 0.0055), 0.0, 0.0340), "oil", "oil")
     oil.location.z = -0.3180
@@ -141,7 +151,7 @@ def lantern(name):
     own.append(tin(shape.put(collection, shape.prism(out(0.0452, 0.0452, 0.0076), -0.3345, -0.3176), "tray", "lantern_iron"), 1))
     own.append(tin(shape.put(collection, shape.prism(out(0.0460, 0.0460, 0.006), -0.2835, -0.2805), "lid", "lantern_iron"), 0))
     for profile, sides, where in (([(0.0165, -0.2815), (0.0155, -0.2785), (0.0095, -0.2770), (0.0085, -0.2735), (0.0052, -0.2718)], 12, (0, 0)),
-                                  ([(0.0062, -0.2815), (0.0062, -0.2775), (0.0052, -0.2762)], 9, (0.030, 0.028))):       # burner and filler cap
+                                  ([(0.0062, -0.2815), (0.0062, -0.2775), (0.0052, -0.2762)], 9, CAP)):       # burner and filler cap
         made = shape.put(collection, shape.lathe(profile, sides), "burner", "lantern_iron", Matrix.Translation((*where, 0)))
         kit.crisp(made, 40.0)
         own.append(tin(made, 0))
@@ -153,8 +163,13 @@ def lantern(name):
             nail = shape.put(collection, shape.lathe([(0.0019, -0.1575), (0.0017, -0.1564), (0.0008, -0.1558)], 7), "nail", "lantern_iron", Matrix.Translation((x * 0.0532, y * 0.0300, 0)))
             kit.crisp(nail, 40.0)
             own.append(tin(nail, 0))
-    whole = kit.join([body, door, wire, eyes] + own, name)
+    whole = kit.join([body, wire, eyes] + own, name)
     base.settle(whole)
+    kit.unwrap(leaf[0])
+    door = kit.join([door] + leaf, "door")
+    base.settle(door)
+    door.data.transform(Matrix.Translation((-PEGS[0], -PEGS[1], 0)))
+    door.location = (*PEGS, 0)
     # the sleeve: four walls of thin tin, not quite flat, a folded top; everything built shut, then pushed up
     sleeve, glow = [], []
     for side in range(4):

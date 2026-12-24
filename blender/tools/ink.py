@@ -525,6 +525,7 @@ def clear(name, colour, alpha):
 SHEETS = {"stone_dark": (8.0, 8.0, "rock", 0.016, 1.0), "stone_gate": (4.0, 4.0, "rock", 0.018, 1.0), "stone_landing": (4.0, 4.0, "rock", 0.018, 1.0),
           "town_wall": (5.04, 5.10, "wall", 0.024, 0.75), "town_dark": (5.04, 5.10, "wall", 0.024, 0.75), "town_roof": (4.5, 4.2, "rows", 0.0525, 1.0),
           "stone_pier": (5.4, 5.4, "stones", 0.0155, 1.0), "stone_path": (3.612, 3.612, "stones", 0.020, 0.6),
+          "stone_break": (2.6, 2.6, "rock", 0.014, 0.45),
           "town_stone": (2.2, 2.2, "rows", 0.020, 0.45), "town_shingle": (3.0, 3.0, "rows", 0.0577, 0.8),
           "wood_board": (4.0, 1.0, "wood", 0.0085, 1.0), "wood_beam": (4.0, 1.0, "wood", 0.0085, 1.0), "wood_deck": (4.0, 1.0, "wood", 0.0072, 1.0),
           "slate": (4.0, 1.0, "rock", 0.011, 0.6)}
