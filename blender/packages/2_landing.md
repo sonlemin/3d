@@ -16,7 +16,7 @@ Its light is the gate's lamp, which can never be shut or moved. It lights the la
 
 - Size, place and angle are Sonlm's pick from pictures (2026-12-22): slate 1.5 x 1.05 m, a wooden frame, two legs, turned 115 degrees so that it faces the landing and a little the bridge. Smaller boards were tried and dropped.
 - The slate's front must be flat at y -0.015, because the chalk strokes lie on it, and free from x -0.6 to 0.4: there they stand, 18 cm apart. All character goes into the frame, the legs and a chipped slate edge.
-- Made: `make/tally_board.py`. By the gate's lamp the frame and the slate are both dark, so the strokes are the brightest thing on it.
+- Made: `make/tally_board.py`. The slab is one stone of a real floor of dark split slate ("Slab Tiles", Poly Haven, CC0), with its own scratches and the gray traces of a cloth. The frame is hewn as before and has the wood of the bridge. The real slab beside it: `pictures/six_floor.jpg`. By the gate's lamp the frame and the slate are both dark, so the strokes are the brightest thing on it.
 
 ## `chalk_stroke`
 
@@ -53,7 +53,7 @@ Its light is the gate's lamp, which can never be shut or moved. It lights the la
 ## `town`
 
 - **The windows are the score:** 12 lit at dusk, one goes dark for each of the dead that gets through (hatchlings count two to a window: after the first, the next window flickers low), and the night is lost with the last. A first-time player reaches dawn with about three. "She turns and counts four left."
-- Each window is a part with its own name, `window_01` to `window_12`; the game switches them off in that order. Lit: `window_lit`. The houses are only a shape against black, `town_dark`.
+- Each window is a part with its own name, `window_01` to `window_12`; the game switches them off in that order. Lit: `window_lit`. What a window's own lamp reaches is built and has its real surface; the rest of the houses is an outline against black, `town_dark`.
 - Seen from the whole bridge: a window of 0.9 x 1.3 m is 26 x 38 pixels from section 6, 16 x 23 from mid-bridge and 12 x 17 from the far pier (1080p). Leave at least 0.8 m between two of them.
 - **Where the gate, the board and the landing's edge hide them.** Calculated for the plane of the houses, 24 m behind the landing's bridge end: from how much of the deck a window at this place is seen (percent).
 
@@ -65,5 +65,8 @@ Its light is the gate's lamp, which can never be shut or moved. It lights the la
 | 0 to 4 m | 100 | 92 | 59 to 76 | 59 to 86 | 73 to 95 |
 
   So: as many as fit between x -3 and 3 and 0 to 4 m up, seen through the gate; the others high, above 8 m; none at 5 to 6 m, where the gate's beam cuts them off, and none low at x 4 to 7, where a post does.
-- The town's shape is Sonlm's pick. Three ideas are drawn: `make/look_town.py`, `pictures/look_town.png`. What they taught: at night the houses cannot be seen at all, so the town is only what its windows draw; windows in groups of three, each group a triangle, can be counted at a glance, scattered ones cannot. A roof or a neighbour hides a window easily: `seen()` of that script measures from three places on the bridge that all twelve are free. Use it for the model too.
+- The town's shape is Sonlm's pick. Three ideas are drawn: `make/look_town.py`, `pictures/look_town.png`. What they taught: seen from the bridge the town is little more than what its windows draw (since then each lit window has a small lamp before it, which shows the wall round it); windows in groups of three, each group a triangle, can be counted at a glance, scattered ones cannot. A roof or a neighbour hides a window easily: `seen()` of that script measures from three places on the bridge that all twelve are free. Use it for the model too.
 - A town that sleeps, not a castle. Everything but the windows is almost black.
+- Made: `make/town.py`, on the idea of four houses, and each of the four is a real old house now (`make/houses.py` names the drawings and photographs, and what nobody would have guessed): high on the left a farmhouse of Nidwalden hung with small shingles, high on the right a log house of the Lötschental, near on the left a stone house of the Verzasca valley, near on the right a log house of Vlkolínec in the Carpathians. The places and sizes of the windows stayed the game's; no year, name or sign was taken over.
+- The twelve dark houses round them are only outlines, so their outlines come from real villages: nearly all gables look down the valley, the roofs lie over each other like steps.
+- At night a house is what its windows light. A small warm lamp stands before each window that is lit (`BEFORE` and `REACH` in `town.py`), and goes out with it. What it reaches is built; side walls and backs are black bodies.

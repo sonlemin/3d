@@ -1,15 +1,10 @@
-"""mourners: the dead, built on real statues: three mourners of about 1400 to 1445 from the tombs of the dukes of Burgundy, scanned by
-the Cleveland Museum of Art and given away as CC0 (1958.66, 1940.128, 1940.129). Hands, forearms and legs: the CC0 base body of MakeHuman.
+"""mourners: the parts of the real statues that the three dead have in common, and the tools to cut them. Three mourners of about 1400 to 1445 from the
+tombs of the dukes of Burgundy, scanned by the Cleveland Museum of Art and given away as CC0 (1958.66, 1940.128, 1940.129).
 
-    python3 blender/tools/base.py get mourner_1958_66 mourner_1940_128 mourner_1940_129          (the base body is fetched by itself)
-    blender --background --factory-startup --python-exit-code 1 --python blender/make/mourners.py -- diver_d grappler_d hatchling_d
-    ... -- look:diver_d          only clay pictures, quickly
+It is a box of parts, not a model: make/grappler_d.py, make/diver_d.py and make/hatchling_d.py take from it and build the figures.
+    python3 blender/tools/base.py get mourner_1958_66 mourner_1940_128 mourner_1940_129          fetches the statues
 
-Kept from the statues: their folds, the weight of the cloth, the deep hood. Each is stretched, bent and cut into what the game needs; the
-faces are gone, a black hollow is left. What few triangles cannot carry lies in work/bases/<name>/folds.npz: the way each spot of the
-cloth looks (its normal), how deep it lies, how rubbed and how pale it is. tools/dress.py lays it under the finish.
-
-The build says for each arm and leg from how many ways one sees its cut end: it has to be 0. It is a draft for a look round: no bones yet.
+Kept from the statues: their folds, the weight of the cloth, the deep hood. The faces are gone, a black hollow is left.
 """
 import math
 import pathlib
@@ -17,11 +12,9 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import bpy
-import kit
-import numpy as np
 import clay
-from clay import KINDS, Piece, hand, join, smooth, statue
+import numpy as np
+from clay import Piece, smooth, statue
 
 
 def noise(p, size, seed=0):
@@ -168,37 +161,6 @@ def mouth():
     return Piece(spots, np.zeros((0, 3), dtype=int))
 
 
-def right_hand(where, fingers, palm, size=1.0, **pose):
-    """A right hand: a left one for the mirrored place, turned over."""
-    over = np.array([-1.0, 1.0, 1.0])
-    return clay.aim(hand(**pose).grow(size), np.array(fingers) * over, np.array(palm) * over).mirror().move(*where)
-
-
-LOW = ((-0.45, -0.28, -0.85), (-0.10, 0.95, -0.30), (0.125, -0.150, 1.150))      # the lower hand: fingers, palm, wrist
-
-
-def diver(quick):
-    """2 m, tall and narrow: the statue 1958.66 nearly as it is, drawn out in length; both hands hold the robe shut."""
-    p = hollowed()
-    x, y, z = p.v.T                                             # the short fingers in the cuff go back into the cloth: longer ones come out of it
-    past = 0.849 * (x - 0.0122) + 0.527 * (z - 0.3132) > 0.0004
-    chest = np.interp(z, (0.283, 0.300, 0.312, 0.318, 0.327), (-0.0405, -0.036, -0.025, -0.019, -0.013))
-    fingers = past & (x < 0.0425) & (x > 0.008) & (z > 0.284) & (z < 0.326) & (y < chest)
-    p.v[fingers, 1] = chest[fingers]
-    clay.ease(p, 6, only=fingers.astype(float))
-    dark, lips = dark_neck().move(0.004, 0.008, 0.330), mouth().move(0.004, 0.008, 0.330)
-    for q in (p, dark, lips):
-        z = q.v[:, 2].copy()
-        q.v[:, 2] = stretch(z, (0.0, 0.0), (0.02, 0.07), (0.20, 1.10), (0.325, 1.655), (0.41, 2.035))
-        side = stretch(z, (0.0, 4.1), (0.05, 4.0), (0.20, 3.75), (0.30, 3.75), (0.33, 4.0), (0.41, 4.0))
-        q.v[:, 0], q.v[:, 1] = (q.v[:, 0] - 0.004) * side, q.v[:, 1] * side
-    high = right_hand((0.045, -0.150, 1.548), (0.80, 0.26, 0.54), (-0.30, 0.95, 0.0), 1.12, curl=(10, 14, 10), thumb=(4, 8, 8), long=1.36, thin=0.86, spread=4.0, arm=0.20, wrist=0.62, cock=-14)
-    low = clay.aim(hand(curl=(38, 48, 30), thumb=(10, 14, 10), long=1.30, thin=0.88, spread=2.0, arm=0.45, wrist=0.85).grow(1.10), LOW[0], LOW[1]).move(*LOW[2])
-    cloth = join(p, dark) if quick else clay.one_skin(p, dark)
-    cloth.mouth = lips
-    return cloth, [high, low]
-
-
 def sleeve(inner=0.50):
     """The hanging sleeve of 1940.129, its shoulder at the origin, 0.10 long. The statue shows only its outer half: the inner one is the same,
     flatter and shifted, so that no fold meets its own picture. Its top is round, to vanish in the shoulder."""
@@ -219,199 +181,3 @@ def rags(piece, foot, high, most, seed=0.0):
     fine = 0.5 + 0.5 * np.sin(angle * 17.0 + 2.0 * np.sin(angle * 7.0 + seed))
     piece.v[:, 2] -= (0.1 * most + most * (0.78 * rag ** 1.6 + 0.22 * fine)) * (1 - smooth(foot, high, piece.v[:, 2]))
     return piece
-
-
-def grappler(quick):
-    """1.6 m, bent forward, arms down to the knees: body and sleeves of 1940.129, the hood of 1958.66, hands and shins of the base mesh."""
-    size = 4.0
-    body = statue("1940_129")
-    body.cut((0, 0, 0.350), (0, 0, 1), deep=0.006).largest()
-    x, y, z = body.v.T
-    middle = smooth(0.12, 0.17, z) * (1 - smooth(0.300, 0.318, z))
-    body.v[:, 0] = x + (squeeze(squeeze(x, 0.058, 0.12), -0.062, 0.12) - x) * middle
-    body.cut((0, 0, 0.108), (0, 0, -1), deep=0.03).largest()
-    rags(body, 0.108, 0.175, 0.038)
-    spots = Piece([[0.004, 0.014, 0.338], [0.069, 0.006, 0.306], [-0.058, 0.009, 0.303]], np.zeros((0, 3), dtype=int))
-    for p in (body, spots):
-        p.bend("X", 41, 0.125, 0.235, (0, 0.004, 0.170))
-        p.move(0, 0.0555, 0).grow(size)
-    hood = deep_hood()
-    dark, lips = dark_neck(), mouth()
-    for p in (hood, dark, lips):
-        p.grow(1.16, 1.02, 1.12).grow(size).turn("X", 20).turn("Z", 7).move(*spots.v[0])
-    parts, hands, legs = [body, hood, dark], [], []
-    for k, (mirror, swing, out, turn) in enumerate(((False, 4, 3, 10), (True, 12, 4, 4))):
-        arm = sleeve().grow(size * 1.05, size * 0.95, size * 1.28)
-        paw = hand(curl=(26, 34, 22) if k == 0 else (12, 22, 16), thumb=(8, 16, 14), long=1.26, thin=0.88, spread=3.0, arm=0.72).grow(1.30)
-        paw.move(0.0, 0.0, -0.640)
-        for p in (arm, paw):
-            p.turn("Z", turn).turn("X", swing).turn("Y", -out)
-            if mirror:
-                p.mirror()
-            p.move(*spots.v[1 + k])
-        parts.append(arm)
-        hands.append(paw)
-    for k, (x, y, turn, lean) in enumerate(((0.130, 0.05, 10, 7), (-0.120, 0.22, -14, 6))):          # both thighs run on under the coat, up to where the body is
-        leg = clay.leg(above=0.31, lean=lean)
-        if k:
-            leg.mirror()
-        end = leg.end
-        legs.append(leg.turn("Z", turn).move(x, y, 0.0))
-        legs[-1].end = end
-    cloth = join(*parts) if quick else clay.one_skin(*parts)
-    cloth.mouth = lips
-    return cloth, hands + legs
-
-
-def hatchling(quick):
-    """A low bundle on hands and feet: 1940.128, folded over at the hips, its cloak on the ground, a wide hood close over the hands."""
-    size = 3.30
-    body = statue("1940_128")
-    body.cut((0, 0, 0.335), (0, 0, 1), deep=0.024).largest()      # the hood comes out of the dark of the cloak
-    x, y, z = body.v.T
-    middle = smooth(0.08, 0.13, z) * (1 - smooth(0.300, 0.325, z))                              # its hands and the chain in them: gone
-    body.v[:, 1] = y + (squeeze(y, -0.026, 0.12) - y) * middle
-    body.v[:, 2] = np.where(z < 0.165, 0.165 - (0.165 - z) * 0.93, z)
-    spots = Piece([[0.006, 0.000, 0.322]], np.zeros((0, 3), dtype=int))
-    for p in (body, spots):
-        p.bend("X", 95, 0.105, 0.235, (0, 0.010, 0.158))
-        p.move(0, 0.050, 0).grow(size)
-    x, y, z = body.v.T                                          # the cloak hangs down to the ground round the arms, and is narrower on top
-    front = smooth(0.06, -0.14, y)
-    body.v[:, 2] = np.where(z < 0.52, 0.52 - (0.52 - z) * (1.0 + front * 1.20), z)
-    x, y, z = body.v.T
-    body.v[:, 2] = np.maximum(z, 0.045 + 0.030 * np.sin(x * 31.0) * np.sin(y * 23.0 + 1.0))
-    keep = front < 0.001
-    body.v[keep, 2] = z[keep]
-    body.v[:, 0] = x * (1.12 - 0.42 * smooth(0.40, 0.74, z) * (0.55 + 0.45 * front) + 0.10 * front * (1 - smooth(0.1, 0.4, z)))
-    body.v[:, 1] = y - 0.06 * front * (1 - smooth(0.10, 0.45, z)) * np.sin(x * 23.0)
-    under = []                                                  # what hangs under the belly: the foot of another robe, twice
-    for (sx, sy, sz), turn, (px, py) in (((3.6, 3.4, 2.75), 78.0, (0.02, 0.050)), ((3.4, 2.9, 2.0), 8.0, (-0.02, -0.225))):
-        fold = statue("1958_66").cut((0, 0, 0.17), (0, 0, 1)).cut((0, 0, 0.013), (0, 0, -1)).largest().move(0, 0, -0.012)
-        fold.turn("Z", turn).grow(sx, sy, sz).move(px, py, 0.002)
-        under.append(fold)
-    hood = deep_hood()
-    dark, lips = dark_neck(), mouth()
-    hood.cut((0, 0, 0.0005), (0, 0, -1)).cut((0.012, 0, 0), (0.7, 0, -0.7)).cut((-0.032, 0, 0), (-0.7, 0, -0.7)).largest()       # the whole lower lip, but no collar that sticks out beside it
-    for p in (hood, dark, lips):
-        p.mirror().grow(1.36, 1.04, 1.04).grow(size).turn("X", 12).turn("Z", 9).move(*(spots.v[0] + (0.0, 0.004, -0.105)))
-    middle, spot = dark.v.mean(0), body.v[body.f].mean(1)       # what one sees of the bundle under the hood is as black as its hollow
-    body.k[(np.linalg.norm(spot - middle, axis=1) < 0.19) & (spot[:, 1] < middle[1] + 0.09) & (spot[:, 2] < middle[2] + 0.03)] = KINDS.index("dead_dark")
-    parts, hands = [body, hood, dark, *under], []
-    for k, (mirror, reach, wide, turn) in enumerate(((False, -0.450, 0.195, -8), (True, -0.350, 0.172, -5))):
-        paw = hand(curl=(24, 24, 16), thumb=(14, 10, 8), long=1.38, thin=0.86, spread=7.0, arm=0.74, cock=52).grow(1.10)
-        end = np.argsort(-np.linalg.norm(paw.v * (paw.v[:, 2:] > 0), axis=1))[:12]                   # the forearm's upper end
-        clay.aim(paw, (0, -1, -0.12), (0, 0, -1)).turn("Z", turn)
-        wrist = np.array([wide, reach, -paw.v[:, 2].min()])
-        paw.move(*wrist)
-        way = wrist - paw.v[end].mean(0)
-        way /= np.linalg.norm(way)
-        over = sleeve(0.75).grow(size * 0.92, size * 0.85, size * 0.86)                              # and a sleeve over it, its mouth just above the wrist
-        clay.aim(over, way, (-1.0, 0.0, 0.0)).move(*(wrist - way * (0.055 - over.v @ way).max() - way * 0.0))
-        over.move(*(way * ((wrist - way * 0.055) @ way - (over.v @ way).max())))
-        for p in (paw, over):
-            if mirror:
-                p.mirror()
-        hands.append(paw)
-        parts.append(over)
-    cloth = join(*parts) if quick else clay.one_skin(*parts)
-    cloth.mouth = lips
-    return cloth, hands
-
-
-FIGURES = {"diver_d": (diver, 5760, (600, 600), 0.0065), "grappler_d": (grappler, 4930, (610, 610, 410, 410), 0.0065), "hatchling_d": (hatchling, 2480, (500, 500), 0.007)}      # triangles of the cloth, of each hand and foot; how fine the skin is
-
-
-def marks(name, cloth, limbs):
-    """What each corner of the clay knows: its ridges and valleys, how pale it is, and where the hollow of the hood is."""
-    whole = join(cloth, *limbs)
-    n, tall = len(cloth.v), whole.v[:, 2].max()
-    stand = np.concatenate([clay.ridges(p) for p in (cloth, *limbs)])
-    z = whole.v[:, 2] / tall
-    pale = 0.5 * np.ones(len(whole.v))
-    cloud = noise(whole.v, 0.16, 3)
-    if name == "diver_d":                                       # the shoulders and the hood are bleached: he comes from above
-        pale[:n] += 0.36 * smooth(0.60, 0.80, z[:n] + 0.16 * (cloud[:n] - 0.5)) - 0.20 * (1 - smooth(0.02, 0.45, z[:n] + 0.2 * (cloud[:n] - 0.5)))
-    elif name == "grappler_d":
-        pale[:n] += 0.20 * smooth(0.62, 0.92, z[:n] + 0.2 * (cloud[:n] - 0.5)) - 0.16 * (1 - smooth(0.30, 0.60, z[:n] + 0.2 * (cloud[:n] - 0.5)))
-    else:
-        pale[:n] += 0.12 * smooth(0.55, 0.95, z[:n] + 0.3 * (cloud[:n] - 0.5)) - 0.20 * (1 - smooth(0.05, 0.55, z[:n] + 0.3 * (cloud[:n] - 0.5)))
-    if name == "diver_d":
-        wrist = np.linalg.norm(whole.v[:n] - (0.045, -0.165, 1.525), axis=1)                        # its cuff is wet: the hand stands out from it
-        pale[:n] -= 0.30 * (1 - smooth(0.05, 0.13, wrist))
-    dark = np.zeros(len(whole.v))
-    dark[whole.f[whole.k == KINDS.index("dead_dark")].ravel()] = 1.0
-    a, b = clay.neighbours(whole)                                # a soft edge
-    count = np.maximum(np.bincount(a, minlength=len(dark)), 1)
-    for _k in range(5):
-        dark = np.bincount(a, weights=dark[b], minlength=len(dark)) / count
-    return whole, np.stack([np.clip(0.5 + stand / 0.012, 0, 1), np.clip(pale, 0, 1), dark], 1)
-
-
-def thin(name, cloth, limbs):
-    """The few triangles of the model: one skin of the cloth, its hands and feet. Says what one must not see of it."""
-    _make, many, each, voxel = FIGURES[name]
-    everything = join(cloth, *limbs)
-    for k, limb in enumerate(limbs):                             # no arm and no leg may end where one sees it
-        share, ways = clay.seen(limb.v[limb.end], everything)
-        print("mourners: %s: limb %d: its cut end is seen from %.1f %% of all ways%s" % (name, k + 1, share * 100, "" if not ways else ": " + ", ".join("%d/%.1f" % w for w in sorted(ways, key=lambda w: -ways[w])[:8])))
-    skin = clay.outside(cloth, voxel)
-    if name == "grappler_d":                                    # more of them where one looks: hood, shoulders, sleeves
-        fine = smooth(0.85, 1.15, skin.v[:, 2]) * (1.0 - 0.6 * smooth(0.0, 0.25, skin.v[:, 1]))
-    elif name == "hatchling_d":
-        fine = 1.0 - smooth(-0.30, -0.05, skin.v[:, 1])
-    else:
-        fine = smooth(1.45, 1.70, skin.v[:, 2]) * 0.8
-    tries = []
-    for less in (0, 12, 26, 42, 60):                            # thinning out may fold a sliver over its neighbour: it is taken out, or a few triangles less are tried
-        few = clay.unfold(clay.unfold(clay.fewer(skin, many - less, fine).largest()))
-        way = clay.faces(few)
-        a, b = clay.pairs(few)
-        tries.append((int(((way[a] * way[b]).sum(1) < -0.985).sum()), less, few))
-        if tries[-1][0] == 0:
-            break
-    folds, less, few = min(tries, key=lambda t: t[:2])
-    print("mourners: %s: %d slivers folded over, %d triangles less" % (name, folds, less))
-    top = skin.v[:, 2].max() - (0.33 if name != "hatchling_d" else 0.25)
-    print("mourners: %s: %d triangles of cloth, %d of them in the hood" % (name, len(few.f), (few.v[few.f].mean(1)[:, 2] > top).sum()))
-    few.k[:] = KINDS.index("dead_cloth")                       # the dark of the hollow lies in the folds' own map: a soft edge
-    low = join(few, *[clay.fewer(p, n) for p, n in zip(limbs, each)])
-    free, all_, ways = clay.through(cloth.mouth, low, sides=range(-75, 76, 5), heights=(-1.0, -0.7, -0.5, -0.35, -0.2, -0.1, 0.0, 0.1, 0.2, 0.35, 0.5, 0.7))
-    print("mourners: %s: %d of %d looks into the hood go out again behind%s" % (name, free, all_, "" if not free else ": %s" % sorted(ways.items(), key=lambda w: -w[1])[:5]))
-    return low
-
-
-def build(name):
-    collection = kit.start(name, reference=False)
-    cloth, limbs = FIGURES[name][0](False)
-    whole, facts = marks(name, cloth, limbs)
-    low = thin(name, cloth, limbs)
-    thing = clay.item(low, name)
-    bpy.context.scene.collection.objects.unlink(thing)
-    collection.objects.link(thing)
-    used = [k for k in range(len(KINDS)) if (low.k == k).any()]
-    thing.data.materials.clear()
-    for k in used:
-        thing.data.materials.append(kit.material(KINDS[k]))
-    thing.data.polygons.foreach_set("material_index", np.searchsorted(used, low.k).astype(np.int32))
-    clay.flatten(thing)
-    clay.carry(name, whole, thing, facts)
-    for o in [o for o in bpy.data.objects if o.name != name and o.type == "MESH"]:
-        bpy.data.objects.remove(o)
-    kit.export(name)
-    return kit.check(name)
-
-
-if __name__ == "__main__":
-    good = True
-    for word in sys.argv[sys.argv.index("--") + 1:]:
-        what, _colon, name = word.rpartition(":")
-        if what == "look":
-            bpy.ops.wm.read_factory_settings(use_empty=True)
-            cloth, limbs = FIGURES[name][0](True)
-            p = join(cloth, *limbs)
-            h, wide = p.v[:, 2].max(), 420 if name != "hatchling_d" else 1160
-            clay.look([p], pathlib.Path(__file__).resolve().parent.parent.parent / ("ink/out/m/%s.jpg" % name), tall=640, wide=wide, high=h * 1.03, low=-h * 0.02, sides=("front", "half", "right", "back", "left"))
-        else:
-            good = build(name) and good
-    sys.exit(0 if good else 1)

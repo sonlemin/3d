@@ -7,9 +7,11 @@
 Everything comes from work/scanned/ (tools/dress.py and tools/sheet.py make it); what is not there is left out and named.
 Where a look is not picked yet, idea A or the pack's recommendation stands in.
 """
+import json
 import math
 import pathlib
 import random
+import struct
 import sys
 import time
 
@@ -22,14 +24,14 @@ from mathutils import Matrix, Vector
 
 FPS = 24
 NIGHT = kit.WORK / "night"
-PLANKS = {"a": ["plank_a_1", "plank_a_3"], "b": ["plank_b_1", "plank_b_2"], "c": ["plank_c_1", "plank_c_2"]}
-AROUND = {"landing_things": (0, -2, 0), "gate": (0, -3.7, 0), "town": (0, -24, 0), "town_yard": (0, 0, 0), "yard_things": (0, 0, 0), "cliff_town": (0, 0, 0), "cliff_far": None, "old_bridge": None, "ridge": None}
+PLANKS = {"a": ["plank_a", "plank_d"], "b": ["plank_b", "plank_e"], "c": ["plank_c", "plank_f"]}   # six real boards
+AROUND = {"landing_things": (0, -2, 0), "gate": (0, -3.7, 0), "town": (0, -24, 0), "town_yard": (0, 0, 0), "yard_things": (0, 0, 0), "cliff_town": (0, 0, 0), "cliff_far": None, "far_crest": (0, 30, 0), "old_bridge": None, "ridge": None}
 CARRIED = {"at": (0.0, 13.0, 1.15), "reach": 4.1620307, "energy": 1.6, "decay": 0.5, "halo": 0.0}
 GATE = {"at": (0.0, -3.1, 2.9), "reach": 8.603488, "energy": 4.0, "decay": 1.0, "halo": 1.0}
 HUNG = {"reach": 5.2, "energy": 1.6, "decay": 0.5, "halo": 0.5}      # a lantern on its pole
 HOOK = Vector((0.0, 2.5, 2.30))                                      # where it hangs, from the near end of its section
 POLES = {1: "branch_a", 2: "branch_c", 3: "branch_b", 4: "branch_a", 5: "branch_c", 6: "branch_b"}      # make/look_branches.py: stand-ins
-SMOKE = [(3.3, -2.6, 6.85, 0.30), (-7.7, -4.9, 13.6, 0.42), (9.35, -4.6, 13.6, 0.42)]        # the chimneys of the lit houses, in the town: x, y, top, half its width
+SMOKE = [(3.27, -2.58, 6.62, 0.36), (-7.69, -4.97, 13.42, 0.50), (9.35, -4.61, 13.50, 0.34)]  # the chimneys of the lit houses, in the town: x, y, where it comes out under the slab, half its width
 PANE = 1.2                                                         # how strongly a lit window shines on its own house
 MOODS = {  # what the gorge and the air are like
     "black": {},
@@ -41,6 +43,8 @@ VIEWS = {  # feet (x, y), what is looked at (x, y, z), eye height, and how much 
     "town": ((0.2, -5.0), (0.0, -24.0, 4.6), 1.6, 34.0),
     "ahead": ((0.25, 13.3), (-0.15, 17.5, 0.35), 1.6),
     "far": ((0.0, 15.0), (0.0, 30.0, 1.2), 1.6),
+    "nest": ((0.75, 28.1), (-0.05, 30.0, 1.12), 1.6),
+    "under": ((3.6, 5.2), (0.6, 0.0, -0.75), 0.2),
     "home": ((0.5, 7.0), (0.0, -3.0, 1.4), 1.6),
     "gate": ((0.3, -0.6), (0.0, -24.0, 4.6), 1.6),
     "yard": ((0.0, -2.2), (0.0, -20.0, 2.0), 1.6),
@@ -70,7 +74,7 @@ class Finished(look_span.Bridge):
     def place(self, names, where, boxes, roll=0):
         name = names[0]
         if name.startswith("plank_"):
-            name = self.chance.choice([n for n in PLANKS[name[-1]] if made(n)] or ["plank_a_1"])
+            name = self.chance.choice([n for n in PLANKS[name[-1]] if made(n)] or ["plank_a"])
         if not made(name):
             missing.add(name)
             return
@@ -84,7 +88,8 @@ class Finished(look_span.Bridge):
 kept, missing = {}, set()
 # what is built on a real thing (BRIEF.md, section 13) stands in for the older draft of it, wherever it is there with its surface
 REAL = {"warden_hand": "real_hand", "lantern_a": "lantern_d", "hook_b": "hook_d", "branch_a": "real_branch_a", "branch_b": "real_branch_b", "branch_c": "real_branch_c",
-        "gate": "gate_d", "town_yard": "town_yard_d", "cliff_town": "cliff_town_d", "cliff_far": "cliff_far_d"}
+        "gate": "gate_d", "town_yard": "town_yard_d", "cliff_town": "cliff_town_d", "cliff_far": "cliff_far_d", "grappler": "grappler_d", "diver": "diver_d", "hatchling": "hatchling_d"}
+MOVING = {"grappler", "diver", "hatchling"}                      # these stand in only when they have learned to move
 as_it_is = ink.bring
 
 
@@ -92,8 +97,20 @@ def made(name):
     return (ink.DRESSED / (name + ".glb")).exists()
 
 
+def clips(name):
+    """The names of the moves in a dressed model."""
+    file = ink.DRESSED / (name + ".glb")
+    if not file.exists():
+        return []
+    with open(file, "rb") as data:
+        head = struct.unpack("<5I", data.read(20))
+        return [a["name"] for a in json.loads(data.read(head[3])).get("animations", [])]
+
+
 def bring(name, pale=False, file=None):
-    return as_it_is(REAL[name] if file is None and name in REAL and made(REAL[name]) else name, pale, file)
+    if file is None and name in REAL and made(REAL[name]) and (name not in MOVING or clips(REAL[name])):
+        name = REAL[name]
+    return as_it_is(name, pale, file)
 
 
 ink.bring = bring
@@ -364,6 +381,16 @@ class Figure:
             strip.frame_start_ui = frame(start)
             start += whole if seconds is None else seconds
         return start
+
+    def hold(self, clip, second):
+        """Stands still in one moment of a clip."""
+        action = self.clips[clip]
+        low, high = action.frame_range
+        strip = self.track.strips.new(clip, 1, action)
+        strip.action_frame_start = min(low + second * FPS, high - 0.01)
+        strip.action_frame_end = strip.action_frame_start + 0.01
+        strip.extrapolation = "HOLD"
+        strip.frame_start_ui = 1
 
     def go(self, *points):
         """[(second, (x, y, z), degrees)]: where it is, in straight lines between."""

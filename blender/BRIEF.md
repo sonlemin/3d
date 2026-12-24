@@ -48,7 +48,7 @@ Metres. Blender x = the warden's right, y = toward the far pier (ahead), z = up;
   So cuts that run across the line of sight are seen, and cuts that run along it are not. The eye may stand on either side: give each important cut one slope each way.
 - A hole does not go dark: it is lit to the bottom. Depth shows by a dark material, an undercut or the outline.
 - In a row of things seen at a low angle, one does not see the gap but the side of the next one. That is why the planks' long sides are dark: with pale sides the far deck was one gray sheet, with dark ones every gap can be counted.
-- The print draws a fold only where the surface turns by more than 37 degrees.
+- The print draws a fold only where the surface turns by more than 37 degrees. So a stone, a board or a knot that shall stand out without a black line round it needs slopes under 24 degrees, and where two of them meet under 42 together (`make/houses.py` raises 57 stones of a wall like that).
 - The gate's lamp lights section 6 and the landing; a lantern on a pole lights 5 m around it.
 
 ## 5. The loop for each asset
@@ -123,17 +123,17 @@ Two faces in one plane flicker: let parts sink into each other by 5 mm or more.
 
 Sizes, budgets, parts and clips are in `assets.json`. The budgets for triangles and bones are proposals, but the check holds you to them: ask if a form needs more. What each thing does, how it is seen, and the traps, is in `packages/`.
 
-State of 2026-12-23. `python <folder>/tools/kit.py list` prints the state of today.
+State of 2026-12-24. `python <folder>/tools/kit.py list` prints the state of today.
 
 | Sheet | Made | Ideas are drawn, Sonlm picks | Nothing drawn yet |
 |---|---|---|---|
 | `1_span` | plank, side_beam, rail_rope, rail_post, gap_rope, far_pier, town_pier, landing | | |
-| `2_landing` | tally_board, chalk_stroke; gate and town on idea C | gate, town | ally, bell, oil_flask; practice_pin comes after the trapdoor |
-| `3_tools` | | lantern, hammer, lantern_pole | wedge, together with the nest's crack |
-| `4_rigs` | hook_line, name_timber, dust | trap_pin (the trapdoor), swing_beam, hook | |
+| `2_landing` | tally_board, chalk_stroke; gate and town, letter D | gate, town: keep or change | ally, bell, oil_flask; practice_pin comes after the trapdoor |
+| `3_tools` | lantern, hammer, lantern_pole, letter D | keep or change | wedge, together with the nest's crack |
+| `4_rigs` | hook_line, name_timber, dust; hook, letter D | trap_pin (the trapdoor) and swing_beam: three each, built ready and used, not taken apart yet; hook: keep or change | |
 | `5_warden` | | | arms, after lantern and hammer |
-| `6_dead` | grappler, diver, hatchling on idea A, with all their clips | all three together | |
-| `7_around` | cliff_town, cliff_far, old_bridge, ridge, town_yard | | |
+| `6_dead` | grappler, diver, hatchling, letter D, with all their clips (those of idea A are still there) | keep or change | |
+| `7_around` | cliff_town, cliff_far, far_crest, old_bridge, ridge, town_yard | | |
 
 The made ones set the house style, and Sonlm has not judged it yet: `pictures/look_span.png` and `pictures/night_style.jpg` show them together. New models must look as if the same hands had built them. Look at that picture and at a made neighbour's script before you start.
 
@@ -184,21 +184,24 @@ Sonlm picked finish C on 2026-12-23 (real surfaces with ink lines on them) and s
 
 | Step | Command | What comes out |
 |---|---|---|
-| 1 | `blender ... --python tools/dress.py -- grappler plank_a:2` | `work/scanned/grappler.glb` with its own textures, and its ink lines beside it. `plank_a:2` is the same plank with other grain. 20 s to 3 min each, up to 5 GB of memory: two at once at most. **Dress a model again whenever it was built again**, or the scene shows the old one |
+| 1 | `blender ... --python tools/dress.py -- grappler plank_a` | `work/scanned/grappler.glb` with its own textures, and its ink lines beside it. `hammer_b:2` would be the same model with other grain; what is covered with photographs of its own, like the planks, stays the same. 20 s to 3 min each, up to 5 GB of memory: two at once at most. **Dress a model again whenever it was built again**, or the scene shows the old one |
 | 2 | `uv run --no-project --with numpy python tools/sheet.py stone_dark ...` | sheets that repeat, for what is too big for textures of its own: cliffs, houses, piers. Once |
 | 3 | `uv run --no-project --with numpy --with pillow python tools/half.py` | copies half as fine, for scenes in which everything stands at once: in full the textures fill 9 GB |
 | 4 | `blender ... --python make/night.py -- still:home still:edge:dawn` | one picture of the whole scene in `work/night/`. The views and moods are listed in its first lines |
 | 5 | `blender ... --python make/film.py -- plain:climb:1.0,4.2,9.0` | moments of a shot as plain coloured shapes, all in half a minute. **Begin here with every new movement**: four small ones once ran on the spot for a whole shot, and only this showed it |
 | 6 | the same with `at:climb:2.4,4.2` | the moments in full, with finish, light and mist. `frames:climb:1:379` draws the whole shot |
 | 7 | `uv run --no-project --with numpy --with imageio-ffmpeg python tools/cut_film.py bridge town climb bait nest home` | the shots joined to `work/film/bridge.mp4`, 1280 wide, with the game's own sounds, each from its place. Was only a sound moved: `sound:climb` first, no new pictures |
-| 8 | `uv run --no-project --with numpy --with pillow --with openexr python tools/small.py`, then `... tools/cut_film.py scene: climb` as in step 7, then `give:climb` | `scene/climb.blend` with small textures and its sound beside it, to be opened by hand: press Space. A model that stands far away in it can be coarser still: `small.py gate:1024` |
+| 8 | `uv run --no-project --with numpy --with pillow --with openexr python tools/small.py`, then `... tools/cut_film.py scene: climb` as in step 7, then `give:climb` | `scene/climb.blend` with small textures and its sound beside it, to be opened by hand: it opens lit (Material Preview with the scene's own lights), press Space. A model that stands far away in it can be coarser still: `small.py gate:1024` |
 
 - The outermost row of pixels is not quite right where the outlines are laid on: `tools/cut_film.py` cuts two rows away. Do the same with a single picture.
 - `tools/ink.py` is finish C, live: the first lines say how to use it. It reckons the game's own light (Godot's formula), the mist and the lines in shader nodes, so no lamp of Blender's is needed and none would do anything.
 - `make/night.py` puts everything together and knows what moves by itself: clouds, mist, smoke, the gate's lamp a little. `make/film.py` adds the warden's way, the dead, and planks that give under a step.
 - **The game's signs stay signs.** A rope that shakes, fog that swirls overhead, dust that falls from a pier and a flame that leans mean that somebody comes (`packages/7_around.md`). In a scene they are used for that and for nothing else.
-- Judge the drawing at its final size: with one sample a pixel thin lines and far planks turn into dots, and in a film the dots crawl. Draw 1.5 or 2 times as wide and shrink the picture.
+- Judge the drawing at its final size: with one sample a pixel thin lines and far planks turn into dots, and in a film the dots crawl. Draw 1.5 or 2 times as wide and shrink the picture (`WIDE=2340` before `make/look_night.py`; `still:` of `make/night.py` does it by itself).
+- Lines on folds stand only where a lamp shines (`lit` in `tools/ink.py`). When the night's own glow was enough for them, a stone wall 15 m away got a ragged black net.
+- A surface seen flat gets thinner strokes (`slant` in `_ink()`): on the deck ahead the grain was as black and as wide as the gaps between the planks, and one could not count them any more. Nothing on the deck may look as dark as a gap.
 - What no pick decides yet is drawn by a stand-in, and `DECISIONS.md` lists them: the lantern poles of `make/real_branches.py`, the hand of `make/real_hand.py` (both in `work/`, not in `out/`), and all models with the letter d. `REAL` in `make/night.py` says what stands in for what.
+- `Figure.hold(clip, second)` lets one of the dead stand still in a moment of a clip: for single pictures.
 - `Figure.play()` gives back the second at which its **last** clip ends. If the figure walks off after its first clip, call it twice.
 - A soft card (smoke, mist, dust) shows its own colour. If it hangs far away, let it be seen through the air before it (`smoke()` in `tools/ink.py` does), or it is a cold hole in a warm glow. Give each card its origin in its own middle: Blender draws soft things in the order of their origins.
 - Never subtract light: where a sum falls below zero in green and blue but not in red, warm light turns blood red on black. Multiply by how much is let through instead.
@@ -225,6 +228,12 @@ Sonlm on 2026-12-23: "Can't you download your own pictures (just download a lot)
 - `tools/photo.py` says which photograph lies on which shared material (`TABLE`). The material keeps its own brightness, so all the numbers in `packages/` still hold. The ink lines follow what is in the photograph: grain, cracks, joints. On cloth over a body (`woven()`: the dead) they stand only where a fold turns into its shade: lines all over it looked like bandages at night and hid the folds. The hollow of a hood is black and has none.
 - A downloaded model brings its own photographs. They come in as a material called `scan_<its material>`; `assets.json` gives each one a colour of its own, because the painter tells materials apart by it. `base.use("<name>__<word>", metres)` lays the same photograph on something you built, so that it matches.
 - No text in this world: stamps and labels in a photograph are painted out (`photo.PATCHES`).
+- **A statue that has to move:** `make/drapery.py` takes away what it holds in its hands (`unroll`, `mend`: folds of another statue over the hole) and gives cloth an edge (`hem`); `make/robed.py` puts the pieces on bones and keeps the folds in a map; the clips of the first figures fit the new body through `figure.like()`. `make/grappler_d.py` is the worked example. Under a coat paint the thighs black (`dim=`): pale skin that comes through the cloth for three frames is all one sees.
+- **Between two frames:** `blender ... --python tools/between.py -- out/<name>.glb` finds a limb that swings once round between two frames that both look right. A short thigh with a long shin, folded tight, did that: `Poser.solve()` now keeps one side for the whole limb. What is left are real ways that are too long for one frame.
+- **How open a spot lies is asked of the fine model alone** (`clay._open_material`). Blender's own bake of it "from selected to active" also hits the thin model that lies in the same place: half of every figure came out black, with hard edges, like a cow's hide.
+- **A photographed wall as real stones:** `tools/find_stones.py` finds each stone and its height, `make/scanwall.py` cuts the wall. As one height field on 9,000 triangles it turned to mush.
+- **A skyline is an outline too.** The two rocks beside the gate had tops made of a few planes: straight lines five metres long against the fog. `crest()` in `make/cliffs_real.py` lifts and lowers them by the same real wall, read larger; `broken()` in `make/ridge.py` does it for the far mountains, which looked cut out of paper. Read the wall as softly as your points lie apart, or single points stand up as needles.
+- The big models (piers, cliffs, town) get their sheets of stone only while they are drawn. For six sides, a viewer or another program: `tools/surfaced.py`.
 - A scan has 85,000 triangles, a figure of ours 7,000. `base.bring(..., triangles=...)` thins it out; the photograph of its normals keeps the small folds.
 - Every downloaded thing that ends in a model gets its line in `CREDITS.md`, also when its licence does not ask for it.
-- What the real thing cannot give is a reason to build it yourself, not to take a worse one: `gate`, `town` and the bridge itself are measured to the game and only take real surfaces and single real stones.
+- **What the game has measured stays measured.** A plank is 5 x 0.5 m whatever the real board was, a window stands where the score needs it. The real thing gives all the rest: its pieces, its joints, its wear. Three ways to do that: stretch real pieces and paint them a sheet of their own (`make/plank.py`), lay a wall from single real stones (`make/gate_real.py`, `make/scanwall.py`), or build after drawings with measures and old photographs (`make/houses.py`, `make/real_traps.py`), and write down what you would never have guessed.

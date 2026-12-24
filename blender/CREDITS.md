@@ -12,12 +12,13 @@ What was cut out of these recordings, and how: `game/audio/watch/cries/CREDITS.m
 
 ## Models and photographs
 
-Real things that the models here are built on, or whose photographs lie on them. All of them are given away as CC0, which asks for no credit; they get one all the same. All were downloaded on 2026-12-23. What was changed: cut, bent, thinned out, darkened, put together with other things; the script in the first column says how. The Poly Haven lines are written by `python3 tools/base.py credits`.
+Real things that the models here are built on, or whose photographs lie on them. All of them are given away as CC0, which asks for no credit; they get one all the same. All were downloaded on 2026-12-23 and 24. What was changed: cut, bent, thinned out, darkened, put together with other things; the script in the first column says how. The Poly Haven lines are written by `python3 tools/base.py credits`.
 
 | Used in | Work | Author | Licence | Address |
 |---|---|---|---|---|
-| `mourners.py`: the dead | Three mourners from the tombs of the dukes of Burgundy, about 1400 to 1445 (1940.128, 1940.129, 1958.66) | scanned by the Cleveland Museum of Art | CC0 1.0 | https://www.clevelandart.org |
-| `mourners.py`: arms and legs of the dead | The base mesh of MakeHuman | MakeHuman Team | CC0 1.0 | https://github.com/makehumancommunity/mpfb2 |
+| `grappler_d.py`, `diver_d.py`, `hatchling_d.py`: the dead | Mourners from the tomb of Philip the Bold, Duke of Burgundy, 1404 to 1410 (1940.128, 1958.66, 1958.67) | carved by Claus de Werve, scanned by the Cleveland Museum of Art | CC0 1.0 | https://www.clevelandart.org/art/1940.128, /art/1958.66, /art/1958.67 |
+| the same | Mourner from the tomb of John the Fearless and Margaret of Bavaria, 1443 to 1445 (1940.129) | carved by Jean de la Huerta, scanned by the Cleveland Museum of Art | CC0 1.0 | https://www.clevelandart.org/art/1940.129 |
+| the same three: hands, arms and legs | The base mesh of MakeHuman | MakeHuman Team | CC0 1.0 | https://github.com/makehumancommunity/mpfb2 |
 | `real_hand.py`: the warden's hand | Hand Models for the Godot XR Tools | Miodrag Sejic (DigitalN8m4r3) | CC0 1.0 | https://github.com/GodotVR/godot-xr-tools |
 | `hammer.py`, `hook.py`, `photo.py` | Cross Pein Hammer | Tics | CC0 1.0 | https://polyhaven.com/a/cross_pein_hammer |
 | `landing_things.py` | Crowbar 01 | Alexander Otterbeck | CC0 1.0 | https://polyhaven.com/a/crowbar_01 |
@@ -26,12 +27,13 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `real_branches.py` | Dead Tree Trunk 02 | Jenelle van Heerden, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/dead_tree_trunk_02 |
 | `real_branches.py` | Dry Branches Medium 01 | Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/dry_branches_medium_01 |
 | `gate_real.py` | Large Castle Door | Tina | CC0 1.0 | https://polyhaven.com/a/large_castle_door |
-| `gate_real.py` | Moon Rock 02 | Rico Cilliers, Greg Zaal, Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/moon_rock_02 |
-| `gate_real.py` | Moon Rock 05 | Greg Zaal, Rico Cilliers, Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/moon_rock_05 |
-| `gate_real.py` | Moon Rock 06 | Greg Zaal, Jenelle van Heerden, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/moon_rock_06 |
+| `boards.py` | Modular Wooden Pier | Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/modular_wooden_pier |
+| `gate_real.py`, `far_crest.py`, `look_swingbeam.py` | Moon Rock 02 | Rico Cilliers, Greg Zaal, Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/moon_rock_02 |
+| `gate_real.py`, `far_crest.py` | Moon Rock 05 | Greg Zaal, Rico Cilliers, Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/moon_rock_05 |
+| `gate_real.py`, `far_crest.py` | Moon Rock 06 | Greg Zaal, Jenelle van Heerden, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/moon_rock_06 |
 | `cliffs_real.py` | Namaqualand Cliff 02 | Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/namaqualand_cliff_02 |
 | `yard_real.py` | Picke Dirty 01 | Dennis Halbeck | CC0 1.0 | https://polyhaven.com/a/picke_dirty_01 |
-| `gate_real.py` | Rock 07 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/rock_07 |
+| `gate_real.py`, `far_crest.py` | Rock 07 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/rock_07 |
 | `landing_things.py` | Rusted Spade 01 | Blemonade | CC0 1.0 | https://polyhaven.com/a/rusted_spade_01 |
 | `real_things.py`, `yard_real.py` | Spinning Wheel 01 | Sofia Pahaoja | CC0 1.0 | https://polyhaven.com/a/spinning_wheel_01 |
 | `yard_real.py` | Wooden Axe | Ulan Cabanilla | CC0 1.0 | https://polyhaven.com/a/wooden_axe |
@@ -44,18 +46,43 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `real_things.py`, `yard_real.py` | Wooden Ladder | Miroslav Turura | CC0 1.0 | https://polyhaven.com/a/wooden_ladder |
 | `lantern.py`, `photo.py` | Wooden Lantern 01 | James Ray Cock | CC0 1.0 | https://polyhaven.com/a/wooden_lantern_01 |
 | `landing_things.py`, `real_things.py`, `yard_real.py` | Wooden Stool 01 | Kuutti Siitonen | CC0 1.0 | https://polyhaven.com/a/wooden_stool_01 |
+| `scanwall.py`, `photo.py` | Broken Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/broken_wall |
+| `boards.py` | Brown Planks 09 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_planks_09 |
 | `real_hand.py`, `photo.py` | Caban | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/caban |
 | `photo.py` | Hessian 380 | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/hessian_380 |
+| `boards.py` | Planks Brown 10 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/planks_brown_10 |
 | `photo.py` | Plastered Stone Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/plastered_stone_wall |
-| `photo.py` | Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rock_face_03 |
+| `landing.py` | Red Sandstone Pavement | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/red_sandstone_pavement |
+| `scanwall.py`, `photo.py` | Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rock_face_03 |
 | `photo.py` | Rock Wall 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rock_wall_02 |
 | `photo.py` | Roof Slates 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/roof_slates_02 |
 | `photo.py` | Rough Linen | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rough_linen |
 | `photo.py` | Rough Wood | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rough_wood |
 | `hook.py`, `photo.py` | Rust Coarse 01 | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rust_coarse_01 |
+| `photo.py` | Rustic Stone Wall 02 | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/rustic_stone_wall_02 |
+| `tally_board.py` | Slab Tiles | Dario Barresi, Dimitrios Savva | CC0 1.0 | https://polyhaven.com/a/slab_tiles |
 | `photo.py` | White Rough Plaster | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/white_rough_plaster |
 | `photo.py` | Wood Table Worn | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/wood_table_worn |
 
-Photographs from museums and archives were only looked at while building (`tools/refs.py`). None of them is in this folder.
+Photographs from museums, libraries and archives were only looked at while building (`tools/refs.py`). None of them is in this folder, but for the sheets that show real things beside ours, `pictures/six_*.jpg`. What the sheets for hook and hammer show is CC0 or public domain (Wikimedia Commons, the Met). On `pictures/six_town.jpg` stand, cut to size:
+
+| Picture | Author | Licence | Address |
+|---|---|---|---|
+| Wolfenschiessen, 1930; Frasco, 1934; Blatten, before 1936 | Rudolf Zinggeler, Swiss National Library (EAD-ZING-9251, -15709, -5760) | public domain | https://commons.wikimedia.org/wiki/File:CH-NB_Archive_Rudolf_Zinggeler_EAD-ZING-9251.tif, and the same with 15709 and 5760 |
+| Vlkolínec, house number 9043, 2023 | Fallaner | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) | https://commons.wikimedia.org/wiki/File:Fatra_2023_P286_Vlkolinec_house_number_9043.jpg |
+
+On the six sheets of the traps, `pictures/six_trapdoor_*.jpg` and `pictures/six_swingbeam_*.jpg`, stand these. All are public domain or CC0. The machines of `look_trapdoor.py` and `look_swingbeam.py` are made after them:
+
+| Sheet | Picture | Author | Licence | Address |
+|---|---|---|---|---|
+| `six_trapdoor_a` | Dumping floors for malt kilns: US patents 362,893 (1887), 581,137 (1897), 704,597 (1902), 747,143 (1903) | Kohler and Chambers; Prinz; Toepfer; Colby | public domain | https://patents.google.com/patent/US362893A/en, and the same with US581137A, US704597A, US747143A |
+| `six_trapdoor_b` | Dumping wagons: US patents 185,358 (1876), 806,387 (1905), 811,719 (1906) | Stafford; Young; Heberling | public domain | https://patents.google.com/patent/US185358A/en, and the same with US806387A, US811719A |
+| `six_trapdoor_c` | Needle dams, in "The Improvement of Rivers", 1905 | Thomas and Watt | public domain | https://archive.org/details/improvementofriv00thomuoft |
+| the same | A dam at Nilovtsy, a colour photograph | Sergey Prokudin-Gorsky | public domain | https://commons.wikimedia.org/wiki/File:Плотина_в_ниловцах.jpg |
+| `six_swingbeam_a`, `six_swingbeam_b` and one picture on `six_swingbeam_c` | Wujing Zongyao, the army book of 1044, first part, volume 12 (scan of the Siku Quanshu copy) | Zeng Gongliang, Ding Du | public domain | https://archive.org/details/06047929.cn |
+| `six_swingbeam_c` | "The Battering Ram has done its work", 1888 | Robert French, National Library of Ireland | public domain | https://commons.wikimedia.org/wiki/File:%22The_Battering_Ram_has_done_its_work%22_(23392381204).jpg |
+| the same | Battering rams, in "A London encyclopaedia" | Internet Archive Book Images | no known restrictions | https://commons.wikimedia.org/wiki/File:A_London_encyclopaedia,_or_universal_dictionary_of_science,_art,_literature_and_practical_mechanics_-_comprising_a_popular_view_of_the_present_state_of_knowledge_-_illustrated_by_numerous_engravings,_(14767400834).jpg |
+| the same | Battering ram with a shield (df tg 0006850) | Deutsche Fotothek | public domain | https://commons.wikimedia.org/wiki/File:Fotothek_df_tg_0006850_Festungsbau_%5E_Belagerungswaffe_%5E_Rammbock_%5E_Sturmbock_%5E_Schild.jpg |
+| the same | A battering ram at Kolomenskoye, 2013 | Лапоть | CC0 1.0 | https://commons.wikimedia.org/wiki/File:Kolomenskoe2013TAE_Battering_ram.jpg |
 
 The models built here were made with Claude in Blender. The game's store page has to say that AI was used (GDD).

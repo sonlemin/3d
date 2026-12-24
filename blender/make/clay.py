@@ -401,6 +401,19 @@ def ridges(piece, times=24):
     return ((piece.v - soft.v) * normals(piece)).sum(1)
 
 
+def relief(piece, fold=0.022, wide=0.060, deep=0.0055):
+    """Where a fold's back is (toward 1) and where its valley (toward 0), softly; 0.5 is neither. An arm is round all along: that is no fold, so
+    what is the same over `wide` metres does not count. `fold`: how broad a fold is; `deep`: metres that make a clear one."""
+    a, b = neighbours(piece)
+    count = np.maximum(np.bincount(a, minlength=len(piece.v)), 1)
+    edge = float(np.median(np.linalg.norm(piece.v[a] - piece.v[b], axis=1)))
+    off = ridges(piece, int(np.clip((fold / edge) ** 2, 4, 60)))
+    mean = off
+    for _k in range(int(np.clip((wide / edge) ** 2, 8, 260))):
+        mean = 0.5 * mean + 0.5 * np.bincount(a, weights=mean[b], minlength=len(off)) / count
+    return 0.5 + 0.5 * np.tanh((off - mean) / deep)
+
+
 # ------------------------------------------------------------------------------------------------ hands and feet of the CC0 base mesh
 BODY = "https://raw.githubusercontent.com/makehumancommunity/mpfb2/master/src/mpfb/data/3dobjs/base.obj"      # its assets are CC0 1.0: LICENSE.md there
 
@@ -607,6 +620,22 @@ def _plain_material(name, image=None, colour=None):
     return made
 
 
+def _open_material(far=0.22, samples=24):
+    """Shines as bright as a spot lies open. It asks only its own mesh: Blender's own bake of this also sees the thin model that is baked to, which lies
+    in the same place, and wherever that one is a hair above the fine one the spot came out black (until 2026-12-23 half of each of the dead was)."""
+    made = bpy.data.materials.new("open")
+    if made.node_tree is None:
+        made.use_nodes = True
+    nodes, links = made.node_tree.nodes, made.node_tree.links
+    nodes.clear()
+    out, shine, look = nodes.new("ShaderNodeOutputMaterial"), nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeAmbientOcclusion")
+    look.samples, look.only_local, look.inside = samples, True, False
+    look.inputs["Distance"].default_value = far
+    links.new(look.outputs["AO"], shine.inputs["Color"])
+    links.new(shine.outputs[0], out.inputs["Surface"])
+    return made
+
+
 def carry(name, high, low, facts, reach=0.03, samples=20):
     """Lays the many triangles of `high` on the few of `low` (an object with UVs from 0 to 1): the way each spot looks, how open it lies, and the three
     `facts` of each corner of `high`. Writes work/bases/<name>/folds.npz and turns the UVs of `low` into metres."""
@@ -628,12 +657,14 @@ def carry(name, high, low, facts, reach=0.03, samples=20):
     source.select_set(True)
     low.select_set(True)
     bpy.context.view_layer.objects.active = low
-    for kind, how, many in (("normal", dict(type="NORMAL", normal_space="OBJECT"), 1), ("facts", dict(type="EMIT"), 1), ("open", dict(type="AO"), samples)):
+    for kind, how, many in (("normal", dict(type="NORMAL", normal_space="OBJECT"), 1), ("facts", dict(type="EMIT"), 1), ("open", dict(type="EMIT"), max(1, samples // 8))):
         image = bpy.data.images.new("carry_" + kind, FINE, FINE, alpha=True, float_buffer=True, is_data=True)
         image.generated_color = (0, 0, 0, 0)
         mark = _plain_material("mark_" + kind, image)
         for slot in low.material_slots:
             slot.material = mark
+        if kind == "open":
+            source.data.materials[0] = _open_material()
         scene.cycles.samples = many
         bpy.ops.object.bake(use_selected_to_active=True, cage_extrusion=reach * 0.5, max_ray_distance=reach, margin=0, use_clear=True, **how)
         out = np.empty(FINE * FINE * 4, dtype=np.float32)

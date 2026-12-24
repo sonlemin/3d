@@ -26,8 +26,15 @@ TABLE = {
     "stone_landing": ("plastered_stone_wall", 2.2, 2.2, True, 0.20, 1.00, 1.0),
     "town_wall": ("white_rough_plaster", 1.3, 1.3, True, 0.30, 1.00, 0.8),
     "town_roof": ("roof_slates_02", 3.0, 3.0, False, 0.25, 1.10, 1.0),
+    "stone_pier": ("broken_wall", 5.4, 5.4, False, 0.10, 1.00, 0.90),      # laid 1.8 times as big as it is; make/scanwall.py cuts the piers from the same wall's depth
+    "stone_path": ("landing_slab", 3.612, 3.612, False, 1.00, 1.00, 1.00),      # the slabs of make/landing.py once more: the path behind the gate is laid of them
+    "town_stone": ("rustic_stone_wall_02", 2.2, 2.2, False, 0.22, 1.00, 1.0),
+    "town_shingle": ("roof_slates_02", 3.0, 3.0, False, 0.40, 1.10, 1.1),
 }
 ROWS = {"town_roof"}                                            # laid in rows: one sample only, no patches of another
+EXACT = {"stone_pier", "stone_path"}                                          # the model is cut from the same photograph: not a millimetre may shift
+ROWS |= EXACT
+ROWS |= {"town_stone", "town_shingle"}                          # the town's dry stone and the shingles on its walls: laid in rows too
 FILES = {"colour": "Diffuse", "normal": "nor_gl", "rough": "Rough", "height": "Displacement"}
 SIZE = {"rough_wood": "1k", "wood_table_worn": "1k", "white_rough_plaster": "1k", "caban": "1k", "rough_linen": "1k", "hessian_380": "1k"}      # the others in 2k
 
@@ -95,7 +102,8 @@ def laid(name, s):
     pieces = []
     for k in range(1 if name in ROWS else 2):
         a, b = s.u / long * (1 if k == 0 else 0.93), s.v / wide * (1 if k == 0 else 1.06)
-        a, b = a + 7.31 * chance(s.key, 50 + k, 8) + 0.37 * k, b + 5.17 * chance(s.key, 60 + k, 9) + 0.29 * k
+        if name not in EXACT:
+            a, b = a + 7.31 * chance(s.key, 50 + k, 8) + 0.37 * k, b + 5.17 * chance(s.key, 60 + k, 9) + 0.29 * k
         x, y = (b, a) if upright else (a, b)
         made, soft = at(halves, x, y, dense), at(halves, x, y, dense, softer=3)[:, 7]
         climb = (made[:, 4] / long, made[:, 3] / wide) if upright else (made[:, 3] / long, made[:, 4] / wide)
@@ -108,7 +116,9 @@ def laid(name, s):
     return tuple(p * (1 - (share[:, None] if p.ndim == 2 else share)) + q * (share[:, None] if p.ndim == 2 else share) for p, q in zip(one, two)), mean
 
 
-SPAN = {"rough_wood": 0.5, "wood_table_worn": 0.55, "rock_face_03": 2.7, "rock_wall_02": 2.0, "plastered_stone_wall": 2.5, "white_rough_plaster": 1.0, "roof_slates_02": 3.0}      # metres, in truth
+SPAN = {"rough_wood": 0.5, "wood_table_worn": 0.55, "rock_face_03": 2.7, "rock_wall_02": 2.0, "plastered_stone_wall": 2.5, "white_rough_plaster": 1.0, "roof_slates_02": 3.0, "broken_wall": 3.0}      # metres, in truth
+SPAN["rustic_stone_wall_02"], SPAN["landing_slab"] = 1.5, 3.612
+OURS = {"landing_slab"}                                          # not to be downloaded: a script of make/ writes them
 
 
 def over(name, s, made, paint):
@@ -117,7 +127,7 @@ def over(name, s, made, paint):
         return made
     from surface import mix, noise, step
     photo, _long, _wide, _upright, keep, contrast, deep = TABLE[name]
-    (colour, along, across, rough, _height, soft), mean = laid(name, s)
+    (colour, along, across, rough, height, soft), mean = laid(name, s)
     out = dict(made)
     if name.startswith("wood"):                                 # the lines run along the grain, and bend with what is seen there
         out["line"] = s.v / made["size"] + 1.6 * noise(s.u * 1.3, s.v * 7.0, seed=62) + 2.4 * (soft - 1.0)
@@ -129,6 +139,8 @@ def over(name, s, made, paint):
     hue = mean / mean.mean()
     tone = was * ((1.0 - keep) + keep * hue / (hue * was / was.mean()).mean() * was.mean() / was)      # some of the photograph's own colour, as bright as before
     base = tone * np.clip(colour, 0.02, 3.0) ** contrast
+    if name == "stone_pier":                                    # laid without mortar: its joints are dark holes, not light lines
+        base = base * (0.16 + 0.84 * step(0.60, 0.735, height))[:, None]
     shut = 1.0 - step(0.30, 0.97, s.open)
     base = base * (1.0 - 0.62 * shut)[:, None]
     rub = np.clip(s.wear * 2.0 * (0.35 + 1.1 * noise(s.u * 23, s.v * 60 + s.key, seed=23)) - 0.12, 0.0, 1.0)
@@ -153,6 +165,8 @@ class _Later(dict):
 
 
 PLAIN = _Later()                                                # the mean colour of the painted recipe: what the scene's light was set by
+PLAIN["stone_pier"], PLAIN["stone_path"] = np.float32((0.0168, 0.0163, 0.0156)), np.float32((0.1779, 0.1620, 0.1329))      # the second: #757066
+PLAIN["town_stone"], PLAIN["town_shingle"] = np.float32((0.1221, 0.1070, 0.0844)), np.float32((0.0887, 0.0648, 0.0437))      # #625c52 and #54483b
 
 
 # ------------------------------------------------------------------------------------------------ models that bring their own photographs
@@ -184,6 +198,7 @@ def atlas(scan):
     halves = [whole]
     while min(halves[-1].shape[:2]) > 32:
         a = halves[-1]
+        a = a[:a.shape[0] // 2 * 2, :a.shape[1] // 2 * 2]        # an odd row is left out
         halves.append((a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) / 4.0)
     return halves
 
@@ -221,8 +236,8 @@ def scanned(name, s, paint):
 
 
 DARK = {"scan_xr_hand": 0.80}                                    # how dark it is where the thing is closed (between the fingers)
-SIZES = {}                                                      # metres between two ink lines, where it is not 4.2 mm
-INK = {"scan_xr_hand": 0.0, "scan_coat_wool": 0.25}               # how strong those lines are, where not in full: none run over skin, or the hand looks like a zebra
+SIZES = {"scan_landing_slab": 0.018, "scan_tally_slate": 0.011}                                                      # metres between two ink lines, where it is not 4.2 mm
+INK = {"scan_xr_hand": 0.0, "scan_coat_wool": 0.25, "scan_landing_slab": 0.6, "scan_tally_slate": 0.6}               # how strong those lines are, where not in full: none run over skin, or the hand looks like a zebra
 
 
 # ------------------------------------------------------------------------------------------------ folds that few triangles cannot carry
@@ -235,6 +250,7 @@ def folds(name):
     halves = [np.concatenate([got["normal"].astype(np.float32), got["rest"].astype(np.float32) / 255.0], -1)]
     while halves[-1].shape[0] > 256:
         a = halves[-1]
+        a = a[:a.shape[0] // 2 * 2, :a.shape[1] // 2 * 2]        # an odd row is left out
         halves.append((a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) / 4.0)
     return float(got["metres"]), halves
 
@@ -256,8 +272,8 @@ def fold(carried, passes, there, fine):
         normal[some] = way
         shut, ridge, pale, dark = made[:, 3], made[:, 4], made[:, 5], made[:, 6]
         mask[some, 1] = np.minimum(mask[some, 1], 1.0) * (0.25 + 0.75 * np.clip(shut * 1.25, 0.0, 1.0))
-        mask[some, 0] = np.maximum(mask[some, 0] * 0.4, np.clip((ridge - 0.56) * 2.6, 0.0, 0.8))
-        tone.reshape(-1)[some] = 2.0 ** ((pale - 0.5) * 3.2) * (1.0 - 0.55 * np.clip((0.47 - ridge) * 2.6, 0.0, 1.0)) * (1.0 - 0.997 * step(0.20, 0.60, dark))      # the hollow of a hood is black, not grey
+        mask[some, 0] = np.maximum(mask[some, 0] * 0.4, 0.42 * step(0.58, 0.98, ridge))
+        tone.reshape(-1)[some] = 2.0 ** ((pale - 0.5) * 3.2) * (1.0 - 0.62 * step(0.46, 0.05, ridge)) * (1.0 - 0.997 * step(0.20, 0.60, dark))      # the hollow of a hood is black, not grey
         uv[some, 0], uv[some, 1] = np.arctan2(place[some, 0], -place[some, 1]) * 0.24, place[some, 2]          # one way for the threads, whatever way the pieces lie
     passes["tone"] = tone[..., None]
 
@@ -283,7 +299,8 @@ def woven(name, s, made, tone):
     x, y, z = s.local.T
     for axis, (a, b, i, j) in enumerate(((y, z, 1, 2), (x, z, 0, 2), (x, y, 0, 1))):
         got = at(halves, a / wide + 0.31 * axis, b / wide + 0.17 * axis, dense)
-        light += share[:, axis] * got[:, :3].mean(-1)
+        broad = at(halves, a / wide + 0.31 * axis, b / wide + 0.17 * axis, 32.0)[:, :3].mean(-1)      # only its threads: what is broader comes again with every picture, a grid
+        light += share[:, axis] * got[:, :3].mean(-1) / np.clip(broad, 0.3, 3.0)
         bent[:, i] += share[:, axis] * got[:, 3] * deep
         bent[:, j] += share[:, axis] * got[:, 4] * deep
     out = {**made, "base": np.clip(base * np.clip(light, 0.05, 2.5)[:, None] ** contrast, 0.0, 0.64)}
@@ -293,7 +310,7 @@ def woven(name, s, made, tone):
 
 def wanted():
     """The photographs that TABLE and WOVEN use, and the rust that make/hook.py mixes."""
-    return sorted({row[0] for row in [*TABLE.values(), *WOVEN.values()]} | {"rust_coarse_01"})
+    return sorted(({row[0] for row in [*TABLE.values(), *WOVEN.values()]} | {"rust_coarse_01"}) - OURS)
 
 
 def fetch():

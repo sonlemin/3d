@@ -1,11 +1,12 @@
 """Puts the surface on the model itself: what tools/surface.py paints is written into textures inside the .glb.
 
-    blender --background --factory-startup --python-exit-code 1 --python <folder>/tools/dress.py -- hammer_b plank_a:2
+    blender --background --factory-startup --python-exit-code 1 --python <folder>/tools/dress.py -- hammer_b plank_a
 
 Reads out/<name>.glb and writes work/scanned/<name>.glb: the same parts and names, one material "<name>" with three
 textures (colour with the dirt in it, normal, roughness and metal) in place of the shared ones. What glows, burns or is
 clear keeps its own material. The first UV set is the textures' own; the second is the old one, in metres along the grain.
-"plank_a:2" gives plank_a_2, the same plank with other grain in it (any whole number).
+"hammer_b:2" gives hammer_b_2, the same model with other grain in it (any whole number). What is covered with
+photographs of its own ("scan_..."), as planks, beams and ropes are, stays the same.
 
 What is too big for textures of its own (WIDE) keeps the shared materials, which tools/sheet.py paints as sheets that
 repeat; it gets a "shade" for each corner instead: 1 in the open, 0 deep in a corner.
@@ -32,10 +33,10 @@ import surface
 
 OWN = {"flame", "seam_glow", "window_lit", "glass", "oil"}                                  # these keep their material
 DENSE = {"hammer": 3000, "lantern": 2200, "hook": 3000, "plank": 819, "grappler": 700, "diver": 700, "hatchling": 900,
-         "rail_rope": 780, "gap_rope": 780, "side_beam": 780, "name_timber": 700, "warden_hand": 2600, "branch": 600, "landing": 380, "gate": 300,
+         "rail_rope": 780, "gap_rope": 780, "side_beam": 780, "name_timber": 700, "warden_hand": 2600, "branch": 600, "landing": 512, "gate": 300,
          "trap_ready": 400, "trap_spent": 400, "sweep_ready": 400, "sweep_spent": 400, "pole": 600}      # texels to a metre
 THIN = {"hammer", "lantern", "hook"}
-WIDE = {"cliff_town": 3.0, "cliff_far": 3.0, "ridge": 40.0, "old_bridge": 1.5, "far_pier": 0.8, "town_pier": 0.8, "town": 0.35, "town_yard": 0.4}  # metres that the shade looks out
+WIDE = {"cliff_town": 3.0, "cliff_far": 3.0, "ridge": 40.0, "old_bridge": 1.5, "far_pier": 0.8, "far_crest": 0.8, "town_pier": 0.8, "town": 0.35, "town_yard": 0.4}  # metres that the shade looks out
 PAD = 5
 PART = 250000                # texels painted in one go
 
@@ -175,6 +176,7 @@ def dress(word):
         item.color = (*(look_finish.NEAR_TOOL if kind in THIN else look_finish.NEAR), 0.0, 1.0)
         item.pass_index = 1 + zlib.crc32(name.encode()) % 4000      # each model its own grain
     carried = photo.folds(source)                                # a figure after a statue brings its folds (make/clay.py)
+    surface.STATUE = carried is not None
     found = charts(items, carried is not None)
     width, height, places = pack(found, dense)
     sign = np.ones((height, width), dtype=np.float32)

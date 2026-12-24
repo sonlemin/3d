@@ -2,18 +2,21 @@
 them still looks barebone": here each idea stands where it will stand, lit as it will be lit.
 
     blender --background --factory-startup --python-exit-code 1 --python <folder>/make/look_night.py -- parts
-              writes the ideas of look_trapdoor, look_swingbeam, look_pole, look_gate and look_town as work/<idea>.glb; then
-              tools/dress.py gives them, and the drafts in out/, their surface:      ... -- names      lists all it needs
+              writes the ideas of look_pole, look_gate and look_town as work/<idea>.glb (those of look_trapdoor and look_swingbeam:
+              look_trapdoor.py -- parts, look_swingbeam.py -- parts); then tools/dress.py gives them, and the drafts in out/,
+              their surface:      ... -- names      lists all it needs
     ... -- plain:hook            the views of a group as plain shapes, in half a minute: work/night/plain_hook_a.png ...
     ... -- hook pole             draws work/night/hook_a.png ...; a trapdoor and a swing-beam have a second one, trapdoor_a_2.png: used up
     ... -- style                 the views of look_span, for the question whether the style of the whole bridge is right: style_ahead.png ...
     ... -- give:all:look         all that was built on real things in one scene to open by hand: scene/look.blend (tools/small.py first)
     ... -- board                 lays what is drawn side by side, with letters: pictures/night_hook.jpg ..., night_style.jpg
+    ... -- board:hook,style      only these. All pictures of one board must have been drawn equally large (WIDE)
 
 The letters a, b, c are the drafts of the look round, also where one of them is built in full already: equal chances. d is what was
 built on a real thing afterwards (BRIEF.md, section 13):      ... -- lantern:d hook:d dead:d
 """
 import math
+import os
 import pathlib
 import random
 import sys
@@ -27,7 +30,6 @@ import look_dead
 import look_gate
 import look_pole
 import look_span
-import look_swingbeam
 import look_town
 import look_trapdoor
 import night
@@ -35,7 +37,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 NEAR, FAR = look_trapdoor.NEAR, look_trapdoor.FAR
-MIDDLE, WIDE = (NEAR + FAR) / 2.0, 1560
+MIDDLE, WIDE = (NEAR + FAR) / 2.0, int(os.environ.get("WIDE", 1560))      # WIDE=2340 and shrunk: finer lines, twice the time
 HOOK = kit.spec("hook_a")["game"]
 ALONG = -1.35                                                   # the hook of the look round hangs behind a pole now: so much nearer
 
@@ -92,14 +94,6 @@ def write(name, scene, origin):
 
 def parts():
     for letter in "abc":
-        for state in ("ready", "spent"):
-            scene = bare(look_trapdoor.Scene, 11)
-            look_trapdoor.IDEAS["trap_" + letter](scene, state)
-            scene.pin(out=state != "ready")
-            write("trap_%s_%s" % (state, letter), scene, (0.0, NEAR, 0.0))
-            scene = bare(look_swingbeam.Scene, 11)
-            look_swingbeam.IDEAS["sweep_" + letter](scene, state)
-            write("sweep_%s_%s" % (state, letter), scene, (0.0, NEAR, 0.0))
         scene = bare(look_pole.Scene, 11)
         look_pole.IDEAS["pole_" + letter](scene)
         write("pole_" + letter, scene, (2.375, MIDDLE, -0.08))
@@ -156,14 +150,23 @@ def on_section(name):
     night.stand(bpy.context.scene.collection, idea(name), Matrix.Translation((0.0, NEAR, 0.0)))
 
 
-def family(letter):
-    for kind, (x, y, turn) in look_dead.FAMILY.items():
-        night.stand(bpy.context.scene.collection, idea("%s_%s" % (kind, letter)), Matrix.Translation((look_dead.FEET[0] + x, look_dead.FEET[1] + y, 0.0)) @ Matrix.Rotation(math.radians(turn), 4, "Z"), pale=True)
+MOMENT = {"grappler_d": ("walk-loop", 0.62), "diver_d": ("walk-loop", 0.2), "hatchling_d": ("run-loop", 0.21)}      # which moment of which move they are seen in
 
 
 def one(name, x, y, turn):
-    """One of the dead on the deck."""
-    night.stand(bpy.context.scene.collection, idea(name), Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(math.radians(turn), 4, "Z"), pale=True)
+    """One of the dead on the deck: in the middle of a move, if it has learned to move."""
+    clip, second = MOMENT.get(name, ("", 0.0))
+    if name in MOMENT and clip in night.clips(name):
+        figure = night.Figure(bpy.context.scene.collection, idea(name), turn)
+        figure.hold(clip, second)
+        figure.root.location = (x, y, 0.0)
+    else:
+        night.stand(bpy.context.scene.collection, idea(name), Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(math.radians(turn), 4, "Z"), pale=True)
+
+
+def family(letter):
+    for kind, (x, y, turn) in look_dead.FAMILY.items():
+        one("%s_%s" % (kind, letter), look_dead.FEET[0] + x, look_dead.FEET[1] + y, turn)
 
 
 def together(letter, k):
@@ -188,9 +191,9 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
     "hammer": {"put": lambda l, k: lying("hammer_" + l, (-0.04, 13.22, 0.0), 62.0), "views": [((0.15, 12.35), (0.03, 13.42, 0.0), (0.39, 0.435, 0.56, 0.605))]},
     "hook": {"put": lambda l, k: on_the_rail("hook_" + l), "views": [((HOOK["eye"][0], HOOK["eye"][1] + ALONG), (HOOK["at"][0], HOOK["at"][1] + ALONG, HOOK["at"][2]), (0.39, 0.38, 0.63, 0.62))]},
     "trapdoor": {"put": lambda l, k: on_section("trap_%s_%s" % (("ready", "spent")[k], l)), "world": {"gone": {look_trapdoor.SECTION: list(range(1, 9))}},
-                 "views": [((0.35, NEAR - 0.75), (-0.05, NEAR + 1.6, -0.15), None)] * 2},
+                 "views": [((0.15, NEAR - 1.05), (0.0, NEAR + 1.5, -0.10), None)] * 2},      # pin, hook and levers at the town's edge are all in it
     "swingbeam": {"put": lambda l, k: on_section("sweep_%s_%s" % (("ready", "spent")[k], l)),
-                  "views": [((-0.55, NEAR - 1.25), (-0.45, NEAR + 1.9, 0.78), None), ((-0.55, NEAR + 1.55), (0.30, NEAR + 4.6, 0.38), None)]},
+                  "views": [((-0.55, NEAR - 1.30), (-0.95, NEAR + 1.7, 0.72), None), ((0.45, NEAR - 1.20), (0.45, NEAR + 1.9, 0.66), None)]},      # before: the block. After: where the timber rests
     "pole": {"instead": lambda l: {} if l == "d" else {n: "pole_" + l for n in ("branch_a", "branch_b", "branch_c")}, "world": {"hung": (look_trapdoor.SECTION,)},
              "views": [((-0.5, NEAR - 0.7), (0.55, MIDDLE, 1.55), (0.22, 0.17, 0.86, 0.81))]},
     "gate": {"instead": lambda l: {} if l == "d" else {"gate": "gate_" + l, "town": "town_c"}, "poles": (1, 2, 3, 4), "views": [((0.4, 4.6), (0.0, -3.7, 2.05), (0.235, 0.17, 0.785, 0.72))]},
@@ -208,17 +211,19 @@ def tile(name):
     return np.pad(kit._smaller(kit.linear(seen[2:-2, 4:-4]), 2), ((3, 3), (3, 3), (0, 0)))
 
 
-def board():
+def board(only=()):
     """What Sonlm picks from: one picture for each group, A, B and C side by side, and the style's views in two columns."""
     sheets = {}
     for group, about in GROUPS.items():
+        if only and group not in only:
+            continue
         rows = [["%s_%s%s" % (group, l, "_%d" % (k + 1) if k else "") for l in "abc"] for k in range(len(about["views"]))]
         if all((night.NIGHT / (n + ".png")).exists() for row in rows for n in row):
             sheets[group] = [[tile(n) for n in row] for row in rows]
             for index, one in enumerate(sheets[group][0]):
                 kit._letter(one, index)
     views = [n for n in ("style_" + v for v in [*look_span.VIEWS, "heads"]) if (night.NIGHT / (n + ".png")).exists()]
-    if len(views) > 1:
+    if len(views) > 1 and (not only or "style" in only):
         sheets["style"] = [[tile(n) for n in views[k:k + 2]] for k in range(0, len(views) // 2 * 2, 2)]
     for group, rows in sheets.items():
         sheet = kit.display(np.concatenate([np.concatenate(row, axis=1) for row in rows]))
@@ -313,8 +318,8 @@ if __name__ == "__main__":
         what, *rest = word.split(":")
         if what == "parts":
             parts()
-        elif what == "board":
-            board()
+        elif what == "board":                                        # board   or   board:trapdoor,style
+            board(rest[0].split(",") if rest else ())
         elif what == "names":
             print("names: " + " ".join(names()))
         elif what == "style":                                        # style   or   style:far,name

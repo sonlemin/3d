@@ -333,8 +333,8 @@ def step(land, lift, first, speed, air, x, tilt, loop):
 def planted(m, kind, side, spot, tilt, turn=0.0):
     """(pin, face) of a hand or a foot whose knuckles or ball are at `spot`. Tips up it stands on its heel (a foot: on its ball). Tilted
     down a hand turns about its knuckles, so that the fingers lie still where they are, and a foot about the tips of its toes."""
-    s, joint = 1.0 if side == ".L" else -1.0, m.poser.head[kind + side]
-    end = m.poser.head["fingers" + side] if kind == "hand" else m.poser.tail["foot" + side]
+    s, joint = 1.0 if side == ".L" else -1.0, figure.spot(JOINTS, "wrist" if kind == "hand" else "ankle", side)       # as it lies at rest
+    end = figure.spot(JOINTS, "knuckles" if kind == "hand" else "toes", side)
     tip = Vector((end.x, end.y + (.0 if kind == "hand" else .035), 0.0))
     about = tip.copy()
     if kind == "hand":

@@ -1,7 +1,7 @@
 """Halves textures of work/scanned/ for scenes in which everything stands at once (make/night.py): in full they fill 9 GB of memory.
 
     uv run --no-project --with numpy --with pillow python tools/half.py            all that are finer than any picture shows
-    ... tools/half.py plank_a_1 lantern_a                                           only these
+    ... tools/half.py plank_a lantern_d                                           only these
 
 Writes half/<name>_{colour,normal,rough}.png; tools/ink.py takes them from there. The lines stay exact: they are half as
 fine already. The dead, the gate and the landing are never halved: one stands close to them, or they are coarse as it is.

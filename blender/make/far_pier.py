@@ -1,207 +1,130 @@
-"""far_pier: the wall at the end of the world.
+"""far_pier: the wall at the end of the world, cut from a real one.
 
     blender --background --factory-startup --python-exit-code 1 --python blender/make/far_pier.py -- far_pier
 
-What it does in the game: it ends the bridge. The warden walks up to 30 cm from it and holds a lantern against it; a
-nest sobs inside it, and dust falls from its top. How it is held together: by weight alone. Long stones lie over the
-joints of the course below, corner stones reach round the corner by turns, small ones are wedged in where three meet.
-Two stones stand out 5 cm under the ends of the side beams and carry them. The beds have sunk 5 cm in the middle and
+What it does in the game: it ends the bridge. The warden walks up to 30 cm from it and holds a lantern against it; a nest sobs inside it, and dust falls from
+its top. Its stones are those of an old castle's wall, measured one by one (make/scanwall.py). Dressed blocks are set into it where the bridge asks for them:
+N, the nest's stone, 1.3 x 0.86 m, its middle at (0, the face, 1.2 m over the deck), and T, the long one over it, that takes the weight off it; B and D, which
+stand out 5 cm under the ends of the side beams and carry them; along the top a ledge, from which the dust falls. The beds have sunk 5 cm in the middle, and
 the face has come forward there, most at N, where the nest sits.
 
-N is the stone for the nest: 1.25 x 0.85 m, its middle at (0, the face, 1.2 m over the deck). To swap it later:
-build(name, without="N") makes the wall with a hole; stones(collection)["N"] is the block that fits it, to be cracked.
-
+To swap the nest's stone later: build(name, without="N") makes the wall with a hole, nest_block(collection) is the block that fits it, to be cracked.
 The rail posts, the ropes and the side beams all end at the plane of the wall, so the stones behind them keep back.
-How a wall is made from a drawing: masonry.py. Names of stones: the letter, then h2, h3 ... as one reads the drawing.
 """
-import math
 import pathlib
-import random
 import sys
 
-import bpy
+import numpy as np
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
 import kit
-import masonry
-import shape
+import scanwall
+from scanwall import smooth
 
-SEED = 3
-UP = [2.50, 2.31, 2.03, 1.745, 1.46, 1.17, 0.89, 0.61, 0.33, 0.03, -0.27, -0.56, -0.86, -1.18, -1.50, -1.83, -2.16, -2.50]
-ACROSS = [-3.50, -3.24, -3.00, -2.74, -2.50, -2.24, -2.00, -1.76, -1.52, -1.28, -1.04, -0.82, -0.61, -0.36, -0.11,
-          0.14, 0.39, 0.63, 0.88, 1.14, 1.40, 1.66, 1.92, 2.18, 2.44, 2.70, 2.97, 3.24, 3.50]
-DEEP = [-2.0 + 0.25 * k for k in range(17)]
-# N the nest's stone, T the long one that takes the weight off it, B and D under the ends of the side beams.
-FRONT = """
-aaaaabbbbccccccddddeeeefffff
-gggggghhiiiijjjjkkkkkllllmmm
-nnnoooooiiiipppqqqqrrllllmmm
-nnnsssstttuuuuuqqqqvvvwwxxxx
-yyyyzzztttTTTTTTTbbvvvwwxxxx
-yyyyccdddeeeNNNNNbbgggggxxxx
-yyyyccdddhhhNNNNNiiijjjjjkkk
-lllllmmmmhhhNNNNNiiinnnnoooo
-ppqqqqqrrrrsssssssttuuuuoooo
-ppqqqqqvvvwwwxxxxxttyyyzzzzz
-aaaabbccccwwwdddeeeefffzzzzz
-aaaabbggghhhhhiieeeefffjjkkk
-lllBBBBnnhhhhhoooopppDDDDkkk
-lllBBBBrrrsstttuuupppDDDDvvv
-wwwwwxxxxxsstttyyyyyzzzzzvvv
-wwwwwaaabbbbbccyyyyydddeeeee
-fffgggggbbbbbhhhiiiidddeeeee
-"""
-# The two sides, as one looks at them; the corner stones of the front cover the dots. Nobody ever stands there.
-LEFT = """
-aaaaaabbbccccc..
-aaaaaaeeeccccc..
-aaaaaaeeegg.....
-iiijjjjjkkk.....
-lllllmmmkkknnn..
-lllllmmmpppnnn..
-qqqqrrrrrsssss..
-ttttttuuusssss..
-ttttttwwwww.....
-ttttttyyyzz.....
-aaaaabbbbzzccc..
-eeefffffgggggg..
-eeefffffhhh.....
-jjjjjkkkhhh.....
-jjjjjlllllmmmm..
-oooopppqqqmmmm..
-ooooppprrrr.....
-"""
-RIGHT = """
-..bbbbbcccdddddd
-.....fffffdddddd
-.....ggghhhiiiii
-..kkkkkkhhhlllll
-..mmmmmnnnnlllll
-..mmmmmooopppppp
-.....rrrsspppppp
-..uuurrrvvvvvwww
-..xxxxxyyyyyywww
-..xxxxxaaabbbbbb
-..xxxxxaaabbbbbb
-.....dddddbbbbbb
-.....eeefffgghhh
-.....eeejjjjjhhh
-.....kkkkllmmmmm
-..oooooopppmmmmm
-..oooooopppmmmmm
-"""
-# The ledge the dust falls from: how high each slab ends, how far it stands out of the wall.
-LEDGE = {"a": (2.500, .100), "b": (2.425, .115), "c": (2.470, .105), "d": (2.385, .085), "e": (2.480, .118), "f": (2.515, .095)}
-# Small stones wedged in where three meet: (row, column) of the cells' corner: metres to the left, to the right, high.
-PINS = {(4, 15): (.12, .08, .075), (7, 6): (.08, .13, .08), (8, 9): (.07, .12, .08), (6, 19): (.10, .06, .07), (9, 11): (.12, .09, .08),
-        (3, 7): (.09, .11, .075), (8, 20): (.07, .11, .075), (10, 6): (.11, .07, .075), (3, 19): (.10, .08, .08), (10, 13): (.09, .10, .07)}
-# Dressed by hand: metres out, degrees it looks right and up, strokes (toward which side, how wide, how steep).
-DRESS = {
-    "N": (0.034, (-2.0, 1.5), [(207, .27, 19), (14, .24, 21), (80, .05, 50), (318, .10, 44)]),
-    "T": (0.022, (1.0, -5.0), [(272, .075, 46), (8, .16, 27), (135, .06, 50)]),
-    "B": (0.070, (0.0, -2.0), [(270, .08, 46), (200, .10, 40)]),
-    "D": (0.070, (0.0, -2.0), [(270, .07, 46), (335, .11, 40)]),
-}
-# Flakes that broke off a rim, where the load sits: side, where along it, how wide, how far in, how deep, lean.
-CHIPS = {
-    "N": [("up", .24, .46, .24, .055, 16), ("down", .22, .24, .08, .045, -8)],
-    "T": [("down", .66, .40, .11, .045, -10)],
-    "h2": [("up", .35, -.22, .09, .040, 10)], "i2": [("down", .60, .26, .11, .045, 6)], "e3": [("up", .55, .30, .14, .045, 10)],
-    "s2": [("up", .30, .40, .10, .040, 10), ("down", .74, -.20, .08, .040, 0)], "q": [("down", .32, .34, .17, .050, 12)],
-    "u": [("up", .55, -.30, .09, .040, 8)], "t": [("down", .42, .25, .13, .050, -14)], "v": [("up", .40, .30, .14, .045, 10)],
-    "d2": [("up", .60, -.26, .12, .045, 9)], "g2": [("down", .35, .36, .10, .045, 8)], "m2": [("down", .40, -.28, .10, .040, -6)],
-    "q2": [("up", .62, .36, .16, .050, -10)],
-    "a": [("down", .30, .25, .07, .050, 8)], "b": [("down", .45, .22, .07, .050, 12)], "c": [("down", .30, .30, .08, .050, -14), ("up", .58, .26, .06, .050, 10)],
-    "d": [("down", .62, -.24, .07, .050, 12)], "e": [("down", .35, .26, .08, .055, 10)],
-}
-# Layers that split off across a whole long stone: where, over what length, how deep, lean.
-SCORES = {"j2": (.40, .46, .040, 14), "x2": (.55, -.42, .038, -12), "k": (.35, .50, .042, 16), "o": (.58, .36, .038, -12)}
+BOX = scanwall.Box(7.0, -2.0, 2.0)
+MIDDLE = BOX.side + 3.5                                          # u of the front's middle: u = MIDDLE + x
+N = [(-.60, 1.138), (.05, 1.131), (.681, 1.122), (.684, .70), (.679, .277), (0.0, .272), (-.655, .274), (-.632, .72)]
+T = [(-1.035, 1.415), (-.18, 1.424), (.735, 1.400), (.742, 1.146), (0.0, 1.158), (-1.050, 1.166)]
+B = [(-2.775, -.875), (-1.785, -.875), (-1.768, -1.20), (-1.772, -1.515), (-2.755, -1.520), (-2.781, -1.17)]
+D = [(1.610, -.875), (2.664, -.875), (2.676, -1.18), (2.668, -1.480), (1.690, -1.490), (1.640, -1.20)]
+# The ledge the dust falls from: where each slab begins, how far it stands out of the wall, how high its upper edge lies.
+LEDGE = [(-3.62, .034, 2.47), (-2.31, .040, 2.41), (-1.27, .030, 2.46), (-.02, .036, 2.39), (1.18, .032, 2.47), (2.47, .042, 2.43), (3.62, 0, 0)]
+UNDER = 2.215                                                    # the ledge's lower edge
+# Pieces of the real wall, side by side: where each begins (u), and how far it is shifted along and up.
+PIECES = [(0.0, 0.35, 2.9), (4.35, 1.10, 3.35), (7.75, 3.55, 0.70), (11.3, 0.9, 4.4)]
 
 
-def step(low, high, x):
-    x = min(1.0, max(0.0, (x - low) / (high - low)))
-    return x * x * (3.0 - 2.0 * x)
-
-
-def sag(s, t):
-    """The beds hang in the middle, less toward the foot, and no two lie quite level."""
-    return -0.055 * (1.0 - (s / 3.5) ** 2) * step(-2.2, -0.4, t) * (1.0 - 0.4 * step(1.5, 2.5, t)) + 0.013 * s * math.sin(3.1 * t + 1.0) * step(-2.5, -1.5, t) * step(2.5, 2.0, t)
+def sag(u, t):
+    """The beds hang in the middle, less toward the foot."""
+    s = u - MIDDLE
+    return -0.055 * np.maximum(0.0, 1.0 - (s / 3.5) ** 2) * smooth(-2.2, -0.4, t) * (1.0 - 0.4 * smooth(1.5, 2.5, t))
 
 
 def belly(s, t):
     """The face comes forward at N, goes back under the ledge, and forward again at the foot."""
-    return 0.040 * math.exp(-(s / 1.7) ** 2 - ((t - 0.7) / 1.1) ** 2) - 0.022 - 0.045 * step(1.4, 2.4, t) + 0.018 * step(-0.6, -1.3, t)
+    return 0.036 * np.exp(-(s / 1.7) ** 2 - ((t - 0.7) / 1.1) ** 2) - 0.062 * smooth(1.3, 2.15, t) + 0.010 * smooth(-0.6, -1.3, t)
 
 
-def behind_the_bridge(r0, r1, c0, c1):
-    """Whether a rail post, a rope or a side beam ends in front of this stone."""
-    return UP[r0] > -0.8 and UP[r1] < 0.6 and any(ACROSS[c0] < x + 0.06 and ACROSS[c1] > x - 0.06 for x in (-2.5, -2.3, 2.3, 2.5))
+def at(corners):
+    return [(MIDDLE + x, z) for x, z in corners]
 
 
-def stones(collection):
-    """Every stone of the pier as an object in its place: {name: object}. The names of the sides begin with left, right."""
-    chance = lambda key: random.Random("%d %s" % (SEED, key))  # each stone its own, so that one can be changed alone
-    hold = {(12, c): (None, -0.875) for c in (3, 4, 5, 6, 7, 21, 22, 23, 24, 25)}  # the bearing stones' tops, 5 mm into the beams
-    front = masonry.Wall(FRONT, ACROSS, UP, ((0, -2, 0), (1, 0, 0), (0, -1, 0)), chance("front"), sag, belly, PINS, hold)
-    last, out = len(UP) - 1, {}
-    walls = {"left": masonry.Wall(LEFT, DEEP, UP, ((-3.5, 0, 0), (0, -1, 0), (-1, 0, 0)), chance("left"), hold={(r, 16): (None, front.t[r][0]) for r in range(last + 1)}),
-             "right": masonry.Wall(RIGHT, DEEP, UP, ((3.5, 0, 0), (0, 1, 0), (1, 0, 0)), chance("right"), hold={(r, 0): (None, front.t[r][28]) for r in range(last + 1)})}
+def grown(corners, by):
+    """An outline moved outward."""
+    c = np.asarray(corners, dtype=float)
+    if np.sum(c[:, 0] * np.roll(c[:, 1], -1) - np.roll(c[:, 0], -1) * c[:, 1]) < 0:
+        c = c[::-1]
+    return scanwall._inward(c, -by)
 
-    def add(key, made, wall):
-        made = out[key] = shape.put(collection, made, "stone", "stone_dark")
-        for one in CHIPS.get(key, []):
-            masonry.chip(made, wall, key, *one)
-        if key in SCORES:
-            masonry.score(made, wall, key, *SCORES[key])
-        made.data.transform(wall.frame)
 
-    for key, place in front.stones.items():
-        r0, r1, c0, c1 = place
-        some, dressed, ends, deep = chance(key).uniform, DRESS.get(key), {}, masonry.CORE
-        most = 0.0 if key not in "BD" and behind_the_bridge(*place) else masonry.MOST
-        if r0 == 0:
-            ends, deep = {"up": LEDGE[key][0], "down": front.t[1][(c0 + c1) // 2] + 0.006}, 0.45
-            dressed = (LEDGE[key][1], (some(-1.5, 1.5), some(-6, 6)), [(90 + some(-8, 8), some(.03, .07), 45), (chance(key).choice((30, 150, 210, 330)), some(.05, .10), 48)])
-        if key in "BD":
-            ends = {"up": -0.875}
-        if r1 == last:
-            ends = {"down": UP[last] + some(-0.03, 0.05)}
-        views = [masonry.View(front, place, dressed, (), ends, most)]
-        if c0 == 0 or c1 == 28:  # it reaches round the corner: long where it is short in front
-            side = walls["left" if c0 == 0 else "right"]
-            row = side.rows[r0]
-            reach = (len(row.rstrip(".")), 16) if c0 == 0 else (0, len(row) - len(row.lstrip(".")))
-            _level, lean, made = masonry.strokes(chance(key + " side"), *side.middle(r0, r1, *reach)[1:])
-            views[0].turns = ("left",) if c0 == 0 else ("right",)
-            views.append(masonry.View(side, (r0, r1, *reach), (some(-0.075, 0.0), lean, made), ("right" if c0 == 0 else "left", *ends), None, 0.03))
-        add(key, masonry.block(views, chance(key), deep), front)
-    for spot in PINS:
-        add("pin %d %d" % spot, front.pin(spot, chance(spot)), front)
-    for side, wall in walls.items():
-        for key, place in wall.stones.items():
-            r0, r1, c0, c1 = place
-            some, ends = chance(side + key).uniform, {}
-            if r0 == 0:
-                ends["up"] = UP[0] + some(-0.07, 0.0)
-            if r1 == last:
-                ends["down"] = UP[last] + some(-0.03, 0.03)
-            if c0 == 0 or c1 == 16:  # the pier's back, toward the Far Side
-                ends["left" if c0 == 0 else "right"] = (-2.0 if c0 == 0 else 2.0) * some(0.985, 1.01)
-            add(side + " " + key, masonry.block([masonry.View(wall, place, None, (), ends, 0.02)], chance(side + key), 0.45 if r0 == 0 else masonry.CORE), wall)
-    return out
+HOLE = -99
+
+
+def field(hole=False):
+    side = np.arange(0.0, BOX.side - 0.08, 0.030)
+    u = np.concatenate([side, np.arange(BOX.side - 0.08, BOX.side + 7.0 + 0.08, 0.0125), BOX.long - side[::-1]])
+    face, exact = scanwall.Face(u, np.linspace(-2.5, 2.5, 401), PIECES, sag), []
+    s = face.uu - MIDDLE
+    face.level(-0.012 + belly(s, face.tt) * smooth(3.5, 3.1, np.abs(s)))
+    face.h = np.maximum(face.h, -0.105)
+    behind = np.zeros(s.shape)                                   # a rail post, a rope or a side beam ends in front of the wall here
+    for x in (-2.5, -2.3, 2.3, 2.5):
+        behind = np.maximum(behind, smooth(0.13, 0.07, np.abs(s - x)) * smooth(-0.95, -0.85, face.tt) * smooth(0.72, 0.62, face.tt))
+    face.keep_back(behind, 0.0)
+    face.keep_back(np.ones(s.shape), 0.042)
+    face.h = np.where(np.abs(s) > 3.46, face.h - 0.030, face.h)  # the corners stay in their box
+
+    def lay(corners, *how, **more):
+        exact.append((face.lay(at(corners), *how, **more), grown(at(corners), 0.006)))
+    lay(T, 0.018, 3, lean=(0.012, -0.05), skin=0.8)
+    lay(B, 0.047, 4, skin=0.55, rim=(0.010, 0.05))
+    lay(D, 0.047, 7, skin=0.55, rim=(0.010, 0.05))
+    ends = [k[0] for k in LEDGE]
+    for k, (start, out, _high) in enumerate(LEDGE[:-1]):
+        stop = ends[k + 1]
+        a, b = max(start, -3.6), min(stop, 3.6)
+        low = UNDER + 0.018 * np.sin(5.1 * k + 1.0)
+        lay([(a + 0.008, 2.62), (b - 0.008, 2.62), (b - 0.010, low + 0.012), (a + 0.010, low)], out, 11 + k, skin=0.7, rim=(0.012, 0.09), deep=0.06, lean=(0.01 * (-1) ** k, 0.0))
+    if hole:
+        d = face.inside(at(N))
+        face.h = np.where(d > -0.012, -0.19, face.h)
+        face.stone = np.where(d > -0.012, HOLE, face.stone)
+        exact.append((HOLE, grown(at(N), 0.012)))
+    face.ready()
+    return face, exact
+
+
+def looked(u, t):
+    """Where the warden's lantern comes near: most at the nest, less high up. 0 under the deck and round the corners, where nobody stands."""
+    s = np.asarray(u, dtype=float) - MIDDLE
+    return smooth(3.62, 3.56, np.abs(s)) * smooth(-1.02, -0.96, t) * (0.3 + 0.7 * smooth(3.0, 1.6, np.abs(s)) * smooth(2.3, 1.7, t))
+
+
+def loose(u, t):
+    """How far a joint of the model may lie beside the true one."""
+    w = float(looked(u, t))
+    return 0.060 if w <= 0 else 0.030 - 0.014 * w
+
+
+def nest_block(collection, name="N"):
+    """The nest's stone alone, in its place."""
+    v, f = scanwall.block(field()[0], BOX, at(N), 0.011, 2, skin=0.95, rim=(0.014, 0.085), lean=(-0.030, 0.026))
+    v, f = scanwall.fewer(v, f, 420, np.where(v[:, 1] < -1.95, 1.0, 0.1))
+    return scanwall.put(collection, v, f, name)
 
 
 def build(name, without=""):
-    """The whole wall. `without`: the names of stones to leave out, with a blank between two."""
+    """The whole wall. `without="N"`: a hole where the nest's stone sits."""
     collection = kit.start(name, reference=False)
-    named = stones(collection)
-    for key in without.split():  # out of the collection too, else the export writes it beside the wall
-        bpy.data.objects.remove(named.pop(key))
-    parts = list(named.values())
-    parts.append(shape.put(collection, masonry.core((-3.31, -1.81, -2.42), (3.31, 1.99, 2.36)), "core", "stone_dark"))
-    whole = kit.join(parts, name)
-    kit.unwrap(whole, grain="x")
-    return whole
+    face, exact = field(hole=True)
+    joint = lambda u, t: 0.040 + 0.022 * scanwall.noise(u, t, 0.4, 5)
+    wall = scanwall.carve(face, 8400, looked, loose, joint=joint, hole=HOLE, snap=exact, least=0.024)
+    top = lambda u: np.interp(u - MIDDLE, *zip(*[(a + d, h) for (a, _o, h), (b, _p, _q) in zip(LEDGE, LEDGE[1:]) for d in (0.03, b - a - 0.03)]))
+    v, f = scanwall.solid(face, BOX, wall, top)
+    parts = [scanwall.put(collection, v, f, "wall", face, BOX, wall[2])]
+    if "N" not in without.split():
+        parts.append(nest_block(collection))
+    return kit.join(parts, name)
 
 
 if __name__ == "__main__":

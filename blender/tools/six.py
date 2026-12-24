@@ -2,11 +2,12 @@
 
     blender --background --factory-startup --python-exit-code 1 --python <folder>/tools/six.py -- <out folder> lantern_a wooden_axe_03.gltf fort.gltf#wall_1 ...
 
-A name is looked up with its surface first (work/scanned/), then in out/, then in work/. `#part` draws only the objects whose name begins so.
+A name is looked up with its surface first (work/scanned/whole/ from tools/surfaced.py, then work/scanned/), then in out/, then in work/. `#part` draws only the objects whose name begins so.
 Front is what faces -y, as for every model here (for a .glb: +z). Writes <out folder>/<name>.png: front, right, back / left, top, bottom.
-Put the sheet of a real thing beside the sheet of the model that is built after it, and compare side by side: outline, thickness, joints, wear.
+Put the sheet of a real thing beside the sheet of the model that is built after it, and compare side by side: outline, thickness, joints, wear. A figure with bones is shown as it was built, at rest.
 """
 import math
+import os
 import pathlib
 import sys
 
@@ -22,7 +23,7 @@ ORDER, SIZE = ("front", "right", "back", "left", "top", "bottom"), 400
 
 def find(word):
     path = pathlib.Path(word)
-    for there in (path, kit.DRESSED / (word + ".glb"), kit.OUT / (word + ".glb"), kit.WORK / (word + ".glb")):
+    for there in (path, kit.DRESSED / "whole" / (word + ".glb"), kit.DRESSED / (word + ".glb"), kit.OUT / (word + ".glb"), kit.WORK / (word + ".glb")):
         if there.is_file():
             return there
     raise SystemExit("six.py: no model called " + word)
@@ -59,7 +60,9 @@ def sheet(word, folder):
     scene, eye = stage()
     before = set(scene.objects)
     bpy.ops.import_scene.gltf(filepath=str(path))
-    items = [o for o in scene.objects if o not in before and o.type == "MESH"]
+    items = [o for o in scene.objects if o not in before and o.type == "MESH" and not o.name.startswith("Icosphere")]     # the importer's drawing of a bone
+    for rig in [o for o in scene.objects if o.type == "ARMATURE"]:         # a figure stands still, as it was built, and not in the first moment of a move
+        rig.data.pose_position = "REST"
     try:
         hidden = kit.spec(path.stem).get("off", [])                        # what is hidden at first, like the light in the seams of a shut lantern
     except (KeyError, SystemExit, ValueError):
@@ -82,12 +85,12 @@ def sheet(word, folder):
         way = Vector(SIDES[side])
         look = (-way).to_track_quat("-Z", "Y").to_matrix().to_4x4() if abs(way.z) < 0.5 else Matrix.Rotation(0.0 if way.z > 0 else math.pi, 4, "X")
         eye.matrix_world = Matrix.Translation(middle + way * far) @ look
-        scene.render.filepath = str(folder / "_side.png")
+        scene.render.filepath = str(folder / ("_side_%d.png" % os.getpid()))
         bpy.ops.render.render(write_still=True)
         image = bpy.data.images.load(scene.render.filepath, check_existing=False)
         tiles.append(np.array(image.pixels[:], dtype=np.float32).reshape(SIZE, SIZE, 4)[::-1, :, :3])
         bpy.data.images.remove(image)
-    (folder / "_side.png").unlink()
+    (folder / ("_side_%d.png" % os.getpid())).unlink()
     whole = np.concatenate([np.concatenate(tiles[:3], 1), np.concatenate(tiles[3:], 1)])
     whole[SIZE - 1:SIZE + 1] = 0.35
     whole[:, SIZE - 1:SIZE + 1] = whole[:, 2 * SIZE - 1:2 * SIZE + 1] = 0.35

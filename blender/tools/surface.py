@@ -292,7 +292,10 @@ def _patches(s, size=0.30, few=0.42):
     return there * (inner > 0), there * stitch, there * (np.abs(inner) < 0.0022), p[4]
 
 
-def cloth(s, plain, worn, thread=0.0042, rubbed=1.0, sewn=True, paint=True):
+STATUE = False                                                  # dress.py sets it: this figure brings a statue's own folds
+
+
+def cloth(s, plain, worn, thread=0.0042, rubbed=1.0, sewn=True, paint=True, damp=1.0):
     """Heavy woven stuff: threads both ways, pieces sewn on, dirt that has run down, a rubbed edge."""
     x, y, z = s.local.T
     sway = 0.05 * (noise(x * 5, y * 5, z * 3, seed=60) - 0.5)
@@ -305,12 +308,16 @@ def cloth(s, plain, worn, thread=0.0042, rubbed=1.0, sewn=True, paint=True):
     run = cloud(x * 15.0, y * 15.0, z * 1.5, seed=61)
     blot = cloud(x * 5.0, y * 5.0, z * 2.6, seed=62, octaves=5, rough=0.62)
     base = np.broadcast_to(plain, (len(x), 3)) * (0.70 + 0.62 * run)[:, None]
-    base = base * (1.0 - 0.36 * step(0.54, 0.62, blot))[:, None]                                    # old damp, with an edge
-    base = base * (1.0 - 0.22 * (step(0.515, 0.54, blot) * (1.0 - step(0.54, 0.565, blot))))[:, None]
+    if damp >= 1.0:
+        base = base * (1.0 - 0.36 * step(0.54, 0.62, blot))[:, None]                                # old damp, with an edge
+        base = base * (1.0 - 0.22 * (step(0.515, 0.54, blot) * (1.0 - step(0.54, 0.565, blot))))[:, None]
+    else:                                                       # only a soft cloud: spots with an edge look like a cow's hide
+        base = base * (1.0 - damp * step(0.40, 0.74, blot))[:, None]
     yarn = 0.55 * noise(v * 210, u * 9.0, seed=69) + 0.45 * noise(u * 210, v * 9.0, seed=59)
-    base = base * (1.0 + 0.85 * (yarn - 0.5) * rough_sight + 0.20 * weave * sight)[:, None]
+    bold = 1.0 if damp >= 1.0 else 0.22                         # on a statue's cloth the photograph gives the threads: stripes both ways became a plaid
+    base = base * (1.0 + 0.85 * bold * (yarn - 0.5) * rough_sight + 0.20 * weave * sight)[:, None]
     wale = noise(v * 62, u * 1.8, seed=58)
-    base = base * (1.0 - 0.34 * step(0.52, 0.80, wale) * seen(0.03, s.fine))[:, None]
+    base = base * (1.0 - 0.34 * bold * step(0.52, 0.80, wale) * seen(0.03, s.fine))[:, None]
     high = 0.0
     if sewn:
         piece, stitch, edge, shade = _patches(s)
@@ -339,7 +346,7 @@ def skin(s, plain, dark, vein, scale=1.0, paint=True):
     blotch = cloud(x * 26, y * 26, z * 26, seed=71)
     thread = np.abs(cloud(x * 17, y * 17, z * 11, seed=72, octaves=3) - 0.5) * 2.0
     base = np.broadcast_to(plain, (len(x), 3)) * (0.74 + 0.48 * blotch)[:, None]
-    base = mix(base, vein, 0.55 * (1.0 - step(0.015, 0.075, thread)) * seen(0.006 / scale, s.fine))
+    base = mix(base, vein, (0.24 if STATUE else 0.55) * (1.0 - step(0.015, 0.075, thread)) * seen(0.006 / scale, s.fine))
     fold = 1.0 - step(0.25, 0.92, s.open)
     base = mix(base, dark, 0.75 * fold)
     pore = lambda a, b, c: 0.0011 / scale * cloud(a * 130, b * 130, c * 130, seed=73, octaves=2) + 0.0030 / scale * np.abs(cloud(a * 17, b * 17, c * 11, seed=72, octaves=3) - 0.5)
@@ -498,10 +505,10 @@ def painted(name, s, paint, soot=None):
         return skin(s, tint("#c9c9c9"), tint("#3c3c3e"), tint("#7f7f86"), paint=paint)
     if name in ("dead_cloth", "dead_dark", "dead_linen"):
         plain, worn = {"dead_cloth": ("#757575", "#a8a8a8"), "dead_dark": ("#404040", "#6b6b6b"), "dead_linen": ("#a6a6a6", "#c9c9c9")}[name]
-        return cloth(s, tint(plain), tint(worn), sewn=name == "dead_cloth", paint=paint)
-    if name == "stone_dark":
+        return cloth(s, tint(plain), tint(worn), sewn=name == "dead_cloth" and not STATUE, paint=paint, damp=0.22 if STATUE else 1.0)
+    if name in ("stone_dark", "stone_pier"):
         return stone(s, tint("#1f1f1f"), paint)
-    if name == "stone_landing":
+    if name in ("stone_landing", "stone_path"):
         return block(s, tint("#a39d92"), tint("#55493b"), tint("#c4beb0"), paint)
     if name == "stone_dust":
         return block(s, tint("#b2ada3"), tint("#6b6255"), tint("#cdc8bc"), paint)
@@ -513,6 +520,10 @@ def painted(name, s, paint, soot=None):
         return plaster(s, tint("#0d0d0f"), tint("#070708"), tint("#0a0a0b"), paint)
     if name == "town_roof":
         return shingles(s, tint("#30302f"), tint("#0c0c0e"), tint("#53514d"), paint=paint)
+    if name == "town_stone":
+        return block(s, tint("#6e675c"), tint("#332d26"), tint("#8c8578"), paint)
+    if name == "town_shingle":
+        return shingles(s, tint("#5e5142"), tint("#1d1813"), tint("#7d6f5d"), paint=paint)
     if name == "wood_board":
         return wood(s, tint("#443a31"), tint("#1f1814"), tint("#6e6153"), spacing=0.0080, paint=paint)
     if name == "wood_new":

@@ -29,5 +29,6 @@ Three traps that make no noise:
 - **A script that crashed still ends with "success"** unless `--python-exit-code 1` stands before `--python`.
 - Exporting with modifiers applied deletes shape keys without a word. Apply the modifiers first, then add the keys.
 - An object with hidden selection is left out of an export. `kit.export` makes all of them selectable first.
+- **A 3D view saved as `RENDERED` opens as plain gray `SOLID`:** Blender changes it when it loads a file. `MATERIAL` with `use_scene_lights` and `use_scene_world` stays, is drawn by the same engine and shows the compositor too (`give()` in `make/film.py`). Look at such a file in a real window, on a virtual screen (`xvfb-run`); a background Blender does not show the fault.
 
 In Godot: `walk-loop` arrives as `walk` and loops. Names that end in `col`, `convcol`, `colonly`, `rigid`, `occ`, `navmesh`, `wheel` or `vehicle` after a `-` or `_` turn into something else there, even with a number behind (`cart_wheel_01`). The names in `assets.json` are safe; choose others with care.

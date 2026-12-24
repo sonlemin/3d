@@ -3,7 +3,7 @@ renderer (EEVEE, Blender 5) draws it, so a whole scene can move in it: in the vi
 
     import ink
     night = ink.Night(scene, {"lantern": {"at": (0, 13, 1.15), "reach": 4.162, "energy": 1.6, "decay": 0.5}, ...})
-    plank = ink.bring("plank_a_1")                # work/scanned/plank_a_1.glb; its objects, with the live material on them
+    plank = ink.bring("plank_a")                  # work/scanned/plank_a.glb; its objects, with the live material on them
     ink.outlines(scene)                           # the thin black outlines (in the compositor)
 
 Each lamp becomes an empty called "lamp <name>": move it, or change "energy" among its custom properties, and every
@@ -381,7 +381,8 @@ class Night:
         return {"veil": veil, "air": air + lamps, "dim": 1.0 - veil * (1.0 - bright), "lamps": lamps}
 
     def _ink(self, net, w):
-        """The surface in this light, and the lines in it. See _inked() in tools/surface.py: the same rules."""
+        """The surface in this light, and the lines in it. See _inked() in tools/surface.py: the same rules, but here a stroke
+        keeps its width where every line becomes two ("even"): there it is halved, and in a still picture that shows as a seam."""
         n = net.call(self.tree)
         space, view = net.node("ShaderNodeNewGeometry"), net.node("ShaderNodeCameraData")
         point, normal, see = (Wire(net, space.outputs[k], True) for k in ("Position", "Normal", "Incoming"))
@@ -426,7 +427,10 @@ class Night:
         tone = net.named(net.clip(light * (0.62 + 0.42 * net.display(body))) + 0.075 * (soft - 0.5), "tone")
         swell = 0.70 + 0.60 * net.noise(uv * 26.0)
         cut = net.clip(1.16 - 1.42 * tone) * swell * 0.85 * w["strength"] * net.step(0.15, 0.40, tone)
-        thick = net.low(net.low(cut, 0.80) * between, 3.6)
+        # a surface seen flat (the deck ahead) has its lines foreshortened too: as heavy as from above, they looked like the gaps between the planks
+        # `even`: a line that goes on keeps its width where new ones begin between the old; counted from `between` alone it halved there, and that edge crawled over the planks
+        even = between * net.one("POWER", 2.0, share) * 0.72
+        thick = net.low(net.low(cut, 0.80) * even, 3.6) * net.mix(0.36, 1.0, net.step(0.14, 0.62, slant))
         whole = net.one("ROUND", line)
         odd = net.size(net.one("MODULO", whole, 2.0)) > 0.5
         near = net.size(line - whole) * between
@@ -434,7 +438,8 @@ class Night:
         seen = seen * (1.0 + 0.55 * net.step(0.16, 0.45, tone))
         seen = net.mix(seen, (0.0016,) * 3, dark)
         air = net.call(self.air, point=point, see=see, far=far)
-        return {"picture": seen * (1.0 - air["veil"]) + air["air"], "air": air["air"] + 0.0010 * (1.0 - air["veil"]), "lit": tone > 0.05}
+        return {"picture": seen * (1.0 - air["veil"]) + air["air"], "air": air["air"] + 0.0010 * (1.0 - air["veil"]),
+                "lit": net.step(0.05, 0.16, net.display(scatter + 0.8 * shine))}             # a lamp's light, not the night's own glow: far walls got ragged black nets
 
 
 # ------------------------------------------------------------------------------------------------------ materials
@@ -468,7 +473,8 @@ def dressed(name, pale=False, lines=True):
     pictures = {}
     for key, ending, data in (("colour", "_colour.png", False), ("normal", "_normal.png", True), ("rough", "_rough.png", True), ("lines", "_lines.exr", True)):
         there, half = DRESSED / (name + ending), DRESSED / "half" / (name + ending)               # tools/half.py: a quarter of the memory
-        image = bpy.data.images.load(str(half if half.exists() else there), check_existing=True)
+        fresh = half.exists() and not (there.exists() and half.stat().st_mtime < there.stat().st_mtime)      # older than the model's own: from a form that is gone
+        image = bpy.data.images.load(str(half if fresh else there), check_existing=True)
         if data:
             image.colorspace_settings.name = "Non-Color"
         node = net.node("ShaderNodeTexImage", image=image, label=key)
@@ -518,6 +524,8 @@ def clear(name, colour, alpha):
 # what is too big for textures of its own: the sheet's size in metres (tools/sheet.py), how far apart its lines run and how strong
 SHEETS = {"stone_dark": (8.0, 8.0, "rock", 0.016, 1.0), "stone_gate": (4.0, 4.0, "rock", 0.018, 1.0), "stone_landing": (4.0, 4.0, "rock", 0.018, 1.0),
           "town_wall": (5.04, 5.10, "wall", 0.024, 0.75), "town_dark": (5.04, 5.10, "wall", 0.024, 0.75), "town_roof": (4.5, 4.2, "rows", 0.0525, 1.0),
+          "stone_pier": (5.4, 5.4, "stones", 0.0155, 1.0), "stone_path": (3.612, 3.612, "stones", 0.020, 0.6),
+          "town_stone": (2.2, 2.2, "rows", 0.020, 0.45), "town_shingle": (3.0, 3.0, "rows", 0.0577, 0.8),
           "wood_board": (4.0, 1.0, "wood", 0.0085, 1.0), "wood_beam": (4.0, 1.0, "wood", 0.0085, 1.0), "wood_deck": (4.0, 1.0, "wood", 0.0072, 1.0),
           "slate": (4.0, 1.0, "rock", 0.011, 0.6)}
 
@@ -555,6 +563,15 @@ def tiled(kind, windows=False):
     colour = patches * (colour if isinstance(colour, Wire) else Vector(colour))
     if run == "rock":                                            # lines lie in the rock as its layers do, and wander
         line = net.dot(point, Vector((0.30, 0.35, 1.0))) / apart + 1.4 * net.noise(point * 4.0) + 26.0 * net.noise(point * 0.17)
+        apart = -apart
+    elif run == "stones":                                        # every stone has lines of its own way, and they bend over it
+        image = bpy.data.images.load(str(DRESSED / ("sheet_%s_stones.png" % kind)), check_existing=True)
+        image.colorspace_settings.name = "Non-Color"
+        node = net.node("ShaderNodeTexImage", image=image, interpolation="Closest", label="stones")
+        net.join(spot, node.inputs["Vector"])
+        turn, first, near = net.split(Wire(net, node.outputs["Color"], True))
+        turn, apart = (turn - 0.5) * 2.0944, apart * (0.86 + 0.34 * near)
+        line = net.dot(uv, net.pack(net.one("SINE", -turn), net.one("COSINE", turn), 0.0)) / apart + first + 1.1 * net.noise(point * 4.0) + net.dot(point, Vector((0.0, 0.45, 0.0))) / apart
         apart = -apart
     elif run == "wood":
         line = net.dot(uv, Vector((0.0, 1.0, 0.0))) / apart + 2.4 * net.noise(uv * Vector((0.9, 5.0, 0.0)))
@@ -694,9 +711,9 @@ def swirl(thick=0.62):
     return _soft(material, net, _lit_mist(net, n, point, 1.0) * 0.85, thick * ring * arcs * mine("fades"))
 
 
-def trickle(high=3.0, thick=0.75):
-    """Dust that runs down from a joint in the stones, on a card `high` metres tall: threads that fall, in bursts, and spread a little.
-    Each card has "seed" and "fades" among its properties."""
+def trickle(high=3.0, thick=0.62):
+    """Dust that runs down from a joint in the stones, on a card `high` metres tall: a thin veil with threads in it, that falls in bursts, spreads and
+    thins out, and rolls a little where it lands. Each card has "seed" and "fades" among its properties."""
     if "ink trickle" in bpy.data.materials:
         return bpy.data.materials["ink trickle"]
     material, net = _empty("ink trickle")
@@ -707,11 +724,15 @@ def trickle(high=3.0, thick=0.75):
     x, y, _z = net.split(Wire(net, net.node("ShaderNodeUVMap", uv_map="card").outputs[0], True))
     seed, fell = mine("seed"), 1.0 - y
     run = y * high + n["time"] * 1.36                                                        # 3 m in 2.2 s, as in the game
-    side = (x - 0.5) / (0.35 + 0.65 * fell)                                                  # narrow above, wider below
-    edge = net.step(0.0, 0.28, 0.5 - net.size(side)) * net.step(0.0, 0.05, fell) * net.step(0.0, 0.10, y)
-    threads = net.step(0.46, 0.74, net.noise(net.pack(side * 7.0 + seed * 3.1, run * 1.1, seed), 2.0))
-    bursts = net.step(0.36, 0.62, net.noise(net.pack(seed * 5.7, run * 0.62, 4.0), 1.0))
-    return _soft(material, net, _lit_mist(net, n, point, 1.0) * 2.2, thick * edge * threads * bursts * (1.0 - 0.45 * fell) * mine("fades"))
+    sway = 0.16 * (net.noise(net.pack(seed * 2.3, run * 0.9, 9.0), 1.0) - 0.5) * fell        # no two threads fall quite straight
+    side = (x - 0.5 + sway) / (0.22 + 0.60 * fell)                                           # narrow above, wider below
+    edge = net.step(0.0, 0.42, 0.5 - net.size(side)) * net.step(0.0, 0.04, fell) * net.step(0.0, 0.06, y)
+    veil = net.step(0.30, 0.80, net.noise(net.pack(side * 2.4 + seed * 1.7, run * 1.5, seed + 5.0), 3.0))
+    threads = net.step(0.38, 0.86, net.noise(net.pack(side * 13.0 + seed * 3.1, run * 1.0, seed), 2.0))
+    bursts = net.step(0.32, 0.66, net.noise(net.pack(seed * 5.7, run * 0.62, 4.0), 1.0))
+    rolls = net.step(0.36, 0.76, net.noise(point * Vector((3.2, 3.2, 5.0)) - net.pack(n["time"] * 0.5, 0.0, 0.0), 3.0)) * net.step(0.82, 0.99, fell)
+    falls = edge * bursts * veil * (0.34 + 0.66 * threads) * (1.0 - 0.55 * fell)
+    return _soft(material, net, _lit_mist(net, n, point, 1.0) * 1.45, thick * (falls + 0.30 * rolls * net.step(0.0, 0.30, 0.5 - net.size(x - 0.5))) * mine("fades"))
 
 
 def smoke(thick=0.62, rise=0.55, name="ink smoke"):
@@ -725,10 +746,12 @@ def smoke(thick=0.62, rise=0.55, name="ink smoke"):
     air = net.call(Night.one.air, point=point, see=see, far=far)                                 # the haze before it: without it, smoke is a blue hole in the gate's glow
     x, y, _z = net.split(Wire(net, net.node("ShaderNodeUVMap", uv_map="card").outputs[0], True))
     move = n["drift"] * 0.6 + net.pack(0.0, 0.0, n["time"] * rise)
-    curl = net.noise((point - move) * Vector((0.55, 0.55, 0.42)), 1.0) - 0.5                     # the whole plume bends
-    middle = 0.5 + curl * 0.55 * y
-    edge = net.step(0.0, 0.34, 0.40 - net.size(x - middle)) * net.step(0.0, 0.04, y)
-    torn = net.step(0.30, 0.72, net.noise((point - move) * Vector((1.25, 1.25, 0.95)), 3.0) + 0.42 * (1.0 - y))
+    grown = net.low(y * 3.0, 1.0)                                                                # nothing sways in the chimney's mouth
+    curl = net.noise((point - move) * Vector((0.50, 0.50, 0.38)), 1.0) - 0.5                     # the whole plume bends
+    puff = net.noise((point - move) * Vector((1.5, 1.5, 1.15)), 2.0) - 0.5                       # and it rolls: its sides are lumps, not two straight lines
+    middle = 0.5 + (curl * 0.85 + puff * 0.35) * grown
+    edge = net.step(0.0, 0.30, 0.33 + puff * 0.55 * grown - net.size(x - middle)) * net.step(0.0, 0.05, y)
+    torn = net.step(0.30, 0.74, net.noise((point - move) * Vector((1.25, 1.25, 0.95)), 3.0) + 0.34 * (1.0 - y) ** 2.0)
     return _soft(material, net, _lit_mist(net, n, point) * 2.1 * (1.0 - air["veil"]) + air["air"], thick * edge * torn * (1.0 - y) ** 0.8)
 
 

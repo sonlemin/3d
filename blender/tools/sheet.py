@@ -18,6 +18,8 @@ import surface
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "work" / os.environ.get("DRESSED", "scanned")
 SIZE = {"stone_dark": (8.0, 8.0), "stone_gate": (4.0, 4.0), "stone_landing": (4.0, 4.0), "town_wall": (5.04, 5.10), "town_dark": (5.04, 5.10), "town_roof": (4.5, 4.2)}
+SIZE["stone_pier"], SIZE["stone_path"] = (5.4, 5.4), (3.612, 3.612)
+SIZE["town_stone"], SIZE["town_shingle"] = (2.2, 2.2), (3.0, 3.0)      # each one photograph: it meets by itself
 TEXELS = 2048                   # to a side; wood lies in long sheets: 4 m by 1 m
 PLAIN = (4.0, 1.0)
 
@@ -63,6 +65,30 @@ def paint(name):
     print("%s: %d x %d texels for %.2f x %.2f m, mean colour %s" % (name, across, up, wide, high, surface.display(base.mean((0, 1))).round(3)))
 
 
+def hatch(name, scan):
+    """For a wall whose stones are known (tools/find_stones.py): how the ink lines lie on each. An engraver follows the stone: its long way, never quite level.
+    Writes sheet_<material>_stones.png: red is the turn (0.5 level, 60 degrees to each end), green where the first line lies, blue how far apart they are."""
+    stones = np.asarray(Image.open(pathlib.Path(__file__).resolve().parent.parent / "make" / (scan + "_stones.png")).convert("L")).astype(int)
+    n, chance = stones.shape[0], np.random.default_rng(7)
+    out = np.zeros((*stones.shape, 3), dtype=np.uint8)
+    for k in np.unique(stones):
+        mine = stones == k
+        y, x = np.nonzero(mine)
+        x, y = (np.where(q < n / 2, q + n, q) if np.ptp(q) > 0.7 * n else q for q in (x, y))      # it runs over the picture's edge
+        spread = np.cov(np.stack([x, -y]).astype(float))
+        value, way = np.linalg.eigh(spread)
+        turn = np.degrees(np.arctan2(way[1, 1], way[0, 1]))
+        turn = (turn + 90.0) % 180.0 - 90.0
+        long = np.sqrt(value[1] / max(value[0], 1e-6))
+        turn = np.clip(turn, -34.0, 34.0) * min(1.0, (long - 1.0) / 0.5) + chance.uniform(-15.0, 15.0)
+        out[mine] = np.round([255 * (0.5 + turn / 120.0), 255 * chance.random(), 255 * chance.random()]).astype(np.uint8)
+    Image.fromarray(out).save(OUT / ("sheet_%s_stones.png" % name), optimize=True)
+    print("%s: lines for %d stones" % (name, len(np.unique(stones))))
+
+
+HATCH = {"stone_pier": "broken_wall", "stone_path": "landing_slab"}
 if __name__ == "__main__":
     for word in sys.argv[1:]:
         paint(word)
+        if word in HATCH:
+            hatch(word, HATCH[word])

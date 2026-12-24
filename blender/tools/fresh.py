@@ -2,7 +2,7 @@
 
     uv run --no-project --with numpy --with pillow python tools/fresh.py              says what is missing or old, and does nothing
     ... tools/fresh.py do                                                              makes it. From nothing: 0.3 GB to download, about 50 Blenders, an hour or more
-    ... tools/fresh.py do grappler plank_a_1                                           only these, old or not (after a change in tools/surface.py)
+    ... tools/fresh.py do grappler plank_a                                             only these, old or not (after a change in tools/surface.py)
 
 Nothing of this lies in the repository, because it can all be had again: the real models and photographs of Poly Haven and others (work/bases/,
 work/photos/), stand-ins (work/<name>.glb), sheets that repeat, models with their surface on (work/scanned/), and the same textures half as fine
@@ -20,27 +20,32 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent.parent
 OUT, WORK, DRESSED = HERE / "out", HERE / "work", HERE / "work" / os.environ.get("DRESSED", "scanned")
 BASES = {  # the real things that are built on, and how fine their photographs are (tools/base.py)
-    "2k": "cross_pein_hammer dead_quiver_trunk dead_tree_trunk dead_tree_trunk_02 dry_branches_medium_01 large_castle_door wooden_axe_03 wooden_barrels_01 wooden_hammer_01 wooden_lantern_01",
+    "2k": "cross_pein_hammer dead_quiver_trunk dead_tree_trunk dead_tree_trunk_02 dry_branches_medium_01 large_castle_door modular_wooden_pier wooden_axe_03 wooden_barrels_01 "
+          "wooden_hammer_01 wooden_lantern_01",
     "1k": "crowbar_01 moon_rock_02 moon_rock_05 moon_rock_06 namaqualand_cliff_02 picke_dirty_01 rock_07 rusted_spade_01 spinning_wheel_01 "
           "wooden_axe wooden_bucket_01 wooden_bucket_02 wooden_crate_01 wooden_ladder wooden_stool_01",
-    "": "xr_hand mourner_1958_66 mourner_1940_128 mourner_1940_129",
+    "": "xr_hand mourner_1958_66 mourner_1958_67 mourner_1940_128 mourner_1940_129",
 }
+PIER = ["pier_deck", "pier_beam", "pier_pole", "pier_rope", "bridge_plank", "bridge_plank_side", "bridge_beam", "bridge_post", "bridge_rope"]      # what make/boards.py paints from the old pier
+FLOOR = {"landing_slab": "make/landing.py", "tally_slate": "make/tally_board.py"}      # photographs that one model's own script makes from a real thing
 SCRIPTS = {  # what must be built here first, because the repository does not have it, or because its surface needs a file that only the script writes
     "make/hook.py": (["hook_d"], ["out/hook_d.glb", "work/bases/hook_iron/photographs.json", "work/bases/old_iron/photographs.json"]),
     "make/real_branches.py": ([], ["work/real_branch_a.glb", "work/real_branch_b.glb", "work/real_branch_c.glb", "work/bases/dead_quiver_trunk_night/photographs.json"]),
     "make/real_hand.py": ([], ["work/real_hand.glb", "work/bases/coat_wool/photographs.json"]),
-    "make/mourners.py": (["diver_d", "grappler_d", "hatchling_d"], ["work/bases/%s/folds.npz" % n for n in ("diver_d", "grappler_d", "hatchling_d")]),
+    "make/grappler_d.py": (["folds"], ["work/bases/grappler_d/folds.npz"]),
+    "make/diver_d.py": (["folds"], ["work/bases/diver_d/folds.npz"]),
+    "make/hatchling_d.py": (["folds"], ["work/bases/hatchling_d/folds.npz"]),
 }
 SHEETS = ["slate", "stone_dark", "stone_gate", "stone_landing", "town_dark", "town_roof", "town_wall", "wood_beam", "wood_board", "wood_deck"]
-MODELS = ["plank_a_1", "plank_a_3", "plank_b_1", "plank_b_2", "plank_c_1", "plank_c_2", "rail_post_a", "rail_post_b", "rail_rope", "gap_rope",
+SHEETS += ["stone_path", "stone_pier", "town_shingle", "town_stone"]
+MODELS = ["plank_a", "plank_b", "plank_c", "plank_d", "plank_e", "plank_f", "rail_post_a", "rail_post_b", "rail_rope", "gap_rope",
           "side_beam_a", "side_beam_b", "name_timber", "landing", "landing_things", "tally_board", "chalk_stroke_a", "chalk_stroke_b", "chalk_stroke_c", "gate_d",
-          "lantern_d", "hammer_d", "hook_d", "hook_line", "real_branch_a", "real_branch_b", "real_branch_c", "real_hand", "grappler", "diver", "hatchling",
-          "grappler_d", "diver_d", "hatchling_d",
-          "far_pier", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things"]
+          "lantern_d", "hammer_d", "hook_d", "hook_line", "real_branch_a", "real_branch_b", "real_branch_c", "real_hand", "grappler_d", "diver_d", "hatchling_d",
+          "far_pier", "far_crest", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things"]
 
 
 def source(name):
-    """The model that a dressed one comes from: plank_a_1 is plank_a with grain 1."""
+    """The model that a dressed one comes from: grappler_1 is the grappler with grain 1."""
     base = name[:-2] if name[-2:-1] == "_" and name[-1].isdigit() else name
     return (WORK if any("work/%s.glb" % base in files for _words, files in SCRIPTS.values()) else OUT) / (base + ".glb")
 
@@ -84,13 +89,15 @@ def main(words):
     assets = json.loads((HERE / "assets.json").read_text())["assets"]
     for n in names:
         needed |= {m[5:] for m in (assets.get(n) or assets.get(n[:-2]) or {}).get("materials", []) if m.startswith("scan_")} | ({"old_iron"} if n.startswith("real_branch") else set())
+    wood = [n for n in PIER if (not names or n in needed) and not (WORK / "bases" / n / "photographs.json").exists()]
+    floor = [n for n in FLOOR if (not names or n in needed) and not (WORK / "bases" / n / "photographs.json").exists()]
     scripts = [s for s, (_words, files) in SCRIPTS.items() if any(old(HERE / f, HERE / s) for f in files if not names or {pathlib.Path(f).stem, pathlib.Path(f).parent.name} & needed)]
     sheets = [] if names else [s for s in SHEETS if old(DRESSED / ("sheet_%s_colour.jpg" % s))]
-    made_new = [pathlib.Path(f).stem for s in scripts for f in SCRIPTS[s][1]]
+    made_new = [n for s in scripts for f in SCRIPTS[s][1] for n in (pathlib.Path(f).stem, pathlib.Path(f).parent.name)]      # work/real_hand.glb, work/bases/diver_d/folds.npz
     models = names or [n for n in MODELS if n in made_new or old(DRESSED / (n + ".glb"), source(n))]
     halves = lambda: [n for n in MODELS if not n.startswith(half.WHOLE) and (DRESSED / (n + "_colour.png")).exists()
                       and old(DRESSED / "half" / (n + "_colour.png"), DRESSED / (n + "_colour.png"))]
-    for label, found in (("photographs", photos), ("real models", bases), ("scripts to run", scripts), ("sheets", sheets), ("models without their surface", models), ("textures to halve", halves())):
+    for label, found in (("photographs", photos), ("real models", bases), ("the bridge's wood and rope", wood), ("the stone of the paving and of the slate", floor), ("scripts to run", scripts), ("sheets", sheets), ("models without their surface", models), ("textures to halve", halves())):
         print("fresh: %s: %s" % (label, " ".join(found) or "all there"))
     if not act:
         return True
@@ -99,6 +106,9 @@ def main(words):
         good.append(make("photographs", [WORK / "photos" / p / "colour.jpg" for p in photos], lambda: run(sys.executable, str(HERE / "tools" / "photo.py"), "get")))
     if bases:
         good.append(make("real models", [WORK / "bases" / b.split(":")[0] / "photographs.json" for b in bases], lambda: run(sys.executable, str(HERE / "tools" / "base.py"), "get", *bases)))
+    if wood:
+        good.append(make("the bridge's wood and rope", [WORK / "bases" / n / "photographs.json" for n in wood], lambda: run(sys.executable, str(HERE / "make" / "boards.py"), "get")))
+    good += [make(n, [WORK / "bases" / n / "photographs.json"], lambda n=n: run(sys.executable, str(HERE / FLOOR[n]), "get")) for n in floor]
     good += [make(s, [HERE / f for f in SCRIPTS[s][1]], lambda s=s: blender(s, *SCRIPTS[s][0]), change=False) for s in scripts]
     DRESSED.mkdir(parents=True, exist_ok=True)
     if sheets:

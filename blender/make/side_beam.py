@@ -1,287 +1,250 @@
-"""side_beam_a and side_beam_b: the hewn bearers under the plank ends.
+"""side_beam: the two bearers under the plank ends, real squared timbers of a real pier: "Modular Wooden Pier" by Rico Cilliers (Poly Haven, CC0,
+https://polyhaven.com/a/modular_wooden_pier), 2.2 times as long as they were there.
 
-    blender --background --factory-startup --python-exit-code 1 --python blender/make/side_beam.py -- side_beam_a side_beam_b
+    uv run --no-project --with numpy --with pillow python <folder>/make/boards.py get                  the photographs, once; it calls wood() of this script too
+    blender --background --factory-startup --python-exit-code 1 --python <folder>/make/side_beam.py -- side_beam_a side_beam_b
 
-What it does in the game: it carries the plank ends, and when planks are gone it is the ledge that people and the
-dead edge along. How it is held: each end is dressed to one exact section, butts against the next beam and is locked
-to it by half a dovetail key let into the deck's side; one iron spike holds the key, a second goes right through the
-beam into the rail post (the post's own box reaches 6 cm into the beam at both ends, so it needs no housing here).
+What old hewn timbers have: the shallow scoops of the broad axe one behind the other, and between them the nicks of the felling axe that went before it; corners
+that still show the round of the tree or are knocked off; one long crack from drying that wanders along the grain, and small ones at the ends; iron bands round the
+ends, so that they do not split further; bolts drawn up over square plates; and on top, where planks lay, paler and drier wood with nail holes and their black
+stains, while the wood in the slots between them is weathered dark.
 
-Local axes: -x looks at the middle of the deck and +x at the abyss, on both sides of the bridge (the game turns the
-left row half round). Everything is CUT out of one squared log, the way it was made: one cut, one flat plane. The
-lantern hangs right under the warden's eye and throws no shadow, so a plane must turn by 20 degrees or more to be
-told from its neighbour: the cuts are few, deep and steep on purpose.
+What it does in the game: it carries the plank ends, and when planks are gone it is the ledge that people and the dead edge along. All four ends are alike, square
+and flush, so any beam fits any other. Each is locked to the next one by half a bow-tie key in its deck side: the other half sits in the neighbour, nothing goes
+across the joint, and a section falls alone.
+
+Local axes: -x looks at the middle of the deck and +x at the abyss, on both sides of the bridge (the game turns the left row half round).
 """
 import math
 import pathlib
-import random
 import sys
 
-import bmesh
-import bpy
-from mathutils import Vector
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import kit
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import boards
+import numpy as np
 
-HALF_LONG, HALF_WIDE, HALF_HIGH = 2.5, 0.125, 0.15  # metres: y, x, z
-SEATS = [-2.1875 + 0.625 * k for k in range(8)]     # the middles of the eight planks
-BEVEL = 0.013       # the least bevel of the two upper edges
-LANDING = 0.030     # how much deeper the dressed joint lies than the hewn deck side
-JOINT_LOW = 0.022   # how much lower the top is at the joint: all four ends the same, so that any two fit
-Y = Vector((0.0, 1.0, 0.0))
-
-VARIANTS = {
-    # Every cut by hand. Places along the beam and depths in metres, leans in degrees.
-    "side_beam_a": {  # the straight one: chips all along, a drying crack, a piece broken off the abyss's edge
-        "seed": 5,
-        # between two seats: which side is steep, half width, depth, lean, how much deeper to the abyss for each metre
-        "troughs": [(1, .066, .024, 6, .03), (-1, .074, .030, -4, -.03), (1, .056, .020, -8, .05), (1, .070, .028, 3, 0), (-1, .058, .022, 8, -.05), (1, .078, .030, -5, .03), (-1, .062, .024, 4, .02)],
-        # what the axe left on the deck's side: where the score is, how far the chip ran, depth, lean, deeper upward
-        "scores": [(-1.72, .50, .015, 9, .10), (-1.10, .34, .014, -6, -.09), (-.82, .72, .017, 12, .05), (.34, .52, .013, 4, .11), (1.36, .50, .018, 13, -.06)],
-        "edge_in": (45, [(-2.1, 0), (-1.62, .010), (-1.1, .001), (-.45, .015), (.1, .002), (.75, .017), (1.3, .002), (1.8, .010), (2.1, 0)]),
-        "edge_out": [(30, [(-2.2, 0), (-1.45, .012), (-.9, .003), (.35, .003), (1.1, .015), (2.2, 0)]), (56, [(-.76, -.004), (-.70, .040), (-.24, .030), (-.10, -.004)])],
-        "wane": [],
-        "belly": [("mid", [(-2.2, 0), (-1.35, .014), (-.7, .002), (.2, .012), (1.75, .004), (2.2, 0)]), ("mid", [(.52, -.003), (.56, .036), (.98, .024), (1.42, -.003)]),
-                  ("low", [(-2.3, 0), (-1.5, .022), (-.95, .003), (.0, .020), (.50, .008), (.60, .034), (1.6, .012), (2.3, 0)]),
-                  ("under", [(-2.3, 0), (-1.5, .004), (-.6, .017), (.50, .003), (.62, .021), (1.5, .006), (2.3, 0)])],
-        "hollows": [(0, .02, .012, -9), (2, -.03, .013, 8), (5, .02, .012, 10), (7, -.02, .010, -7)],
-        "crack": [(-1.98, .035, 0, 0), (-1.70, .028, .014, .024), (-1.30, .010, .021, .036), (-1.02, .020, .017, .034), (-.70, .050, .012, .026), (-.55, .062, 0, 0)],
-        # split by a nail: seat, off its middle, across, how far it ran to either side along the grain, width, depth
-        "scars": [(4, .13, -.03, .09, -.33, .018, .026), (6, -.12, .02, -.08, .20, .016, .024)],
-    },
-    "side_beam_b": {  # the crooked one: the round of the tree still in its middle, a chopped-off branch in a swell of the belly
-        "seed": 14,
-        "troughs": [(-1, .070, .026, -5, .02), (1, .058, .021, 7, -.05), (-1, .076, .030, 3, .03), (-1, .060, .023, -7, 0), (1, .072, .028, 5, .04), (-1, .055, .020, -4, -.04), (1, .068, .027, 8, .02)],
-        "scores": [(-1.80, .30, .014, -8, .09), (-1.36, .36, .018, 11, -.07), (1.26, .44, .016, -10, .10), (1.70, .32, .013, 6, -.09)],
-        "edge_in": (45, [(-2.1, 0), (-1.7, .012), (-1.2, .002), (1.2, .002), (1.62, .014), (2.1, 0)]),
-        "edge_out": [(30, [(-2.2, 0), (-1.6, .003), (-.8, .016), (.2, .003), (1.2, .013), (2.2, 0)])],
-        "wane": [(33, [(-1.15, -.004), (-.62, .019), (.18, .029), (.95, -.004)]), (60, [(-1.0, -.004), (-.35, .027), (.45, .023), (1.15, -.004)])],
-        "belly": [("mid", [(-2.2, 0), (-1.5, .003), (-.75, .021), (.1, .006), (.97, .027), (1.03, .002), (1.20, 0), (1.27, .025), (1.75, .009), (2.2, 0)]),
-                  ("low", [(-2.3, 0), (-1.3, .024), (-.4, .005), (.94, .033), (1.01, .003), (1.17, .002), (1.26, .031), (1.7, .010), (2.3, 0)]),
-                  ("under", [(-2.3, 0), (-1.2, .015), (-.2, .002), (.95, .020), (1.04, .001), (1.16, 0), (1.25, .018), (2.3, 0)])],
-        "hollows": [(2, .02, .010, -9), (4, -.02, .013, 6), (7, -.03, .011, 9)],
-        "crack": [(1.10, .018, 0, 0), (1.30, .030, .015, .030), (1.56, .022, .020, .036), (1.80, .040, .012, .026), (1.96, .036, 0, 0)],
-        "scars": [(1, .12, -.02, -.09, .30, .018, .026), (4, -.13, .035, .08, -.22, .016, .024)],
-        "knot": (1.112, -.030, .026),  # the branch that made the belly swell there: along, up the belly, radius
-    },
+LONG, WIDE, HIGH = 5.0, 0.25, 0.30
+SEATS = [-2.1875 + 0.625 * k for k in range(8)]      # the middles of the eight planks
+DENSE = 716                      # texels to a metre: as fine as the photographs are
+WOOD = "#574d43"                 # the mean of wood_beam, by which the scene's light was set
+LETTERS = {  # timber of the pier, upside down, seed; the long crack on the deck's side: (y, z, how wide); bolts through it: (y, z); a band round it: y
+    "a": {"timber": 0, "over": False, "seed": 3, "crack": [(-1.95, 0.062, 0.0), (-1.55, 0.050, 0.006), (-1.0, 0.018, 0.011), (-0.35, -0.012, 0.013), (0.25, -0.030, 0.009), (0.80, -0.052, 0.005), (1.15, -0.060, 0.0)],
+          "bolts": [(-0.70, 0.045), (0.42, 0.020)], "bands": []},
+    "b": {"timber": 5, "over": False, "seed": 8, "crack": [(-0.35, -0.070, 0.0), (0.10, -0.052, 0.005), (0.70, -0.020, 0.010), (1.25, 0.012, 0.012), (1.75, 0.040, 0.008), (2.10, 0.058, 0.0)],
+          "bolts": [(-1.45, 0.010)], "bands": [0.98]},
 }
+END = 0.052                      # the iron band round an end: how far its middle lies from it
+KEY = 0.115                      # how long half a key is
 
 
-def solid(rings):
-    """A closed solid through rings of equally many points."""
+# ------------------------------------------------------------------------------------------------ the timbers, as numbers
+def plan():
+    """{letter: Piece}, its faces and the sheet: everything that plain Python and Blender must agree on."""
+    sheet = boards.Sheet("bridge_beam", 4096, DENSE)
+    made = {}
+    for letter, about in LETTERS.items():
+        piece = boards.pieces()[boards.TIMBERS[about["timber"]]].copy().middle()
+        piece.bend(boards.straight(piece, 0, 0.0)).middle()
+        piece.turn(np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]))
+        if about["over"]:
+            piece.turn(np.diag([-1.0, 1.0, -1.0]))
+        size = np.array([WIDE, LONG + 0.11, HIGH]) / piece.size()           # a little longer: its ends are sawn square
+        piece.bend(lambda p: p * size)
+        for faces in boards.charts(piece):
+            x, y, z = boards.looks(piece, faces)
+            side = "end" if abs(y) > 0.75 else ("top" if z > 0 else "under") if abs(z) > abs(x) else ("deck" if x < 0 else "outer")
+            sheet.lay(piece, faces, 1.0, (letter, side))
+        made[letter] = piece
+    return made, sheet.settle()
+
+
+# ------------------------------------------------------------------------------------------------ its photographs
+def along(points, y):
+    """Where the crack runs at y, and how wide it is there."""
+    t = np.array(points)
+    return np.interp(y, t[:, 0], t[:, 1]), np.interp(y, t[:, 0], t[:, 2], left=0.0, right=0.0)
+
+
+def brush(part):
+    """One part of the pier's photographs in our colours, with what the axe, the drying and the planks did to it."""
+    from surface import linear
+    letter, side = part.tag
+    x, y, z, light, there = part.x, part.y, part.z, part.light, part.there
+    about = LETTERS[letter]
+    seed, noise = about["seed"], boards.noise
+    wanted = 1.13 * np.float32([linear(np.float32(int(WOOD[k:k + 2], 16) / 255.0)) for k in (1, 3, 5)])      # the stains and holes below take the rest
+    bright = np.maximum(light.mean(-1), 1e-4)
+    way = part.normal
+    if side == "end":
+        tone = bright / bright[there > 0].mean()
+    else:
+        tone, way = boards.calm(bright, there, part.zoom, way)
+    hue = light / bright[..., None]
+    hue = np.clip(hue / np.median(hue[there > 0], 0), [0.96, 0.96, 0.84], [1.10, 1.05, 1.04])
+    tone = np.where(tone > 1.0, 1.0 + (tone - 1.0) * 0.8, tone)
+    high = np.zeros_like(tone)
+    dull = part.arm.copy()
+    if side == "end":                                             # the rings of the tree, dark at the heart, cracks from there outward
+        a, r = np.arctan2(z + 0.02, x - 0.015), np.hypot(x - 0.015, z + 0.02)
+        ring = 0.5 + 0.5 * np.sin(math.tau * (r / 0.0085 + 0.9 * noise(x * 12, z * 12, seed)))
+        tone = tone * (0.72 + 0.30 * ring) * (0.75 + 1.6 * np.clip(r, 0, 0.15))
+        for k, (turn, long, wide) in enumerate(((0.7, 0.13, 0.05), (2.5, 0.10, 0.035), (-1.9, 0.12, 0.045), (-0.5, 0.07, 0.03))):
+            off = np.abs((a - turn - 0.12 * (noise(r * 30, r * 0 + k, seed) - 0.5) + math.pi) % math.tau - math.pi)
+            tone = tone * (1.0 - 0.9 * np.clip(1.4 - off / (wide * np.clip(1.0 - r / long, 0.0, 1.0) + 1e-4), 0, 1) * (r > 0.006))
+        return np.clip(wanted * 0.85 * (0.5 + 0.5 * hue) * tone[..., None], 0, 0.8), part.normal, dull
+    across = x if side in ("top", "under") else z                  # and along is y
+    face = {"top": 0, "under": 1, "deck": 2, "outer": 3}[side]
+    # the broad axe: scoops one behind the other, in two rows, slanting
+    slant = 0.35 * (1 if face % 2 else -1)
+    s = y + across * slant
+    row = np.floor((across + 0.021 * np.sin(y * 1.9 + face)) / 0.135 + 0.5)
+    long = 0.235
+    cell = s / long + 0.37 * row + 0.55 * noise(s * 1.6, row * 3.7, seed + face)
+    share = cell - np.floor(cell)
+    chance = noise(np.floor(cell) * 7.31 + 0.5, row * 5.17 + 0.5, seed + 20 + face)
+    keen = 0.45 if side == "top" else 1.0                          # feet have smoothed the top
+    high -= keen * (0.0016 + 0.0030 * chance) * (1.0 - (2.0 * share - 1.0) ** 2)
+    tone = tone * (1.0 + keen * (0.20 * (chance - 0.5) - 0.16 * np.exp(-(np.minimum(share, 1 - share) / 0.030) ** 2)))
+    # the felling axe: a nick now and then, deeper than the broad axe went
+    if side in ("deck", "outer", "top"):
+        rng = np.random.default_rng(seed * 100 + face)
+        for _k in range(9 if side != "top" else 4):
+            y0, turn, up = rng.uniform(-2.3, 2.3), rng.uniform(0.12, 0.42) * rng.choice((-1, 1)), rng.uniform(-0.08, 0.10)
+            size = rng.uniform(0.045, 0.085)
+            run = (y - y0) * math.cos(turn) + (across - up) * math.sin(turn)
+            over = -(y - y0) * math.sin(turn) + (across - up) * math.cos(turn)
+            much = np.clip(1.0 - (np.abs(over) / size) ** 3, 0, 1)
+            cut_ = np.where(run > 0, np.exp(-np.maximum(run, 0) / 0.0028), np.exp(np.minimum(run, 0) / 0.014)) * much
+            high -= 0.0045 * cut_
+            tone = tone * (1.0 - 0.55 * cut_)
+    # the long crack
+    if side == "deck" or side == "outer" and letter == "b":
+        points = about["crack"] if side == "deck" else [(-1.9, -0.03, 0.0), (-1.4, -0.015, 0.006), (-0.8, 0.012, 0.007), (-0.3, 0.02, 0.0)]
+        middle, wide = along(points, y)
+        wander = 0.010 * (noise(y * 6.0, y * 0, seed + 41) - 0.5) + 0.004 * (noise(y * 23.0, y * 0, seed + 42) - 0.5)
+        off = across - middle - wander
+        half = wide / 2 * (0.55 + 0.9 * noise(y * 9.0, y * 0, seed + 43))
+        gap = np.clip((half - np.abs(off)) / 0.0016 + 0.5, 0, 1) * (wide > 0.0006)
+        high -= 0.016 * gap
+        tone = tone * (1.0 - 0.95 * gap) * (1.0 + 0.22 * np.exp(-((off - half - 0.003) / 0.003) ** 2) * (wide > 0.001)) * (1.0 - 0.28 * np.exp(-(off / (0.010 + wide)) ** 2) * (wide > 0.001))
+    # where planks lay
+    if side == "top":
+        nearest = np.min([np.abs(y + 0.012 * (noise(across * 20, y * 0 + k, seed) - 0.5) - seat) for k, seat in enumerate(SEATS)], 0)
+        lay = np.clip((0.252 - nearest) / 0.012 + 0.5, 0, 1)
+        tone = tone * (0.80 + 0.34 * lay) * (1.0 - 0.38 * np.exp(-((nearest - 0.258) / 0.010) ** 2))      # dirt gathered along the plank's edge
+        high -= 0.0022 * (1.0 - lay)                              # and rain has eaten the wood beside it
+        rng = np.random.default_rng(seed)
+        for seat in SEATS:
+            for sign in (-1, 1):
+                a, b = 0.0 + rng.uniform(-0.022, 0.022), seat + sign * rng.uniform(0.126, 0.152)
+                r = np.hypot(x - a, y - b)
+                far = np.abs(y - b) / 0.075 + ((x - a) / 0.013) ** 2
+                tone = tone * (1.0 - 0.55 * np.exp(-far)) * (1.0 - 0.92 * np.clip((0.0085 - r) / 0.0025, 0, 1))
+                high -= 0.010 * np.clip((0.0085 - r) / 0.0025, 0, 1)
+        dull[..., 1] = dull[..., 1] * (0.90 + 0.10 * lay)
+    if side == "under":
+        tone = tone * 0.80
+    for y0 in [-LONG / 2 + END, LONG / 2 - END] + about["bands"]:        # rust runs down beside the iron
+        near = np.exp(-(np.maximum(np.abs(y - y0) - 0.022, 0.0) / 0.020))
+        tone = tone * (1.0 - 0.38 * near * (0.6 + 0.8 * noise(across * 60, y * 9, seed + 60)))
+    for y0, z0 in about["bolts"]:
+        if side in ("deck", "outer"):
+            under = np.exp(-(np.abs(y - y0) / 0.030) ** 2) * np.clip((z0 + 0.03 - z) / 0.02, 0, 1) * np.exp(-np.maximum(z0 - z, 0) / 0.09)
+            tone = tone * (1.0 - 0.45 * under)
+    colour = wanted * (0.45 + 0.55 * hue) * tone[..., None]
+    dull[..., 2] = 0.0
+    return np.clip(colour, 0.0, 0.80), boards.carved(way, high, part.dense), dull
+
+
+def wood():
+    """work/bases/bridge_beam/. Plain Python; boards.py get calls it."""
+    _made, sheet = plan()
+    sheet.paint(brush)
+
+
+# ------------------------------------------------------------------------------------------------ the models
+def band(collection, piece, y, wide=0.044, thick=0.0045, number=0):
+    """A flat iron band driven round the beam while it was hot: it follows the timber's own corners."""
+    import bmesh
+    ring = boards.girth(piece, 1, y, wide, 10)
+    middle = np.mean(ring, 0)
+    outward = []
+    for k in range(len(ring)):                                    # each corner moves out along the middle of its two sides
+        a, b, c = (np.array(ring[(k + d) % len(ring)]) for d in (-1, 0, 1))
+        n = [np.array([q[1] - p[1], p[0] - q[0]]) / max(np.hypot(*(q - p)), 1e-9) for p, q in ((a, b), (b, c))]
+        way = n[0] + n[1]
+        outward.append(way / max(way @ n[0], 0.3))
     shape = bmesh.new()
-    made = [[shape.verts.new(p) for p in ring] for ring in rings]
-    count = len(rings[0])
-    for a, b in zip(made, made[1:]):
-        for k in range(count):
-            shape.faces.new((a[k], b[k], b[(k + 1) % count], a[(k + 1) % count]))
-    shape.faces.new(made[0])
-    shape.faces.new(list(reversed(made[-1])))
-    bmesh.ops.triangulate(shape, faces=shape.faces)
-    bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
-    return shape
-
-
-def as_object(shape, name, collection, material):
-    mesh = bpy.data.meshes.new(name)
-    shape.to_mesh(mesh)
-    shape.free()
-    made = bpy.data.objects.new(name, mesh)
-    mesh.materials.append(kit.material(material))
-    collection.objects.link(made)
-    return made
-
-
-class Face:
-    """One side of the log to cut into: which way it looks (x, z), and a point (x, z) of it."""
-
-    def __init__(self, x, z, through):
-        self.out = Vector((x, 0.0, z)).normalized()
-        self.across = Vector((self.out.z, 0.0, -self.out.x))  # top: toward the abyss; the deck's side: up
-        self.high = self.out.x * through[0] + self.out.z * through[1]
-
-    def at(self, s, t, deep):
-        """The point `s` across, `t` along the beam and `deep` under this face."""
-        return self.out * (self.high - deep) + self.across * s + Y * t
-
-
-SECTION = [(-HALF_WIDE + BEVEL, HALF_HIGH), (HALF_WIDE - BEVEL, HALF_HIGH), (HALF_WIDE, HALF_HIGH - BEVEL), (HALF_WIDE, -.030),  # the squared log ...
-           (.096, -.110), (.058, -HALF_HIGH), (-.054, -HALF_HIGH), (-.092, -.108), (-HALF_WIDE, -.020), (-HALF_WIDE, HALF_HIGH - BEVEL)]  # ... its belly left near the round
-INNER, TOP = Face(-1, 0, (-HALF_WIDE, 0)), Face(0, 1, (0, HALF_HIGH))
-BELLY = {"mid": Face(-.088, -.033, SECTION[8]), "low": Face(-.042, -.038, SECTION[7]), "under": Face(0, -1, (0, -HALF_HIGH))}
-
-
-def upper_edge(side, angle):
-    """The upper edge on the deck's side (-1) or the abyss's (1), its plane `angle` degrees off level."""
-    turn = math.radians(angle)
-    return Face(side * math.sin(turn), math.cos(turn), (side * (HALF_WIDE - BEVEL * .5), HALF_HIGH - BEVEL * .5))
-
-
-def scoop(face, profile, lean=0.0, cross=0.0, half=0.32):
-    """One cut: a tool whose edge runs through the points `profile` (y, depth) and is drawn across the face.
-    `lean`: degrees it stands off square; `cross`: how much deeper it goes for each metre across."""
-    slant = math.tan(math.radians(lean))
-    rings = []
-    for s in (-half, half):
-        edge = [face.at(s, t + slant * s, deep + cross * s) for t, deep in profile]
-        rings.append(edge + [face.at(s, profile[-1][0] + slant * s, -.12), face.at(s, profile[0][0] + slant * s, -.12)])
-    return solid(rings)
-
-
-def split(face, points):
-    """A crack: `points` are (y, across, width, depth); it opens and closes to nothing at its ends."""
-    rings = []
-    for t, s, wide, deep in points:
-        if deep <= 0.0:
-            rings.append([face.at(s - .002, t, -.012), face.at(s + .002, t, -.012), face.at(s, t, -.003)])
-        else:
-            grow = (deep + .012) / deep
-            rings.append([face.at(s - wide * .5 * grow, t, -.012), face.at(s + wide * .5 * grow, t, -.012), face.at(s, t, deep)])
-    return solid(rings)
-
-
-def spike(face, t, s, size, high, turn, deep=LANDING):
-    """The square head of a hand-made spike: `high` is how far it stands out of a face that lies `deep` in."""
-    rings = []
-    for radius, level in ((size, deep + .003), (size * .45, deep - high)):
-        rings.append([face.at(s + radius * math.cos(a), t + radius * math.sin(a), level) for a in (turn + math.tau * k / 4 for k in range(4))])
-    return solid(rings)
-
-
-def shank(beam, t, s, size, turn, tilt, beside=0.0):
-    """What stays of a plank's nail when the plank is levered off: its square shank, snapped off at the wood.
-    `beside`: how far across to feel for the wood's surface, for a nail that stands in its own split."""
-    hit, place, _normal, _face = beam.ray_cast(TOP.at(s + beside, t, -.05), -TOP.out)
-    level = HALF_HIGH - place.z if hit else 0.0
-    shape = bmesh.new()
-    ring = [shape.verts.new(TOP.at(s + size * math.cos(a), t + size * math.sin(a), level - .002 + tilt * size * math.cos(a - .6))) for a in (turn + math.tau * k / 4 for k in range(4))]
-    tip = shape.verts.new(TOP.at(s, t, level + .04))
-    shape.faces.new(ring)
+    rows = []
+    for grow, at in ((-0.005, y - wide / 2), (thick, y - wide / 2), (thick, y + wide / 2), (-0.005, y + wide / 2)):
+        rows.append([shape.verts.new((p[0] + o[0] * grow, at, p[1] + o[1] * grow)) for p, o in zip(ring, outward)])
     for k in range(4):
-        shape.faces.new((ring[k], ring[(k + 1) % 4], tip))
-    bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        a, b = rows[k], rows[(k + 1) % 4]
+        for i in range(len(ring)):
+            shape.faces.new((a[i], a[(i + 1) % len(ring)], b[(i + 1) % len(ring)], b[i]))
+    return boards.iron(collection, shape, "band", number)
+
+
+def key(end, meets):
+    """Half a bow-tie key of oak in the deck side, narrow at the joint, wide in the wood, held by the iron band and one spike."""
+    import bmesh
+    y = end * LONG / 2
+    deep = lambda y_, z_: meets((-0.3, min(max(y_, 0.003 - LONG / 2), LONG / 2 - 0.003), z_), (1, 0, 0))[0].x
+    shape = bmesh.new()
+    rings = []
+    for out, shrink in ((0.030, 0.0), (-0.0020, 0.0), (-0.0042, 0.0035)):
+        rings.append([shape.verts.new((deep(y - end * a, -0.030 + b) + out, y - end * a, -0.030 + b)) for a, b in ((0.0 + 0.0005, -0.024 + shrink), (KEY - shrink, -0.052 + shrink), (KEY - shrink, 0.052 - shrink), (0.0005, 0.024 - shrink))])
+    shape.faces.new(rings[0])
+    shape.faces.new(rings[-1][::-1])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(4):
+            shape.faces.new((a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]))
     return shape
 
 
-def tidy(item, short=.005, bend=0.6):
-    """Melts the scraps that cutting leaves: seams inside a flat plane, and edges too short to see. An edge goes only
-    where the skin stays closed and no face beside it turns by more than `bend` degrees."""
-    shape = bmesh.new()
-    shape.from_mesh(item.data)
-
-    def flatten():
-        bmesh.ops.dissolve_limit(shape, angle_limit=math.radians(.4), verts=shape.verts, edges=shape.edges)
-        bmesh.ops.triangulate(shape, faces=shape.faces, quad_method="BEAUTY", ngon_method="BEAUTY")
-        shape.normal_update()
-
-    def turned(gone, kept):
-        worst = 0.0
-        for face in gone.link_faces:
-            if kept not in face.verts:
-                x, y, z = [(kept if v is gone else v).co for v in face.verts]
-                way = (y - x).cross(z - x)
-                if way.length < 2e-6 or face.calc_area() < 2e-6:
-                    return 180.0 if face.calc_area() >= 2e-6 else worst
-                worst = max(worst, math.degrees(way.angle(face.normal, math.pi)))
-        return worst
-
-    flatten()
-    again = True
-    while again:
-        again = False
-        for edge in sorted((e for e in shape.edges if e.calc_length() < short), key=lambda e: e.calc_length()):
-            a, b = edge.verts
-            if len({e.other_vert(a) for e in a.link_edges} & {e.other_vert(b) for e in b.link_edges}) != 2:
-                continue
-            gone, kept = min(((a, b), (b, a)), key=lambda pair: turned(*pair))
-            if turned(gone, kept) <= bend:
-                bmesh.ops.pointmerge(shape, verts=[gone, kept], merge_co=kept.co.copy())
-                shape.normal_update()
-                again = True
-                break
-    flatten()
-    shape.to_mesh(item.data)
-    shape.free()
-
-
-def build(name):
-    about = VARIANTS[name]
-    chance = random.Random(about["seed"])
-    collection = kit.start(name)
-    beam = as_object(solid([[Vector((x, y, z)) for x, z in SECTION] for y in (-HALF_LONG, HALF_LONG)]), name, collection, "wood_beam")
-
-    def cut(shape, what):
-        kit.cut(beam, as_object(shape, what, collection, "wood_beam"))
-
-    # hewn: the long planes first, then where the chips came off
-    angle, line = about["edge_in"]
-    cut(scoop(upper_edge(-1, angle), [(t, d - .0005) for t, d in line]), "edge")
-    for angle, line in about["edge_out"]:
-        cut(scoop(upper_edge(1, angle), [(t, d - .0005) for t, d in line]), "edge")
-    for angle, line in about["wane"]:
-        cut(scoop(upper_edge(-1, angle), line), "wane")
-    for band, line in about["belly"]:
-        cut(scoop(BELLY[band], [(t, d - .0005) for t, d in line]), "belly")
-    for y, run, deep, lean, cross in about["scores"]:
-        cut(scoop(INNER, [(y - deep * .8, -.001), (y, deep), (y + run, -.001)], lean, cross), "score")
-
-    # the top: eight seats, some a little hollow so that the plank does not rock; a trough between each two
-    for seat, off, deep, lean in about["hollows"]:
-        middle = SEATS[seat] + off
-        cut(scoop(TOP, [(middle - .14, -.0005), (middle, deep), (middle + .11, -.0005)], lean, chance.uniform(-.03, .03)), "hollow")
-    for k, (steep, half, deep, lean, cross) in enumerate(about["troughs"]):
-        middle = -1.875 + .625 * k
-        cut(scoop(TOP, [(middle - half, -.002), (middle + steep * (half - deep * .6), deep), (middle + half, -.002)], lean, cross), "trough")
-
-    # the joints
-    shoulders = [2.06 + chance.uniform(-.05, .05) for _end in (-1, 1)]
-    for end, shoulder in zip((-1, 1), shoulders):
-        points = [(end * 2.43, -.002), (end * (HALF_LONG - .010), JOINT_LOW), (end * 2.55, JOINT_LOW + .060)]
-        cut(scoop(TOP, points[::end]), "joint trough")
-        points = [(end * (shoulder - .018), -.002), (end * shoulder, LANDING), (end * 2.6, LANDING)]
-        cut(scoop(INNER, points[::end], chance.uniform(-9, 9)), "landing")
-        points = [(end * (shoulder + .03), -.0005), (end * (shoulder + .09), .0095), (end * 2.6, .0095)]
-        cut(scoop(Face(-1, 1, (-HALF_WIDE + LANDING, HALF_HIGH)), points[::end]), "joint bevel")
-        points = [(end * (HALF_LONG - .012), LANDING - .0005), (end * 2.55, LANDING + .0615)]
-        cut(scoop(INNER, points[::end]), "seam")
-
-    cut(split(TOP, about["crack"]), "crack")
-    nails = [(middle + off + chance.uniform(-.02, .02), chance.uniform(-.03, .035)) for middle in SEATS for off in (-.13, .13)]
-    torn = []
-    for seat, off, across, one, other, wide, deep in about["scars"]:  # levered off, the plank split the wood along its nail
-        k = 2 * seat + (off > 0)
-        nails[k] = (nails[k][0], across)
-        torn.append(nails[k])
-        place = nails[k][0]
-        points = [(place + one, across - .006, 0, 0), (place, across, wide, deep), (place + other * .5, across + .010, wide * .7, deep * .8), (place + other, across + .004, 0, 0)]
-        cut(split(TOP, sorted(points)), "split")
-    tidy(beam)
-
-    parts = [beam]
-    bpy.context.view_layer.update()
-    for t, s in nails:
-        parts.append(as_object(shank(beam, t, s, chance.uniform(.017, .021), chance.uniform(0, 1.5), chance.choice((-.10, .10)), .022 if (t, s) in torn else 0.0), "shank", collection, "iron"))
-    for end in (-1, 1):  # half a dovetail key: narrow at the joint, wide in the wood, its edges planed off
-        long, off = .25 + chance.uniform(-.015, .015), chance.uniform(-.014, .014)
-        rings = []
-        for x, inset, back in ((-.06, 0.0, .006), (-HALF_WIDE + LANDING - .004, 0.0, 0.0), (-HALF_WIDE + .013, .014, 0.0)):
-            rings.append([Vector((x, end * y, z)) for y, z in ((2.5 - back, .058 - inset), (2.5 - back, -.026 + inset), (2.5 - long + off + inset, -.066 + inset), (2.5 - long - off + inset, .100 - inset))])
-        parts.append(as_object(solid(rings), "key", collection, "wood_beam"))
-        parts.append(as_object(spike(INNER, end * (2.5 - .150), .016 + chance.uniform(-.008, .008), .036, .0125, chance.uniform(.5, 1.0), deep=.013), "key spike", collection, "iron"))
-        parts.append(as_object(spike(INNER, end * 2.446, .092, .031, .016, chance.uniform(.4, 1.1)), "post spike", collection, "iron"))
-    if "knot" in about:  # a branch chopped off with the axe: an uneven oval along the grain, high at one end, flush at the other
-        along, up, radius = about["knot"]
-        ring = [(math.cos(a) * r, math.sin(a) * r * 1.7) for a, r in ((.2, .95), (1.0, 1.15), (1.9, .85), (2.9, 1.0), (3.9, 1.12), (4.7, .92), (5.5, 1.08))]
-        rings = [[BELLY["mid"].at(up + radius * share * c, along + radius * share * s, deep) for c, s in ring] for share, deep in ((1.30, .006), (1.0, 0.0))]
-        rings[1] = [p + BELLY["mid"].out * (.0075 + .0045 * s) for p, (c, s) in zip(rings[1], ring)]
-        parts.append(as_object(solid(rings), "knot", collection, "wood_beam"))
-    kit.join(parts, name)
-    kit.unwrap(beam, grain="y")
-    return kit.finish(name)
+def side_beam(name):
+    import base
+    import bmesh
+    import kit
+    letter = name[-1]
+    about = LETTERS[letter]
+    collection = kit.start(name, reference=False)
+    made, sheet = plan()
+    piece = made[letter]
+    beam = boards.dressed(collection, "beam", piece, [(sheet, np.arange(len(piece.corners)), "")])
+    for end in (-1, 1):
+        boards.cut(beam, (0, end * LONG / 2, 0), (0, end, 0))
+    meets = boards.skin(beam)
+    top = max((f for f in boards.charts(piece) if boards.looks(piece, f)[2] > 0.6), key=len)
+    spots, seen = piece.spots[piece.corners[top]].reshape(-1, 3), piece.uv[top].reshape(-1, 2)
+    to_uv = np.linalg.lstsq(np.c_[spots[:, :2], np.ones(len(spots))], seen, rcond=None)[0] * sheet.metres      # the keys are cut out of paler wood: as it is where a plank lay
+    items = [beam]
+    for k, y in enumerate([-LONG / 2 + END, LONG / 2 - END] + about["bands"]):
+        items.append(band(collection, piece, y, number=k))
+    for k, (y, z) in enumerate(about["bolts"]):
+        for side in (-1, 1):
+            items.append(boards.drive(boards.bolt(collection, "bolt", k + 3 * (side > 0), 0.040, 0.082, 36), meets, (side * 0.3, y, z), (-side, 0, 0), 8.0 + 11.0 * k, -0.0032))
+    for end in (-1, 1):
+        shape = key(end, meets)
+        bmesh.ops.triangulate(shape, faces=shape.faces)
+        bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        layer = shape.loops.layers.uv.new("UVMap")
+        for face in shape.faces:
+            for loop in face.loops:
+                loop[layer].uv = np.array([(loop.vert.co.z + 0.030 + loop.vert.co.x + WIDE / 2) * 0.8, SEATS[3 + (end > 0)] + 0.06 * end + loop.vert.co.y - end * (LONG - KEY) / 2, 1.0]) @ to_uv
+        items.append(boards._solid(collection, shape, "key", "beam", 2.0))
+        items[-1].data.materials[0] = beam.data.materials[0]
+        items.append(boards.drive(boards.nail(collection, "spike", 5 + end, 0.026, 24), meets, (-0.3, end * (LONG / 2 - 0.092), -0.030), (1, 0, 0), 15.0 * end, 0.0028))
+        # the end of the bolt that carries the rail post outside: it goes through the band
+        items.append(boards.drive(boards.nail(collection, "post bolt", 8 + end, 0.030, 24), meets, (-0.3, end * (LONG / 2 - END), 0.092), (1, 0, 0), 25.0, 0.0050))
+    whole = kit.join(items, name)
+    base.settle(whole)
+    return kit.finish(name) if "--quick" not in sys.argv else kit.export(name) and kit.check(name)
 
 
-if __name__ == "__main__":
-    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    good = [build(name) for name in names or list(VARIANTS)]
+if __name__ == "__main__" and sys.argv[1:] == ["wood"]:
+    wood()
+elif __name__ == "__main__" and "--" in sys.argv:
+    good = [side_beam(word) for word in sys.argv[sys.argv.index("--") + 1:] if word.startswith("side_beam")]
     sys.exit(0 if all(good) else 1)

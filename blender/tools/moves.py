@@ -265,7 +265,7 @@ class Moves:
             return Matrix((way, out, way.cross(out))).transposed(), way, out
 
         bone, flip = "hand" + side, Vector((1.0 if side == ".L" else -1.0, 1.0, 1.0))
-        rest, _w, _o = axes(self.poser.tail[bone] - self.poser.head[bone], self.back * flip)
+        rest, _w, _o = axes(self.poser.to_[bone] - self.poser.from_[bone], self.back * flip)
         now, way, out = axes(point, back)
         return tuple(Vector(spot) - way * deep + out * off), now @ rest.transposed()
 

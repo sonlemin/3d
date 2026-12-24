@@ -13,6 +13,9 @@ right, and at the two ends of the gorge, where one looks along the beds' level l
 
 Each mountain is one closed solid: a crest, drawn as one sees it, and a foot in front of it that comes forward under
 every corner of the crest and stays back between them. That folds its face into a few large planes.
+
+Its skyline is broken as real rock breaks: the photographed cliff of make/cliffs_real.py, read SIZE times larger than life, moves every few
+metres of the crest up, down and aside. With straight lines from corner to corner the mountains looked cut out of paper.
 """
 import math
 import pathlib
@@ -20,9 +23,11 @@ import random
 import sys
 
 import bmesh
+import numpy as np
 from mathutils import Vector
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
+import cliffs_real
 import kit
 import shape
 
@@ -30,6 +35,8 @@ SEED = 5
 EYE = 1.6
 FOOT, BOTTOM = -60.0, -45.0  # where the mountains stand; where their outline ends, far under every eye
 RISE = Vector((-0.55, 0.10))  # so much the beds rise for each metre toward +x and toward +y
+STEP, SIZE = 0.0135, 26.0  # a point of the skyline each so many radians (12 pixels); how much larger than life the real cliff is read
+HIDDEN = -3.0  # under this height the nearer cliffs and the fog hide them from every place a warden can stand
 
 # The mountains: degrees to the right of the far pier, metres away, degrees high, how much of its height the first
 # step of its front takes, how many steps its back has, how long its back is. Few big ones, and low ones between them.
@@ -75,17 +82,48 @@ def crest(chance, away, high, slope, front, steps, long):
     return line if way > 0.0 else line[::-1]
 
 
+def broken(chance, line, away):
+    """The outline with the real cliff's relief in it: [(metres to the right, metres up, which corner of `line` it lies after)]."""
+    step, start, fine = STEP * away, chance.uniform(0.0, 400.0), []
+    for k, ((x, z), (x1, z1)) in enumerate(zip(line, line[1:])):
+        far = math.hypot(x1 - x, z1 - z)
+        cuts = [(HIDDEN - z) / (z1 - z)] if (z - HIDDEN) * (z1 - HIDDEN) < 0.0 else []  # fine only where the outline can be seen
+        for a, b in zip([0.0] + cuts, cuts + [1.0]):
+            n = max(1, round(far * (b - a) / step)) if z + (z1 - z) * (a + b) / 2 > HIDDEN else 1
+            fine += [(x + (x1 - x) * t, z + (z1 - z) * t, k + t, start + t * far, -(z1 - z) / far, (x1 - x) / far) for t in (a + (b - a) * j / n for j in range(n))]
+        start += far
+    fine.append((*line[-1], len(line) - 1.0, start, 0.0, 0.0))
+    x, z, corner, along, out_x, out_z = np.array(fine).T
+    row = chance.uniform(0.0, 90.0)
+    read = lambda u, v, size: ROCK[0].at(u / size, v / size, step / size) * size
+    much = read(along, np.full_like(along, row), SIZE) + 0.6 * read(along, np.full_like(along, row + 40.0), SIZE * 0.45)
+    much *= np.clip((z - HIDDEN) / 6.0, 0.0, 1.0)
+    x, z = x + out_x * much, np.maximum(z + out_z * much, BOTTOM)
+    for k in range(1, len(x)):  # never back over itself: an outline that leans over would fold the face behind it
+        x[k] = max(x[k], x[k - 1] + 0.12 * step)
+    return list(zip(x.tolist(), z.tolist(), corner.tolist()))
+
+
+ROCK = []
+
+
 def mountain(chance, turn, away, high, front, steps, long):
     """One closed solid: its crest on a circle round the bridge, its foot before it and behind it."""
     some, start = chance.uniform, math.radians(turn)
     slope = RISE.dot(Vector((math.cos(start), -math.sin(start))))
     line, rings, last = crest(chance, away, high, slope, front, steps, long), [], -9.0
     at = lambda angle, far, z: Vector((math.sin(angle) * far, math.cos(angle) * far, z))
+    corners, before = [], 1.0
     for k, (across, up) in enumerate(line):
+        out = 0.0 if k in (0, len(line) - 1) else some(0.62, 0.85) if k % 2 else some(0.25, 0.40)  # a spur, or a gully
+        corners.append((out, some(-0.10, 0.10), some(0.0, 3.0), some(0.0, 3.0)))
+    for across, up, corner in broken(chance, line, away):
         angle, tall = start + across / away, up - FOOT
-        out = 1.0 if k in (0, len(line) - 1) else tall * (some(0.62, 0.85) if k % 2 else some(0.25, 0.40))  # a spur, or a gully
-        last = max(last + 0.004, angle + some(-0.10, 0.10) * tall / away)  # its foot never runs back
-        rings.append([at(angle, away, up), at(last, away - out, FOOT + some(0.0, 3.0)), at(angle, away + 5.0 + 0.16 * tall, FOOT + some(0.0, 3.0))])
+        out, aside, low, behind = (float(np.interp(corner, range(len(corners)), [c[i] for c in corners])) for i in range(4))
+        out = max(1.0, out * tall)
+        last = max(last + (0.1 + 0.12 * abs(out - before)) / away, angle + aside * tall / away)  # its foot never runs back, nor straight toward the eye
+        rings.append([at(angle, away, up), at(last, away - out, FOOT + low), at(last, away + 5.0 + 0.16 * tall, FOOT + behind)])
+        before = out
     made = shape.solid(rings)
     bmesh.ops.recalc_face_normals(made, faces=made.faces)
     return made
@@ -93,6 +131,7 @@ def mountain(chance, turn, away, high, front, steps, long):
 
 def build(name):
     collection = kit.start(name, reference=False)
+    ROCK[:] = [cliffs_real.Relief(cliffs_real.SCAN, 16.4, 5.6, 1.7)]
     parts = []
     for row, mountains in (("near", NEAR), ("far", FAR)):
         for k, one in enumerate(mountains):

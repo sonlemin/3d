@@ -1,6 +1,9 @@
 # 6. The dead
 
-What is known is what they do. Their bodies are Sonlm's pick: height, build, face, clothes, how changed they are. Three families are drawn, each with all three kinds, because the three outlines must differ from each other before they differ in detail: `make/look_dead.py`, `pictures/look_dead.png`. The drafts are still figures in one pose, without bones or clips.
+What is known is what they do. Their bodies are Sonlm's pick: height, build, face, clothes, how changed they are.
+
+- **Letter D is the newest proposal: built on real statues,** `make/grappler_d.py`, `make/diver_d.py`, `make/hatchling_d.py`, with bones and with all their clips. Four stone mourners of 1404 to 1445 gave the cloth, MakeHuman's open body the hands and feet. The hoods are empty and black. What is written under "Letter D" for each of them below is about these.
+- Ideas A, B and C came first: three families, each with all three kinds, because the three outlines must differ from each other before they differ in detail: `make/look_dead.py`, `pictures/look_dead.png`. They are still figures in one pose. Idea A was then built in full: `make/grappler.py`, `make/diver.py`, `make/hatchling.py`. Their clips are the ones that the figures of letter D play, fitted to the new bodies by `figure.like()`: so do not throw them away.
 
 What the drafts taught:
 
@@ -46,6 +49,8 @@ Comes from below: throws a hook over a rail, hauls itself up in 6 s, walks for t
 - `edge-loop`: sideways along a side beam, to its own left; 5 m in 12 s, so 50 cm for each loop of 1.2 s (a longer loop would need steps wider than its legs). It faces the bridge, leans back from the rope and hangs by both hands. Played backwards it goes to its right. If the rope was stripped there is nothing to hold: open.
 - `shove`: one arm sweeps the warden aside without looking at them.
 - `fall-loop`: arms still reaching for the rope that is gone; turns slowly over.
+- **Letter D** (`make/grappler_d.py`, 6,962 triangles, 32 bones, all eight clips): coat and sleeves of the mourner 1940.129, the hood of 1958.66. Where the statue holds a book before itself, folds of two other mourners are set in. The statue's own stoop, 41 degrees, is its rest pose. Its thighs are painted black, so that nothing pale shows through the coat in a long stride.
+- Not perfect yet in letter D: in `haul` the left forearm goes some 6 cm through the side beam, seen only from outside; in `edge-loop` the fingertips are 2 cm in the beam; from behind the hood is a rather plain dome.
 - The one who keeps coming back is a Grappler with a tune. Whether it looks different is open; the documents say that only its tune and a swaying rope show it.
 
 ## `diver`
@@ -65,6 +70,10 @@ Comes from above: circles unseen and shrieks for 8 s, drops onto a section in 1 
 - Not perfect yet: in `shove` the coat's front edge cuts 4 cm into the left leg for 0.3 s (dark on dark, seen only from his left); in `fall-loop` the cape folds sharply at the shoulders; the hair moves as one piece. Two bones for each strip of the coat are few: fast folds show a crease.
 - For the next figure in a long coat take `Drape` and `Skirt` from `make/diver.py` rather than `Hems` in `tools/moves.py`: they know a slit in front and a vent behind, the ground, wind that changes during a clip, and a leg that steps sideways.
 - The check looks only at the ends of a clip for hands in the planks. Look at every frame of `recover` and `shove` yourself: a hand was 6 cm under the deck there, and the check said PASS.
+- **Letter D** (`make/diver_d.py`, 6,934 triangles, 32 bones, all eight clips): robe and hood of the mourner 1958.66, with folds of 1958.67 and 1940.128 where its arms were. In `walk-loop` it holds its hands as the statue does. The robe is hollow, lined dark, slit in front and behind, and opens to two wings in the dive. The legs are bare to below the knee and the cloth above them is torn: that is ours, not the statue's.
+- The long tail of its hood hangs down its back, flies in the dive, and lies along its back while it is folded (`"back"` in the air of a clip). Without that it hung before the hood like a trunk.
+- Its bones are not all those of the first Diver: `robe1_1` to `robe5_2`, `tail1_1`, `tail1_2`, `bag.L`, `bag.R` stand where `coat`, `cape` and `hair` were. Clips cannot be swapped between the two files.
+- Not perfect yet in letter D: in `edge-loop` the hands are 4 cm inside the rope's box; when it crouches the left thigh comes out of the robe's side with a hard edge, and in the walk the left leg cuts the coat; small dark creases at the right cuff, the armholes and the tail's root; seen from the front the wings in the dive are a narrow V.
 
 ## `hatchling`
 
@@ -81,3 +90,6 @@ Four at a time break out of a nest in a pier and run for the town: 3 m/s, 10 s f
 - In a gallop the feet do not fall as in a walk: left foot at 0, right foot at 0.07, left hand at 0.53, right hand at 0.67 of the loop. Hang the sounds on these.
 - Not perfect yet: the face is coarse; the hood looks like an egg from the side; in `shove` the shoulder rises to a peak and the clip starts with a jerk; a dark trouser panel shows at the hip; the run skims more than it leaps.
 - For another low figure in a coat take `Drape` from `make/hatchling.py`: `Hems` in `tools/moves.py` only knows cloth on an upright body.
+- **Letter D** (`make/hatchling_d.py`, 3,468 triangles, 24 bones, all five clips): the cloak of the mourner 1940.128, hollowed from below until only its folds are left, the hood of 1958.66, the sleeves of 1940.129. Hands, feet and shins are a grown person's. There is no face at all: the hood is black. Its back half streams behind in the gallop, which leaps now instead of skimming.
+- `burst` comes out of a hole half a metre up, but the block over the nest begins 28 cm higher. So whoever starts the clip carries the figure that much higher and lets it down during the leap: `nest()` in `make/film.py` does it.
+- Not perfect yet in letter D: a narrow black gap between hood and cloak at the right shoulder; in `shove` the blow is small when seen from the front, and the cloak crumples for some frames; in `fall-loop` two bumps in the folds on the left; in one frame of `burst` the feet are 1 to 3 cm in the sill.

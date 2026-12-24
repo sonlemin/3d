@@ -9,7 +9,8 @@ its height over its own plane is measured here every 4 cm (Relief) and pressed i
 and cracks, finest where the gate's lamp reaches and coarser with every metre.
 Tried first and given up: the scans set up as they are. `mountainside` is all small spikes and made bushes of the two rocks beside the gate,
 and a scan is a skin with a rim: the walls hung there like curtains.
-What people built (foot, parapet, path) and the level ground of the yard are the old scripts' own.
+The path behind the gate is laid from the same eleven real slabs as the paving in front of it (make/landing.py), half as big again, in four courses.
+What else people built (foot, parapet) and the level ground of the yard are the old scripts' own.
 """
 import math
 import pathlib
@@ -33,8 +34,8 @@ from real_things import fewer
 
 COMMON = {"package": "7_around", "sizes": "a proposal of this pack: keep to it so that things fit, and say so if it hinders a good form", "fit": "inside", "tolerance": 0.2, "groups": 0, "closed": False}
 ENTRIES = {
-    "cliff_town_d": {**COMMON, "origin": "deck level, on the bridge's middle line, at the landing's bridge end (y 0)", "box": [[-26, -30, -32], [26, 3, 7]], "triangles": 30000,
-                     "materials": ["stone_dark", "stone_landing"], "game": {"eye": [0, 9], "at": [0, -4, 0.2], "places": [[0, 0, 0, 0]]}},
+    "cliff_town_d": {**COMMON, "origin": "deck level, on the bridge's middle line, at the landing's bridge end (y 0)", "box": [[-26, -30, -32], [26, 3, 8]], "triangles": 30000,
+                     "materials": ["stone_dark", "stone_path"], "game": {"eye": [0, 9], "at": [0, -4, 0.2], "places": [[0, 0, 0, 0]]}},
     "cliff_far_d": {**COMMON, "origin": "deck level, on the bridge's middle line, at the far pier's bridge side (y 30 in the world)", "box": [[-8, -2, -32], [8, 11, -1.9]], "triangles": 10000,
                     "materials": ["stone_dark"], "game": {"eye": [2.2, 27], "at": [1.5, 31, -3], "places": [[0, 30, 0, 0]]}},
 }
@@ -145,6 +146,36 @@ def seen(pieces, others, eyes):
     return [[f for f in stone.faces if open_(f)] for stone in pieces]
 
 
+CREST = 1.8                                                      # how much larger than life the relief is read for the skyline
+
+
+def crest(spots, relief, apart):
+    """The skyline of the two rocks beside the gate: before the fog only that is seen of them, and what the masses give is planes, so straight lines of three
+    and five metres. The same real wall, read larger (rock looks alike at every size), lifts and lowers all that stands more than a man's height over the
+    ground, and pushes it aside. One shift for each place, whichever piece it belongs to: nothing opens between the pieces."""
+    x, y, z = spots.T
+    share = np.clip((z - 1.1) / 2.2, 0.0, 1.0)
+    share = share * share * (3.0 - 2.0 * share)
+    along, across = x * .92 + y * .39, y * .92 - x * .39
+    read = lambda a, b, finer=1.0: relief.at(a / CREST, b / CREST, apart * finer / CREST) * CREST
+    lift = read(along, across + 31.0) + .45 * read(along * 2.3 + 11.0, across * 2.3 + 5.0, 2.3)      # read closer, so smoothed wider: single points became needles
+    lift = .9 * np.tanh(lift / .9)
+    side = read(z * 1.2 + 3.0, along * .8 + 17.0)
+    return spots + np.stack([.55 * side * share, .35 * side * share, .85 * lift * share], 1)
+
+
+def blunt(solid, spots, most=0.13, rounds=14):
+    """A sharp corner that the relief has pulled up stands against the sky like a needle: no point stays more than `most` over the middle of those round it."""
+    solid.verts.index_update()
+    a, b = np.array([(e.verts[0].index, e.verts[1].index) for e in solid.edges]).T
+    many = np.maximum(np.bincount(np.concatenate([a, b]), minlength=len(spots)), 1)
+    for _round in range(rounds):
+        z = spots[:, 2]
+        middle = (np.bincount(a, z[b], len(spots)) + np.bincount(b, z[a], len(spots))) / many
+        spots[:, 2] = np.minimum(z, middle + most)
+    return spots
+
+
 def carve(collection, key, stones, relief, chance, level=False, box=None):
     """The pieces of one mass, cut fine and with the real wall's relief in their faces. level: the ground, which stays as it is."""
     solid = bmesh.new()
@@ -178,6 +209,8 @@ def carve(collection, key, stones, relief, chance, level=False, box=None):
         u, v = spots[:, a] + chance.uniform(-20, 20), spots[:, b] + chance.uniform(-20, 20)
         high = high + weight[:, k] * relief.at(u * math.cos(dip) + v * math.sin(dip), v * math.cos(dip) - u * math.sin(dip), apart) * (.45 if k == 2 else 1.0)
     moved = spots + ways * (high * much)[:, None]
+    if key in cliff.PASS:
+        moved = blunt(solid, crest(moved, relief, apart))
     if box and not level:
         moved = box(moved)
     for v, p in zip(solid.verts, moved):
@@ -237,7 +270,7 @@ def unfold(item):
 
 
 # what gets more triangles than its size asks for, and what gets fewer
-MORE = [("nose", 1.25), ("stair 1", 1.2), ("pillars", 1.2), ("left tooth", 1.2), ("left corner", 1.1), ("left", 1.3), ("right", 1.3), ("back", .28), ("3", .6), ("2", .85), ("collar back", .7), ("stem", .8)]
+MORE = [("nose", 1.25), ("stair 1", 1.2), ("pillars", 1.2), ("left tooth", 1.2), ("left corner", 1.1), ("left", 1.6), ("right", 1.6), ("back", .28), ("3", .6), ("2", .85), ("collar back", .7), ("stem", .8)]
 
 
 def finish(name, collection, masses, stones, eyes, budget, box=None, ground=()):
@@ -280,8 +313,103 @@ def finish(name, collection, masses, stones, eyes, budget, box=None, ground=()):
     rocks = list(rocks.values())
     print("rock: %d triangles in all; stones: %d" % (sum(len(r.data.polygons) for r in rocks), sum(len(p.vertices) - 2 for s in stones for p in s.data.polygons)))
     whole = kit.join(rocks + stones, name)
+    mesh = whole.data
+    laid, uv = [f.index for f in mesh.polygons if mesh.materials[f.material_index].name == "stone_path"], np.zeros(len(mesh.loops) * 2, dtype=np.float32)
+    if laid:
+        mesh.uv_layers[0].data.foreach_get("uv", uv)
     kit.unwrap(whole, grain="x")
+    for f in laid:                                               # these lie on their own place in the photograph
+        for loop in mesh.polygons[f].loop_indices:
+            mesh.uv_layers[0].data[loop].uv = uv[2 * loop:2 * loop + 2]
     return whole
+
+
+# The path from the gate to the houses, in the real slabs of make/landing.py, 1.5 times as big as they are: courses from the left to the right as one goes to the
+# houses, the big ones in the middle, where the feet go. Each course: its slabs over and over ("-": turned half round), and how far before the gate it begins.
+PAVED, COURSES = 1.5, [(("c2", "c1-", "c2-", "c1"), 0.9), (("e2", "e1-", "e2-", "e1"), 0.2), (("b1", "b2", "b1-", "b2-"), 0.7), (("d3", "d1-", "d2", "d3-", "d1", "d2-"), 0.3)]
+
+
+def path(collection, chance):
+    """The slabs of the path as objects of the material "stone_path", each with its place on the photograph (in metres of the landing's: tools/sheet.py lays it so big)."""
+    import landing
+    some = chance.uniform
+    line = [Vector(p) for p in shape.smooth([(x, y, 0.0) for x, y in cliff.PATH], 0.25)]
+    runs = [0.0]
+    for a, b in zip(line, line[1:]):
+        runs.append(runs[-1] + (b - a).length)
+
+    def there(s, t):
+        """The place s metres along the path, t metres to the right of its middle, and which way it goes there."""
+        k = max(0, min(len(line) - 2, sum(r <= s for r in runs) - 1))
+        way = (line[k + 1] - line[k]).normalized()
+        spot = line[k] + way * (s - runs[k])
+        return np.array([spot.x - way.y * -t, spot.y + way.x * -t]), np.array([way.x, way.y])
+    big = landing.SIDE * PAVED
+    broad = {row: max(np.ptp(np.array(landing.STONES[w[:2]])[:, 1]) for w in words) * big for row, (words, _s) in enumerate(COURSES)}
+    left, made = -0.5 * (sum(broad.values()) + 0.02 * (len(COURSES) - 1)), []
+    for row, (words, before) in enumerate(COURSES):
+        s, k = -before, 0
+        while s < runs[-1] - 0.3:
+            word = words[k % len(words)]
+            k += 1
+            p = np.array(landing.STONES[word[:2]])
+            middle, half = 0.5 * (p.min(0) + p.max(0)), 0.5 * np.ptp(p[:, 0]) * big
+            turn = -1.0 if word.endswith("-") else 1.0
+            (x, y), way = there(s + half, left + broad[row] / 2 + some(-0.03, 0.03))
+            s += 2 * half + some(0.012, 0.035)
+            a = math.radians(some(-1.4, 1.4))
+            way = np.array([way[0] * math.cos(a) - way[1] * math.sin(a), way[0] * math.sin(a) + way[1] * math.cos(a)])
+            side = np.array([-way[1], way[0]])                   # the photograph's right goes along the path, its top to the left
+            q = (p - middle) * big * turn
+            spots = np.array([x, y]) + q[:, :1] * way + q[:, 1:] * side
+            if spots[:, 1].max() > -4.02:                        # the first ones are cut where the pier's back stands
+                spots = landing.cut(spots, (-9.0, -40.0, 9.0, -4.02))
+            if len(spots) < 3 or np.ptp(spots[:, 1]) < 0.12:
+                continue
+            spots = landing.merged(spots, 0.05 if y > -9.0 else 0.13 if y > -14.0 else 0.24)
+            if len(spots) < 4:
+                continue
+            worn = max(0.0, 1.0 - abs(left + broad[row] / 2) / 0.8)
+            soil = cliff.ground(y) if y > -14.1 else max(cliff.ground(y), -0.468 + 0.0140 * (y + 21.7))      # behind there the ground is one plane, a little higher
+            top = soil + 0.045 + (0.06 if y > -4.75 else 0.0) - 0.016 * worn + some(-0.008, 0.010)
+            lean = np.array([some(-0.011, 0.011), some(-0.011, 0.011)])
+            count = len(spots)
+            inward = []
+            for i in range(count):
+                run = spots[(i + 1) % count] - spots[i]
+                inward.append(np.array([-run[1], run[0]]) / max(np.hypot(*run), 1e-9))
+            rim = []
+            for i in range(count):
+                n = inward[i - 1] + inward[i]
+                n = n / max(np.hypot(*n), 1e-9)
+                rim.append(spots[i] + n * some(0.012, 0.024) / max(0.55, float(n @ inward[i])))
+            solid = bmesh.new()
+            layer = solid.loops.layers.uv.new("UVMap")
+            height = lambda c: top + float((c - np.array([x, y])) @ lean)
+            photo = lambda c: (np.array([(c - np.array([x, y])) @ way, (c - np.array([x, y])) @ side]) * turn / big + middle) * landing.WIDE
+            rings = [[solid.verts.new((*c, height(c))) for c in rim], [solid.verts.new((*c, height(c) - some(0.012, 0.022))) for c in spots], [solid.verts.new((*c, height(c) - 0.14)) for c in spots]]
+            face = solid.faces.new(rings[0])
+            for loop in face.loops:
+                loop[layer].uv = photo(np.array(loop.vert.co[:2]))
+            for upper, lower in zip(rings, rings[1:]):
+                for i in range(count):
+                    j = (i + 1) % count
+                    face = solid.faces.new((upper[j], upper[i], lower[i], lower[j]))
+                    for loop in face.loops:                      # a side shows the stone just behind its edge
+                        c = np.array(loop.vert.co[:2])
+                        loop[layer].uv = photo(c + inward[i] * (0.0 if upper is rings[0] else 0.02 + (0.12 if loop.vert in lower else 0.0)))
+            bmesh.ops.triangulate(solid, faces=solid.faces)
+            mesh = bpy.data.meshes.new("flag")
+            solid.to_mesh(mesh)
+            solid.free()
+            mesh.materials.append(kit.material("stone_path"))
+            kit_item = bpy.data.objects.new("flag", mesh)
+            collection.objects.link(kit_item)
+            kit.crisp(kit_item, 30.0)
+            made.append(kit_item)
+        left += broad[row] + 0.02
+    print("path: %d slabs, %d triangles" % (len(made), sum(len(o.data.polygons) for o in made)))
+    return made
 
 
 def broken_up(table, luck, size, much=1.0, back=False):
@@ -327,15 +455,15 @@ def town(name):
             add(stone, "stone_dark", move)
     for stone, move in cliff.fallen(luck("fallen")):
         add(stone, "stone_dark", move)
-    for stone, move in cliff.path(luck("path")):
-        add(stone, "stone_landing", move)
-    return finish(name, collection, masses, stones, cliff.EYES + [Vector((x, y, 1.6)) for x in (-2, 2) for y in (-3.4, 3, 12)], 29700 - 2850, town_box, ground)
+    stones += path(collection, luck("path"))
+    return finish(name, collection, masses, stones, cliff.EYES + [Vector((x, y, 1.6)) for x in (-2, 2) for y in (-3.4, 3, 12)], 29700 - 3150, town_box, ground)
 
 
 def town_box(p):
     """Nothing beyond the model's box, and nothing of the nose before the pier's foot."""
     p[:, 0] = p[:, 0].clip(-25.9, 25.9)
     p[:, 1] = p[:, 1].clip(-29.9, 2.9)
+    p[:, 2] = np.minimum(p[:, 2], 7.9)
     under = (np.abs(p[:, 0]) < 5.2) & (p[:, 2] > -9.0) & (p[:, 1] > -.45)
     p[under, 1] = -.45 - .25 * np.abs(np.sin(p[under, 0] * 5.1 + p[under, 2] * 3.7))
     return p

@@ -11,7 +11,7 @@ Nothing of this is built. It is for epic 7, after gate 2. Every line is a propos
 | the dead | Colourless in warm light too, as the GDD asks: a shader whose `light()` takes the light's strength and not its colour. Tried in `tools/godot_look/main.gd` (`PALE`) |
 | `oil` | Light shines through it (`backlight`), scaled in height from its foot |
 | `seams`, `flame` | `seams` shown only when the lantern is shut; `flame` hidden then. Both lean toward the cry about their foot |
-| `plank` | Letters a, b, c mixed; every second one turned by half a turn. Two materials (the long sides are dark), so two surfaces each |
+| `plank` | Letters a to f mixed, six real boards; every second one turned by half a turn. Two materials (the long sides are dark), so two surfaces each |
 | `plank`, under a step | Each gives a few millimetres under whoever stands on it (`give()` in `make/film.py`). Keep it much smaller than the bow of a groaning section, which is a sign |
 | `side_beam` | Local -x to the deck: the left row is turned by half a turn |
 | `rail_rope` | Today the whole rope moves sideways as one stiff piece, through the posts. Better: tie its ends and bend it (sideways by sin(pi * u / 5), u is metres along the rope in the UVs, 0 to 5). Then it no longer passes through the posts' straps and pegs |
@@ -21,10 +21,10 @@ Nothing of this is built. It is for epic 7, after gate 2. Every line is a propos
 | `name_timber` | New: the game draws nothing there yet. It lies at (0, 2.1875, -0.21) from the middle of a section, under plank 1, and falls with that section. Which section, which name and how the letters get there is open |
 | `window_01` to `window_12`, `town` | Each lit window needs a small warm lamp 0.6 m before it (reach 4.5 m, energy 1.2, decay 1), or its house is a black shape with squares in it; it goes out with its window. Smoke stands over the chimneys of the four lit houses |
 | `lantern_pole` with a hung lantern | Falls with its section, the lantern still on it and still burning: the light sinks into the dark and shows what falls with it (`bait()` in `make/film.py`). Its lamp fades out after about 1.2 s |
-| `hatchling`: a nest opens | `burst` starts behind the wall and ends 1.0 m before it, so the root stands 1.0 m out from the wall's face from the start. It needs a dark opening 60 cm wide, 0.5 to 1.2 m up |
+| `hatchling`: a nest opens | `burst` starts behind the wall and ends 1.0 m before it, so the root stands 1.0 m out from the wall's face from the start. It needs a dark opening 60 cm wide, 0.5 to 1.2 m up. The block over the nest in the far pier begins 28 cm higher than that: lift the body so much at first and let it down during the leap (`nest()` in `make/film.py`) |
 | the dead on a side beam | Every rail post stands on that beam. Whoever crawls or edges along it has to be swung inward at each post, by the game |
 | fog over a section, dust from a pier | Both are cards with a shader, not particles. The fog: three flat discs, one over the other, 1.5 to 2.9 m wide each way, seen from below; the lowest turns once in 5 s (`swirl()` in `tools/ink.py`, `Shot.swirl()` in `make/film.py`). A ring of upright bands was tried first and looked like a jar. The dust: threads that run down 3 m in 2.2 s (`trickle()`). Sizes and speeds are those of `cue_views.gd` |
-| `cliff_town`, `cliff_far`, `old_bridge`, `ridge`, `town_yard` | New: the game draws nothing there yet. They need a dim fog behind them, thin and even, that is black below the deck, or they are black on black |
+| `cliff_town`, `cliff_far`, `far_crest`, `old_bridge`, `ridge`, `town_yard` | New: the game draws nothing there yet. They need a dim fog behind them, thin and even, that is black below the deck, or they are black on black |
 | the warden's hands | A weak warm light from above, besides the flame: with the flame alone the back of the hand is gray, and the living have to look warm |
 | `window_01` to `window_12` | Switched off in that order; the next one flickers low after the first of two hatchlings |
 | `grappler`, `diver`, `hatchling` | The GDD's test asks that a Grappler is recognised 4 m away. The carried lantern ends just there: pale skin has 39 of 255 left, a coat 17 (at 3.5 m: 100 and 54). So the ink's outline has to carry it, or the lantern reaches 50 cm further |

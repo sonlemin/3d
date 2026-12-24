@@ -1,267 +1,358 @@
-"""plank_a, plank_b and plank_c: the deck, which the warden looks at all night.
+"""plank: the boards of the deck. Every letter is another real board of a real pier: "Modular Wooden Pier" by Rico Cilliers (Poly Haven, CC0,
+https://polyhaven.com/a/modular_wooden_pier), about twice as large as it was there, with its own outline, bow, cracks and grain. The knots in them are photographed
+ones too: weathered barn boards by Rob Tuytel (Poly Haven, CC0, https://polyhaven.com/a/brown_planks_09 and https://polyhaven.com/a/planks_brown_10).
 
-    blender --background --factory-startup --python-exit-code 1 --python blender/make/plank.py -- plank_a plank_b plank_c
+    python3 <folder>/tools/base.py get modular_wooden_pier:2k
+    uv run --no-project --with numpy --with pillow python <folder>/make/boards.py get                 the photographs, once; it calls wood() of this script too
+    blender --background --factory-startup --python-exit-code 1 --python <folder>/make/plank.py -- plank_a plank_b plank_c
 
-What it does in the game: eight of them lie across the two side beams of a section, and the black slots between them are
-the count of its strength, so nothing reaches out into a slot. How it is held: by its weight and by hand-made nails, two
-or three over each side beam, square heads, driven home.
+What old decks have, and a clean slab has not:
+    the grain swings, crowds and parts round the knots; never does it run along a ruler. The ink lines follow it, because the UVs do (boards.Grain).
+    the ends were never sawn square, and split first: open splits run in along the grain, and here and there the strip between two of them has broken off, often the
+    one that had lost its nail. Long cracks go on where a split ends.
+    knots stand a little proud: they are harder than the wood that was trodden away round them.
+    the middle is trodden hollow and pale, while the ends keep their dirt; long edges are chipped, and rubbed round where people walk.
+    two spikes at each end over the beam, beaten in deeper than the wood; round each a black streak along the grain, where the iron has stained it.
 
-How it got its shape: hewn along the grain with few long strokes, then trodden for years. The feet come and go along the
-bridge, so they wore the middle of each plank: its strokes are gone there and both edges are trodden down into broad slopes.
-
-Why the strokes run along the plank: the lantern hangs right under the eye, so a plane that turns toward or away from the
-warden is told from the flat wood, and one that turns to the left or right is not, there in the middle of the deck. A
-slope of 25 to 38 degrees that looks away from the lantern goes black 2 to 3 m ahead: every stroke and every trodden
-edge is a bright plane from one side and a dark one from the other. The game turns every second plank half round.
-
-Why the long sides are dark: from the height of the eye the black between two planks is hidden after the third slot, and
-what one sees in the slot is the next plank's side. In the deck's pale wood it was brighter than the deck, and the slots
-ended there. In the beams' dark wood every slot goes on being a dark line. The same holds for cracks and torn edges.
-
-Local axes: x along the plank, y across, z up. "Near" is -y and "far" is +y.
+The rules of the bridge: 5.0 x 0.5 x 0.08 m and nothing outside of that (or a slot is no clean black line); long sides dark, or the far deck is one gray sheet.
+Letters d, e and f are the second boards of a, b and c. The painter cannot give a photograph another grain ("plank_a:2" of tools/dress.py gives the same picture
+again), so another plank has to be another board: twenty sides of real boards lie in the pier's photographs, LETTERS uses six of them.
 """
 import math
 import pathlib
-import random
 import sys
 
-import bmesh
-import bpy
-from mathutils import Vector
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import kit
-import shape
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import boards
+import numpy as np
 
-HALF_LONG, HALF_WIDE, HALF_HIGH = 2.5, 0.25, 0.04  # metres: x, y, z
-NEAR, FAR, LEFT, RIGHT = -1, 1, -1, 1
-TOP = shape.Face((0, 0, HALF_HIGH), (0, 0, 1), (1, 0, 0))      # across it: toward -y
-UNDER = shape.Face((0, 0, -HALF_HIGH), (0, 0, -1), (1, 0, 0))  # across it: toward +y
-
-VARIANTS = {
-    # Every cut by hand. Places are (x, y) in metres on the top, depths in metres, slopes in degrees.
-    # arris, wane, trodden, low: cuts along an edge: side, slope, [(x, depth) ...].
-    # cracks: [(x, y, half width, depth) ...], closed at both ends; what stands beyond x 2.5 opens the plank's end.
-    # under: strokes across the underside: x, depth, how far the chip ran, to which side, lean, deeper to the far side.
-    "plank_a": {  # the split one: a drying crack runs from its left end through a nail to a knot, and the tongue beside it broke off short
-        "seed": 3,
-        "outline": [(-2.5, .000, .004), (-1.5, .008, .000), (-.2, .002, .007), (1.2, .009, .003), (2.5, .002, .000)],  # x, how far the near and the far edge wander in
-        "skew": ((.000, .000), (.000, .007)),  # how far the near and the far corner of the left and the right end are sawn in
-        "arris": [(NEAR, 42, [(-2.6, .007), (-1.2, .010), (.9, .007), (2.6, .010)]), (FAR, 40, [(-2.6, .010), (-.6, .007), (1.0, .010), (2.6, .006)])],
-        # trodden down by feet, gently and at the very edge steeply
-        "trodden": [(NEAR, 19, [(-.72, -.001), (-.27, .022), (.20, .029), (.64, -.001)]), (NEAR, 38, [(-.55, -.001), (-.18, .026), (.16, .033), (.48, -.001)]),
-                    (FAR, 21, [(-.62, -.001), (-.14, .028), (.30, .024), (.76, -.001)]), (FAR, 40, [(-.42, -.001), (-.05, .032), (.27, .026), (.54, -.001)])],
-        "low": [(NEAR, 48, [(-2.6, .008), (-1.55, .015), (-.70, .006), (.45, .013), (1.30, .005), (2.0, .017), (2.6, .009)]), (FAR, 52, [(-2.6, .012), (-1.9, .006), (-.95, .016), (.20, .007), (1.55, .015), (2.6, .006)])],
-        "worn": (-.02, .74, .008, 4),  # the hollow the feet left: middle, half length, depth, lean
-        # long strokes along an edge: side, where it ran in, where the chip broke off, depth there, slope, slope of the end
-        "hewn": [(NEAR, -2.12, -.98, .034, 21, 48), (NEAR, 2.28, 1.44, .027, 27, 55), (FAR, -.92, -1.68, .029, 25, 50)],
-        # strokes that left the wood over an edge: ran in, ran out, depth there, the slopes to the left and to the right of its way
-        "strokes": [((.86, -.08), (1.80, .27), .031, 24, 44)],
-        "under": [(-1.35, .012, .34, 1, 8, .02), (.55, .014, .42, -1, -11, -.03), (1.55, .010, .30, 1, 6, 0)],
-        "cracks": [[(-.72, .040, 0, 0), (-.96, .047, .006, .018), (-1.12, .072, .008, .028), (-1.25, .085, .009, .030), (-1.42, .054, .007, .026), (-1.74, .046, .008, .038), (-2.10, .060, .011, .070), (-2.375, .070, .015, .100), (-2.56, .080, .021, .110), (-2.62, .080, 0, 0)],
-                   [(-1.29, -.012, 0, 0), (-1.19, -.019, .007, .016), (-1.08, -.002, .006, .014), (-.86, .008, 0, 0)],
-                   [(1.92, -.104, 0, 0), (2.16, -.092, .008, .032), (2.365, -.100, .011, .060), (2.56, -.094, .015, .100), (2.62, -.094, 0, 0)]],
-        # what broke off, two outlines in plan: at the top and at the underside
-        "breaks": [([(-2.60, .080), (-2.462, .080), (-2.432, .118), (-2.388, .132), (-2.376, .206), (-2.424, .222), (-2.446, .30), (-2.60, .30)],
-                    [(-2.60, .080), (-2.486, .080), (-2.468, .118), (-2.440, .132), (-2.424, .206), (-2.460, .222), (-2.478, .30), (-2.60, .30)])],
-        "nails": [(-2.375, .070), (-2.345, -.120), (-2.325, .175), (2.380, .125), (2.365, -.100)],
-        # a knot: its middle, its rim, how deep its face lies and how much deeper for each metre to the far side
-        "knots": [((-1.24, .036), [(-.066, .002), (-.048, .031), (-.006, .044), (.041, .036), (.069, .009), (.050, -.023), (.006, -.037), (-.043, -.026)], .0085, .26)],
-    },
-    "plank_b": {  # the one from the outside of the tree: along its far edge the round of the trunk is left
-        "seed": 11,
-        "outline": [(-2.5, .003, .000), (-1.1, .000, .008), (.4, .007, .002), (1.6, .001, .006), (2.5, .006, .000)],
-        "skew": ((.006, .000), (.000, .000)),
-        "arris": [(NEAR, 42, [(-2.6, .007), (-1.1, .010), (.8, .008), (2.6, .011)]), (FAR, 40, [(-2.6, .008), (-.7, .010), (2.6, .008)])],
-        "trodden": [(NEAR, 20, [(-.58, -.001), (-.12, .029), (.33, .023), (.78, -.001)]), (NEAR, 39, [(-.40, -.001), (-.03, .033), (.31, .026), (.60, -.001)]),
-                    (FAR, 18, [(-.76, -.001), (-.26, .022), (.12, .027), (.54, -.001)]), (FAR, 37, [(-.54, -.001), (-.13, .027), (.13, .032), (.43, -.001)])],
-        "low": [(NEAR, 50, [(-2.6, .006), (-1.75, .016), (-.60, .007), (.10, .012), (1.10, .006), (1.75, .016), (2.6, .008)]), (FAR, 47, [(-2.6, .010), (-1.35, .005), (-.45, .014), (.85, .006), (2.6, .010)])],
-        "wane": [(FAR, 28, [(.50, -.002), (1.12, .026), (1.90, .036), (2.6, .041)]), (FAR, 54, [(.74, -.002), (1.34, .027), (2.05, .032), (2.6, .039)])],
-        "worn": (.04, .72, .008, -5),
-        "hewn": [(NEAR, -.98, -2.04, .031, 24, 50), (FAR, -2.24, -1.10, .033, 19, 45)],
-        "under": [(-1.45, .011, .36, -1, -7, .02), (-.35, .013, .38, 1, 10, 0), (1.35, .012, .40, -1, 9, -.03)],
-        "cracks": [[(2.00, .040, 0, 0), (2.20, .052, .008, .035), (2.375, .042, .012, .070), (2.56, .048, .016, .105), (2.62, .048, 0, 0)],
-                   [(-1.02, .058, 0, 0), (-.70, .064, .008, .026), (-.30, .046, .009, .030), (.10, .058, .006, .020), (.36, .052, 0, 0)],
-                   [(-1.93, -.026, 0, 0), (-1.72, -.045, .008, .024), (-1.61, -.052, .009, .026), (-1.50, -.036, .006, .018), (-1.20, -.022, 0, 0)]],
-        # slivers torn out along a crack: ran in, broke off, depth, the slopes to the left and to the right of its way
-        "slivers": [((-.80, .068), (.02, .052), .017, 27, 78)],
-        # an end's upper layers, broken away one after the other: end, (y, how far in), depth
-        "flakes": [(LEFT, [(-.30, -2.13), (-.212, -2.165), (-.196, -2.315), (-.112, -2.335), (-.096, -2.445), (.016, -2.462), (.030, -2.56)], .018),
-                   (LEFT, [(-.30, -2.350), (-.232, -2.366), (-.158, -2.436), (-.140, -2.56)], .045)],
-        "nails": [(-2.345, -.085), (-2.385, .120), (2.375, .044), (2.345, -.140)],
-        "knots": [((-1.61, -.014), [(-.050, -.004), (-.037, .022), (.002, .030), (.038, .019), (.054, -.008), (.030, -.031), (-.014, -.037)], .0070, -.24)],
-    },
-    "plank_c": {  # the one a nail burst: its near left corner broke off along the grain; its right end was cut with the axe, not sawn
-        "seed": 27,
-        "outline": [(-2.5, .000, .000), (-1.7, .006, .003), (-.4, .000, .008), (.9, .008, .000), (2.5, .002, .004)],
-        "skew": ((.000, .008), (.000, .000)),
-        "arris": [(NEAR, 41, [(-2.6, .009), (-1.2, .007), (.7, .010), (2.6, .008)]), (FAR, 43, [(-2.6, .008), (-1.0, .010), (1.1, .007), (2.6, .010)])],
-        "trodden": [(NEAR, 18, [(-.68, -.001), (-.21, .027), (.23, .024), (.74, -.001)]), (NEAR, 36, [(-.50, -.001), (-.15, .032), (.20, .028), (.57, -.001)]),
-                    (FAR, 20, [(-.74, -.001), (-.32, .024), (.13, .028), (.58, -.001)]), (FAR, 38, [(-.57, -.001), (-.22, .029), (.14, .032), (.45, -.001)])],
-        "low": [(NEAR, 46, [(-2.6, .006), (-1.60, .013), (-.95, .005), (.05, .013), (.80, .006), (1.60, .016), (2.6, .006)]), (FAR, 51, [(-2.6, .007), (-1.70, .015), (-.55, .006), (.50, .014), (1.20, .006), (2.6, .012)])],
-        "worn": (.0, .76, .009, 6),
-        "hewn": [(NEAR, 1.00, 2.06, .033, 20, 50), (FAR, -.96, -2.08, .034, 22, 46), (FAR, 2.22, 1.34, .026, 28, 52)],
-        "strokes": [((-1.40, -.130), (-1.83, -.262), .024, 29, 47)],
-        "cups": [((.93, .262), [(-.082, .012), (-.074, -.022), (-.038, -.052), (.012, -.058), (.055, -.040), (.090, -.008), (.080, .03), (-.05, .03)], .052, .66)],  # a knot that fell out of the edge: middle, rim, depth, share of the rim at its foot
-        "under": [(-1.15, .013, .40, 1, 9, -.02), (.25, .011, .34, -1, -8, .02), (1.60, .013, .32, 1, -10, 0)],
-        "cracks": [[(-1.76, .030, 0, 0), (-1.38, .040, .008, .030), (-1.02, .030, .010, .034), (-.62, .052, .007, .024), (-.26, .046, 0, 0)],
-                   [(.97, .214, 0, 0), (1.05, .205, .008, .030), (1.20, .190, .007, .022), (1.46, .176, 0, 0)]],
-        "slivers": [((-.60, .050), (-1.40, .036), .018, 26, 78)],
-        "breaks": [([(-2.60, -.125), (-2.42, -.158), (-2.33, -.168), (-2.27, -.200), (-2.12, -.212), (-2.00, -.262), (-2.00, -.30), (-2.60, -.30)],
-                    [(-2.60, -.158), (-2.44, -.186), (-2.36, -.190), (-2.31, -.226), (-2.20, -.236), (-2.12, -.268), (-2.12, -.30), (-2.60, -.30)])],
-        "axed": [((2.500, .045, -.040), (1.0, -.13, .52)), ((2.498, .045, -.036), (1.0, .17, .36)), ((2.470, .000, .030), (.62, .03, 1.0))],  # a point of each blow's plane, and the way it looks
-        "nails": [(-2.365, -.115), (-2.390, .130), (2.330, -.135), (2.355, .110)],
-    },
+LONG, WIDE, THICK = 5.0, 0.5, 0.08
+# board: which one of the pier; half: turned half round; pale: how bright; nails, gone: x, y (the beam's middle is at x 2.375), gone: only its hole is left
+# knots: x, y, radius, which photograph (boards.KNOTS), turned half round
+# splits: open cracks from an end inwards: end (-1, 1), across the board (as the grain counts it), how long, how wide at the end
+# broken: strips that are gone: end, from, to (as the grain counts it), how far back
+# checks: closed cracks, painted: x from, to, across the board (as the grain counts it), half as wide
+# chips: along a long edge: x of the middle, side, half as long, how deep
+LETTERS = {
+    "a": {"board": 1, "half": False, "pale": 1.05, "nails": [(-2.385, 0.142), (-2.352, -0.151), (2.355, 0.112), (2.394, -0.139)], "gone": [],
+          "knots": [(-1.42, 0.085, 0.030, "cracked", False), (0.52, -0.095, 0.027, "black", False), (1.62, 0.045, 0.020, "tight", True)],
+          "splits": [(-1, 0.030, 0.52, 0.013), (-1, -0.205, 0.26, 0.008), (1, 0.080, 0.33, 0.008)], "broken": [(1, 0.172, 0.260, 0.17)],
+          "checks": [(0.95, 2.30, -0.070, 0.0034), (-1.05, 0.40, 0.150, 0.0024), (-2.0, -0.9, -0.110, 0.0020)],
+          "chips": [(-0.75, 1, 0.24, 0.017), (1.20, -1, 0.16, 0.015), (-1.75, -1, 0.10, 0.011)]},
+    "b": {"board": 4, "half": False, "pale": 0.92, "nails": [(-2.350, -0.128), (2.371, 0.149), (2.346, -0.155)], "gone": [],
+          "knots": [(-0.62, -0.090, 0.036, "eye", False), (1.05, 0.110, 0.026, "slanted", False), (-1.62, 0.120, 0.020, "bud", False)],
+          "splits": [(1, 0.020, 0.66, 0.015), (1, -0.085, 0.24, 0.007), (-1, -0.060, 0.30, 0.008)], "broken": [(-1, 0.085, 0.260, 0.24)],
+          "checks": [(-2.26, -0.95, 0.045, 0.0036), (0.10, 1.75, 0.012, 0.0026), (-0.2, 0.7, -0.17, 0.0020)],
+          "chips": [(0.35, 1, 0.30, 0.018), (1.72, -1, 0.13, 0.014), (-1.20, -1, 0.20, 0.012)]},
+    "c": {"board": 8, "half": False, "pale": 1.03, "nails": [(-2.361, 0.137), (-2.352, -0.128), (2.383, 0.152)], "gone": [],
+          "knots": [(-1.02, -0.050, 0.028, "pine", False), (0.34, 0.118, 0.024, "small", False), (1.40, -0.105, 0.032, "soft", False)],
+          "splits": [(-1, -0.020, 0.40, 0.011), (-1, 0.068, 0.19, 0.006), (1, 0.040, 0.58, 0.013), (1, -0.090, 0.42, 0.006)], "broken": [(1, -0.260, -0.105, 0.225)],
+          "checks": [(-0.55, 1.15, 0.030, 0.0032), (-2.05, -0.85, -0.022, 0.0026), (1.0, 1.9, 0.175, 0.0020)],
+          "chips": [(-0.40, -1, 0.27, 0.019), (0.95, 1, 0.12, 0.013), (-1.60, 1, 0.18, 0.011)]},
+    "d": {"board": 6, "half": False, "pale": 0.95, "nails": [(-2.374, 0.131), (2.352, 0.147), (2.388, -0.126)], "gone": [(-2.345, -0.149)],
+          "knots": [(-0.22, 0.045, 0.034, "star", False), (1.66, -0.075, 0.025, "ringed", False), (-1.72, 0.125, 0.020, "black", True)],
+          "splits": [(-1, 0.045, 0.46, 0.012), (-1, -0.065, 0.25, 0.007), (1, 0.010, 0.31, 0.009), (1, 0.205, 0.52, 0.008)], "broken": [],
+          "checks": [(-1.95, -0.75, 0.040, 0.0030), (0.25, 2.12, -0.010, 0.0030), (-1.3, 0.1, -0.150, 0.0022)],
+          "chips": [(0.70, -1, 0.22, 0.018), (-1.10, 1, 0.15, 0.015), (1.95, 1, 0.11, 0.010)]},
+    "e": {"board": 2, "half": True, "pale": 1.08, "nails": [(-2.366, 0.150), (-2.390, -0.134), (2.357, 0.139), (2.381, -0.150)], "gone": [],
+          "knots": [(-1.18, 0.105, 0.026, "tight", False), (0.18, -0.120, 0.030, "cracked", True), (1.28, 0.030, 0.027, "twin", False)],
+          "splits": [(-1, -0.015, 0.72, 0.014), (1, -0.050, 0.40, 0.011), (1, 0.085, 0.24, 0.007)], "broken": [(1, -0.260, -0.198, 0.33)],
+          "checks": [(-1.75, -0.35, -0.020, 0.0034), (0.35, 2.05, -0.052, 0.0026), (-0.6, 0.5, 0.17, 0.0020)],
+          "chips": [(-0.15, 1, 0.19, 0.016), (0.85, -1, 0.31, 0.017), (-1.65, -1, 0.12, 0.013)]},
+    "f": {"board": 7, "half": False, "pale": 0.97, "nails": [(-2.352, 0.108), (-2.340, -0.150), (2.391, 0.136)], "gone": [(2.360, -0.141)],
+          "knots": [(-0.78, 0.010, 0.032, "slanted", True), (0.92, 0.120, 0.023, "pine", True), (1.86, -0.060, 0.029, "eye", True)],
+          "splits": [(-1, 0.030, 0.35, 0.010), (-1, -0.095, 0.57, 0.013), (1, 0.060, 0.26, 0.007), (1, -0.035, 0.50, 0.011)], "broken": [(-1, 0.178, 0.260, 0.20)],
+          "checks": [(-1.95, -0.10, -0.100, 0.0032), (0.15, 1.95, -0.035, 0.0028), (-0.3, 0.6, 0.165, 0.0022)],
+          "chips": [(0.20, -1, 0.17, 0.016), (-1.45, 1, 0.26, 0.017), (1.40, 1, 0.13, 0.012)]},
 }
+DENSE = 790                      # texels to a metre: as fine as the photographs are; and so the longest board still fits into a texture of 4096
+DECK, SIDE = "#a69a86", "#4a4139"      # what the scene's light was set by: the mean of the trodden side, of the dark long sides
+noise = boards.noise
 
 
-def edge(side, slope):
-    """The upper edge at the near (-1) or the far side (1): a face through the corner that falls outward by `slope` degrees."""
-    turn = math.radians(slope)
-    return shape.Face((0, side * HALF_WIDE, HALF_HIGH), (0, side * math.sin(turn), math.cos(turn)), (1, 0, 0))
+# ------------------------------------------------------------------------------------------------ the boards, as numbers
+HOLES = {"b": [(1.794, 0.111)], "c": [(-1.729, -0.106), (1.791, 0.095)]}      # where a nail of the pier has fallen out of its board and left a hole
 
 
-def low_edge(side, slope):
-    """The lower edge at one side, where the black of the slot begins: a face that looks outward and down."""
-    turn = math.radians(slope)
-    return shape.Face((0, side * HALF_WIDE, -HALF_HIGH), (0, side * math.sin(turn), -math.cos(turn)), (1, 0, 0))
+def grain(letter):
+    return boards.Grain(ord(letter), LONG, WIDE, [k[:3] for k in LETTERS[letter]["knots"]])
 
 
-def sawn(rows, skew):
-    """The plank before it was hewn: its long edges wander in by up to 1 cm, never out, and its ends are not quite square."""
-    rings = []
-    for k, (x, near, far) in enumerate(rows):
-        ends = skew[0] if k == 0 else [-s for s in skew[1]] if k == len(rows) - 1 else (0.0, 0.0)
-        a, b = -HALF_WIDE + near, HALF_WIDE - far
-        ring = [(a, -HALF_HIGH + .011), (a + .008, -HALF_HIGH), (b - .012, -HALF_HIGH), (b, -HALF_HIGH + .008), (b, HALF_HIGH), (a, HALF_HIGH)]
-        rings.append([Vector((x + ends[0] + (ends[1] - ends[0]) * (y - a) / (b - a), y, z)) for y, z in ring])
-    return shape.solid(rings)
+def tread(p):
+    """Trodden: hollow in the middle, its long edges rubbed round there."""
+    q, much = p.copy(), np.exp(-(p[:, 0] / 0.85) ** 2) * (p[:, 2] > 0)
+    q[:, 2] -= 0.007 * much * (0.55 + 0.45 * np.cos(math.pi * p[:, 1] / WIDE))
+    q[:, 1] -= np.sign(p[:, 1]) * 0.007 * much * (np.abs(p[:, 1]) > 0.8 * WIDE / 2)
+    return q
 
 
-def stroke(tip, end, deep, left, right, stop):
-    """One stroke along the grain, three flat planes: it runs in at `tip` and is `deep` where the chip broke off. `left`,
-    `right` and `stop`: the slopes of its two sides, seen the way it runs, and of its end."""
-    tip, end = Vector(tip), Vector(end)
-    way = (end - tip).normalized()
-    side, on = Vector((-way.y, way.x)), way * (deep / math.tan(math.radians(stop)))
-    lid = (tip, end + on + side * (deep / math.tan(math.radians(left))), end + on - side * (deep / math.tan(math.radians(right))))
-    foot = Vector((end.x, end.y, HALF_HIGH - deep))
-    made = bmesh.new()
-    low = made.verts.new(foot)
-    high = [made.verts.new(foot + (Vector((p.x, p.y, HALF_HIGH)) - foot) * 1.2) for p in lid]  # a little out of the wood
-    made.faces.new(high)
-    for k in range(3):
-        made.faces.new((low, high[k], high[(k + 1) % 3]))
-    bmesh.ops.recalc_face_normals(made, faces=made.faces)
-    return made
+def plan():
+    """{letter: Piece}, {letter: {top, under, long, end: faces}}, and the two sheets that their photographs are laid together in. Everything that plain Python and
+    Blender must agree on."""
+    top, side = boards.Sheet("bridge_plank", 4096, DENSE), boards.Sheet("bridge_plank_side", 2048, DENSE / 2)
+    made, parts = {}, {}
+    for letter, about in LETTERS.items():
+        piece = boards.pieces()[boards.BOARDS[about["board"]]].copy().middle()
+        if about["half"]:
+            piece.turn(np.diag([-1.0, -1.0, 1.0]))
+        piece.bend(boards.level(piece, 0.15)).middle()
+        size = np.array([LONG, WIDE, THICK]) / piece.size()
+        piece.bend(lambda p: p * size).bend(tread)
+        parts[letter] = {"top": [], "under": [], "long": [], "end": []}
+        for faces in boards.charts(piece):
+            _x, y, up = boards.looks(piece, faces)
+            kind = "top" if up > 0.8 else "under" if up < -0.8 else "long" if abs(y) > 0.75 else "end"
+            (top if kind == "top" else side).lay(piece, faces, 1.0 if kind == "top" else 0.5, (letter, kind))
+            parts[letter][kind].append(faces)
+        made[letter] = piece
+    return made, parts, top.settle(), side.settle()
 
 
-def hewn(side, tip, end, deep, slope, stop):
-    """A long stroke along an edge: one broad plane that falls outward, from nothing at `tip` to where the chip broke off."""
-    inner, outer = (slope, 60) if (end - tip) * side < 0 else (60, slope)  # which hand the wood lies on, on the tool's way
-    return stroke((tip, side * HALF_WIDE), (end, side * (HALF_WIDE + .004)), deep, inner, outer, stop)
+def bent(letter, k, x):
+    """How the split number k winds: how far off its line it runs at x (as the grain counts it)."""
+    x = np.asarray(x, dtype=float)
+    return 0.013 * (2 * noise(x * 5.3, x * 0 + 3.7 * k, ord(letter) + 71) - 1) + 0.005 * (2 * noise(x * 13.0, x * 0 + 1.9 * k, ord(letter) + 72) - 1)
 
 
-def broken(over, under):
-    """What broke off, between two outlines in plan: at the top and at the underside."""
-    rings = []
-    for z in (-HALF_HIGH - .02, HALF_HIGH + .02):
-        share = (z + HALF_HIGH) / (2.0 * HALF_HIGH)
-        rings.append([Vector((a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share, z)) for a, b in zip(under, over)])
-    return shape.solid(rings)
+# ------------------------------------------------------------------------------------------------ their photographs
+def crack(x, w, one, seed, off=None):
+    """A closed crack along the grain (0 to 1): x and w are the columns and the rows of the sheet, in metres. It wanders, swells and breaks off, and goes on beside it."""
+    a, b, across, half = one
+    cols, rows = np.flatnonzero((x > a) & (x < b)), np.flatnonzero(np.abs(w - across) < 0.032)
+    if len(cols) < 3 or len(rows) < 3:
+        return None
+    at = x[cols]
+    step = np.floor((at - a) / 0.42 + 0.6 * noise(at * 1.3, at * 0, seed + 5))
+    path = across + 0.009 * (2 * noise(at * 1.9, at * 0, seed) - 1) + 0.0022 * (2 * noise(at * 15.0, at * 0, seed + 1) - 1) + 0.0045 * (step % 2 - 0.5)
+    if off is not None:                                           # it goes on where a split ends, in the same line
+        path = across + off(at)
+    much = np.clip(np.minimum(at - a, b - at) / 0.16, 0.02, 1.0) ** 0.7 * (0.45 + 0.85 * noise(at * 6.5, at * 0, seed + 2))
+    much = much * np.clip(np.abs(noise(at * 2.6, at * 0, seed + 3) - 0.36) * 11.0, 0.12, 1.0)
+    return np.ix_(rows, cols), np.clip((half * much - np.abs(w[rows][:, None] - path)) / 0.0016 + 0.5, 0.0, 1.0)
 
 
-def flaked(end, line, deep):
-    """An upper layer of an end, broken away along the grain: `line` are (y, x), how far in it goes."""
-    rings = []
-    for y, x in line:
-        rings.append([Vector(p) for p in ((end * (HALF_LONG + .15), y, HALF_HIGH - deep - .006), (x + end * .03, y, HALF_HIGH - deep), (x, y, HALF_HIGH - deep * .72), (x - end * .016, y, HALF_HIGH + .01), (end * (HALF_LONG + .15), y, HALF_HIGH + .01))])
-    return shape.solid(rings)
+def brush(part):
+    """One part of the pier's photographs in our colours."""
+    from surface import linear
+    letter, kind = part.tag
+    about = LETTERS[letter]
+    x, y, light, there = part.x, part.y, part.light, part.there
+    seed = ord(letter)
+    code = SIDE if kind == "long" else DECK
+    wanted = np.float32([linear(np.float32(int(code[k:k + 2], 16) / 255.0)) for k in (1, 3, 5)])
+    bright = np.maximum(light.mean(-1), 1e-4)
+    way, dull = part.normal, part.arm.copy()
+    if kind == "end":
+        tone = bright / bright[there > 0].mean()
+    else:
+        iron = boards.nails(part.arm[..., 1], part.zoom)          # the pier's own nails lie where no beam of ours does
+        for a, b in HOLES.get(letter, ()) if kind == "top" else ():
+            iron = np.maximum(iron, np.clip((0.036 - np.hypot(x - a, y - b)) / 0.008, 0, 1))
+        bright, way, light, dull = boards.covered((bright, way, light, dull), iron)
+        tone, way = boards.calm(bright, there, part.zoom, way)
+    hue = light / np.maximum(light.mean(-1), 1e-4)[..., None]
+    hue = np.clip(hue / np.median(hue[there > 0], 0), [0.96, 0.96, 0.86], [1.07, 1.04, 1.04])      # some rust and some damp may stay, no blue iron, no moss
+    tone = np.where(tone > 1.0, 1.0 + 0.62 * (1.0 - np.exp(-(tone - 1.0) * 1.25)), tone)      # nothing whiter than a rubbed edge
+    high = np.zeros_like(tone)
+    if kind == "top":
+        w, y = y, grain(letter).back(x, y)                        # the sheet lies combed; y is where it comes to lie on the board
+        cols, rows = x[len(x) // 2], w[:, w.shape[1] // 2]
+        run = -1.0 if cols[-1] < cols[0] else 1.0, -1.0 if rows[-1] < rows[0] else 1.0
+        for a, b, radius, name, turned in about["knots"]:         # a real knot with the grain round it, out of another photograph
+            near = np.s_[:, max(0, np.searchsorted(run[0] * cols, run[0] * a - 5 * radius)):np.searchsorted(run[0] * cols, run[0] * a + 5 * radius)]
+            got, along, across, show = boards.knot(name, x[near] - a, y[near] - b, radius, turned)
+            beside = np.median(tone[near][(show > 0.01) & (show < 0.5)])
+            tone[near] = tone[near] * (1 - show) + show * beside * np.clip(got, 0.03, 1.5) ** 1.25
+            flat = np.stack([-along * run[0], -across * run[1], np.ones_like(along)], -1)
+            flat = flat / np.linalg.norm(flat, axis=-1, keepdims=True) * 0.5 + 0.5
+            way[near] = way[near] * (1 - show[..., None]) + flat * show[..., None]
+        rough = tone - boards.soft(tone, max(2, int(0.020 * part.dense)))      # soft wood is worn out of the grain: what is dark lies deep
+        high += 0.0032 * np.clip(boards.soft(rough, 2), -0.35, 0.25)
+        walk = np.exp(-(x / 0.95) ** 2) * (0.75 + 0.5 * noise(x * 3.1, y * 9.0, seed))
+        tone = tone * (1.0 + 0.13 * walk) * (1.0 - 0.16 * np.clip((np.abs(x) - 1.9) / 0.6, 0, 1))
+        dull[..., 1] = dull[..., 1] * (1.0 - 0.16 * walk)
+        dirt = np.clip(noise(x * 1.5, y * 6.0, seed + 11) * 1.7 - 0.95, 0, 1) * (0.55 + 0.9 * noise(x * 9.0, y * 60.0, seed + 12))
+        tone = tone * (1.0 - 0.30 * dirt)                         # where it stays damp
+        few = np.random.default_rng(seed)
+        fine = [(a, a + few.uniform(0.10, 0.45), few.uniform(-0.225, 0.225), few.uniform(0.0008, 0.0015)) for a in few.uniform(-2.4, 2.2, 26)]
+        far = [((-2.5 if end < 0 else 2.5 - deep - 0.5), (-2.5 + deep + 0.5 if end < 0 else 2.5), across, 0.0030) for end, across, deep, _wide in about["splits"]]
+        for k, one in enumerate(about["checks"] + far + fine):    # cracks: long ones, those that go on from a split, and fine ones
+            of_split = k - len(about["checks"])
+            got = crack(cols, rows, one, seed * 31 + 7 * k, (lambda at, n=of_split: bent(letter, n, at)) if 0 <= of_split < len(far) else None)
+            if got is not None:
+                here, open_ = got
+                tone[here] = tone[here] * (1.0 - (0.96 if one[3] > 0.0016 else 0.75) * open_)
+                high[here] -= (0.0060 if one[3] > 0.0016 else 0.0020) * open_
+        for k, (a, b) in enumerate(about["nails"] + about["gone"]):      # iron stains wood black, along the grain
+            r = noise(x * 9.0 + 7 * k, y * 70.0, seed + k)
+            far_ = np.abs(x - a) / (0.070 + 0.11 * noise(y * 90.0, y * 0 + k, seed + 3)) + ((y - b) / 0.017) ** 2
+            tone = tone * (1.0 - 0.62 * np.exp(-far_ * (0.8 + 0.6 * r)))
+            round_ = np.hypot(x - a, y - b)
+            tone = tone * (1.0 - 0.55 * np.exp(-(round_ / 0.021) ** 4))                            # the wood it was driven into
+            high -= 0.0022 * np.exp(-(round_ / 0.026) ** 4)
+            if (a, b) in about["gone"]:
+                hole = np.clip((0.0095 - round_) / 0.003, 0, 1)
+                tone, high = tone * (1.0 - 0.93 * hole), high - 0.012 * hole
+        tone = tone * about["pale"]
+    elif kind == "under":                                          # never trodden, never dry
+        tone = tone * 0.74 * (0.86 + 0.28 * noise(x * 1.3, y * 5.0, seed + 9))
+    elif kind == "end":
+        tone = tone * 0.70
+    colour = wanted * (0.45 + 0.55 * hue) * tone[..., None]
+    dull[..., 2] = 0.0
+    return np.clip(colour, 0.0, 0.80), boards.carved(way, high, part.dense), dull
 
 
-def level(plank, x, y):
-    """How deep the wood lies under the top at this place, felt from above."""
-    bpy.context.view_layer.update()
-    hit, place, _normal, _face = plank.ray_cast(Vector((x, y, .2)), Vector((0, 0, -1)))
-    return HALF_HIGH - place.z if hit else 0.0
+def wood():
+    """work/bases/bridge_plank/ and bridge_plank_side/. Plain Python; boards.py get calls it."""
+    _made, _parts, top, side = plan()
+    top.paint(brush)
+    side.paint(brush)
 
 
-def pit(middle, rim, high, deep, lean=0.0, foot=1.0):
-    """What is cut where a knot sits or sat: a flat floor `deep` under `high`, askew by `lean` for each metre to the far
-    side, inside the outline `rim` round `middle`; `foot`: the share of the rim that the floor keeps."""
-    x, y = middle
-    floor = [Vector((x + a * foot, y + b * foot, high - deep - lean * b)) for a, b in rim]
-    return shape.solid([floor, [p + Vector((a * (1.0 - foot) * 1.3, b * (1.0 - foot) * 1.3, high + .012 - p.z)) for p, (a, b) in zip(floor, rim)]])
+# ------------------------------------------------------------------------------------------------ the models
+def dark_sides(item):
+    """For planks of another make (look_trapdoor.py): the long sides get the dark wood."""
+    import kit
+    item.data.materials.append(kit.material("wood_beam"))
+    for face in item.data.polygons:
+        if abs(face.normal.y) > 0.7:
+            face.material_index = len(item.data.materials) - 1
 
 
-def dark_sides(plank):
-    """What looks along the bridge and stands steep gets the beams' dark wood: both long sides, cracks, torn edges."""
-    plank.data.materials.append(kit.material("wood_beam"))
-    for face in plank.data.polygons:
-        if abs(face.normal.y) > .70 and face.normal.z < .45:
+def tools(collection, letter, runs, meets):
+    """What the years have cut out of a board: splits, strips that broke off, chips on its long edges. All closed solids, as boards.wedge makes them."""
+    import bmesh
+    import bpy
+    about, seed = LETTERS[letter], ord(letter)
+    for k, (end, across, long, wide) in enumerate(about["splits"]):
+        rows = []
+        for t in (-0.06, 0.10, 0.27, 0.44, 0.62, 0.81, 1.0):
+            x = end * (LONG / 2 - t * long)
+            w = across + float(bent(letter, k, x))
+            y, half = float(runs.back(np.float64(x), np.float64(w))), max(0.0006, wide / 2 * (1 - max(t, 0)) ** 0.75)
+            rows.append((x, y - half, y + half, -0.06 if t < 0.6 else -0.012 if t < 0.9 else 0.012, 0.06))
+        yield boards.wedge(collection, rows if end < 0 else rows[::-1], "split")
+    for k, (end, one, two, back) in enumerate(about["broken"]):
+        shape, line = bmesh.new(), []
+        for j in range(5):                                        # it broke across the grain, in steps
+            t = j / 4.0
+            x = end * (LONG / 2 - back * (1.0 + 0.55 * (2 * float(noise(np.float64(j * 1.7), np.float64(k), seed + 40)) - 1)))
+            line.append((x, (float(runs.back(np.float64(x), np.float64(one))) if one > -0.25 else -0.27) * (1 - t) + (float(runs.back(np.float64(x), np.float64(two))) if two < 0.25 else 0.27) * t))
+        line += [(end * (LONG / 2 + 0.05), line[-1][1]), (end * (LONG / 2 + 0.05), line[0][1])]
+        rows = [[shape.verts.new((x + 0.010 * end * (z > 0) * (0.3 + 0.7 * (j % 2)), y, z)) for j, (x, y) in enumerate(line)] for z in (-0.06, 0.06)]
+        shape.faces.new(rows[0])
+        shape.faces.new(rows[1][::-1])
+        for j in range(len(line)):
+            shape.faces.new((rows[0][j], rows[0][(j + 1) % len(line)], rows[1][(j + 1) % len(line)], rows[1][j]))
+        bmesh.ops.triangulate(shape, faces=shape.faces)
+        bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        for face in shape.faces:
             face.material_index = 1
+        mesh = bpy.data.meshes.new("broken")
+        shape.to_mesh(mesh)
+        shape.free()
+        tool = bpy.data.objects.new("broken", mesh)
+        collection.objects.link(tool)
+        yield tool
+    for k, (middle, side, half, deep) in enumerate(about["chips"]):
+        shape = bmesh.new()
+        rows, far = [], 0.02
+        for t, much in ((-1.0, 0.0), (-0.45, 0.75), (0.10, 1.0), (0.62, 0.55), (1.0, 0.0)):
+            x, much = middle + half * t, much * deep * (0.75 + 0.5 * float(noise(np.float64(t * 3.1), np.float64(k), seed + 60)))
+            edge = meets((x, side * 0.4, 0.012), (0, -side, 0))[0].y      # where the board's edge lies there: no board is straight
+            rows.append((x, edge, edge - side * (much + 0.003), 0.030 - 0.045 * min(1.0, much / 0.016)))
+        ends = [shape.verts.new((x, edge + side * 0.004, 0.05)) for x, edge, _y, _low in (rows[0], rows[-1])]
+        rings = [[shape.verts.new(p) for p in ((x, y - side * 0.004, 0.06), (x, edge + side * 0.0005, low), (x, edge + side * far, low), (x, edge + side * far, 0.06))] for x, edge, y, low in rows[1:-1]]
+        for one, two in zip(rings, rings[1:]):
+            for j in range(4):
+                shape.faces.new((one[j], one[(j + 1) % 4], two[(j + 1) % 4], two[j]))
+        for tip, ring in zip(ends, (rings[0], rings[-1])):
+            for j in range(4):
+                if tip is not None:
+                    shape.faces.new((tip, ring[j], ring[(j + 1) % 4]))
+        bmesh.ops.triangulate(shape, faces=shape.faces)
+        bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        for face in shape.faces:                                  # dark as the long sides: a pale chip would break the black line between two planks
+            face.material_index = 1
+        mesh = bpy.data.meshes.new("chip")
+        shape.to_mesh(mesh)
+        shape.free()
+        tool = bpy.data.objects.new("chip", mesh)
+        collection.objects.link(tool)
+        yield tool
 
 
-def build(name):
-    about = VARIANTS[name]
-    chance = random.Random(about["seed"])
-    collection = kit.start(name)
-    plank = shape.put(collection, sawn(about["outline"], about["skew"]), name, "wood_deck")
-
-    def cut(what, called):
-        kit.cut(plank, shape.put(collection, what, called, "wood_deck"))
-
-    # hewn, then trodden: the long planes first
-    for side, slope, line in about["arris"] + about.get("wane", []):
-        cut(edge(side, slope).scoop(line), "arris")
-    for side, tip, end, deep, slope, stop in about["hewn"]:
-        cut(hewn(side, tip, end, deep, slope, stop), "hewn")
-    for tip, end, deep, left, right in about.get("strokes", []):
-        cut(stroke(tip, end, deep, left, right, 60), "stroke")
-    for side, slope, line in about["low"]:
-        cut(low_edge(side, slope).scoop(line), "low")
-    middle, half, deep, lean = about["worn"]
-    cut(TOP.scoop([(middle - half, -.0005), (middle - half * .4, deep * .9), (middle + half * .35, deep), (middle + half, -.0005)], lean), "worn")
-    for side, slope, line in about["trodden"]:
-        cut(edge(side, slope).scoop(line), "trodden")
-    for x, deep, run, steep, lean, cross in about["under"]:
-        cut(UNDER.scoop([(x - deep, -.001), (x, deep), (x + run, -.001)] if steep > 0 else [(x - run, -.001), (x, deep), (x + deep, -.001)], lean, cross), "under")
-
-    # the ends: sawn ones lose their arris, then what broke off
-    for end in (LEFT, RIGHT):
-        turn = math.radians(chance.uniform(38, 50))
-        rim = shape.Face((end * HALF_LONG, 0, HALF_HIGH), (end * math.sin(turn), 0, math.cos(turn)), (0, 1, 0))
-        cut(rim.scoop([(-.3, chance.uniform(.004, .009)), (chance.uniform(-.1, .1), chance.uniform(.007, .012)), (.3, chance.uniform(.004, .009))], half=.12), "rim")
-    for point, normal in about.get("axed", []):
-        cut(shape.Face(point, normal, (0, 1, 0)).scoop([(-.40, 0), (.40, 0)], half=.09), "axed")
-    for end, line, deep in about.get("flakes", []):
-        cut(flaked(end, line, deep), "flake")
-    for over, under in about.get("breaks", []):
-        cut(broken(over, under), "broken")
-    for line in about["cracks"]:
-        cut(TOP.split([(x, -y, half, deep) for x, y, half, deep in line]), "crack")
-    for tip, end, deep, left, right in about.get("slivers", []):
-        cut(stroke(tip, end, deep, left, right, 40), "sliver")
-    for middle, rim, deep, lean in about.get("knots", []):
-        cut(pit(middle, rim, HALF_HIGH - level(plank, middle[0], middle[1]), deep, lean, .94), "knot")
-    for middle, rim, deep, foot in about.get("cups", []):
-        cut(pit(middle, rim, HALF_HIGH, deep, .10, foot), "cup")
-    shape.tidy(plank)
-    dark_sides(plank)
-
-    parts = [plank]
-    for x, y in about["nails"]:
-        size, turn = chance.uniform(.023, .027), chance.uniform(0, 1.5)
-        deep = min(level(plank, x + size * .8 * math.cos(a), y + size * .8 * math.sin(a)) for a in (.4, 2.0, 3.5, 5.1))  # it may stand in its own split
-        parts.append(shape.put(collection, TOP.cone(-y, x, size, size * .5, deep + .012, deep - .0075, turn=turn), "nail", "iron"))
-    kit.join(parts, name)
-    kit.unwrap(plank, grain="x")
-    return kit.finish(name)
+def flat(piece, faces, metres, axes):
+    """The flat map from place to photograph on these faces: seen(a, b)."""
+    spots, seen = piece.spots[piece.corners[faces]].reshape(-1, 3), piece.uv[faces].reshape(-1, 2) * metres
+    form = np.linalg.lstsq(np.c_[spots[:, axes], np.ones(len(spots))], seen, rcond=None)[0]
+    low, high = spots.min(0), spots.max(0)
+    return lambda a, b: tuple(np.array([min(max(a, low[axes[0]]), high[axes[0]]), min(max(b, low[axes[1]]), high[axes[1]]), 1.0]) @ form)
 
 
-if __name__ == "__main__":
-    if "--" not in sys.argv:
-        sys.argv.append("--")  # else kit.pictures draws in a second Blender
-    names = sys.argv[sys.argv.index("--") + 1:]
-    good = [build(name) for name in names or list(VARIANTS)]
+def plank(name):
+    import base
+    import kit
+    letter = name[-1]
+    about = LETTERS[letter]
+    collection = kit.start(name, reference=False)
+    made, parts, top, side = plan()
+    piece, part, runs = made[letter], parts[letter], grain(letter)
+    rest = np.concatenate(part["under"] + part["long"] + part["end"])
+    board = boards.dressed(collection, "board", piece, [(top, np.concatenate(part["top"]), ""), (side, rest, "")])
+    whole = boards.eased(board)
+    for tool in tools(collection, letter, runs, boards.skin(board)):
+        tool.data.materials.append(board.data.materials[0])
+        tool.data.materials.append(board.data.materials[1])
+        kit.cut(board, tool, 0.12)
+    for end in (-1, 1):                                           # the longest corner has broken off: the next one reaches as far
+        far = max(end * v.co.x for v in board.data.vertices)
+        for v in board.data.vertices:
+            if end * v.co.x > 2.41 and far > 2.42:
+                v.co.x = end * (2.41 + (end * v.co.x - 2.41) * (LONG / 2 - 2.41) / (far - 2.41))
+    combed = flat(piece, np.concatenate(part["top"]), top.metres, [0, 1])
+    above = lambda x, y: combed(x, float(runs.to(np.float64(x), np.float64(np.clip(y, -WIDE / 2, WIDE / 2)))))
+    whole_length = next(f for f in part["long"] if np.ptp(piece.spots[piece.corners[f]][..., 0]) > 3.0)      # not the wall of a split: board b has one that is listed first
+    below, beside = flat(piece, np.concatenate(part["under"]), side.metres, [0, 1]), flat(piece, whole_length, side.metres, [0, 2])
+    mesh = board.data
+    keep, layer = mesh.attributes["keep"].data, mesh.uv_layers[0].data
+    for face in mesh.polygons:
+        if keep[face.loop_start].vector.length < 0.5:             # where something was cut out of it
+            for loop in face.loop_indices:
+                x, y, z = mesh.vertices[mesh.loops[loop].vertex_index].co
+                keep[loop].vector = 0.9 * face.normal             # a mark, until the end
+                layer[loop].uv = above(x, y - 0.6 * (0.04 - z) * np.sign(y)) if face.material_index == 0 else beside(x, z)
+    boards.eased(board, 2.5)
+    old = lambda face: board.data.attributes["keep"].data[face.loop_start].vector.length > 0.95
+    upper = [f.index for f in board.data.polygons if f.material_index == 0 and f.normal.z > 0.3 and old(f)]
+    chance = np.random.default_rng(ord(letter))
+    points = [(a + chance.uniform(-0.08, 0.08), b + chance.uniform(-0.025, 0.025), 0.0) for a in np.linspace(-2.2, 2.2, 10) for b in (-0.13, 0.0, 0.13)]
+    points = [p for p in points if all(math.hypot((p[0] - k[0]) / 1.6, p[1] - k[1]) > 2.6 * k[2] for k in about["knots"])]
+    for a, b, r, *_which in about["knots"]:
+        points.append((a, b, 0.0034))
+        points += [(a + 1.25 * r * math.cos(t), b + 0.95 * r * math.sin(t), 0.0026) for t in np.linspace(0, math.tau, 7, endpoint=False)]
+        points += [(a + (2.0 * r + 0.05) * math.cos(t), b + 2.2 * r * math.sin(t), -0.0008) for t in np.linspace(0.4, math.tau + 0.4, 7, endpoint=False)]
+    boards.refill(board, upper, points, above, 1, whole)
+    faces = [f.index for f in board.data.polygons if f.material_index == 1 and f.normal.z < -0.85 and old(f)]
+    boards.refill(board, faces, [(a, b, 0.0) for a in (-1.9, -0.95, 0.0, 0.95, 1.9) for b in (-0.09, 0.09)], below, -1, whole)
+    for loop in board.data.attributes["keep"].data:
+        loop.vector = loop.vector.normalized()
+    items = [board]
+    spots = piece.spots
+    for k, (x, y) in enumerate(about["nails"]):
+        near = spots[(np.hypot(spots[:, 0] - x, spots[:, 1] - y) < 0.35) & (spots[:, 2] > 0.02)]
+        height = min(THICK / 2, np.median(near[:, 2]) if len(near) else THICK / 2)
+        items.append(boards.place(boards.nail(collection, "nail", (3 * k + ord(letter)) % len(boards.NAILS), 0.034, 28), (x, y, height - 0.0015), (2.0 - k, 3.0 * k - 4.0, 40.0 * k)))
+    print("plank: board %d triangles, nails %d" % tuple(sum(len(p.vertices) - 2 for i in some for p in i.data.polygons) for some in (items[:1], items[1:])))
+    made = kit.join(items, name)
+    base.settle(made)
+    return kit.finish(name) if "--quick" not in sys.argv else kit.export(name) and kit.check(name)
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["wood"]:
+    wood()
+elif __name__ == "__main__" and "--" in sys.argv:
+    good = [plank(word) for word in sys.argv[sys.argv.index("--") + 1:] if word.startswith("plank")]
     sys.exit(0 if all(good) else 1)

@@ -9,6 +9,7 @@ three numbers are rounded, so that they pack well. make/film.py -- give:<shot> w
 import concurrent.futures
 import os
 import pathlib
+import shutil
 import sys
 
 import numpy as np
@@ -23,7 +24,7 @@ MOST = 2048
 
 def picture(path, most=MOST):
     there = DRESSED / "half" / path.name
-    image = Image.open(there if there.exists() else path).convert("RGB")
+    image = Image.open(there if there.exists() and there.stat().st_mtime >= path.stat().st_mtime else path).convert("RGB")      # an older half is from a form that is gone
     out = SMALL / (path.stem + ".jpg")
     wide = max(image.size)
     if wide > most:
@@ -36,6 +37,12 @@ def sheet(path, _most):
     image = Image.open(path).convert("RGB")
     image = image.resize([s // 2 for s in image.size], Image.BOX)
     image.save(SMALL / path.name, quality=88, subsampling=0 if path.stem.endswith("_normal") else 2, optimize=True)
+    return (SMALL / path.name).stat().st_size
+
+
+def numbers(path, _most):
+    """sheet_<material>_stones.png: which way the ink lies on each stone. Numbers, and tiny: as they are."""
+    shutil.copyfile(path, SMALL / path.name)
     return (SMALL / path.name).stat().st_size
 
 
@@ -59,9 +66,9 @@ if __name__ == "__main__":
     SMALL.mkdir(parents=True, exist_ok=True)
     names = [(n, int(m or MOST)) for n, _colon, m in (w.partition(":") for w in sys.argv[1:])] or [(n, MOST) for n in sorted({p.name[:-len("_colour.png")] for p in DRESSED.glob("*_colour.png")})]
     jobs = [(picture, DRESSED / (n + "_" + end + ".png"), m) for n, m in names for end in ("colour", "normal", "rough")] + [(lines, DRESSED / (n + "_lines.exr"), m) for n, m in names]
-    jobs += [(sheet, path, 0) for path in sorted(DRESSED.glob("sheet_*.jpg"))] if not sys.argv[1:] else []
+    jobs += [(sheet, path, 0) for path in sorted(DRESSED.glob("sheet_*.jpg"))] + [(numbers, path, 0) for path in sorted(DRESSED.glob("sheet_*_stones.png"))] if not sys.argv[1:] else []
     jobs = [job for job in jobs if job[1].exists()]
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         sizes = list(pool.map(lambda job: (job[0].__name__, job[0](job[1], job[2])), jobs))
-    for kind in ("picture", "sheet", "lines"):
+    for kind in ("picture", "sheet", "numbers", "lines"):
         print("small: %d of kind %s, %.1f MB" % (sum(k == kind for k, _s in sizes), kind, sum(s for k, s in sizes if k == kind) / 1e6))

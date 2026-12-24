@@ -4,8 +4,8 @@
     ... tools/cut_film.py climb climb                                                                                     one shot
     ... tools/cut_film.py scene: climb nest        only the sound, scene/<shot>.flac: make/film.py -- give:climb puts it into the .blend
 
-The sounds are the game's own (game/audio/watch/: every cry is a CC0 recording of a person; wind, bell and rope are its stand-ins) and three
-made here, "crack", "thump" and "knock". Each one comes from its place: louder on its side, a little later at the far ear, 0.6 dB less for
+The sounds are the game's own (game/audio/watch/: every cry is a CC0 recording of a person; wind, bell and rope are its stand-ins) and four
+made here, "crack", "stone", "thump" and "knock". Each one comes from its place: louder on its side, a little later at the far ear, 0.6 dB less for
 each metre along the bridge and 2 dB less behind the warden (GDD, Game Mechanics 1). It is a film, not the game's own mix.
 """
 import json
@@ -39,6 +39,21 @@ def read(name):
             k = int(at * RATE)
             out[k:k + long] += snap[:len(out) - k] * chance.uniform(0.4, 1.0)
         return out / np.abs(out).max() * 0.5
+    if name == "stone":                                            # a block that breaks out of a wall: a dull blow, lumps that knock together, grit that runs after them
+        chance, out = np.random.default_rng(9), np.zeros(int(2.2 * RATE))
+        long = int(0.7 * RATE)
+        blow = np.convolve(chance.normal(size=long), np.hanning(260), "same") * np.exp(-np.arange(long) / RATE * 8.0)
+        out[:long] += blow / np.abs(blow).max()
+        for at in np.concatenate([chance.uniform(0.0, 0.14, 5), chance.uniform(0.34, 0.60, 7), chance.uniform(0.6, 1.1, 4)]):
+            long, low = int(0.09 * RATE), chance.uniform(170.0, 390.0)
+            t = np.arange(long) / RATE
+            lump = (np.sin(math.tau * low * t) + 0.6 * np.sin(math.tau * low * 2.63 * t + 1.0)) * np.exp(-t * 75.0) + 0.5 * np.convolve(chance.normal(size=long), np.ones(11) / 4.0, "same") * np.exp(-t * 110.0)
+            k = int(at * RATE)
+            out[k:k + long] += lump * chance.uniform(0.12, 0.45)
+        for at in chance.uniform(0.25, 2.0, 190):
+            long, k = int(chance.uniform(0.002, 0.007) * RATE), int(at * RATE)
+            out[k:k + long] += chance.normal(size=long)[:len(out) - k] * np.hanning(long)[:len(out) - k] * 0.10 * chance.uniform(0.2, 1.0) * (2.2 - at)
+        return out / np.abs(out).max() * 0.6
     if name == "thump":                                            # a weight on the deck
         t = np.arange(int(0.7 * RATE)) / RATE
         out = np.sin(math.tau * (46.0 * t + 9.0 * (1.0 - np.exp(-t * 18.0)))) * np.exp(-t * 9.0)

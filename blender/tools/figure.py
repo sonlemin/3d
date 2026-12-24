@@ -62,6 +62,31 @@ def scaled(height, joints=None):
     return {name: tuple(v * size for v in place) for name, place in joints.items()}
 
 
+def spot(joints, name, side=""):
+    """The place of a joint on one side: the right one is the mirror of the left, unless it has a place of its own, "elbow.R"."""
+    if side == ".R" and name + ".R" in joints:
+        return Vector(joints[name + ".R"])
+    x, y, z = joints[name]
+    return Vector((-x if side == ".R" else x, y, z))
+
+
+def chain_of(joints):
+    """The bones that these joints make: (bone, from joint, to joint, parent)."""
+    if "knuckles" not in joints:
+        return CHAIN
+    return [c for c in CHAIN if c[0] != "hand"] + [("hand", "wrist", "knuckles", "forearm"), ("fingers", "knuckles", "fingers", "hand")]
+
+
+LIKE = {}
+
+
+def like(rig, joints, outer=None):
+    """Clips that were made for another figure, for this rig: from now on each pose is reckoned from the rest pose of `joints` (the other's), with
+    this rig's own lengths. So a body may be built in the pose that is best for building it: a statue stands as it stands. `outer`:
+    {bone: (the way its outer side looks in this rig's rest pose, the same in the other's)}, where a limb is turned about itself too."""
+    LIKE[rig.name] = (dict(joints), dict(outer or {}))
+
+
 def skeleton(collection, joints=None, more=()):
     """The armature "rig" with sixteen bones, in `collection`. `joints`: places as in BODY; with "knuckles" among them the
     hands end there and two bones "fingers" follow. `more`: further bones, parents first: (name, start, end, parent)."""
@@ -71,13 +96,10 @@ def skeleton(collection, joints=None, more=()):
     collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
-    chain = [("hand", "wrist", "knuckles", "forearm"), ("fingers", "knuckles", "fingers", "hand")] if "knuckles" in joints else []
-    chain = [c for c in CHAIN if not (chain and c[0] == "hand")] + chain
-    for bone, start, end, parent in chain:
+    for bone, start, end, parent in chain_of(joints):
         for side in ("",) if bone in MIDDLE else (".L", ".R"):
             made = data.edit_bones.new(bone + side)
-            flip = Vector((-1.0 if side == ".R" else 1.0, 1.0, 1.0))
-            made.head, made.tail = Vector(joints[start]) * flip, Vector(joints[end]) * flip
+            made.head, made.tail = spot(joints, start, side), spot(joints, end, side)
             made.align_roll(Vector((0.0, -1.0, 0.0)) if abs(made.vector.normalized().y) < 0.8 else Vector((0.0, 0.0, 1.0)))
             if parent:
                 made.parent = data.edit_bones[parent if parent in MIDDLE else parent + side]
@@ -205,23 +227,49 @@ class Poser:
         self.rest = {b.name: b.matrix_local.to_3x3() for b in self.bones}
         self.parent = {b.name: b.parent.name if b.parent else None for b in self.bones}
         self.ahead = bool(rig.get("ahead", 0))
+        # the rest pose that the clips mean: this rig's own, or that of another figure (like()); `over` turns the one into the other
+        self.from_, self.to_, self.over, self.shift = dict(self.head), dict(self.tail), {}, Vector()
+        if rig.name in LIKE:
+            self._as(*LIKE[rig.name])
+
+    def _as(self, joints, outer):
+        lines = {bone + side: (spot(joints, start, side), spot(joints, end, side)) for bone, start, end, _up in chain_of(joints)
+                 for side in (("",) if bone in MIDDLE else (".L", ".R"))}
+        for name in (b.name for b in self.bones):
+            up, over = self.parent[name], Matrix.Identity(3)
+            if name in lines and not name.startswith("foot"):           # a foot is flat on the ground in both
+                now, then = self.tail[name] - self.head[name], lines[name][1] - lines[name][0]
+                if name in MIDDLE:
+                    over = self._frame(then, Vector((1.0, 0.0, 0.0))) @ self._frame(now, Vector((1.0, 0.0, 0.0))).inverted()
+                elif name in outer:
+                    over = self._frame(then, Vector(outer[name][1])) @ self._frame(now, Vector(outer[name][0])).inverted()
+                else:
+                    over = now.rotation_difference(then).to_matrix()
+            elif name not in lines and up:                               # cloth and the like go with what they hang on
+                over = self.over[up]
+            self.over[name] = over
+            self.from_[name] = lines[name][0] if up is None else self.from_[up] + self.over[up] @ (self.head[name] - self.head[up])
+            self.to_[name] = self.from_[name] + over @ (self.tail[name] - self.head[name])
+            if up is None:
+                self.shift = self.from_[name] - self.head[name]
 
     def _down(self, name):
         return name.split(".")[0] not in MIDDLE
 
     def solve(self, pose):
-        """{bone: its turn in the figure's axes}, {bone: where its head is}."""
+        """{bone: its turn in the figure's axes, away from the rig's own rest pose}, {bone: where its head is}."""
         turn, place = {}, {}
+        head = self.from_
         if self.ahead:
             pose = _curled(pose)
         for name in (b.name for b in self.bones):
             up = self.parent[name]
             own = _turn(pose.get(name, (0.0, 0.0, 0.0)), name, self._down(name), self.ahead)
             if up is None:
-                turn[name], place[name] = own, self.head[name] + Vector(pose.get("at", (0.0, 0.0, 0.0)))
+                turn[name], place[name] = own, head[name] + Vector(pose.get("at", (0.0, 0.0, 0.0)))
             else:
                 turn[name] = turn[up] @ own
-                place[name] = place[up] + turn[up] @ (self.head[name] - self.head[up])
+                place[name] = place[up] + turn[up] @ (head[name] - head[up])
         for kind, (first, second, last, joint, aim) in LIMBS.items():
             for side in (".L", ".R"):
                 pin = pose.get("pin " + kind + side)
@@ -233,7 +281,7 @@ class Poser:
                     continue
                 free = {bone: turn[bone].copy() for bone in (a, b, c)}
                 way = Vector(pin) - place[a]
-                upper, lower = (self.head[b] - self.head[a]).length, (self.head[c] - self.head[b]).length
+                upper, lower = (head[b] - head[a]).length, (head[c] - head[b]).length
                 length = min(max(way.length, abs(upper - lower) * 1.01 + 1e-6), (upper + lower) * 0.9995)
                 way = way.normalized()
                 aim = Vector(aim) if not self.ahead else Vector((0.55 if side == ".R" else -0.55, -0.1, -0.8))
@@ -242,21 +290,26 @@ class Poser:
                 cosine = (upper * upper + length * length - lower * lower) / (2.0 * upper * length)
                 middle = place[a] + way * (upper * cosine) + toward * (upper * math.sqrt(max(0.0, 1.0 - cosine * cosine)))
                 end = place[a] + way * length
+                side_on = way.cross(toward)  # one side for the whole limb: found by each bone's own way, it would turn over in a limb folded tight
                 for bone, tip, start, stop in ((a, b, place[a], middle), (b, c, middle, end)):
-                    turn[bone] = self._frame(stop - start, toward) @ self._frame(self.head[tip] - self.head[bone], Vector(aim)).inverted()
+                    x = (stop - start).normalized()
+                    now = Matrix((x, side_on.cross(x), side_on)).transposed()
+                    turn[bone] = now @ self._frame(head[tip] - head[bone], Vector(aim)).inverted()
                 face = pose.get("face " + kind + side)
                 turn[c] = _turn(face, c, True, self.ahead) if face is not None else free[c]
                 if share < 1.0:  # taking hold or letting go: between the free limb and the pinned one
                     for bone in (a, b, c):
                         turn[bone] = free[bone].to_quaternion().slerp(turn[bone].to_quaternion(), share).to_matrix()
-                    middle = place[a] + turn[a] @ (self.head[b] - self.head[a])
-                    end = middle + turn[b] @ (self.head[c] - self.head[b])
+                    middle = place[a] + turn[a] @ (head[b] - head[a])
+                    end = middle + turn[b] @ (head[c] - head[b])
                 place[b], place[c] = middle, end
                 for name in (b.name for b in self.bones):  # what hangs on the pinned hand comes along
                     if self.parent[name] in turn and name not in (a, b, c) and self._below(name, c):
                         up = self.parent[name]
                         turn[name] = turn[up] @ _turn(pose.get(name, (0.0, 0.0, 0.0)), name, True, self.ahead)
-                        place[name] = place[up] + turn[up] @ (self.head[name] - self.head[up])
+                        place[name] = place[up] + turn[up] @ (head[name] - head[up])
+        if self.over:
+            turn = {name: made @ self.over[name] for name, made in turn.items()}
         return turn, place
 
     def _below(self, name, top):
@@ -286,7 +339,7 @@ class Poser:
             bone.rotation_quaternion = quaternion
             bone.keyframe_insert("rotation_quaternion", frame=frame)
             if up is None:
-                bone.location = rest.inverted() @ Vector(pose.get("at", (0.0, 0.0, 0.0)))
+                bone.location = rest.inverted() @ (Vector(pose.get("at", (0.0, 0.0, 0.0))) + self.shift)
                 bone.keyframe_insert("location", frame=frame)
 
 

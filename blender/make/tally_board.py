@@ -1,6 +1,11 @@
 """tally_board: the slate on which the ally chalks one stroke for every wave.
 
+    python3 blender/make/tally_board.py get                                its photographs (needs numpy and pillow): once
     blender --background --factory-startup --python-exit-code 1 --python blender/make/tally_board.py -- tally_board
+
+What it is made of: the slab is a real one, the biggest in Poly Haven's "Slab Tiles" by Dario Barresi and Dimitrios Savva (CC0), a floor of dark split stone.
+The scratches in it are its own. It is laid 2.4 times as big, with the gray traces of chalk that a cloth leaves. The frame's form is hewn by me; its wood is
+that of the bridge, from the photographs of the real pier (make/boards.py). The pier's own timbers were tried too: as thin as this they look like pipes.
 
 What it does in the game: it stands beside the paving in the gate's light and is read from the landing, and as far as
 section 5: how many waves are over. So the slate is bare where the strokes stand, and all character is round it.
@@ -17,15 +22,85 @@ Local axes: the board looks to -y; x to the right of the one who reads it; the g
 from the reader's upper right: a cut that turns right or up by 15 degrees is two to three times as bright as one that
 turns left or down. So the marks are short hollows across the timbers, each with a bright and a dark side.
 """
+import json
 import math
 import pathlib
 import random
 import sys
 
+import numpy as np
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "make")]
+PHOTO, SIDE, NAME = "slab_tiles", 2.37, "tally_slate"
+PART, WIDE = (0.420, 0.285, 0.600, 0.545), 1.64                  # the slab in the photograph: left, top, right, bottom in shares of it, turned by a quarter; metres that our picture covers
+
+
+# ------------------------------------------------------------------------------------------------ its photographs (plain Python, outside Blender)
+def get():
+    """Downloads the real floor and writes work/bases/tally_slate/: one slab of it, 1.5 x 1.05 m, in the middle of a picture of 1.64 m."""
+    import urllib.request
+    from PIL import Image
+    from surface import cloud, display, linear, noise, step
+    folder, size = ROOT / "work" / "bases" / NAME, 1640
+    (folder / "fine").mkdir(parents=True, exist_ok=True)
+    (folder / "textures").mkdir(exist_ok=True)
+    long, high = 1500, 1050                                      # a texel is a millimetre
+    seen = {}
+    for part in ("diff", "nor_gl", "arm"):
+        file = folder / "fine" / ("%s_%s_4k.jpg" % (PHOTO, part))
+        if not file.exists():
+            asked = urllib.request.Request("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/%s/%s" % (PHOTO, file.name), headers={"User-Agent": "model-reference-fetcher/1.0"})
+            file.write_bytes(urllib.request.urlopen(asked, timeout=600).read())
+        whole = Image.open(file).convert("RGB")
+        a, b, c, d = (int(round(v * whole.width)) for v in PART)
+        one = np.rot90(np.asarray(whole.crop((a, b, c, d)).resize((high, long), Image.LANCZOS), dtype=np.float32), 1)      # its right looks up now
+        edge = ((size - high) // 2, size - high - (size - high) // 2), ((size - long) // 2, size - long - (size - long) // 2)
+        seen[part] = np.pad(one, (*edge, (0, 0)), mode="reflect")
+    x, y = seen["nor_gl"][..., 0] / 127.5 - 1.0, seen["nor_gl"][..., 1] / 127.5 - 1.0
+    way = np.stack([-y, x, np.sqrt(np.clip(1.0 - x * x - y * y, 0.04, 1.0))], -1)      # the slab was turned, and its slopes with it
+    colour = linear(seen["diff"] / 255.0).astype(np.float32)
+    light = np.maximum(colour.mean(-1), 1e-4)
+    far = np.asarray(Image.fromarray(light).resize((9, 9), Image.BOX).resize((size, size), Image.BICUBIC))
+    tone = np.clip(light / np.maximum(far, 1e-4), 0.35, 3.0)     # without the photograph's own shade; the scratches stay
+    v, u = np.mgrid[0:size, 0:size] / 1000.0
+    u, v = u.ravel() - WIDE / 2, WIDE / 2 - v.ravel()
+    base = linear(np.float32([0x1b, 0x1b, 0x1e]) / 255.0) * (0.30 + 0.70 * tone.ravel() ** 1.15)[:, None]
+    # Where a cloth went: wide soft bows, one over the other, a little streaked. None is as clear as a stroke, and none stands upright like one.
+    dust, chance = np.zeros(len(u), dtype=np.float32), np.random.default_rng(5)
+    for _k in range(26):
+        mx, my, r, start = chance.uniform(-1.1, 0.7), chance.uniform(-1.3, -0.35), chance.uniform(0.45, 1.25), chance.uniform(0.45, 1.5)
+        far_, turn = np.hypot(u - mx, v - my), np.arctan2(v - my, u - mx)
+        wide, end = chance.uniform(0.05, 0.11), start + chance.uniform(0.30, 0.75)
+        off = (far_ - r) / wide + 0.5 * (noise(far_ * 9, turn * 6, seed=171) - 0.5)
+        inside = np.clip(1.0 - off * off, 0.0, 1.0) * step(start - 0.16, start + 0.16, turn) * step(end + 0.20, end - 0.20, turn)
+        streaks = 0.78 + 0.22 * noise(far_ * 190, turn * 4.0, seed=int(150 + _k))
+        dust = dust + (1.0 - dust) * inside * streaks * chance.uniform(0.12, 0.42)
+    old = cloud(u * 3.0 + v * 1.2, v * 6.5 - u * 2.0, 0.0 * u, seed=142, octaves=5, rough=0.62)
+    dust = 0.105 * dust * (0.55 + 0.45 * step(0.34, 0.66, old)) + 0.022 * step(0.40, 0.76, old)
+    base = base * (1.0 - dust[:, None]) + linear(np.float32([0xb9, 0xb6, 0xac]) / 255.0) * dust[:, None]
+    arm = np.stack([np.full((size, size), 255.0), np.clip(150.0 + 40.0 * dust.reshape(size, size) / 0.12, 0, 255), np.zeros((size, size))], -1)
+    for name, picture in (("colour", display(np.clip(base, 0.0, 0.8)).reshape(size, size, 3) * 255.0), ("normal", (way + 1.0) * 127.5), ("arm", arm)):
+        new = folder / "textures" / ("_new_%s.png" % name)       # in one step: another job may be reading it
+        Image.fromarray(np.clip(picture + 0.5, 0, 255).astype(np.uint8)).save(new)
+        new.replace(folder / "textures" / (name + ".png"))
+    new = folder / "_new_photographs.json"
+    new.write_text(json.dumps({NAME: {k: "textures/%s.png" % k for k in ("colour", "normal", "arm")}}))
+    new.replace(folder / "photographs.json")
+    print("tally_board: work/bases/%s, %d texels to a side" % (NAME, size))
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["get"]:
+    get()
+    sys.exit(0)
+
+# ------------------------------------------------------------------------------------------------ the board (inside Blender)
 from mathutils import Vector
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import base
+import boards
 import kit
+import real_traps
 import shape
 
 GROUND, SLATE, BACK = -1.5, -0.015, 0.018  # metres: the ground's z; the slate's front and back, y
@@ -79,6 +154,42 @@ def staple(x, z, turn, long):
     for u, w, front in ((-half, .0055, .004), (-half + .017, .0092, -.0095), (half - .024, .0078, -.0080), (half, .0050, .004)):
         rings.append([Vector((x + u * math.cos(a) - v * math.sin(a), SLATE + y, z + u * math.sin(a) + v * math.cos(a))) for v, y in ((-w, front), (w, front), (w, .009), (-w, .009))])
     return shape.solid(rings)
+
+
+def surfaced(item, called, grain, number):
+    """Its photographs: the real slab lies on the slate as it stands, breaks and edges show the stone just beside; wood has its grain along `grain`; iron is rust."""
+    mesh = item.data
+    layer = mesh.uv_layers[0] if mesh.uv_layers else mesh.uv_layers.new(name="UVMap")
+    spots = np.array([v.co for v in mesh.vertices])
+    low, size, axis = spots.min(0), np.ptp(spots, axis=0), "xyz".index(grain)
+    if called == "slate":
+        material = base.use(NAME, WIDE)
+    elif called == "iron":
+        material = boards.stuff("iron", 1.0)[0]
+    else:
+        material, u0, u1, v0, v1 = real_traps.patch("beam", number, size[axis])
+    mesh.materials.clear()
+    mesh.materials.append(material)
+    for face in mesh.polygons:
+        way, loops = face.normal, list(face.loop_indices)
+        corners = spots[[mesh.loops[k].vertex_index for k in loops]]
+        if called == "slate":
+            ahead = -way.y > .985
+            deep = np.zeros(len(loops)) if ahead else corners[:, 1] - SLATE
+            uv = np.stack([corners[:, 0] + WIDE / 2 + (0.0 if ahead else .0006) + deep * way.x, corners[:, 2] + WIDE / 2 + deep * way.z], 1)
+        elif called == "iron":
+            uv = boards.onto(corners[None], number)[0]
+        else:
+            rest = [k for k in range(3) if k != axis]
+            if abs(way[axis]) > .75:                             # hewn across the grain
+                u, v = rest
+            else:
+                u, v = axis, next(k for k in rest if k != max(rest, key=lambda k: abs(way[k])))
+            room = min(1.0, (v1 - v0) / max(size[v], 1e-6))
+            shift = (v1 - v0 - size[v] * room) * (.5 if room < 1.0 else (max(range(3), key=lambda k: abs(way[k])) * .37) % 1.0)
+            uv = np.stack([u0 + (number * .173 % 1.0) * max(0.0, u1 - u0 - size[u]) + np.minimum(corners[:, u] - low[u], u1 - u0), v0 + shift + (corners[:, v] - low[v]) * room], 1)
+        for k, spot in zip(loops, uv):
+            layer.data[k].uv = spot
 
 
 def build(name="tally_board"):
@@ -171,12 +282,16 @@ def build(name="tally_board"):
     add(staple(.533, .335, 19, .135), "staple", "iron")
     add(staple(.640, .112, -13, .105), "staple", "iron")
 
-    for item in parts:
+    for count, item in enumerate(parts):
         shape.tidy(item)
-        kit.unwrap(item, grain=item["grain"])
+        called = item.data.materials[0].name.split(".")[0]
+        if called == "chalk":
+            kit.unwrap(item, grain=item["grain"])
+        else:
+            surfaced(item, called, item["grain"], count)
         del item["grain"]
     kit.join(parts, name)
-    return kit.finish(name)
+    return kit.finish(name) if "--quick" not in sys.argv else kit.export(name) and kit.check(name)
 
 
 if __name__ == "__main__":
