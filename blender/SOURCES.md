@@ -25,6 +25,8 @@ Every page below was checked on **2026-12-22**, unless a row says otherwise.
 
 **No CC0 model was found for a grappling hook or a gallows.** Model both. The bale hook in section 4 is a good start for the hook, and print 6 in section 6 shows the gallows timber.
 
+**Which real things a model is made after** stands in the first lines of its script in `make/`, with addresses; what is shown in a picture or used in a model stands in `CREDITS.md`. The best places to find them were Europeana (museums, with a licence for each picture), Google Patents, the Internet Archive and Wikimedia Commons.
+
 ## 1. Hands, arms and base bodies
 
 ### Best picks
@@ -36,7 +38,7 @@ Every page below was checked on **2026-12-22**, unless a row says otherwise.
 | **MPFB 2.0.18** (MakeHuman for Blender) https://extensions.blender.org/add-ons/mpfb/ | MakeHuman community | Add-on code is GPL v3 or later. Its LICENSE.md says base mesh, targets, textures, clothes, rigs and poses are "released under CC0 1.0 Universal" and "there is no limitation on what you can do with this combined output" https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md | works in Blender 4.2 LTS or later | set by you | Build a body, choose a rig (game_engine, Rigify and others), keep the forearms and hands, delete the rest. Can be scripted: https://github.com/makehumancommunity/mpfb2/blob/master/script_samples/index.md |
 | **Blender Studio base meshes** https://studio.blender.org/training/stylized-character-workflow/base-meshes/ | Julien Kaspar | "License CC-0" | .blend, 3.1 MB | not shown | No rig. |
 
-MPFB asset packs: the system assets pack is all CC0 (https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). Other packs mix CC0 and CC BY, so check each asset's own line.
+MPFB asset packs: the system assets pack is all CC0 (https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). Other packs mix CC0, CC BY and AGPL 3, so check each asset's own line, and the first lines of its `.mhclo` file. Used here since 2026-12-24: three suits, two pairs of boots (`CREDITS.md`).
 
 ### Also usable
 
@@ -187,6 +189,7 @@ Also worth a look, found while the side beam was made (2026-12-23, look only): t
 |---|---|
 | **Newer Quaternius packs under "QAL"**, for example Characters - Fantasy Races and Bestiary - Dungeon Monsters Kit | The Quaternius Asset License (updated 28 August 2026) says you "can't resell or redistribute the assets themselves as assets" https://quaternius.com/license.html . Older packs are still CC0. **Read the licence on each pack's page.** |
 | Mixamo | No sharing of the raw files (a project rule; not checked again). |
+| **Clothes by users of MakeHuman that are AGPL 3**, for example grinsegold's hats and boots, the newsboy cap by jujube, the water boots by scailman | They come in the same packs as CC0 clothes. The licence stands in the first lines of each `.mhclo` file, `# license …`: read it there before using one (checked 2026-12-24). |
 | INKXO, Low-poly FPS Arms (Rigged), on Sketchfab | CC BY-NC. Other models by the same author carry other licences. |
 | Elbolilloduro, Characters PSX https://elbolilloduro.itch.io/characters-psx | "you may not re-upload this asset". A copy sits in Mesh2Motion as `psx-lowpoly`, labelled CC0. |
 | Male City Zombie by Rikindle3D; LonesomeDucky PSX skeleton; Blend Swap 19157 "1st person arms rig" | Labelled as free, but the source of the mesh or animation is unclear. |

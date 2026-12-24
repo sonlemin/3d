@@ -227,7 +227,7 @@ def scanned(name, s, paint):
     along, across = s.u * s.grain[:, 0] + s.v * s.grain[:, 1], -s.u * s.grain[:, 1] + s.v * s.grain[:, 0]
     size = SIZES.get(name.split("__")[0], 0.0042)
     line = across / size + 1.3 * noise(along * 2.0, across * 9.0, seed=62) + 1.5 * (made[:, 7] - 0.5)
-    out = {"line": line, "way": "v", "size": size, "apart": 8.0 - 3.0 * metal, "ink": (1.0 - 0.55 * metal) * INK.get(name.split("__")[0], 1.0)}
+    out = {"line": line, "way": "v", "size": size, "apart": 8.0 - 3.0 * metal, "ink": (1.0 - metal) * INK.get(name.split("__")[0], 1.0)}      # iron has no grain: with these lines a hammer's head looked like wood
     if not paint:
         return out
     shut = 1.0 - step(0.10, 0.80, s.open)
@@ -235,9 +235,9 @@ def scanned(name, s, paint):
     return {**out, "base": base, "slope": (made[:, 3], made[:, 4]), "rough": np.clip(made[:, 5], 0.05, 1.0), "metal": made[:, 6]}
 
 
-DARK = {"scan_xr_hand": 0.80}                                    # how dark it is where the thing is closed (between the fingers)
-SIZES = {"scan_landing_slab": 0.018, "scan_tally_slate": 0.011}                                                      # metres between two ink lines, where it is not 4.2 mm
-INK = {"scan_xr_hand": 0.0, "scan_coat_wool": 0.25, "scan_landing_slab": 0.6, "scan_tally_slate": 0.6}               # how strong those lines are, where not in full: none run over skin, or the hand looks like a zebra
+DARK = {"scan_arms_skin_a": 0.45, "scan_arms_skin_b": 0.40, "scan_arms_skin_c": 0.45, "scan_xr_hand": 0.80}                                    # how dark it is where the thing is closed (between the fingers)
+SIZES = {"scan_arms_worn_a": 0.0028, "scan_arms_worn_b": 0.0028, "scan_arms_worn_c": 0.0028, "scan_landing_slab": 0.018, "scan_tally_slate": 0.011}                                                      # metres between two ink lines, where it is not 4.2 mm
+INK = {"scan_arms_skin_a": 0.0, "scan_arms_skin_b": 0.0, "scan_arms_skin_c": 0.0, "scan_arms_worn_a": 0.0, "scan_arms_worn_b": 0.0, "scan_arms_worn_c": 0.0, "scan_xr_hand": 0.0, "scan_coat_wool": 0.25, "scan_landing_slab": 0.6, "scan_tally_slate": 0.6}               # how strong those lines are, where not in full: none run over skin, or the hand looks like a zebra
 
 
 # ------------------------------------------------------------------------------------------------ folds that few triangles cannot carry
@@ -309,8 +309,8 @@ def woven(name, s, made, tone):
 
 
 def wanted():
-    """The photographs that TABLE and WOVEN use, and the rust that make/hook.py mixes."""
-    return sorted(({row[0] for row in [*TABLE.values(), *WOVEN.values()]} | {"rust_coarse_01"}) - OURS)
+    """The photographs that TABLE and WOVEN use, the rust that make/hook.py mixes, and the leather of make/look_arms.py."""
+    return sorted(({row[0] for row in [*TABLE.values(), *WOVEN.values()]} | {"rust_coarse_01", "brown_leather"}) - OURS)
 
 
 def fetch():

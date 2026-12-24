@@ -18,8 +18,11 @@ Real things that the models here are built on, or whose photographs lie on them.
 |---|---|---|---|---|
 | `grappler_d.py`, `diver_d.py`, `hatchling_d.py`: the dead | Mourners from the tomb of Philip the Bold, Duke of Burgundy, 1404 to 1410 (1940.128, 1958.66, 1958.67) | carved by Claus de Werve, scanned by the Cleveland Museum of Art | CC0 1.0 | https://www.clevelandart.org/art/1940.128, /art/1958.66, /art/1958.67 |
 | the same | Mourner from the tomb of John the Fearless and Margaret of Bavaria, 1443 to 1445 (1940.129) | carved by Jean de la Huerta, scanned by the Cleveland Museum of Art | CC0 1.0 | https://www.clevelandart.org/art/1940.129 |
-| the same three: hands, arms and legs | The base mesh of MakeHuman | MakeHuman Team | CC0 1.0 | https://github.com/makehumancommunity/mpfb2 |
-| `real_hand.py`: the warden's hand | Hand Models for the Godot XR Tools | Miodrag Sejic (DigitalN8m4r3) | CC0 1.0 | https://github.com/GodotVR/godot-xr-tools |
+| the same three: hands, arms and legs; `arms_base.py`: the warden's forearms | The base mesh of MakeHuman | MakeHuman Team | CC0 1.0 | https://github.com/makehumancommunity/mpfb2 |
+| `dressed.py` (`ally_a.py`, `ally_b.py`, `ally_c.py`): the ally's body, and the suits that coats, shirts and breeches were cut from | The base mesh of MakeHuman and its system clothes (male_elegantsuit01, male_casualsuit01, male_casualsuit06) | MakeHuman Team; the suits: Data Collection AB, Joel Palmius, Jonas Hauquier | CC0 1.0 | https://github.com/makehumancommunity/mpfb2 |
+| `ally_a.py`, `ally_b.py`: boots | Boots_Ankle_Male (toigo_ankle_boots_male) | MRT, put up by toigo | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/shoes01.html |
+| `ally_c.py`: boots | male_boots (culturalibre_male_boots) | culturalibre, after Roachburn | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/shoes01.html |
+| `real_hand.py`, `arms_base.py`, `arms_skin.py`: the warden's hands and their skin | Hand Models for the Godot XR Tools | Miodrag Sejic (DigitalN8m4r3) | CC0 1.0 | https://github.com/GodotVR/godot-xr-tools |
 | `hammer.py`, `hook.py`, `photo.py` | Cross Pein Hammer | Tics | CC0 1.0 | https://polyhaven.com/a/cross_pein_hammer |
 | `landing_things.py` | Crowbar 01 | Alexander Otterbeck | CC0 1.0 | https://polyhaven.com/a/crowbar_01 |
 | `real_branches.py` | Dead Quiver Trunk | James Ray Cock, Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/dead_quiver_trunk |
@@ -47,8 +50,9 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `lantern.py`, `photo.py` | Wooden Lantern 01 | James Ray Cock | CC0 1.0 | https://polyhaven.com/a/wooden_lantern_01 |
 | `landing_things.py`, `real_things.py`, `yard_real.py` | Wooden Stool 01 | Kuutti Siitonen | CC0 1.0 | https://polyhaven.com/a/wooden_stool_01 |
 | `scanwall.py`, `photo.py` | Broken Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/broken_wall |
+| `look_arms.py`, `photo.py` | Brown Leather | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_leather |
 | `boards.py` | Brown Planks 09 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_planks_09 |
-| `real_hand.py`, `photo.py` | Caban | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/caban |
+| `real_hand.py`, `look_arms.py`, `photo.py` | Caban | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/caban |
 | `photo.py` | Hessian 380 | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/hessian_380 |
 | `boards.py` | Planks Brown 10 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/planks_brown_10 |
 | `photo.py` | Plastered Stone Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/plastered_stone_wall |
@@ -56,13 +60,15 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `scanwall.py`, `photo.py` | Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rock_face_03 |
 | `photo.py` | Rock Wall 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rock_wall_02 |
 | `photo.py` | Roof Slates 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/roof_slates_02 |
-| `photo.py` | Rough Linen | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rough_linen |
+| `look_arms.py`, `photo.py` | Rough Linen | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rough_linen |
 | `photo.py` | Rough Wood | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rough_wood |
 | `hook.py`, `photo.py` | Rust Coarse 01 | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rust_coarse_01 |
 | `photo.py` | Rustic Stone Wall 02 | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/rustic_stone_wall_02 |
+| `look_wedge.py`: the split wood of the wedges | Silver Oak Veneer 01 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/silver_oak_veneer_01 |
 | `tally_board.py` | Slab Tiles | Dario Barresi, Dimitrios Savva | CC0 1.0 | https://polyhaven.com/a/slab_tiles |
 | `photo.py` | White Rough Plaster | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/white_rough_plaster |
 | `photo.py` | Wood Table Worn | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/wood_table_worn |
+| `look_bell.py`: the bronze | Photographs of a Monastery Bell (89.4.1466), a Yoke Bell (1986.232.1) and the back of Elijah in the Fiery Chariot (17.190.1405) | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection |
 
 Photographs from museums, libraries and archives were only looked at while building (`tools/refs.py`). None of them is in this folder, but for the sheets that show real things beside ours, `pictures/six_*.jpg`. What the sheets for hook and hammer show is CC0 or public domain (Wikimedia Commons, the Met). On `pictures/six_town.jpg` stand, cut to size:
 
@@ -84,5 +90,33 @@ On the six sheets of the traps, `pictures/six_trapdoor_*.jpg` and `pictures/six_
 | the same | Battering rams, in "A London encyclopaedia" | Internet Archive Book Images | no known restrictions | https://commons.wikimedia.org/wiki/File:A_London_encyclopaedia,_or_universal_dictionary_of_science,_art,_literature_and_practical_mechanics_-_comprising_a_popular_view_of_the_present_state_of_knowledge_-_illustrated_by_numerous_engravings,_(14767400834).jpg |
 | the same | Battering ram with a shield (df tg 0006850) | Deutsche Fotothek | public domain | https://commons.wikimedia.org/wiki/File:Fotothek_df_tg_0006850_Festungsbau_%5E_Belagerungswaffe_%5E_Rammbock_%5E_Sturmbock_%5E_Schild.jpg |
 | the same | A battering ram at Kolomenskoye, 2013 | Лапоть | CC0 1.0 | https://commons.wikimedia.org/wiki/File:Kolomenskoe2013TAE_Battering_ram.jpg |
+
+On the sheets of the flasks, the wedges and the arms, `pictures/six_flask_*.jpg`, `six_wedge_*.jpg` and `six_arms_*.jpg`, stand these:
+
+| Sheet | Picture | Author | Licence | Address |
+|---|---|---|---|---|
+| `six_flask_a` | A glass bottle in an iron basket (nbm_objekt_1127812) | Norrbottens museum | CC BY 4.0 | https://www.europeana.eu/item/901/nbm_objekt_1127812 |
+| the same | Needle oilers (TEKS0016462, TEKS0018525) | Tekniska museet | CC BY 4.0 | https://www.europeana.eu/item/916118/S_TEK_object_TEKS0016462 , and the same with TEKS0018525 |
+| the same | Pouring stands: US patents 367,980 (1887) and 1,094,669 (1914) | Hillebrand; McCord | public domain | https://patents.google.com/patent/US367980A/en, https://patents.google.com/patent/US1094669A/en |
+| `six_flask_c` | Glasballon mit Auslauf | not named | public domain | https://commons.wikimedia.org/wiki/File:Glasballon_mit_Auslauf.jpg |
+| the same | 25 litre demijohn, Surte glasbruk, 1959 | R. Henrik Nilsson | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:25_litre_demijohn_Surte_glasbruk_1959_Ale_municipality_Sweden.jpg |
+| the same | A brown bottle with its wooden frame (SLM_item_330754) | Sörmlands museum | CC0 1.0 | https://www.europeana.eu/item/916123/SLM_item_330754 |
+| `six_wedge_a`, `six_wedge_b` | Two wooden wedges, "puukiila" and "kiila" | Finnish Heritage Agency | CC BY 4.0 | https://www.europeana.eu/item/2021009/_C4C8083B_00DC_41DA_9C42_09F54325F547, https://www.europeana.eu/item/2021009/_A96626F35F45BE973F7758ACCA19D44E |
+| `six_wedge_a` | A wooden wedge, 1976.13.339 | Etnografiska museet | CC0 1.0 | https://www.europeana.eu/item/91619/SMVK_EM_objekt_1291097 |
+| `six_wedge_b` | A maul with an iron ring (M25196) | Kulturparken Småland | CC BY 4.0 | https://www.europeana.eu/item/410/S_KPS_object_M25196 |
+| `six_arms_a` | Nachtwacht Laumen (Rolduc), about 1929 | not known | public domain | https://commons.wikimedia.org/wiki/File:Nachtwacht_Laumen_(Rolduc).jpg |
+| the same | Hannoversche Originale, about 1863 | perhaps Wilhelm August Degèle | public domain | https://commons.wikimedia.org/wiki/File:Hannoversche_Originale.jpg |
+| the same | The Guardian of the Night, 1823 (59.533.1704) | Thomas Rowlandson, The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/788083 |
+| the same | Der Nachtwächter in Hindelang, 1897 | Christian Wilhelm Allers | public domain | https://commons.wikimedia.org/wiki/File:Der_Nachtw%C3%A4chter_in_Hindelang.jpg |
+| `six_arms_b` | Herring Fishing Season, Yarmouth, 1919 | William Richardson | public domain | https://commons.wikimedia.org/wiki/File:FMIB_48878_Herring_Fishing_Season,_Yarmouth.jpeg |
+| the same | Baiting the line, 1921 | William McIntosh | public domain | https://commons.wikimedia.org/wiki/File:FMIB_36634_Baiting_the_line_The_%27shelled%27_mussels_are_on_the_board_on_the_left.jpeg |
+| the same | Scottish Herring Girls Packing Herring, 1916 | Commission of Conservation, Canada | public domain | https://commons.wikimedia.org/wiki/File:FMIB_34647_Staff_of_Scottish_Herring_Girls_Packing_Herring.jpeg |
+| the same | Herring girls, Scarborough, about 1910 | Samuel Coupe Fox | public domain | https://commons.wikimedia.org/wiki/File:Herring_girls,_Scarborough,_Yorkshire_RMG_P24661.tiff |
+| `six_arms_c` | Sailmaker's glove in Tuntorp 3 and 4, 2019 | W.carter | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Sailmaker%27s_glove_in_Tuntorp_3.jpg, and the same with 4 |
+| the same | Segelmacherhandschuh, 2011 | Sleepytomcat (Jens Kraglund) | public domain | https://commons.wikimedia.org/wiki/File:Segelmacherhandschuh.jpg |
+| the same | Chwareli (slate splitters), about 1910 | not known | public domain | https://commons.wikimedia.org/wiki/File:Chwareli_retouched.jpg |
+| the same | Mechanic and Steam Pump, 1921 | Lewis Hine | public domain | https://commons.wikimedia.org/wiki/File:Lewis_W._Hine_(American_-_Mechanic_and_Steam_Pump_-_Google_Art_Project.jpg |
+
+What was changed on them: cut out and made smaller or larger. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
 The models built here were made with Claude in Blender. The game's store page has to say that AI was used (GDD).

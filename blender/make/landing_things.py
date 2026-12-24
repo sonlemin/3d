@@ -19,6 +19,7 @@ import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
 import base
+import boards
 import kit
 import shape
 from mathutils import Matrix, Vector
@@ -26,9 +27,9 @@ from real_things import Things, bounds, move, shut_barrel, small, strip, under, 
 
 ENTRY = {"package": "2_landing", "sizes": "a proposal of this pack: keep to it so that things fit, and say so if it hinders a good form",
          "origin": "the middle of the landing, at deck level", "box": [[-3.5, -2, -0.02], [3.5, 2, 1.0]], "fit": "inside", "tolerance": 0.02,
-         "triangles": 14000, "groups": 0, "closed": False,
+         "triangles": 17500, "groups": 0, "closed": False,
          "materials": ["scan_wooden_barrels_01_barrel01", "scan_wooden_bucket_01", "scan_wooden_crate_01", "scan_wooden_stool_01", "scan_rusted_spade_01",
-                       "scan_crowbar_01", "wood_deck", "wood_new", "iron", "rope"],
+                       "scan_crowbar_01", "wood_deck", "wood_new", "iron", "scan_pier_rope", "scan_pier_rope__small"],
          "game": {"eye": [0, 3], "at": [0, -2.4, 0.5], "places": [[0, -2, 0, 0]]}}
 UP = Vector((0, 0, 1))
 
@@ -113,12 +114,38 @@ def stool(things):
     things.stand(seat, -1.96, -.94, 0.0, turn=22)
 
 
+def line(things):
+    """A coil of the bridge's own rope, thrown down by hand: no two turns lie alike. Its end hangs over the stack's edge on to the paving, whipped with thread, its three strands loose."""
+    x, y, z, half, many, some, path = -3.10, 1.70, .245, .0150, 26, things.chance.uniform, []
+    for turn in range(9):
+        row, k = divmod(turn, 3)
+        inward, last = k if row % 2 == 0 else 2 - k, k == 2
+        off, bent, up = some(0, math.tau), some(0, math.tau), some(0, math.tau)
+        r = .185 - half * (.9 + 1.80 * inward)
+        for j in range(many):
+            a, share = math.tau * j / many, j / many
+            calm = math.sin(math.pi * share) ** .5                # where one turn goes over into the next they agree
+            n = r - (0.0 if last else half * 1.80 * share * (1 if row % 2 == 0 else -1)) + calm * (.0065 * math.sin(a + off) + .0035 * math.sin(2 * a + bent))
+            high = z + half * (1.0 + 1.66 * row) + calm * .0030 * math.sin(2 * a + up) + (half * 1.66 * max(0.0, share - .7) / .3 if last and row < 2 else 0.0)
+            path.append((x + n * math.cos(a), y + n * math.sin(a) * .96, max(high, z + half)))
+    tail = [path[-2], path[-1], (-2.925, 1.655, .296), (-2.865, 1.590, .270), (-2.780, 1.568, .2605), (-2.690, 1.590, .2600), (-2.622, 1.612, .2590), (-2.572, 1.622, .236), (-2.550, 1.622, .178), (-2.546, 1.612, .110),
+            (-2.528, 1.596, .050), (-2.478, 1.572, .0200), (-2.400, 1.548, .0155), (-2.310, 1.560, .0155), (-2.235, 1.610, .0155), (-2.190, 1.690, .0155), (-2.180, 1.775, .0155)]
+    tail = shape.smooth(tail, .022)
+    things.parts.append(boards.rope(things.home, "line", [Vector(q) for q in path[:-2]] + tail, 2 * half, 7))
+    end, way = tail[-1], (tail[-1] - tail[-3]).normalized()
+    side = way.cross(UP).normalized()
+    things.parts.append(boards.rope(things.home, "whipping", [end - way * .030, end - way * .020, end - way * .010, end + way * .004], 2 * half + .0045, 8, number=2))
+    for k, (out, up) in enumerate(((-.016, .0), (.004, .010), (.019, -.004))):                # the strands beyond it
+        things.parts.append(boards.rope(things.home, "strand", [end - way * (.008 + .004 * k), end + way * .012 + side * out * .35 + UP * up * .4, end + way * .034 + side * out + UP * (up * .5 - .005),
+                                                               end + way * (.052 + .006 * k) + side * out * 1.7 - UP * .0085], .0105, 5, start=.1 * k, number=k + 1))
+
+
 def ends(things):
     """On the bare stone outside the paving: cut-off plank ends, the line on them, the bar."""
     offcut(things, -2.99, 1.66, .0, .93, 1.5)
     offcut(things, -3.03, 1.665, .082, .84, -3.0)
     offcut(things, -2.96, 1.68, .164, .78, 5.0, "wood_new")
-    things.coil(-3.10, 1.70, .245, .185, .0155, 3, 3, tail=[(-2.93, 1.60, .262), (-2.80, 1.585, .262), (-2.66, 1.60, .262), (-2.575, 1.62, .255), (-2.545, 1.625, .20), (-2.535, 1.62, .10), (-2.50, 1.60, .032), (-2.40, 1.56, .0175), (-2.26, 1.60, .0175)])
+    line(things)
     bar = things.real("crowbar_01", 420)
     low, high = bounds(bar)
     move(bar, Matrix.Translation((0, 0, -(low[2] + high[2]) / 2)))

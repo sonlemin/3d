@@ -8,13 +8,14 @@
     ... -- sound:climb               only the list of its sounds, for tools/cut_film.py, when a sound was moved and no picture
     ... -- give:climb                scene/climb.blend with small textures beside it, to be opened by hand (tools/small.py first)
 
-The shots are in SHOTS: town, climb, bait, nest, home. 24 pictures a second. The eye never bobs, as in the game. Every move of the dead is a clip of their model. Each of them is announced as
+The shots are in SHOTS: town, climb, bait, drop, log, nest, home. 24 pictures a second. The eye never bobs, as in the game. Every move of the dead is a clip of their model. Each of them is announced as
 the game does it (GDD, Game Mechanics 1), with the sizes of game/watch/night/cue_views.gd: a rail's rope shakes for one from below, the
 fog overhead swirls for one from above, dust falls from a pier's stones for one inside, and the lantern's flame leans toward the cry.
 """
 import bisect
 import json
 import math
+import os
 import pathlib
 import random
 import sys
@@ -80,8 +81,28 @@ class Shot:
         night.carry(world)
         return self
 
+    def hands(self, *moves):
+        """What the warden's hands do (after eye()): (second, clip, clip ...), one clip after the other from that second on; (clip, seconds) plays only so much
+        of it. Before, between and after they rest and breathe. Needs arms with clips (ARMS=<model>): with the plain hand of make/real_hand.py nothing happens."""
+        both = getattr(self.world, "hands", None)
+        if both is None or "idle-loop" not in both.clips:
+            return
+        for strip in list(both.track.strips):                      # the one moment in which hands.take() has set them
+            both.track.strips.remove(strip)
+        breath, free = both.length("idle-loop"), None
+        for second, *clips in moves:
+            clips = [clip if isinstance(clip, tuple) else (clip, None) for clip in clips]
+            if free is None:                                       # breathes so that it is just at its beginning when the first move starts
+                many = math.ceil(second / breath) + 1
+                both.play(second - breath * many, ("idle-loop", breath * many))
+                end = both.play(second, *clips)
+            else:
+                end = both.play(second, *clips, into=0.12)
+            free = both.play(end + 0.06, ("idle-loop", breath * 8), into=0.38)
+
     def sound(self, name, start, place, loud=0.0):
-        """A sound of the game (game/audio/watch/), "crack", "stone", "thump" or "knock0" to "knock4", from `place` (x, y); `loud` in dB. tools/cut_film.py mixes them."""
+        """A sound of the game (game/audio/watch/) or one that tools/cut_film.py makes ("crack", "stone", "thump", "knock0" to "knock4"; for the traps "peg", "chop",
+        "jerk", "swish", "creak0" and on), from `place` (x, y); `loud` in dB. cut_film.py mixes them."""
         self.sounds.append((name, start, place, loud))
 
     def steps_of(self, points, start, stop, beat=0.55, loud=-15.0):
@@ -483,6 +504,125 @@ class Shot:
                 item.keyframe_insert(data_path="hide_viewport", frame=f)
         self.dust(spot, second)
 
+    def rig(self, name, section, start, *clips, mirrored=False):
+        """A trap on a section with its moves, one after the other from `start` on: [(clip, seconds or None)]. Until then it stands in the first picture of the first."""
+        one = Figure(folder(self.world.scene, "the trap"), name, pale=False)
+        one.root.location.y = night.look_span.base(section)
+        one.root.scale.x = -1.0 if mirrored else 1.0
+        one.play(start, *clips)
+        return one
+
+    def lost(self, rig, *planks):
+        """These planks of a trapdoor are gone from the start."""
+        for item in rig.body:
+            if item.name.split(".")[0] in ["plank_%d" % p for p in planks]:
+                item.hide_render = item.hide_viewport = True
+
+    def shapes(self, rig, first, last, words=("",), bone=None):
+        """What the parts of a trap whose names begin with `words` look like in each picture from second `first` to `last`: {picture: a tree to ask}.
+        `bone`: only what hangs on this one bone."""
+        from mathutils.bvhtree import BVHTree
+        scene, trees, rig.middle, kept = self.world.scene, {}, {}, {}
+        for item in rig.body:
+            if bone:
+                group = item.vertex_groups.get(bone)
+                on = {v.index for v in item.data.vertices if group and any(g.group == group.index and g.weight > 0.5 for g in v.groups)}
+                kept[item.name] = [f.index for f in item.data.polygons if all(v in on for v in f.vertices)]
+        for f in range(int(frame(first)), int(frame(last)) + 2):
+            scene.frame_set(f)
+            graph, points, faces = bpy.context.evaluated_depsgraph_get(), [], []
+            for item in rig.body:
+                if item.name.startswith(tuple(words)) and not item.hide_render:
+                    seen, start = item.evaluated_get(graph), len(points)
+                    mesh, to = seen.to_mesh(), seen.matrix_world
+                    points += [to @ v.co for v in mesh.vertices]
+                    faces += [[start + i for i in mesh.polygons[p].vertices] for p in (kept[item.name] if bone else range(len(mesh.polygons)))]
+                    seen.to_mesh_clear()
+            trees[f] = BVHTree.FromPolygons(points, faces)
+            used = {i for face in faces for i in face}
+            rig.middle[f] = sum((points[i] for i in used), Vector()) / len(used)
+        return trees
+
+    def moment(self, rig, what):
+        """After shapes(): the second in which its parts are "caught" (they fall, and the ropes jerk tight), go over the "middle" of the deck, or "stop" at the right."""
+        at, frames = rig.middle, sorted(rig.middle)
+        if what == "caught":
+            f = max(frames[1:-1], key=lambda k: at[k + 1].z - 2.0 * at[k].z + at[k - 1].z)
+        elif what == "middle":
+            f = next(k for k in frames if at[k].x > 0.0)
+        else:
+            f = next(k for k, after in zip(frames, frames[1:]) if at[k].x > 1.0 and at[after].x <= at[k].x + 0.002)
+        return (f - 1) / FPS
+
+    def hauled(self, start, pulls, places, loud=-13.0):
+        """The sound of hauling: wood creaks at every pull (0.75 s each, the rope comes in from 0.10 to 0.50 s), the last one is the heavy one that locks."""
+        for k in range(pulls):
+            self.sound("creak%d" % k, start + 0.75 * k + 0.10, places[k % len(places)], loud + (4.0 if k == pulls - 1 else -1.0 * (k % 2)))
+
+    def dropped(self, one, spot, second, floors, speed=(0.0, 0.0), turn=0.0, fine=6, stay=2.6):
+        """One of the dead on a floor that goes (`floors`: shapes() of its planks). It stands on it while it carries: once that hangs steeper than 35 degrees
+        it slides off, and what falls faster than a body does is no longer under it. Gives the points for Figure.go(), and the second in which it lost its hold."""
+        at, fast, keys, free, dt = Vector((*spot, 0.0)), Vector((*speed, 0.0)), [], None, 1.0 / FPS / fine
+        under = lambda f: floors[min(max(f, min(floors)), max(floors))].ray_cast(Vector((at.x, at.y, at.z + 0.45)), Vector((0, 0, -1)), 1.6)
+        first = int(round(frame(second)))
+        for f in range(first, int(frame(second + stay)) + 1):
+            keys.append(((f - 1) / FPS, tuple(at), turn))
+            now, then = under(f), under(f + 1)
+            for n in range(1, fine + 1):
+                fast.z -= G * dt
+                at += fast * dt
+                if now[0] is None or then[0] is None:
+                    continue
+                high = now[0].z + (then[0].z - now[0].z) * n / fine
+                if at.z <= high:
+                    way = now[1] if now[1].z > 0 else -now[1]
+                    steep = way.z < math.cos(math.radians(35.0))
+                    at.z, fast.z = high, max(fast.z, (then[0].z - now[0].z) * FPS)
+                    if steep:
+                        fast += Vector((way.x, way.y, 0.0)) * G * dt
+                    elif free is None or n:
+                        fast.x, fast.y = fast.x * (1.0 - 3.0 * dt), fast.y * (1.0 - 3.0 * dt)
+                elif free is None and at.z < high + 0.60 and at.z > high + 0.04:
+                    free = (f - 1) / FPS
+        return keys, free or second
+
+    def thrown(self, one, spot, second, logs, turn=0.0, wide=0.17, stay=3.2, fine=6, heavy=0.92, tips=1.0):
+        """One of the dead before a log that comes from the left (`logs`: shapes() of it). It is taken at the hips, folds over the log, is carried to the rail,
+        tips over the rope and falls. Gives the points for Figure.go(), the second in which it is hit, and the second in which it leaves the deck."""
+        at, fast, tip, spin, keys, hit, off, dt = Vector((*spot, 0.0)), Vector(), 0.0, 0.0, [], None, None, 1.0 / FPS / fine
+
+        def front(f):                                            # how far right the log reaches at the height of the hips
+            tree, far = logs[min(max(f, min(logs)), max(logs))], None
+            for z in (0.45, 0.62, 0.80, 0.98):
+                spot_ = tree.ray_cast(Vector((at.x + 1.6, at.y, z)), Vector((-1, 0, 0)), 4.0)[0]
+                if spot_ is not None and (far is None or spot_.x > far):
+                    far = spot_.x
+            return far
+        for f in range(int(round(frame(second))), int(frame(second + stay)) + 1):
+            keys.append(((f - 1) / FPS, tuple(at), turn, tip))
+            now, then = front(f), front(f + 1)
+            for n in range(1, fine + 1):
+                if now is not None and then is not None and at.z > -0.7:
+                    edge, speed = now + (then - now) * n / fine + wide, (then - now) * FPS
+                    if edge > at.x and speed > 0.0:
+                        if hit is None:
+                            hit = (f - 1) / FPS
+                            fast.z, spin = 0.55, 150.0 * tips
+                        at.x, fast.x = edge, max(fast.x, speed * (1.08 if heavy < 1 else 1.0))
+                if hit is None:
+                    continue
+                fast.z -= G * dt
+                at += fast * dt
+                tip += spin * dt
+                if abs(at.x) < 2.45:
+                    if at.z < 0.0:
+                        at.z, fast.z = 0.0, max(0.0, fast.z)
+                        fast.x *= 1.0 - 1.2 * dt
+                    spin = min(spin, max(0.0, (78.0 * tips - tip) * 6.0))           # it lies over the log
+                elif off is None:
+                    off, fast.z, spin = (f - 1) / FPS, max(fast.z, 0.5), 190.0 * tips
+        return keys, hit, off
+
     def puff(self, spot, second, many=9, seed=8, high=0.18, size=1.0):
         """A cloud of dust that opens and sinks, `high` metres up."""
         chance = random.Random(seed)
@@ -655,7 +795,88 @@ def home():
     return shot
 
 
-SHOTS = {"town": town, "climb": climb, "bait": bait, "nest": nest, "home": home}
+def drop():
+    """The trapdoor works. Two of them come out of the fog and walk on to the section; the pin goes, the floor falls flat, and they are gone into the black.
+    One plank broke. Then the warden hauls the rest up again, and the bridge is whole but for one gap."""
+    section, blow = 4, 87 / FPS                                       # on a picture: the hammer moves 30 cm between two of them
+    shot = Shot(14.6, gone={section: list(range(1, 9))})
+    near = night.look_span.base(section)
+    trap = shot.rig("trapdoor", section, blow, ("drop_8", None), ("haul_7", None))
+    floors = shot.shapes(trap, blow, blow + 1.6, ("plank_",))
+    for kind, x, y, speed, late in (("grappler", -0.55, near + 2.15, 1.2, 0.0), ("diver", 0.75, near + 3.35, 1.0, 0.05)):
+        one = shot.one(kind)
+        keys, free = shot.dropped(one, (x, y), blow, floors, (0.0, -speed))
+        print("drop: %s loses its hold %.2f s after the blow" % (kind, free - blow))
+        one.play(late, ("walk-loop", free + 0.6 - late))
+        one.play(free + 0.04 + late, ("fall-loop", 3.4), into=0.30)                         # the arms fly up when the floor is gone, not before
+        way = [(0.0, x, y + speed * blow, 0.0), (blow, x, y, 0.0)]
+        shot.way(one, way)
+        one.go(*keys)
+        shot.steps_of(way, 0.3, blow)
+    # one looks at the pin when one strikes it, then up at them, then down after them
+    shot.eye((0.0, 0.12, near - 1.75, 0.0, -5.0), (1.8, 0.14, near - 1.15, 0.0, -12.0), (2.55, 0.15, near - 1.05, 2.0, -20.0), (3.15, 0.15, near - 1.05, 7.0, -46.0), (blow, 0.15, near - 1.05, 8.0, -50.0),
+             (3.98, 0.15, near - 1.05, 3.0, -33.0), (4.5, 0.15, near - 1.05, 0.0, -36.0), (6.2, 0.15, near - 1.05, 0.0, -39.0), (12.4, 0.15, near - 1.05, 0.0, -38.0), (13.4, 0.15, near - 1.05, 0.0, -14.0), (14.6, 0.14, near - 1.0, 0.0, -9.0))
+    up = blow + trap.length("drop_8")
+    shot.hands((blow - 0.75, "hammer_ready", "hammer_strike"), (up - 0.25, "haul_ready", "rope_haul"))
+    caught = shot.moment(trap, "caught")
+    print("drop: the ropes jerk tight %.2f s after the blow" % (caught - blow))
+    shot.sound("peg", blow, (0.0, near), 3.0)
+    shot.sound("jerk", caught, (0.0, near + 4.2), 6.0)
+    shot.sound("crack", caught, (0.0, near + 3.4), 1.0)                                      # one old board; a whole section is louder
+    for k, (late, loud) in enumerate(((0.45, -7.0), (0.95, -11.0), (1.55, -16.0))):          # what is left swings and knocks together
+        shot.sound("knock%d" % k, caught + late, (0.3 - 0.3 * k, near + 4.8), loud)
+    shot.hauled(up, 8, ((-1.3, near), (1.3, near)))
+    shot.sound("peg", up + trap.length("haul_7") - 0.25, (0.0, near), -7.0)
+    shot.give()
+    return shot
+
+
+def log():
+    """The swing-beam works. Three come at once: the rope is cut, the log goes through and throws them over the rail. Then it is hauled back."""
+    section, blow, back = 4, 77 / FPS, 7.2                                 # one looks after them before one goes to the tackle
+    shot = Shot(17.8)
+    near = night.look_span.base(section)
+    trap = shot.rig("swing_beam", section, blow, ("sweep", None))
+    trap.play(back, ("rehang", None))
+    logs = shot.shapes(trap, blow, blow + 2.4, ("swing_beam",), bone="log")
+    for kind, x, y, speed, late, tips in (("grappler", 0.35, near + 2.0, 1.2, 0.0, 1.0), ("diver", -0.75, near + 3.4, 1.0, 0.05, 0.9), ("hatchling", 1.10, near + 2.9, 3.0, 0.0, 1.2)):
+        one = shot.one(kind)
+        walk = "run-loop" if kind == "hatchling" else "walk-loop"
+        ahead = {"grappler": 0.30, "diver": 0.22, "hatchling": 0.42}[kind]                  # how long after the blow the log is there: until then it walks on
+        keys, hit, off = shot.thrown(one, (x, y), blow + ahead, logs, tips=tips)
+        print("log: %s is hit after %s s, leaves the deck after %s s" % (kind, hit and round(hit - blow, 2), off and round(off - blow, 2)))
+        hit = hit or blow + 0.9
+        shot.sound("thump", hit, (x, y), {"grappler": -1.0, "diver": -3.0, "hatchling": -9.0}[kind])
+        one.play(late, (walk, hit + 0.3 - late))
+        one.play(hit, ("fall-loop", 3.6), into=0.18)
+        way = [(0.0, x, y + speed * (blow + ahead), 0.0), (blow + ahead, x, y, 0.0)]
+        shot.way(one, way)
+        one.go(*keys)
+        shot.steps_of(way, 0.3, blow, beat=0.2 if kind == "hatchling" else 0.55)
+    # up to the left post, for the rope is cut there (2.5 m left, 1.15 m high); then one's eyes go with the log; then to the tackle beside the post
+    shot.eye((0.0, -0.60, near - 2.1, 0.0, -4.0), (1.3, -1.25, near - 1.5, 3.0, -7.0), (2.4, -1.85, near - 1.05, 24.0, -16.0), (2.85, -1.90, near - 1.0, 31.0, -20.0), (blow, -1.90, near - 1.0, 31.0, -20.0),
+             (3.55, -1.88, near - 1.0, 8.0, -14.0), (3.9, -1.85, near - 1.0, -14.0, -10.0), (4.35, -1.80, near - 1.0, -37.0, -11.0), (4.95, -1.75, near - 1.02, -49.0, -16.0), (6.0, -1.72, near - 1.02, -47.0, -18.0),
+             (6.7, -1.45, near - 1.04, -12.0, -20.0), (back, -1.29, near - 1.045, 0.0, -30.0), (15.6, -1.29, near - 1.045, 0.0, -30.0), (16.4, -1.29, near - 1.045, 3.0, -14.0), (17.8, -1.29, near - 1.045, 0.0, -9.0))
+    middle, stop = shot.moment(trap, "middle"), shot.moment(trap, "stop")
+    print("log: over the middle %.2f s, at the right %.2f s after the blow" % (middle - blow, stop - blow))
+    shot.hands((blow - 0.75, "hammer_ready", "hammer_strike"), (back - 0.02, "haul_ready", ("rope_haul", 3.75), "rope_haul"))      # thirteen pulls
+    for item in getattr(getattr(shot.world, "hands", None), "body", []):
+        if item.name.startswith("haul_rope_right"):                    # one rope here, the tackle's; the trapdoor has two
+            item.hide_render = item.hide_viewport = True
+    shot.sound("chop", blow, (-2.4, near), 4.0)
+    shot.sound("swish", middle - 0.55, (0.0, near + 2.4), 7.0)
+    shot.sound("jerk", stop - 0.04, (2.3, near + 2.5), 3.0)                                  # the check ropes, and the frame takes the weight
+    shot.sound("creak3", stop + 0.35, (2.3, near + 2.5), -8.0)
+    shot.hauled(back, 13, ((-2.3, near), (-2.3, near + 0.6)))
+    shot.sound("peg", back + trap.length("rehang") - 0.25, (-2.4, near), -9.0)
+    shot.give()
+    return shot
+
+
+if os.environ.get("ARMS"):                                          # ARMS=arms_a: both arms, hammer and lantern (make/hands.py) in place of the one hand
+    import hands
+    hands.instead(os.environ["ARMS"])
+SHOTS = {"town": town, "climb": climb, "bait": bait, "drop": drop, "log": log, "nest": nest, "home": home}
 
 
 # ------------------------------------------------------------------------------------------------------ drawing

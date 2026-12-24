@@ -41,7 +41,14 @@ SHEETS += ["stone_path", "stone_pier", "town_shingle", "town_stone"]
 MODELS = ["plank_a", "plank_b", "plank_c", "plank_d", "plank_e", "plank_f", "rail_post_a", "rail_post_b", "rail_rope", "gap_rope",
           "side_beam_a", "side_beam_b", "name_timber", "landing", "landing_things", "tally_board", "chalk_stroke_a", "chalk_stroke_b", "chalk_stroke_c", "gate_d",
           "lantern", "hammer", "hook", "hook_line", "lantern_pole_a", "lantern_pole_b", "lantern_pole_c", "real_hand", "grappler_d", "diver_d", "hatchling_d",
-          "far_pier", "far_crest", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things"]
+          "far_pier", "far_crest", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things",
+          "trapdoor", "swing_beam", "practice_pin"]
+IDEAS = ["%s_%s" % (n, l) for n in ("bell", "oil_flask", "nest_crack", "wedge", "ally", "arms") for l in "abc"]      # drawn, but not picked yet: only made when they are asked for by name
+IDEA_SCRIPTS = {  # the same as SCRIPTS, for the ideas
+    "make/look_bell.py": (["bronze", "oak"], ["work/bases/bell_bronze/photographs.json", "work/bases/bell_oak/photographs.json"]),
+    "make/look_wedge.py": (["wood"], ["work/bases/split_wood/photographs.json"]),
+    "make/look_arms.py": (["skin:a", "skin:b", "skin:c"], ["work/bases/arms_%s_%s/photographs.json" % (what, l) for l in "abc" for what in ("skin", "worn")]),
+}
 
 
 def source(name):
@@ -75,9 +82,19 @@ def make(label, files, work, change=True):
     return good
 
 
+def dress(name):
+    """The surface of one model. The trapdoor has ten parts that move: it is dressed as one still thing and taken apart again (make/trapdoor.py)."""
+    if name != "trapdoor":
+        return blender("tools/dress.py", name[:-2] + ":" + name[-1] if source(name).stem != name else name)
+    script = str(HERE / "make" / "trapdoor.py")
+    return run(sys.executable, script, "--", "still") + blender("tools/dress.py", "trapdoor_a") + run(sys.executable, script, "--", "finished")
+
+
 def main(words):
     act, names = words[:1] == ["do"], [w.replace(":", "_") for w in words[1:]]
-    unknown = [n for n in names if n not in MODELS]
+    unknown = [n for n in names if n not in MODELS + IDEAS]
+    if any(n in IDEAS for n in names):
+        SCRIPTS.update(IDEA_SCRIPTS)
     if unknown or (words and not act):
         sys.exit("fresh: I do not know: %s" % " ".join(unknown or words))
     sys.path.insert(0, str(HERE / "tools"))
@@ -116,9 +133,8 @@ def main(words):
     lost = [n for n in models if not source(n).exists()]
     for name in lost:
         print("fresh: %s: there is no %s" % (name, source(name).relative_to(HERE)))
-    asked = lambda n: n[:-2] + ":" + n[-1] if source(n).stem != n else n
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", "1"))) as pool:
-        good += pool.map(lambda n: make(n, [DRESSED / (n + ".glb")], lambda: blender("tools/dress.py", asked(n))), [n for n in models if n not in lost])
+        good += pool.map(lambda n: make(n, [DRESSED / (n + ".glb")], lambda: dress(n)), [n for n in models if n not in lost])
     for name in halves():
         for end in ("_colour.png", "_normal.png", "_rough.png"):
             half.halve(DRESSED / (name + end))

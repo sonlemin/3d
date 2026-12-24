@@ -1,11 +1,11 @@
 """Joins the shots of make/film.py to one film, with sound: work/film/<shot>/%04d.png and work/film/<shot>.json become work/film/<name>.mp4.
 
-    uv run --no-project --with numpy --with imageio-ffmpeg python tools/cut_film.py bridge town climb bait nest home the whole film
+    uv run --no-project --with numpy --with imageio-ffmpeg python tools/cut_film.py bridge town climb bait drop log nest home
     ... tools/cut_film.py climb climb                                                                                     one shot
     ... tools/cut_film.py scene: climb nest        only the sound, scene/<shot>.flac: make/film.py -- give:climb puts it into the .blend
 
-The sounds are the game's own (game/audio/watch/: every cry is a CC0 recording of a person; wind, bell and rope are its stand-ins) and four
-made here, "crack", "stone", "thump" and "knock". Each one comes from its place: louder on its side, a little later at the far ear, 0.6 dB less for
+The sounds are the game's own (game/audio/watch/: every cry is a CC0 recording of a person; wind, bell and rope are its stand-ins) and nine
+made here: "crack", "stone", "thump" and "knock"; for the traps "peg", "chop", "jerk", "swish" and "creak". Each one comes from its place: louder on its side, a little later at the far ear, 0.6 dB less for
 each metre along the bridge and 2 dB less behind the warden (GDD, Game Mechanics 1). It is a film, not the game's own mix.
 """
 import json
@@ -26,6 +26,19 @@ def sounds():
     """The game's sound folder: beside this pack in the repository, or named in work/sounds.txt."""
     told = HERE / "work" / "sounds.txt"
     return pathlib.Path(told.read_text().strip()) if told.exists() else HERE.parent / "game" / "audio" / "watch"
+
+
+def band(chance, seconds, low, high):
+    """Noise between two pitches, with soft edges; loudest sample 1."""
+    many = int(seconds * RATE)
+    wave_, f = np.fft.rfft(chance.normal(size=many)), np.fft.rfftfreq(many, 1.0 / RATE)
+    out = np.fft.irfft(wave_ / (1.0 + (low / np.maximum(f, 1.0)) ** 6) / (1.0 + (f / high) ** 6), many)
+    return out / np.abs(out).max()
+
+
+def rung(t, *partials):
+    """Something struck: (share, pitch, how fast it dies) for each of its tones."""
+    return sum(share * np.sin(math.tau * pitch * t + k) * np.exp(-t * fast) for k, (share, pitch, fast) in enumerate(partials))
 
 
 def read(name):
@@ -64,6 +77,40 @@ def read(name):
         out = sum(share * np.sin(math.tau * low * k * t + k) * np.exp(-t * fast) for share, k, fast in ((1.0, 1.0, 26.0), (0.45, 2.31, 42.0), (0.22, 4.12, 75.0)))
         out += 0.25 * np.convolve(chance.normal(size=len(t)), np.ones(9) / 9.0, "same") * np.exp(-t * 130.0)
         return out * np.minimum(1.0, t / 0.002) * 0.5
+    if name == "peg":                                              # iron on hard wood: the hammer drives a pin
+        chance, t = np.random.default_rng(3), np.arange(int(0.40 * RATE)) / RATE
+        out = rung(t, (1.0, 262.0, 34.0), (0.75, 611.0, 52.0), (0.5, 1290.0, 80.0), (0.25, 2410.0, 110.0), (0.07, 3720.0, 22.0)) + 0.55 * band(chance, 0.40, 500.0, 5200.0) * np.exp(-t * 210.0)
+        return out * np.minimum(1.0, t / 0.0006) / np.abs(out).max() * 0.55
+    if name == "chop":                                             # a blade through two tight ropes into an oak block: dull, then a short tearing of fibres
+        chance, t = np.random.default_rng(12), np.arange(int(0.45 * RATE)) / RATE
+        out = rung(t, (1.0, 148.0, 30.0), (0.5, 395.0, 55.0), (0.2, 930.0, 90.0)) + 0.7 * band(chance, 0.45, 300.0, 3000.0) * np.exp(-t * 120.0)
+        for at in chance.uniform(0.02, 0.16, 26):
+            k, long = int(at * RATE), int(chance.uniform(0.002, 0.006) * RATE)
+            out[k:k + long] += chance.normal(size=long) * np.hanning(long) * 0.22 * chance.uniform(0.3, 1.0)
+        return out / np.abs(out).max() * 0.55
+    if name == "jerk":                                             # ropes that snap tight under a load of planks: one deep pull, and the wood knocks together
+        chance, t = np.random.default_rng(21), np.arange(int(0.9 * RATE)) / RATE
+        out = rung(t, (1.0, 58.0, 11.0), (0.5, 97.0, 16.0)) + 0.35 * band(chance, 0.9, 240.0, 1100.0) * np.exp(-t * 26.0)
+        for at in np.concatenate([chance.uniform(0.0, 0.07, 5), chance.uniform(0.10, 0.42, 6)]):
+            k, low, late = int(at * RATE), chance.uniform(120.0, 210.0), t[:int(0.16 * RATE)]
+            out[k:k + len(late)] += rung(late, (1.0, low, 34.0), (0.5, low * 2.4, 55.0), (0.25, low * 4.3, 90.0)) * chance.uniform(0.15, 0.55) * (1.0 - at)
+        return out / np.abs(out).max() * 0.62
+    if name == "swish":                                            # a log of 200 kg goes by: air, no whistle. Loudest after 0.55 s
+        chance, t = np.random.default_rng(30), np.arange(int(1.2 * RATE)) / RATE
+        out = band(chance, 1.2, 45.0, 170.0) * np.exp(-((t - 0.55) / 0.26) ** 2) + 0.45 * band(chance, 1.2, 160.0, 620.0) * np.exp(-((t - 0.55) / 0.15) ** 2)
+        return out / np.abs(out).max() * 0.5
+    if name.startswith("creak"):                                   # wood that turns under a load for as long as one pull lasts; "creak2" is another pull than "creak3"
+        chance, many = np.random.default_rng(40 + int(name[5:] or 0)), int(0.42 * RATE)
+        out, at = np.zeros(many), 0.0
+        late = np.arange(int(0.03 * RATE)) / RATE
+        low, over = chance.uniform(230.0, 300.0), chance.uniform(0.9, 1.1)
+        while at < 0.39:                                           # it sticks and slips, faster in the middle of the pull
+            share = math.sin(math.pi * at / 0.40)
+            k = int(at * RATE)
+            slip = rung(late, (1.0, low, 150.0), (0.6, low * 2.7 * over, 190.0), (0.3, low * 5.1 * over, 260.0)) * (0.25 + 0.75 * share) * chance.uniform(0.7, 1.0)
+            out[k:k + len(late)] += slip[:many - k]
+            at += 1.0 / (34.0 + 52.0 * share) * chance.uniform(0.9, 1.12)
+        return out / np.abs(out).max() * 0.4
     with wave.open(str(sounds() / name)) as file:
         assert file.getframerate() == RATE and file.getsampwidth() == 2, name
         return np.frombuffer(file.readframes(file.getnframes()), dtype=np.int16).reshape(-1, file.getnchannels()).mean(1) / 32768.0

@@ -34,7 +34,6 @@ from mathutils import Matrix, Vector
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
 import kit
 import shape
-from landing import inward
 from masonry import split_off
 
 SEED = 11
@@ -55,6 +54,19 @@ COURSES = {
 JOINTS = {1: [(.190, .285), (.590, .625), (.950, .955), (1.370, 1.390), (1.730, 1.715), (2.130, 2.120), (2.500, 2.500)],
           -1: [(.190, .285), (.545, .600), (.985, 1.010), (1.330, 1.325), (1.775, 1.790), (2.105, 2.090), (2.520, 2.520)]}
 SLIPPED = (-1, 2)  # the arch's stone that came down a little: which side, the how manieth from the keystone
+
+
+
+def inward(corners, off):
+    """A polygon (counter-clockwise) with each side moved inward by its own share of `off`."""
+    out, count = [], len(corners)
+    for i in range(count):
+        a, b, c = corners[i - 1], corners[i], corners[(i + 1) % count]
+        u, v = (b - a).normalized(), (c - b).normalized()
+        p, q = a + Vector((-u.y, u.x)) * off[i - 1], b + Vector((-v.y, v.x)) * off[i]
+        cross = u.x * v.y - u.y * v.x
+        out.append(q if abs(cross) < 0.02 else p + u * (((q.x - p.x) * v.y - (q.y - p.y) * v.x) / cross))
+    return out
 
 
 def ring(s, out=0.0):
