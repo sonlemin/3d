@@ -2,6 +2,7 @@
 
     uv run --no-project --with numpy --with imageio-ffmpeg python tools/cut_film.py bridge town climb bait drop log nest home
     ... tools/cut_film.py climb climb                                                                                     one shot
+    ... tools/cut_film.py bridge town climb bait drop log nest home crf=22      a smaller file: 20 is the measure, each step up saves about a tenth
     ... tools/cut_film.py scene: climb nest        only the sound, scene/<shot>.flac: make/film.py -- give:climb puts it into the .blend
 
 The sounds are the game's own (game/audio/watch/: every cry is a CC0 recording of a person; wind, bell and rope are its stand-ins) and nine
@@ -218,4 +219,5 @@ if __name__ == "__main__":
         for name in sys.argv[2:]:
             for_scene(name)
     else:
-        cut(sys.argv[1], sys.argv[2:])
+        about = dict(w.split("=") for w in sys.argv[2:] if "=" in w)
+        cut(sys.argv[1], [w for w in sys.argv[2:] if "=" not in w], crf=int(about.get("crf", 20)))

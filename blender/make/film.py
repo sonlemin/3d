@@ -100,6 +100,69 @@ class Shot:
                 end = both.play(second, *clips, into=0.12)
             free = both.play(end + 0.06, ("idle-loop", breath * 8), into=0.38)
 
+    def lead(self, last, sides, way):
+        """The far ends of the hauled ropes go with the thing they are tied to: from second `last` + 0.10 to + 0.45 by `way` (metres, x outward), the middle of
+        each leg half as far. The game does the same."""
+        rig = next((o for o in bpy.data.objects if o.type == "ARMATURE" and "haul_far.L" in o.data.bones), None)
+        if rig is None:
+            return
+        for side in sides:
+            for part, share in (("far", 1.0), ("mid", 0.5)):
+                goal = bpy.data.objects.new("lead " + part + side, None)
+                bpy.context.scene.collection.objects.link(goal)
+                for f in range(int(last * FPS), int((last + 0.8) * FPS) + 2):
+                    go = smooth([(last, 0.0), (last + 0.10, 0.0), (last + 0.45, 1.0), (last + 2.0, 1.0)], (f - 1) / FPS)[0] * share
+                    goal.location = ((-1.0 if side == ".L" else 1.0) * way[0] * go, way[1] * go, way[2] * go)
+                    goal.keyframe_insert(data_path="location", frame=f)
+                tie = rig.pose.bones["haul_" + part + side].constraints.new("COPY_LOCATION")
+                tie.target, tie.use_offset = goal, True
+
+    def tied_to(self, other, bone):
+        """The far end of the left hauled rope is where the other's line is (a bone of its rig), the middle halfway to the hand."""
+        rig = next((o for o in bpy.data.objects if o.type == "ARMATURE" and "haul_far.L" in o.data.bones), None)
+        if rig is None:
+            return
+        for name, goal, sub, much in (("haul_far.L", other.rig, bone, 1.0), ("haul_mid.L", rig, "haul_fist.L", 1.0), ("haul_mid.L", other.rig, bone, 0.5)):
+            tie = rig.pose.bones[name].constraints.new("COPY_LOCATION")
+            tie.target, tie.subtarget, tie.influence = goal, sub, much
+        for name, inward in (("haul_slack.L", 0.40), ("haul_end.L", 0.80)):                  # the loose end lies on the planks to the right, out of the picture
+            goal = bpy.data.objects.new("inward " + name, None)
+            bpy.context.scene.collection.objects.link(goal)
+            goal.location = (inward, 0.0, 0.0)
+            tie = rig.pose.bones[name].constraints.new("COPY_LOCATION")
+            tie.target, tie.use_offset = goal, True
+
+    def let_fall(self, second, stay, sides=(".L", ".R"), deck=0.02):
+        """The hand lets go of the hauled ropes at `second`: they fall on to the planks and lie there for `stay` seconds, until the eye has left them. Without
+        this they would shrink away on the way back to the resting pose."""
+        rig = next((o for o in bpy.data.objects if o.type == "ARMATURE" and "haul_far.L" in o.data.bones), None)
+        if rig is None:
+            return
+        first = int(round(frame(second)))
+        bpy.context.scene.frame_set(first)
+        bpy.context.view_layer.update()
+        real = rig.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        there = {b.name: real.matrix_world @ b.matrix for b in real.pose.bones if b.name.startswith("haul_") and b.name.endswith(sides)}
+        for name, matrix in there.items():
+            goal = bpy.data.objects.new("falls " + name, None)
+            bpy.context.scene.collection.objects.link(goal)
+            goal.rotation_mode = "QUATERNION"
+            spot, goal.rotation_quaternion, goal.scale = matrix.decompose()
+            for f in range(first, first + int(stay * FPS) + 2):
+                goal.location = (spot.x, spot.y, max(min(deck, spot.z), spot.z - 4.905 * ((f - first) / FPS) ** 2))
+                goal.keyframe_insert(data_path="location", frame=f)
+            tie = rig.pose.bones[name].constraints.new("COPY_TRANSFORMS")
+            tie.target = goal
+            for f, much in ((first - 1, 0.0), (first, 1.0)):                               # from one picture to the next
+                tie.influence = much
+                tie.keyframe_insert(data_path="influence", frame=f)
+        for item in self.world.hands.body:
+            if item.name.startswith("haul_rope"):
+                for f, gone in ((first, item.hide_render), (first + int(stay * FPS), True)):
+                    item.hide_render = item.hide_viewport = gone
+                    item.keyframe_insert(data_path="hide_render", frame=f)
+                    item.keyframe_insert(data_path="hide_viewport", frame=f)
+
     def sound(self, name, start, place, loud=0.0):
         """A sound of the game (game/audio/watch/) or one that tools/cut_film.py makes ("crack", "stone", "thump", "knock0" to "knock4"; for the traps "peg", "chop",
         "jerk", "swish", "creak0" and on), from `place` (x, y); `loud` in dB. cut_film.py mixes them."""
@@ -554,7 +617,7 @@ class Shot:
             f = next(k for k, after in zip(frames, frames[1:]) if at[k].x > 1.0 and at[after].x <= at[k].x + 0.002)
         return (f - 1) / FPS
 
-    def hauled(self, start, pulls, places, loud=-13.0):
+    def hauled(self, start, pulls, places, loud=-7.0):
         """The sound of hauling: wood creaks at every pull (0.75 s each, the rope comes in from 0.10 to 0.50 s), the last one is the heavy one that locks."""
         for k in range(pulls):
             self.sound("creak%d" % k, start + 0.75 * k + 0.10, places[k % len(places)], loud + (4.0 if k == pulls - 1 else -1.0 * (k % 2)))
@@ -818,6 +881,8 @@ def drop():
              (3.98, 0.15, near - 1.05, 3.0, -33.0), (4.5, 0.15, near - 1.05, 0.0, -36.0), (6.2, 0.15, near - 1.05, 0.0, -39.0), (12.4, 0.15, near - 1.05, 0.0, -38.0), (13.4, 0.15, near - 1.05, 0.0, -14.0), (14.6, 0.14, near - 1.0, 0.0, -9.0))
     up = blow + trap.length("drop_8")
     shot.hands((blow - 0.75, "hammer_ready", "hammer_strike"), (up - 0.25, "haul_ready", "rope_haul"))
+    shot.lead(up + 0.02 + 5.25, (".L", ".R"), (0.39, 0.122, -0.03))                          # the last pull: the levers rise and the ropes go out with them
+    shot.let_fall(up + 0.02 + 6.0, 0.85)
     caught = shot.moment(trap, "caught")
     print("drop: the ropes jerk tight %.2f s after the blow" % (caught - blow))
     shot.sound("peg", blow, (0.0, near), 3.0)
@@ -860,9 +925,11 @@ def log():
     middle, stop = shot.moment(trap, "middle"), shot.moment(trap, "stop")
     print("log: over the middle %.2f s, at the right %.2f s after the blow" % (middle - blow, stop - blow))
     shot.hands((blow - 0.75, "hammer_ready", "hammer_strike"), (back - 0.02, "haul_ready", ("rope_haul", 3.75), "rope_haul"))      # thirteen pulls
+    shot.tied_to(trap, "fall.2")
     for item in getattr(getattr(shot.world, "hands", None), "body", []):
         if item.name.startswith("haul_rope_right"):                    # one rope here, the tackle's; the trapdoor has two
             item.hide_render = item.hide_viewport = True
+    shot.let_fall(back - 0.02 + 8 / 30.0 + 3.75 + 6.0, 1.0, (".L",))
     shot.sound("chop", blow, (-2.4, near), 4.0)
     shot.sound("swish", middle - 0.55, (0.0, near + 2.4), 7.0)
     shot.sound("jerk", stop - 0.04, (2.3, near + 2.5), 3.0)                                  # the check ropes, and the frame takes the weight

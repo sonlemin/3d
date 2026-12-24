@@ -201,8 +201,8 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
     "dead": {"put": lambda l, k: family(l), "views": [(look_dead.FEET, (0.05, 16.2, 0.72), (0.167, 0.155, 0.857, 0.845))]},
     "flask": {"put": lambda l, k: __import__("look_flask").at_night(idea("oil_flask_" + l), k), "views": [((-1.30, -1.15), (-2.58, -1.68, 0.90), (0.27, 0.14, 0.79, 0.90))] * 2},      # full, and used up
     "ally": {"put": lambda l, k: __import__("look_ally").at_night(idea("ally_" + l), k),
-             "views": [*[((0.4, 2.5), (1.8, -2.15, 1.0), (0.33, 0.27, 0.77, 0.71))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86)),
-                       *[((0.0, 10.0), (1.8, -2.15, 1.0), (0.39, 0.33, 0.65, 0.59))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86))]},      # on the way home from section 6: at rest, while it calls; from the landing while it draws a stroke; from section 4: at rest, while it calls; from the landing, at rest
+             "views": [*[((0.95, 1.25), (1.8, -2.15, 1.0), (0.27, 0.24, 0.77, 0.74))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86)),
+                       *[((0.0, 10.0), (1.8, -2.15, 1.0), (0.39, 0.33, 0.65, 0.59))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86))]},      # from the bridge, 3.5 m away: at rest, while it calls; from the landing while it draws a stroke; from section 4: at rest, while it calls; from the landing, at rest
     "arms": {"put": lambda l, k: __import__("look_arms").at_night("arms_" + l, k), "views": [((0.25, 13.3), (-0.02, 16.6, 0.42), None)] * 2},      # both arms as they are seen all night; the left forearm held up to be read
     "wedge": {"instead": lambda l: {"far_pier": "far_pier_h"}, "put": lambda l, k: __import__("look_wedge").at_night(idea("nest_crack_" + l), idea("wedge_" + l), k), "hand": True,
               "views": [(*night.VIEWS["nest"][:2], None)] * 2},      # the wedge set, and driven home

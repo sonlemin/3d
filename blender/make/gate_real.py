@@ -292,33 +292,22 @@ class Real(old.Gate):
 
     def coil(self, x, z):
         """Spare rope, hung over the pin: six turns, two more round their neck, one end hanging down."""
-        from hook import skin
-        some, thick = self.chance.uniform, .0118
+        import boards
+        some, thick, number = self.chance.uniform, .0118, iter(range(99))
 
-        def rope(path, sides, closed):
-            """A rope along `path`, with a picture that runs along it."""
-            path, rings, runs, run = [Vector(q) for q in path], [], [], 0.0
-            many = len(path)
-            for k, q in enumerate(path):
-                ahead = (path[(k + 1) % many] - path[k - 1]) if closed else path[min(k + 1, many - 1)] - path[max(k - 1, 0)]
-                side = ahead.cross(Vector((0.0, 1.0, 0.0)) if abs(ahead.normalized().y) < .7 else UP).normalized()
-                out = side.cross(ahead).normalized()
-                rings.append([q + (side * math.cos(math.tau * i / sides) + out * math.sin(math.tau * i / sides)) * thick * (.92 + .16 * ((k * 7) % 5) / 4.0) for i in range(sides)])
-                runs.append(run)
-                run += (path[(k + 1) % many] - q).length
-            runs.append(run)
-            item = skin(self.collection, rings, runs if closed else runs[:-1], math.tau * thick, 0.0, kit.material("rope"), "coil", closed=closed, turned=True, crease=110.0)
-            self.parts.append(item)
+        def rope(path, step, closed):
+            """The bridge's own rope along `path`, round and without corners."""
+            self.parts.append(boards.rope(self.collection, "coil", shape.smooth(path, step, closed), 2 * thick, 7, closed=closed, number=next(number) % 4))
         for k in range(6):
             wide, long, y, lean, path = some(.092, .128), some(.385, .465), .334 + .019 * (k % 3), some(-.018, .022), []
             for n in range(11):
                 a = math.tau * n / 11
                 t = (1.0 - math.cos(a)) / 2.0                   # 0 over the pin, 1 at the bottom; the neck is at 0.29
                 path.append((x + wide * math.sin(a) * (.68 + .47 * t) * (1.0 - .42 * math.exp(-((t - .29) / .12) ** 2)) + lean * t + some(-.004, .004), y + .007 * math.sin(2.0 * a + k) + .018 * t, z + .007 * (k // 3) - long * t))
-            rope(path, 5, True)
+            rope(path, .030, True)
         for k, low in enumerate((.110, .134)):
-            rope([(x + .002 + .070 * math.cos(a), .355 + .044 * math.sin(a), z - low - .007 * math.cos(a + 2.0 * k)) for a in (math.tau * n / 8 for n in range(8))], 4, True)
-        rope([(x + .030, .398, z - .128), (x + .050, .414, z - .190), (x + .044, .412, z - .290), (x + .028, .404, z - .400), (x + .036, .398, z - .500), (x + .048, .394, z - .590)], 5, False)
+            rope([(x + .002 + .070 * math.cos(a), .355 + .044 * math.sin(a), z - low - .007 * math.cos(a + 2.0 * k)) for a in (math.tau * n / 8 for n in range(8))], .018, True)
+        rope([(x + .030, .398, z - .128), (x + .050, .414, z - .190), (x + .044, .412, z - .290), (x + .028, .404, z - .400), (x + .036, .398, z - .500), (x + .048, .394, z - .590)], .030, False)
 
 
 def volume(item):

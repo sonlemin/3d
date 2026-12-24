@@ -327,8 +327,8 @@ class Gate:
     def tether(self, x, z):
         """A ring on a post, where animals waited until the bridge was free."""
         self.add(shape.Face((x, .285, z), OUT, UP).cone(0, 0, .030, .020, .035, -.034, sides=4, turn=.2), "eye", "iron")
-        path = [Vector((x + .078 * math.sin(a), .3065 + .0100 * math.cos(a), z - .070 + .084 * math.cos(a))) for a in (math.tau * k / 14.0 for k in range(14))]
-        self.add(shape.tube(path, .0115, 6, closed=True), "tether", "iron")
+        path = [Vector((x + .078 * math.sin(a), .3065 + .0100 * math.cos(a), z - .070 + .084 * math.cos(a))) for a in (math.tau * k / 30.0 for k in range(30))]
+        self.add(shape.tube(path, .0115, 9, closed=True), "tether", "iron")
         kit.crisp(self.parts[-1], 50.0)
 
     def bracket(self):

@@ -171,7 +171,7 @@ def split(corners, crack):
     between_ = [start + (end - start) * down + np.array([aside * size[0], 0.0]) for aside, down in turns]
     round_it = lambda a, b: [corners[k % count] for k in range(a + 1, (b if b > a else b + count) + 1)]
     left = [start, *round_it(i, j), end, *between_[::-1]]        # against the clock: from above down the left side
-    apart = np.array([0.0007, 0.0])                              # or the walls of the crack lie in one plane
+    apart = np.array([0.0045, 0.0])                              # a hair of a crack would be drawn as a dotted line: one pixel falls into it, the next does not
     right = [end + apart, *round_it(j, i), start + apart, *(spot + apart for spot in between_)]
     return [(np.array(side), {len(side) - 3, len(side) - 2, len(side) - 1}) for side in (left, right)]
 
@@ -254,7 +254,7 @@ class Slab:
             way = way / np.hypot(*way)
             inward.append(np.array([-way[1], way[0]]))
             worn = self.wear(0.5 * (self.foot[i] + self.foot[(i + 1) % count]))
-            wide.append({"joint": some(0.0045, 0.0080) + 0.003 * worn, "crack": 0.0035, "edge": some(0.009, 0.013), "lip": some(0.010, 0.014) + 0.045 * worn}[of[i]])
+            wide.append({"joint": some(0.0045, 0.0080) + 0.003 * worn, "crack": 0.0080, "edge": some(0.009, 0.013), "lip": some(0.010, 0.014) + 0.045 * worn}[of[i]])
         self.inward, rim = inward, []
         self.height, self.below = [], []
         for i in range(count):

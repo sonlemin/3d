@@ -31,12 +31,12 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `real_branches.py` | Dry Branches Medium 01 | Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/dry_branches_medium_01 |
 | `gate_real.py` | Large Castle Door | Tina | CC0 1.0 | https://polyhaven.com/a/large_castle_door |
 | `boards.py` | Modular Wooden Pier | Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/modular_wooden_pier |
-| `gate_real.py`, `far_crest.py`, `look_swingbeam.py` | Moon Rock 02 | Rico Cilliers, Greg Zaal, Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/moon_rock_02 |
-| `gate_real.py`, `far_crest.py` | Moon Rock 05 | Greg Zaal, Rico Cilliers, Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/moon_rock_05 |
-| `gate_real.py`, `far_crest.py` | Moon Rock 06 | Greg Zaal, Jenelle van Heerden, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/moon_rock_06 |
+| `gate_real.py`, `far_crest.py`, `look_swingbeam.py`, `look_bell.py` | Moon Rock 02 | Rico Cilliers, Greg Zaal, Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/moon_rock_02 |
+| `gate_real.py`, `far_crest.py`, `look_bell.py` | Moon Rock 05 | Greg Zaal, Rico Cilliers, Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/moon_rock_05 |
+| `gate_real.py`, `far_crest.py`, `look_bell.py` | Moon Rock 06 | Greg Zaal, Jenelle van Heerden, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/moon_rock_06 |
 | `cliffs_real.py` | Namaqualand Cliff 02 | Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/namaqualand_cliff_02 |
 | `yard_real.py` | Picke Dirty 01 | Dennis Halbeck | CC0 1.0 | https://polyhaven.com/a/picke_dirty_01 |
-| `gate_real.py`, `far_crest.py` | Rock 07 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/rock_07 |
+| `gate_real.py`, `far_crest.py`, `look_bell.py` | Rock 07 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/rock_07 |
 | `landing_things.py` | Rusted Spade 01 | Blemonade | CC0 1.0 | https://polyhaven.com/a/rusted_spade_01 |
 | `real_things.py`, `yard_real.py` | Spinning Wheel 01 | Sofia Pahaoja | CC0 1.0 | https://polyhaven.com/a/spinning_wheel_01 |
 | `yard_real.py` | Wooden Axe | Ulan Cabanilla | CC0 1.0 | https://polyhaven.com/a/wooden_axe |
@@ -61,14 +61,16 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `photo.py` | Rock Wall 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rock_wall_02 |
 | `photo.py` | Roof Slates 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/roof_slates_02 |
 | `look_arms.py`, `photo.py` | Rough Linen | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rough_linen |
-| `photo.py` | Rough Wood | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rough_wood |
+| `photo.py`, `look_bell.py` | Rough Wood | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rough_wood |
 | `hook.py`, `photo.py` | Rust Coarse 01 | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rust_coarse_01 |
 | `photo.py` | Rustic Stone Wall 02 | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/rustic_stone_wall_02 |
 | `look_wedge.py`: the split wood of the wedges | Silver Oak Veneer 01 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/silver_oak_veneer_01 |
 | `tally_board.py` | Slab Tiles | Dario Barresi, Dimitrios Savva | CC0 1.0 | https://polyhaven.com/a/slab_tiles |
 | `photo.py` | White Rough Plaster | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/white_rough_plaster |
 | `photo.py` | Wood Table Worn | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/wood_table_worn |
-| `look_bell.py`: the bronze | Photographs of a Monastery Bell (89.4.1466), a Yoke Bell (1986.232.1) and the back of Elijah in the Fiery Chariot (17.190.1405) | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection |
+| `look_bell.py`: the bronze | Photographs of a Monastery Bell, 1879 (89.4.1466) | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/502041 |
+| `look_bell.py`: the bronze | Photographs of a Yoke Bell, 10th to 9th century BC (1986.232.1) | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/53953 |
+| `look_bell.py`: the bronze | The back of the medal Elijah in the Fiery Chariot, about 1520 (17.190.1405) | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/194000 |
 
 Photographs from museums, libraries and archives were only looked at while building (`tools/refs.py`). None of them is in this folder, but for the sheets that show real things beside ours, `pictures/six_*.jpg`. What the sheets for hook and hammer show is CC0 or public domain (Wikimedia Commons, the Met). On `pictures/six_town.jpg` stand, cut to size:
 
@@ -91,10 +93,16 @@ On the six sheets of the traps, `pictures/six_trapdoor_*.jpg` and `pictures/six_
 | the same | Battering ram with a shield (df tg 0006850) | Deutsche Fotothek | public domain | https://commons.wikimedia.org/wiki/File:Fotothek_df_tg_0006850_Festungsbau_%5E_Belagerungswaffe_%5E_Rammbock_%5E_Sturmbock_%5E_Schild.jpg |
 | the same | A battering ram at Kolomenskoye, 2013 | Лапоть | CC0 1.0 | https://commons.wikimedia.org/wiki/File:Kolomenskoe2013TAE_Battering_ram.jpg |
 
-On the sheets of the flasks, the wedges and the arms, `pictures/six_flask_*.jpg`, `six_wedge_*.jpg` and `six_arms_*.jpg`, stand these:
+On the sheets of the bells, the flasks, the wedges, the arms and the allies, `pictures/six_bell_c.jpg`, `six_flask_*.jpg`, `six_wedge_*.jpg`, `six_arms_*.jpg` and `six_ally_*.jpg`, stand these (sheets that are not named here show only our own model):
 
 | Sheet | Picture | Author | Licence | Address |
 |---|---|---|---|---|
+| `six_bell_c` | Bell tower at Pala, about 1888 to 1903 (CHS-729) | not known | public domain | https://commons.wikimedia.org/wiki/File:Bell_tower,_or_campanario,_at_Mission_Assistencia_of_San_Antonio_at_Pala,_ca.1888-1903_(CHS-729).jpg |
+| the same | Rear of the bell tower at Pala, about 1888 to 1903 (CHS-728) | not known | public domain | https://commons.wikimedia.org/wiki/File:Rear_of_bell_tower_at_Mission_Asistencia_of_San_Antonio_at_Pala,_ca.1888-1903_(CHS-728).jpg |
+| the same | Mission Santa Barbara bell, 1904 (CHS-1562) | not known | public domain | https://commons.wikimedia.org/wiki/File:Mission_Santa_Barbara_bell,_1904_(CHS-1562).jpg |
+| the same | Mission Bell, San Antonio de Pala, before 1913 | not known | public domain | https://commons.wikimedia.org/wiki/File:Mission_Bell,_San_Antonio_de_Pala,_pre-1913.jpg |
+| the same | Two old San Diego Mission bells, about 1880 to 1903 (CHS-1627) | not known | public domain | https://commons.wikimedia.org/wiki/File:Two_old_San_Diego_Mission_bells_hanging_in_a_wooden_timber_frame,_ca.1880-1903_(CHS-1627).jpg |
+| the same | A drawing of Pala, sheet 3 of 7 (CAL,37-PALA,1-) | Historic American Buildings Survey | public domain | https://commons.wikimedia.org/wiki/File:Asistencia_of_San_Antonio_de_Pala,_Mission_Road,_Pala,_San_Diego_County,_CA_HABS_CAL,37-PALA,1-_(sheet_3_of_7).png |
 | `six_flask_a` | A glass bottle in an iron basket (nbm_objekt_1127812) | Norrbottens museum | CC BY 4.0 | https://www.europeana.eu/item/901/nbm_objekt_1127812 |
 | the same | Needle oilers (TEKS0016462, TEKS0018525) | Tekniska museet | CC BY 4.0 | https://www.europeana.eu/item/916118/S_TEK_object_TEKS0016462 , and the same with TEKS0018525 |
 | the same | Pouring stands: US patents 367,980 (1887) and 1,094,669 (1914) | Hillebrand; McCord | public domain | https://patents.google.com/patent/US367980A/en, https://patents.google.com/patent/US1094669A/en |
@@ -116,6 +124,16 @@ On the sheets of the flasks, the wedges and the arms, `pictures/six_flask_*.jpg`
 | the same | Segelmacherhandschuh, 2011 | Sleepytomcat (Jens Kraglund) | public domain | https://commons.wikimedia.org/wiki/File:Segelmacherhandschuh.jpg |
 | the same | Chwareli (slate splitters), about 1910 | not known | public domain | https://commons.wikimedia.org/wiki/File:Chwareli_retouched.jpg |
 | the same | Mechanic and Steam Pump, 1921 | Lewis Hine | public domain | https://commons.wikimedia.org/wiki/File:Lewis_W._Hine_(American_-_Mechanic_and_Steam_Pump_-_Google_Art_Project.jpg |
+| `six_ally_a` | Bergreiniger maakt Mönchsberg schoon, 1973 | Nationaal Archief | CC0 1.0 | https://commons.wikimedia.org/wiki/File:Bergreiniger_maakt_Monchsberg_schoon,_Bestanddeelnr_926-3566.jpg |
+| the same | Banvakt Törnquist i Ekenberg | Swedish Railway Museum | public domain | https://www.europeana.eu/item/154/S_JVM_photo_JvmKDAJ01173 |
+| the same | Sex rallare | Gävleborg County Museum | public domain | https://www.europeana.eu/item/916124/S_XLM_photo_XLMC88_3470 |
+| `six_ally_a`, `six_ally_c` | Portrait of a log driver, Løten | Domkirkeodden | public domain | https://www.europeana.eu/item/753/_011012774256 |
+| `six_ally_b` | Newhaven Fishwife (two), Newhaven Fishwives, 1843-47 | Hill and Adamson, The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/268435, https://www.metmuseum.org/art/collection/search/268443, https://www.metmuseum.org/art/collection/search/282022 |
+| the same | En seterjente med strikketøy i Geiranger, 1938 | Norwegian Museum of Cultural History | public domain | https://www.europeana.eu/item/502/_011013415037 |
+| the same | Scheveningse vissersvrouw, 1870 | Rijksmuseum | public domain | https://www.europeana.eu/item/90402/RP_F_F01127_W |
+| `six_ally_c` | Tømmerfløter ved Galapagoskoia | Domkirkeodden | public domain | https://www.europeana.eu/item/753/_011012777343 |
+| the same | Tømmerfløting, Løten | Domkirkeodden | public domain | https://www.europeana.eu/item/753/_011012774483 |
+| the same | Tømmerfløter med hake | Domkirkeodden | public domain | https://www.europeana.eu/item/753/_011012751123 |
 
 What was changed on them: cut out and made smaller or larger. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
