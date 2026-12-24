@@ -1,0 +1,2142 @@
+{
+ "about": {
+  "axes": "Godot: -z is the far side, where the dead come from; +x the warden's right; +z the town. The middle column of every panorama is +z (tried in Godot 4.7.2).",
+  "light": "All colours are light (linear), not sRGB: a Color for Godot is Color(r, g, b).linear_to_srgb(). Tone mapping LINEAR, exposure 1, no glow, no adjustments: then the numbers give the drawn pictures.",
+  "multiply": "A panorama is stored as bright as it can be; its light is the picture times this (PanoramaSkyMaterial: energy_multiplier).",
+  "import": "Import the skies as Lossless or VRAM Uncompressed, with mipmaps: the picture's fine noise keeps the night from showing steps, and a compressed format takes it out.",
+  "ears": "Rain and thunder must not hide the cries: no loudness is set here. The bolt stands 420 m off, so its thunder comes 1.2 s after the light."
+ },
+ "low": {
+  "what": "for weak graphics cards",
+  "sky_size": 32,
+  "clouds_move": false,
+  "fog_body": false,
+  "near_ring": true,
+  "far_rain_times": 2.4,
+  "falls_share": 0.35,
+  "shadow_size": 2048,
+  "overlay": false
+ },
+ "high": {
+  "sky_size": 128,
+  "clouds_move": true,
+  "fog_body": true,
+  "near_ring": false,
+  "far_rain_times": 1.0,
+  "falls_share": 1.0,
+  "shadow_size": 4096,
+  "overlay": true
+ },
+ "skies": {
+  "night": {
+   "panorama": "sky_night.jpg",
+   "multiply": 0.02599,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.013,
+     0.01235,
+     0.01438
+    ],
+    "up": [
+     -0.00462,
+     -0.00513,
+     -0.00646
+    ]
+   },
+   "clouds": {
+    "whole_turns_an_hour": 1
+   },
+   "fog_body": {
+    "thin": 0.008,
+    "bank": 0.0,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.06,
+    "gorge_top": -4.0,
+    "gorge_soft": 0.0,
+    "gorge_fall": 6.0,
+    "gorge_light": 0.0,
+    "town": 0.0,
+    "deck": 0.13636363636363635,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.0,
+    "billow": 9.0,
+    "along": 0.45,
+    "beyond": 168.0,
+    "colour": [
+     0.824,
+     0.915,
+     1.0
+    ],
+    "sky_in_the_fog": 1.249,
+    "on_the_sky": 0.3,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.9,
+    "lantern_in_the_fog": 0.9
+   },
+   "fog_plain": {
+    "density": 0.0341,
+    "colour": [
+     0.0047,
+     0.00516,
+     0.00634
+    ],
+    "sea_top": null,
+    "sea_soft": 0.0,
+    "sea": 0.06
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 8,
+    "metres_in_godot": 8,
+    "share_seen_in_godot": {
+     "4": 0.401,
+     "8": 0.115,
+     "13": 0.0,
+     "19": 0.0,
+     "26": 0.0
+    }
+   }
+  },
+  "dusk": {
+   "panorama": "sky_dusk.jpg",
+   "multiply": 0.87805,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     -0.00064,
+     0.01581,
+     0.03307
+    ],
+    "up": [
+     -0.01437,
+     -0.00516,
+     0.00187
+    ]
+   },
+   "clouds": {
+    "wind": [
+     0.0015,
+     -0.00052
+    ],
+    "period": 72,
+    "still_at": [
+     0.54331,
+     0.06976,
+     0.83663
+    ],
+    "still_wide": 0.45
+   },
+   "light": {
+    "what": "the last red of the sky",
+    "from": [
+     -0.06924,
+     0.12187,
+     0.99013
+    ],
+    "across_up": [
+     184,
+     7
+    ],
+    "energy": 0.26,
+    "colour": [
+     1.0,
+     0.54,
+     0.32
+    ],
+    "angular_distance": 5.0,
+    "shadow": true,
+    "in_the_fog": 0.007,
+    "specular": 1.0
+   },
+   "fog_body": {
+    "thin": 0.0035,
+    "bank": 0.0,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.09,
+    "gorge_top": -6.0,
+    "gorge_soft": 5.0,
+    "gorge_fall": 0.0,
+    "gorge_light": 1.0,
+    "town": 0.0,
+    "deck": 0.0,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.4,
+    "billow": 14.0,
+    "along": 0.2,
+    "beyond": 0.0,
+    "colour": [
+     1.0,
+     0.548,
+     0.42
+    ],
+    "sky_in_the_fog": 0.53,
+    "on_the_sky": 1.0,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.225,
+    "lantern_in_the_fog": 0.083
+   },
+   "fog_plain": {
+    "density": 0.0035,
+    "colour": [
+     0.0416,
+     0.03242,
+     0.03799
+    ],
+    "sea_top": -6.0,
+    "sea_soft": 5.0,
+    "sea": 0.09
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 0.85
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 26,
+    "metres_in_godot": 26,
+    "share_seen_in_godot": {
+     "4": 0.816,
+     "8": 0.864,
+     "13": 0.868,
+     "19": 0.899,
+     "26": 0.947
+    }
+   }
+  },
+  "pale": {
+   "panorama": "sky_pale.jpg",
+   "multiply": 0.63074,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.01775,
+     0.0186,
+     0.02699
+    ],
+    "up": [
+     -0.00319,
+     -0.00199,
+     0.00297
+    ]
+   },
+   "clouds": {
+    "wind": [
+     0.0015,
+     -0.00052
+    ],
+    "period": 72,
+    "still_at": [
+     0.23894,
+     0.15643,
+     -0.95835
+    ],
+    "still_wide": 0.45
+   },
+   "light": {
+    "what": "the light before the sun",
+    "from": [
+     0.23894,
+     0.15643,
+     -0.95835
+    ],
+    "across_up": [
+     14,
+     9
+    ],
+    "energy": 0.1,
+    "colour": [
+     0.8,
+     0.86,
+     1.0
+    ],
+    "angular_distance": 14.0,
+    "shadow": true,
+    "in_the_fog": 0.012,
+    "specular": 1.0
+   },
+   "fog_body": {
+    "thin": 0.004,
+    "bank": 0.01,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.16,
+    "gorge_top": -4.5,
+    "gorge_soft": 4.0,
+    "gorge_fall": 0.0,
+    "gorge_light": 1.0,
+    "town": 0.0,
+    "deck": 0.0,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.4,
+    "billow": 14.0,
+    "along": 0.2,
+    "beyond": 0.0,
+    "colour": [
+     0.942,
+     0.945,
+     0.913
+    ],
+    "sky_in_the_fog": 0.662,
+    "on_the_sky": 1.0,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.315,
+    "lantern_in_the_fog": 0.115
+   },
+   "fog_plain": {
+    "density": 0.009,
+    "colour": [
+     0.0318,
+     0.03416,
+     0.042
+    ],
+    "sea_top": -4.5,
+    "sea_soft": 4.0,
+    "sea": 0.16
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 26,
+    "metres_in_godot": 26,
+    "share_seen_in_godot": {
+     "4": 0.848,
+     "8": 0.806,
+     "13": 0.614,
+     "19": 0.395,
+     "26": 0.41
+    }
+   }
+  },
+  "dawn": {
+   "panorama": "sky_dawn.jpg",
+   "multiply": 1.03467,
+   "even_light": {
+    "share": 0.95,
+    "middle": [
+     0.01132,
+     0.0085,
+     0.02443
+    ],
+    "up": [
+     -0.04331,
+     -0.04111,
+     -0.02374
+    ]
+   },
+   "clouds": {
+    "wind": [
+     0.0015,
+     -0.00052
+    ],
+    "period": 72,
+    "still_at": [
+     0.23894,
+     0.15643,
+     -0.95835
+    ],
+    "still_wide": 0.45
+   },
+   "light": {
+    "what": "the sun",
+    "from": [
+     0.23894,
+     0.15643,
+     -0.95835
+    ],
+    "across_up": [
+     14,
+     9
+    ],
+    "energy": 1.75,
+    "colour": [
+     1.0,
+     0.6,
+     0.27
+    ],
+    "angular_distance": 0.35,
+    "shadow": true,
+    "in_the_fog": 0.022,
+    "specular": 1.0
+   },
+   "fog_body": {
+    "thin": 0.003,
+    "bank": 0.008,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.18,
+    "gorge_top": -4.0,
+    "gorge_soft": 4.0,
+    "gorge_fall": 0.0,
+    "gorge_light": 1.0,
+    "town": 0.0,
+    "deck": 0.0,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.5,
+    "billow": 14.0,
+    "along": 0.2,
+    "beyond": 0.0,
+    "colour": [
+     1.0,
+     0.794,
+     0.373
+    ],
+    "sky_in_the_fog": 1.341,
+    "on_the_sky": 1.0,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.135,
+    "lantern_in_the_fog": 0.05
+   },
+   "fog_plain": {
+    "density": 0.007,
+    "colour": [
+     0.175,
+     0.119,
+     0.08035
+    ],
+    "sea_top": -4.0,
+    "sea_soft": 4.0,
+    "sea": 0.18
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 1.6,
+    "lantern_energy": 0.35,
+    "windows_times": 0.35
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 26,
+    "metres_in_godot": 26,
+    "share_seen_in_godot": {
+     "4": 0.933,
+     "8": 0.877,
+     "13": 0.764,
+     "19": 0.504,
+     "26": 0.595
+    }
+   }
+  },
+  "rainbow": {
+   "panorama": "sky_rainbow.jpg",
+   "multiply": 0.57349,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.05019,
+     0.05018,
+     0.06512
+    ],
+    "up": [
+     -0.05123,
+     -0.04258,
+     -0.02417
+    ]
+   },
+   "clouds": {
+    "whole_turns_an_hour": 1
+   },
+   "light": {
+    "what": "the sun",
+    "from": [
+     0.26857,
+     0.22495,
+     -0.93662
+    ],
+    "across_up": [
+     16,
+     13
+    ],
+    "energy": 1.0,
+    "colour": [
+     1.0,
+     0.8,
+     0.55
+    ],
+    "angular_distance": 0.35,
+    "shadow": true,
+    "in_the_fog": 0.005,
+    "specular": 0.5
+   },
+   "open": "open_rainbow.jpg",
+   "rainbow": {
+    "picture": "rainbow.png",
+    "from_degrees": 38,
+    "to_degrees": 55,
+    "picture_times": 1.25,
+    "strength": 0.17,
+    "middle": [
+     -0.27224,
+     -0.15643,
+     0.94943
+    ],
+    "sun_across_up": [
+     16,
+     9
+    ]
+   },
+   "fog_body": {
+    "thin": 0.003,
+    "bank": 0.0,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.12,
+    "gorge_top": -5.0,
+    "gorge_soft": 4.0,
+    "gorge_fall": 0.0,
+    "gorge_light": 1.0,
+    "town": 0.0,
+    "deck": 0.0,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.4,
+    "billow": 14.0,
+    "along": 0.2,
+    "beyond": 0.0,
+    "colour": [
+     0.952,
+     0.939,
+     0.936
+    ],
+    "sky_in_the_fog": 0.307,
+    "on_the_sky": 1.0,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.09,
+    "lantern_in_the_fog": 0.033
+   },
+   "fog_plain": {
+    "density": 0.003,
+    "colour": [
+     0.12,
+     0.112,
+     0.108
+    ],
+    "sea_top": -5.0,
+    "sea_soft": 4.0,
+    "sea": 0.12
+   },
+   "surfaces": {
+    "wet": 0.9,
+    "albedo_times": 0.604,
+    "in_puddles_times": 0.441,
+    "roughness": 0.21,
+    "roughness_in_puddles": 0.1,
+    "rings": 0.35,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "rain": {
+    "speed": 8.5,
+    "wind": [
+     1.1,
+     -0.35
+    ],
+    "even": [
+     0.2175,
+     0.2275,
+     0.2665
+    ],
+    "lamps": 0.11,
+    "near": {
+     "count": 1300,
+     "box": [
+      18,
+      11,
+      18
+     ],
+     "long": 0.26,
+     "wide": 0.0016,
+     "strength": 0.55
+    },
+    "far": {
+     "picture": "rain.png",
+     "rings": [
+      {
+       "radius": 2.2,
+       "tile": [
+        1.0,
+        2.0
+       ],
+       "cut": 0.944,
+       "channel": 0,
+       "high": 5.0,
+       "strength": 0.193
+      },
+      {
+       "radius": 5.0,
+       "tile": [
+        3.0,
+        6.0
+       ],
+       "cut": 0.72,
+       "channel": 1,
+       "high": 9.0,
+       "strength": 0.175
+      },
+      {
+       "radius": 12.0,
+       "tile": [
+        6.0,
+        12.0
+       ],
+       "cut": 0.68,
+       "channel": 2,
+       "high": 16.0,
+       "strength": 0.147
+      }
+     ],
+     "only_low": [
+      0
+     ]
+    },
+    "splashes": {
+     "picture": "splash.png",
+     "pictures": [
+      4,
+      4
+     ],
+     "spots": 490,
+     "beat": 0.55,
+     "life": 0.13,
+     "alive": 116,
+     "size": 0.075,
+     "box": [
+      4.9,
+      26
+     ],
+     "ground": [
+      0.0,
+      0.0,
+      -17.0,
+      -10.0
+     ],
+     "strength": 0.8
+    }
+   },
+   "lamps": {
+    "gate_energy": 1.0,
+    "lantern_energy": 0.2,
+    "windows_times": 0.25
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": null,
+    "metres_in_godot": 26,
+    "share_seen_in_godot": {
+     "4": 0.923,
+     "8": 0.886,
+     "13": 0.88,
+     "19": 0.907,
+     "26": 0.969
+    }
+   }
+  },
+  "half": {
+   "panorama": "sky_half.jpg",
+   "multiply": 0.38944,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.0075,
+     0.00706,
+     0.00907
+    ],
+    "up": [
+     -0.00667,
+     -0.00683,
+     -0.00658
+    ]
+   },
+   "clouds": {
+    "wind": [
+     0.0025,
+     -0.00087
+    ],
+    "period": 72,
+    "still_at": [
+     0.24559,
+     0.45399,
+     -0.85649
+    ],
+    "still_wide": 0.3
+   },
+   "light": {
+    "what": "the moon",
+    "from": [
+     0.24559,
+     0.45399,
+     -0.85649
+    ],
+    "across_up": [
+     16,
+     27
+    ],
+    "energy": 0.115,
+    "colour": [
+     0.66,
+     0.78,
+     1.0
+    ],
+    "angular_distance": 0.35,
+    "shadow": true,
+    "in_the_fog": 0.0,
+    "specular": 1.0
+   },
+   "stars": {
+    "picture": "stars.png",
+    "strength": 0.8
+   },
+   "moon": {
+    "picture": "moon_half.png",
+    "at": [
+     0.24559,
+     0.45399,
+     -0.85649
+    ],
+    "across_up": [
+     16,
+     27
+    ],
+    "right": [
+     0.92905,
+     -0.36241,
+     0.07431
+    ],
+    "up": [
+     0.27666,
+     0.81397,
+     0.51079
+    ],
+    "half_width_degrees": 2.4,
+    "strength": 0.8
+   },
+   "open": "open_half.jpg",
+   "fog_body": {
+    "thin": 0.006,
+    "bank": 0.0,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.06,
+    "gorge_top": -4.0,
+    "gorge_soft": 0.0,
+    "gorge_fall": 6.0,
+    "gorge_light": 0.35,
+    "town": 0.0,
+    "deck": 0.13636363636363635,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.0,
+    "billow": 9.0,
+    "along": 0.45,
+    "beyond": 174.0,
+    "colour": [
+     0.871,
+     0.996,
+     1.0
+    ],
+    "sky_in_the_fog": 1.795,
+    "on_the_sky": 0.3,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 1.2,
+    "lantern_in_the_fog": 0.9
+   },
+   "fog_plain": {
+    "density": 0.0321,
+    "colour": [
+     0.00802,
+     0.00943,
+     0.0132
+    ],
+    "sea_top": null,
+    "sea_soft": 0.0,
+    "sea": 0.06
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 13,
+    "metres_in_godot": 13,
+    "share_seen_in_godot": {
+     "4": 0.513,
+     "8": 0.703,
+     "13": 0.189,
+     "19": 0.02,
+     "26": 0.0
+    }
+   }
+  },
+  "full": {
+   "panorama": "sky_full.jpg",
+   "multiply": 0.35093,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.00786,
+     0.00723,
+     0.00958
+    ],
+    "up": [
+     -0.00685,
+     -0.00667,
+     -0.00587
+    ]
+   },
+   "clouds": {
+    "wind": [
+     0.0025,
+     -0.00087
+    ],
+    "period": 72,
+    "still_at": [
+     -0.29317,
+     0.51504,
+     -0.80547
+    ],
+    "still_wide": 0.3
+   },
+   "light": {
+    "what": "the moon",
+    "from": [
+     -0.29317,
+     0.51504,
+     -0.80547
+    ],
+    "across_up": [
+     -20,
+     31
+    ],
+    "energy": 0.46,
+    "colour": [
+     0.66,
+     0.79,
+     1.0
+    ],
+    "angular_distance": 0.35,
+    "shadow": true,
+    "in_the_fog": 0.66,
+    "specular": 1.0
+   },
+   "stars": {
+    "picture": "stars.png",
+    "strength": 0.6
+   },
+   "moon": {
+    "picture": "moon_full.png",
+    "at": [
+     -0.29317,
+     0.51504,
+     -0.80547
+    ],
+    "across_up": [
+     -20,
+     31
+    ],
+    "right": [
+     0.95578,
+     0.17822,
+     -0.23392
+    ],
+    "up": [
+     -0.02307,
+     0.83844,
+     0.54451
+    ],
+    "half_width_degrees": 2.4,
+    "strength": 0.92
+   },
+   "open": "open_full.jpg",
+   "fog_body": {
+    "thin": 0.0035,
+    "bank": 0.006,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.14,
+    "gorge_top": -6.0,
+    "gorge_soft": 4.0,
+    "gorge_fall": 0.0,
+    "gorge_light": 1.0,
+    "town": 0.0,
+    "deck": 0.0,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.5,
+    "billow": 12.0,
+    "along": 0.45,
+    "beyond": 0.0,
+    "colour": [
+     0.931,
+     0.96,
+     1.0
+    ],
+    "sky_in_the_fog": 0.179,
+    "on_the_sky": 1.0,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.225,
+    "lantern_in_the_fog": 0.083
+   },
+   "fog_plain": {
+    "density": 0.0065,
+    "colour": [
+     0.02142,
+     0.0258,
+     0.034
+    ],
+    "sea_top": -6.0,
+    "sea_soft": 4.0,
+    "sea": 0.14
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 19,
+    "metres_in_godot": 19,
+    "share_seen_in_godot": {
+     "4": 0.905,
+     "8": 0.934,
+     "13": 0.777,
+     "19": 0.171,
+     "26": 0.07
+    }
+   }
+  },
+  "sea": {
+   "panorama": "sky_sea.jpg",
+   "multiply": 0.35093,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.00786,
+     0.00723,
+     0.00958
+    ],
+    "up": [
+     -0.00685,
+     -0.00667,
+     -0.00587
+    ]
+   },
+   "clouds": {
+    "wind": [
+     0.0025,
+     -0.00087
+    ],
+    "period": 72,
+    "still_at": [
+     -0.29317,
+     0.51504,
+     -0.80547
+    ],
+    "still_wide": 0.3
+   },
+   "light": {
+    "what": "the moon",
+    "from": [
+     -0.29317,
+     0.51504,
+     -0.80547
+    ],
+    "across_up": [
+     -20,
+     31
+    ],
+    "energy": 0.46,
+    "colour": [
+     0.66,
+     0.79,
+     1.0
+    ],
+    "angular_distance": 0.35,
+    "shadow": true,
+    "in_the_fog": 1.1,
+    "specular": 1.0
+   },
+   "stars": {
+    "picture": "stars.png",
+    "strength": 0.6
+   },
+   "moon": {
+    "picture": "moon_full.png",
+    "at": [
+     -0.29317,
+     0.51504,
+     -0.80547
+    ],
+    "across_up": [
+     -20,
+     31
+    ],
+    "right": [
+     0.95578,
+     0.17822,
+     -0.23392
+    ],
+    "up": [
+     -0.02307,
+     0.83844,
+     0.54451
+    ],
+    "half_width_degrees": 2.4,
+    "strength": 0.92
+   },
+   "open": "open_full.jpg",
+   "fog_body": {
+    "thin": 0.004,
+    "bank": 0.004,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.42,
+    "gorge_top": -2.6,
+    "gorge_soft": 2.2,
+    "gorge_fall": 0.0,
+    "gorge_light": 1.0,
+    "town": 0.0,
+    "deck": 0.0,
+    "size": 7.0,
+    "torn": 0.75,
+    "billows": 0.6,
+    "billow": 12.0,
+    "along": 0.45,
+    "beyond": 0.0,
+    "colour": [
+     0.922,
+     0.958,
+     1.0
+    ],
+    "sky_in_the_fog": 0.361,
+    "on_the_sky": 1.0,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.225,
+    "lantern_in_the_fog": 0.083
+   },
+   "fog_plain": {
+    "density": 0.006,
+    "colour": [
+     0.02422,
+     0.0292,
+     0.039
+    ],
+    "sea_top": -2.6,
+    "sea_soft": 2.2,
+    "sea": 0.42
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 19,
+    "metres_in_godot": 19,
+    "share_seen_in_godot": {
+     "4": 0.915,
+     "8": 0.97,
+     "13": 0.918,
+     "19": 0.462,
+     "26": 0.022
+    }
+   }
+  },
+  "rain": {
+   "panorama": "sky_rain.jpg",
+   "multiply": 0.16055,
+   "even_light": {
+    "share": 0.8,
+    "middle": [
+     0.00216,
+     0.00066,
+     0.00107
+    ],
+    "up": [
+     -0.02495,
+     -0.02745,
+     -0.03218
+    ]
+   },
+   "clouds": {
+    "whole_turns_an_hour": 2
+   },
+   "fog_body": {
+    "thin": 0.016,
+    "bank": 0.0,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.06,
+    "gorge_top": -4.0,
+    "gorge_soft": 0.0,
+    "gorge_fall": 6.0,
+    "gorge_light": 0.0,
+    "town": 0.0,
+    "deck": 0.13636363636363635,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.0,
+    "billow": 9.0,
+    "along": 0.45,
+    "beyond": 151.0,
+    "colour": [
+     0.793,
+     0.88,
+     1.0
+    ],
+    "sky_in_the_fog": 1.256,
+    "on_the_sky": 0.3,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.45,
+    "lantern_in_the_fog": 0.9
+   },
+   "fog_plain": {
+    "density": 0.0421,
+    "colour": [
+     0.00723,
+     0.00799,
+     0.01027
+    ],
+    "sea_top": null,
+    "sea_soft": 0.0,
+    "sea": 0.06
+   },
+   "surfaces": {
+    "wet": 1.0,
+    "albedo_times": 0.56,
+    "in_puddles_times": 0.392,
+    "roughness": 0.21,
+    "roughness_in_puddles": 0.1,
+    "rings": 1.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "rain": {
+    "speed": 8.5,
+    "wind": [
+     1.1,
+     -0.35
+    ],
+    "even": [
+     0.0266,
+     0.0294,
+     0.0378
+    ],
+    "lamps": 0.11,
+    "near": {
+     "count": 5200,
+     "box": [
+      18,
+      11,
+      18
+     ],
+     "long": 0.34,
+     "wide": 0.0016,
+     "strength": 0.85
+    },
+    "far": {
+     "picture": "rain.png",
+     "rings": [
+      {
+       "radius": 2.2,
+       "tile": [
+        1.0,
+        2.0
+       ],
+       "cut": 0.86,
+       "channel": 0,
+       "high": 5.0,
+       "strength": 0.275
+      },
+      {
+       "radius": 5.0,
+       "tile": [
+        3.0,
+        6.0
+       ],
+       "cut": 0.3,
+       "channel": 1,
+       "high": 9.0,
+       "strength": 0.25
+      },
+      {
+       "radius": 12.0,
+       "tile": [
+        6.0,
+        12.0
+       ],
+       "cut": 0.2,
+       "channel": 2,
+       "high": 16.0,
+       "strength": 0.21
+      }
+     ],
+     "only_low": [
+      0
+     ]
+    },
+    "splashes": {
+     "picture": "splash.png",
+     "pictures": [
+      4,
+      4
+     ],
+     "spots": 1820,
+     "beat": 0.55,
+     "life": 0.13,
+     "alive": 430,
+     "size": 0.075,
+     "box": [
+      4.9,
+      26
+     ],
+     "ground": [
+      0.0,
+      0.0,
+      -17.0,
+      -10.0
+     ],
+     "strength": 0.8
+    }
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 4,
+    "metres_in_godot": 8,
+    "share_seen_in_godot": {
+     "4": 0.302,
+     "8": 0.242,
+     "13": 0.038,
+     "19": 0.0,
+     "26": 0.0
+    }
+   }
+  },
+  "storm": {
+   "panorama": "sky_storm.jpg",
+   "multiply": 0.01999,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.0174,
+     0.01738,
+     0.02073
+    ],
+    "up": [
+     0.00298,
+     0.00324,
+     0.00416
+    ]
+   },
+   "clouds": {
+    "whole_turns_an_hour": 3
+   },
+   "light": {
+    "what": "lightning: 0, and `energy` at a stroke",
+    "from": [
+     -0.41758,
+     0.61566,
+     -0.66827
+    ],
+    "across_up": [
+     -32,
+     38
+    ],
+    "energy": 0.42,
+    "colour": [
+     0.8,
+     0.87,
+     1.0
+    ],
+    "angular_distance": 2.0,
+    "shadow": true,
+    "in_the_fog": 0.0,
+    "specular": 0.5
+   },
+   "fog_body": {
+    "thin": 0.014,
+    "bank": 0.0,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.06,
+    "gorge_top": -4.0,
+    "gorge_soft": 0.0,
+    "gorge_fall": 6.0,
+    "gorge_light": 0.0,
+    "town": 0.0,
+    "deck": 0.13636363636363635,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.0,
+    "billow": 9.0,
+    "along": 0.45,
+    "beyond": 155.0,
+    "colour": [
+     0.831,
+     0.9,
+     1.0
+    ],
+    "sky_in_the_fog": 0.845,
+    "on_the_sky": 0.3,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.514,
+    "lantern_in_the_fog": 0.9
+   },
+   "fog_plain": {
+    "density": 0.0401,
+    "colour": [
+     0.00664,
+     0.00734,
+     0.00943
+    ],
+    "sea_top": null,
+    "sea_soft": 0.0,
+    "sea": 0.06
+   },
+   "surfaces": {
+    "wet": 1.0,
+    "albedo_times": 0.56,
+    "in_puddles_times": 0.392,
+    "roughness": 0.21,
+    "roughness_in_puddles": 0.1,
+    "rings": 1.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "rain": {
+    "speed": 8.5,
+    "wind": [
+     1.1,
+     -0.35
+    ],
+    "even": [
+     0.0316,
+     0.0349,
+     0.0448
+    ],
+    "lamps": 0.11,
+    "near": {
+     "count": 5200,
+     "box": [
+      18,
+      11,
+      18
+     ],
+     "long": 0.34,
+     "wide": 0.0016,
+     "strength": 0.85
+    },
+    "far": {
+     "picture": "rain.png",
+     "rings": [
+      {
+       "radius": 2.2,
+       "tile": [
+        1.0,
+        2.0
+       ],
+       "cut": 0.86,
+       "channel": 0,
+       "high": 5.0,
+       "strength": 0.275
+      },
+      {
+       "radius": 5.0,
+       "tile": [
+        3.0,
+        6.0
+       ],
+       "cut": 0.3,
+       "channel": 1,
+       "high": 9.0,
+       "strength": 0.25
+      },
+      {
+       "radius": 12.0,
+       "tile": [
+        6.0,
+        12.0
+       ],
+       "cut": 0.2,
+       "channel": 2,
+       "high": 16.0,
+       "strength": 0.21
+      }
+     ],
+     "only_low": [
+      0
+     ]
+    },
+    "splashes": {
+     "picture": "splash.png",
+     "pictures": [
+      4,
+      4
+     ],
+     "spots": 1820,
+     "beat": 0.55,
+     "life": 0.13,
+     "alive": 430,
+     "size": 0.075,
+     "box": [
+      4.9,
+      26
+     ],
+     "ground": [
+      0.0,
+      0.0,
+      -17.0,
+      -10.0
+     ],
+     "strength": 0.8
+    }
+   },
+   "lightning": {
+    "flash_picture": "flash_storm.jpg",
+    "flash_multiply": 0.55437,
+    "bolts": {
+     "a": {
+      "picture": "bolt_a.png",
+      "glow": "bolt_a_glow.png",
+      "wide_by_high": 0.886
+     },
+     "b": {
+      "picture": "bolt_b.png",
+      "glow": "bolt_b_glow.png",
+      "wide_by_high": 1.385
+     },
+     "c": {
+      "picture": "bolt_c.png",
+      "glow": "bolt_c_glow.png",
+      "wide_by_high": 1.059
+     }
+    },
+    "across": -24,
+    "far_away": 420,
+    "high": 210,
+    "thunder_after": 1.22,
+    "colour": [
+     0.8,
+     0.86,
+     1.0
+    ],
+    "strokes": [
+     {
+      "second": 1.3,
+      "strength": 0.75,
+      "bolt": null
+     },
+     {
+      "second": 3.6,
+      "strength": 1.0,
+      "bolt": "a"
+     }
+    ],
+    "then_every": [
+     18,
+     40
+    ],
+    "swell": [
+     [
+      -0.06,
+      0.0
+     ],
+     [
+      0.04,
+      1.0
+     ],
+     [
+      0.16,
+      0.8
+     ],
+     [
+      0.42,
+      0.34
+     ],
+     [
+      0.95,
+      0.07
+     ],
+     [
+      1.35,
+      0.0
+     ]
+    ],
+    "bolt_seen": [
+     -0.1,
+     0.75
+    ],
+    "never_closer_than": 1.5,
+    "rule": "One breath of light for each stroke: up in a tenth of a second, gone in 1.35 s. Never two within 1.5 s, and never white over the whole picture."
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 19,
+    "metres_in_godot": 13,
+    "share_seen_in_godot": {
+     "4": 0.553,
+     "8": 0.476,
+     "13": 0.351,
+     "19": 0.103,
+     "26": 0.004
+    }
+   }
+  },
+  "fog": {
+   "panorama": "sky_fog.jpg",
+   "multiply": 0.02599,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.00977,
+     0.00904,
+     0.01069
+    ],
+    "up": [
+     -0.0063,
+     -0.00697,
+     -0.00857
+    ]
+   },
+   "clouds": {
+    "whole_turns_an_hour": 0
+   },
+   "fog_body": {
+    "thin": 0.03,
+    "bank": 0.085,
+    "bank_foot": -0.5,
+    "bank_high": 2.8,
+    "gorge": 0.25,
+    "gorge_top": -3.0,
+    "gorge_soft": 3.0,
+    "gorge_fall": 0.0,
+    "gorge_light": 1.0,
+    "town": 0.0,
+    "deck": 0.0,
+    "size": 3.6,
+    "torn": 0.8,
+    "billows": 0.85,
+    "billow": 8.0,
+    "along": 0.45,
+    "beyond": 0.0,
+    "colour": [
+     0.851,
+     0.943,
+     1.0
+    ],
+    "sky_in_the_fog": 1.26,
+    "on_the_sky": 1.0,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.765,
+    "lantern_in_the_fog": 0.202
+   },
+   "fog_plain": {
+    "density": 0.0725,
+    "colour": [
+     0.0185,
+     0.0202,
+     0.024
+    ],
+    "sea_top": -3.0,
+    "sea_soft": 3.0,
+    "sea": 0.25
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 13,
+    "metres_in_godot": 8,
+    "share_seen_in_godot": {
+     "4": 0.63,
+     "8": 0.808,
+     "13": 0.047,
+     "19": 0.0,
+     "26": 0.0
+    }
+   }
+  },
+  "smog": {
+   "panorama": "sky_smog.jpg",
+   "multiply": 0.02998,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.00613,
+     0.00876,
+     0.01578
+    ],
+    "up": [
+     -0.00935,
+     -0.00709,
+     -0.00396
+    ]
+   },
+   "clouds": {
+    "whole_turns_an_hour": 0
+   },
+   "fog_body": {
+    "thin": 0.014,
+    "bank": 0.05,
+    "bank_foot": -0.5,
+    "bank_high": 4.5,
+    "gorge": 0.1,
+    "gorge_top": -3.0,
+    "gorge_soft": 3.0,
+    "gorge_fall": 0.0,
+    "gorge_light": 1.0,
+    "town": 0.075,
+    "deck": 0.0,
+    "size": 5.5,
+    "torn": 0.7,
+    "billows": 0.75,
+    "billow": 10.0,
+    "along": 0.45,
+    "beyond": 0.0,
+    "colour": [
+     1.0,
+     0.759,
+     0.351
+    ],
+    "sky_in_the_fog": 0.888,
+    "on_the_sky": 1.0,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.495,
+    "lantern_in_the_fog": 0.131
+   },
+   "fog_plain": {
+    "density": 0.039,
+    "colour": [
+     0.019,
+     0.014,
+     0.0075
+    ],
+    "sea_top": -3.0,
+    "sea_soft": 3.0,
+    "sea": 0.1
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 0.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.3
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 13,
+    "metres_in_godot": 8,
+    "share_seen_in_godot": {
+     "4": 0.721,
+     "8": 0.591,
+     "13": 0.107,
+     "19": 0.0,
+     "26": 0.0
+    }
+   }
+  },
+  "snow": {
+   "panorama": "sky_snow.jpg",
+   "multiply": 0.14879,
+   "even_light": {
+    "share": 1.0,
+    "middle": [
+     0.00303,
+     0.00137,
+     0.00346
+    ],
+    "up": [
+     -0.03312,
+     -0.0356,
+     -0.03935
+    ]
+   },
+   "clouds": {
+    "whole_turns_an_hour": 1
+   },
+   "fog_body": {
+    "thin": 0.012,
+    "bank": 0.0,
+    "bank_foot": -0.5,
+    "bank_high": 2.2,
+    "gorge": 0.06,
+    "gorge_top": -4.0,
+    "gorge_soft": 0.0,
+    "gorge_fall": 6.0,
+    "gorge_light": 0.0,
+    "town": 0.0,
+    "deck": 0.13636363636363635,
+    "size": 4.5,
+    "torn": 0.75,
+    "billows": 0.0,
+    "billow": 9.0,
+    "along": 0.45,
+    "beyond": 159.0,
+    "colour": [
+     0.794,
+     0.898,
+     1.0
+    ],
+    "sky_in_the_fog": 1.168,
+    "on_the_sky": 0.3,
+    "wind": [
+     0.25,
+     -0.1
+    ],
+    "length": 80,
+    "gate_in_the_fog": 0.6,
+    "lantern_in_the_fog": 0.9
+   },
+   "fog_plain": {
+    "density": 0.0381,
+    "colour": [
+     0.00756,
+     0.00851,
+     0.01072
+    ],
+    "sea_top": null,
+    "sea_soft": 0.0,
+    "sea": 0.06
+   },
+   "surfaces": {
+    "wet": 0.0,
+    "albedo_times": 1.0,
+    "in_puddles_times": 1.0,
+    "roughness": null,
+    "roughness_in_puddles": null,
+    "rings": 0.0,
+    "rings_picture": "rings.png",
+    "rings_metres": 1.0,
+    "rings_seconds": 0.8,
+    "rings_pictures": [
+     4,
+     4
+    ],
+    "snow": 1.0,
+    "snow_colour": [
+     0.72,
+     0.75,
+     0.8
+    ],
+    "snow_roughness": 0.85,
+    "snow_where_up_is_over": [
+     0.52,
+     0.8
+    ]
+   },
+   "snow": {
+    "picture": "snow.png",
+    "pictures": [
+     4,
+     4
+    ],
+    "speed": 1.0,
+    "wind": [
+     0.35,
+     -0.12
+    ],
+    "even": [
+     0.132,
+     0.1485,
+     0.187
+    ],
+    "lamps": 0.21,
+    "depths": [
+     {
+      "count": 9000,
+      "box": [
+       10,
+       7,
+       10
+      ],
+      "size": 0.016,
+      "strength": 1.0
+     },
+     {
+      "count": 26000,
+      "box": [
+       26,
+       12,
+       26
+      ],
+      "size": 0.025,
+      "strength": 0.7
+     },
+     {
+      "count": 24000,
+      "box": [
+       84,
+       26,
+       84
+      ],
+      "size": 0.04,
+      "strength": 0.6
+     }
+    ]
+   },
+   "lamps": {
+    "gate_energy": 4.0,
+    "lantern_energy": 1.6,
+    "windows_times": 1.0
+   },
+   "the_dead_are_seen": {
+    "metres_in_the_drawn_pictures": 13,
+    "metres_in_godot": 8,
+    "share_seen_in_godot": {
+     "4": 0.402,
+     "8": 0.341,
+     "13": 0.105,
+     "19": 0.0,
+     "26": 0.0
+    }
+   }
+  }
+ }
+}

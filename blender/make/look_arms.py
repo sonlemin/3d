@@ -334,8 +334,9 @@ def photographs(letter, fresh=False):
 
 
 def moving(letter):
-    """The strap, the ropes and all clips of make/arms_moves.py on to the finished arms: work/scanned/arms_<letter>.glb has them afterwards. The ropes
+    """The strap, the ropes and all clips of make/arms_moves.py and make/arms_falls.py on to the finished arms: work/scanned/arms_<letter>.glb has them afterwards. The ropes
     and the strap keep their shared materials, which make/hands.py gives a surface. The arms without them are kept in work/arms/, so it can be done again."""
+    import arms_falls
     import arms_moves
     import night
     file, still = kit.DRESSED / (kit.named("arms", letter) + ".glb"), kit.WORK / "arms" / ("arms_%s_finished_plain.glb" % letter)
@@ -353,6 +354,7 @@ def moving(letter):
     for bone in rig.pose.bones:
         bone.custom_shape = None
     arms_moves.moves(rig)
+    arms_falls.moves(rig)
     bpy.ops.object.select_all(action="DESELECT")
     for item in home.objects:
         item.select_set(True)
@@ -366,9 +368,11 @@ def moving(letter):
 
 def finish(letter, fresh=False, clips=False):
     _body, rig = model(letter, fresh)
-    if clips:                                                       # all 24 of them (make/arms_moves.py): for the idea that is picked
+    if clips:                                                       # all of them (make/arms_moves.py, then make/arms_falls.py): for the idea that is picked
+        import arms_falls
         import arms_moves
         arms_moves.moves(rig)
+        arms_falls.moves(rig)
     kit.export(kit.named("arms", letter))
     return kit.check(kit.named("arms", letter))
 

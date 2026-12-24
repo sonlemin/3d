@@ -51,6 +51,7 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `landing_things.py`, `real_things.py`, `yard_real.py` | Wooden Stool 01 | Kuutti Siitonen | CC0 1.0 | https://polyhaven.com/a/wooden_stool_01 |
 | `scanwall.py`, `photo.py` | Broken Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/broken_wall |
 | `look_arms.py`, `photo.py`, `ally_wear.py` | Brown Leather | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_leather |
+| `letters.py`: the sunk field of a carved name | Fine Grained Wood | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/fine_grained_wood |
 | `boards.py` | Brown Planks 09 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_planks_09 |
 | `real_hand.py`, `look_arms.py`, `photo.py`, `ally_wear.py` | Caban | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/caban |
 | `look_bell.py`: the wool grip on the bell's rope; `photo.py` | Curly Teddy Natural | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/curly_teddy_natural |
@@ -66,7 +67,7 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `photo.py`, `look_bell.py` | Rough Wood | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rough_wood |
 | `hook.py`, `photo.py` | Rust Coarse 01 | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rust_coarse_01 |
 | `photo.py` | Rustic Stone Wall 02 | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/rustic_stone_wall_02 |
-| `look_wedge.py`: the split wood of the wedges | Silver Oak Veneer 01 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/silver_oak_veneer_01 |
+| `look_wedge.py`, `beam_stub.py`, `section_break.py`: split wood | Silver Oak Veneer 01 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/silver_oak_veneer_01 |
 | `tally_board.py` | Slab Tiles | Dario Barresi, Dimitrios Savva | CC0 1.0 | https://polyhaven.com/a/slab_tiles |
 | `photo.py` | White Rough Plaster | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/white_rough_plaster |
 | `photo.py`, `ally_wear.py` | Wood Table Worn | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/wood_table_worn |
@@ -138,5 +139,30 @@ On the sheets of the bells, the flasks, the wedges, the arms and the allies, `pi
 | the same | Tømmerfløter med hake | Domkirkeodden | public domain | https://www.europeana.eu/item/753/_011012751123 |
 
 What was changed on them: cut out and made smaller or larger. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+The six variants of the dead (`crowd.py`) are built on the same mourners and the same MakeHuman body as the first three, and on one more: Saint Jerome and the Lion, about 1495, carved by Tilman Riemenschneider, scanned by the Cleveland Museum of Art (CC0 1.0, https://www.clevelandart.org/art/1946.82): the cloth over the head of `grappler_f` and `hatchling_e`. Looked at for them, with nothing of them in a file: photographs of the mourners in Dijon (Wikimedia Commons, CC0); Callot, The Beggars (Cleveland Museum of Art, CC0, https://www.clevelandart.org/art/2008.34.20); Millet, Women Carrying Faggots, and Retreat from the Storm (The Metropolitan Museum of Art, CC0, https://www.metmuseum.org/art/collection/search/459567 and https://www.metmuseum.org/art/collection/search/438616); Rembrandt, Old Beggar Woman with a Gourd (National Gallery of Art, CC0).
+
+What lies in `out/sky/`, the skies as game files (`tools/sky_bake.py`, `make/sky_files.py`):
+
+| File | Source | Author | Licence | Address |
+|---|---|---|---|---|
+| `sky_dusk.jpg` | Belfast Sunset (Pure Sky) | Greg Zaal, Dimitrios Savva, Jarod Guest, Poly Haven | CC0 1.0 | https://polyhaven.com/a/belfast_sunset_puresky |
+| `sky_pale.jpg`, `sky_dawn.jpg` | Kloppenheim 06 (Pure Sky) | Greg Zaal, Jarod Guest, Poly Haven | CC0 1.0 | https://polyhaven.com/a/kloppenheim_06_puresky |
+| `sky_rainbow.jpg`, `sky_rain.jpg`, `sky_snow.jpg` | Overcast Soil (Pure Sky) | Jarod Guest, Sergej Majboroda, Poly Haven | CC0 1.0 | https://polyhaven.com/a/overcast_soil_puresky |
+| `moon_full.png`, `moon_half.png` | Two engravings of the moon, 1635 | Claude Mellan, The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/393543 and https://www.metmuseum.org/art/collection/search/359769 |
+| `stars.png` | Bright Star Catalogue, 5th edition, 1991 | D. Hoffleit, W. H. Warren Jr., NASA | public domain | http://tdc-www.harvard.edu/catalogs/bsc5.dat.gz |
+| `bolt_a.png` | Lightning NOAA | C. Clark, NOAA | public domain | https://commons.wikimedia.org/wiki/File:Lightning_NOAA.jpg |
+| `bolt_b.png` | Lightning bolt, Johnston, Iowa | NOAA Photo Library | public domain | https://commons.wikimedia.org/wiki/File:Lightning_bolt,_Johnston,_Iowa_(27661834650).jpg |
+| `bolt_c.png` | Wea00619 | NOAA Photo Library | public domain | https://commons.wikimedia.org/wiki/File:Wea00619_(11952104403).jpg |
+| `splash.png` | A Study of Splashes, 1908, page 55, Series II | A. M. Worthington | public domain | https://archive.org/details/studyofsplashes00wortrich |
+| `snow.png` | Snow crystals 565, 785, 814, 815, 869, 872, 890, 1902 | Wilson A. Bentley, NOAA | public domain | https://commons.wikimedia.org/wiki/File:Bentley_Snowflake_565.jpg (the others: the same address with their number) |
+
+The clouds of night, half moon, full moon, sea of mist, storm, fog and smog, the rainbow, the strokes of the rain and the rings on the water are calculated. The effects in `out/fx/` are all calculated (`make/fx_fluid.py`; how the small eddies are kept: Fedkiw, Stam and Jensen, 2001).
+
+Looked at for how the dead leave, with nothing of them in a file here: Eadweard Muybridge, Animal Locomotion, 1887, plates 255 and 318; El Greco, The Nobleman with his Hand on his Chest; True Williams, Jumping Frog, 1875 (all public domain, Wikimedia Commons); Kneeling Carthusian Monk (Cleveland Museum of Art, CC0, https://clevelandart.org/art/1966.112); two prints after Michelangelo's bathers (The Metropolitan Museum of Art, CC0, https://www.metmuseum.org/art/collection/search/342679 and https://www.metmuseum.org/art/collection/search/342680).
+
+Looked at for fog, dust and smoke, with nothing of them in a file here, all on Wikimedia Commons: public domain: Airplane vortex (NASA Langley), Leonardo da Vinci's Deluge drawings, Avtex Fiber Boiler House (U.S. Army Corps of Engineers), Dust devil (Roman Ranniew), 091202-M-1558F-247 (U.S. Marines), Fog bank over Mattole Beach (blmcalifornia); CC BY: Kelvin-Helmholtz waves (Astronautilus), Funnel cloud in Aurora (Lyn Lomasi), A sauna in Vahto (Anssi Koskinen), Upper Antelope Canyon (Gregory Smith), Sandfall in Antelope Canyon (Alen Ištoković).
+
+Looked at for the hands that fall and climb, for beams that break and for letters cut and written, with nothing of them in a file here: photographs of the US Department of Defense on Wikimedia Commons (public domain); Eadweard Muybridge, Animal Locomotion, 1887 (The Metropolitan Museum of Art, CC0, https://www.metmuseum.org/art/collection/search/266435); A. N. Talbot, Tests of Timber Beams, 1909 (public domain, https://archive.org/details/testsoftimberbea00talbrich); S. J. Record, The Mechanical Properties of Wood, 1914 (public domain, https://www.gutenberg.org/ebooks/12299); a temporary rope bridge, engraving by J. H. Kernot after C. Varley (Wellcome Collection, public domain, https://wellcomecollection.org/works/ad42umx9); the beam of Michel Scherer, 1595 (Argonautos, CC0, Wikimedia Commons); the account book of John Goddard, 1775 (Wikimedia Commons); a bicycling log-book (Wellcome Collection, CC BY 4.0). The letters and the ink are drawn by our own scripts, no font is used. The section's fall was worked out with MuJoCo (Google DeepMind, Apache 2.0, https://github.com/google-deepmind/mujoco).
 
 The models built here were made with Claude in Blender. The game's store page has to say that AI was used (GDD).

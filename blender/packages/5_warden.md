@@ -54,6 +54,13 @@ So a resting hand lives at the left or right of the band, or above it: `(-0.50, 
 | `cannot_left`, `cannot_right` | one | 0.6 | reaches, stops short, opens empty. It must also look right when it reaches into empty air. The left hand holds the hammer: it lets the head sink instead (proposal) |
 | `forearm_raise` | left | 0.3 | the inked forearm turns up in front of the eye; only the end must be clear of the caption |
 | `forearm_ink` | left | 2 | held there while the name appears, a slight tremble of effort, no pen in sight |
+| `climb_back` | both | 5 | fingers over the planks' edges, the hammer lies beside them, the lantern on its side; elbows out, then arms like pillars. The hammer is in the hand again at 4.3 s |
+| `knocked_down` | both | 1.5 | the hammer slips, is taken again at 0.8 s, both hands push from 1.1 s |
+| `edge_right-loop`, `edge_left-loop` | both | 1.6 | round an open section on the beam: one hand goes along the rail's rope, two holds a round |
+| `edge_bare-loop` | both | 1.6 | the same where the rope was stripped: arms out for balance |
+| `cross-loop` | both | 1.6 | hand over hand under the rope across a gap |
+| `empty-loop` | right | 4 | the right hand while the lantern hangs on its pole. `lantern_hang` ends in its first pose |
+| `wedge_down` | left | 3 | six blows straight down, for the town's nest |
 
 Lengths of strikes and holds are the game's. The quarter-second poses, `let_go`, `cannot`, `shutter` and `build` are proposals. Which forearm carries the ink is written nowhere: the left is a proposal. Sonlm finds the holds a little slow, so a clip must survive being played faster.
 
@@ -64,18 +71,23 @@ Lengths of strikes and holds are the game's. The quarter-second poses, `let_go`,
 - **What they add:** `wrist_strap`, `haul_rope`, `haul_rope_right`, parts that are shown only while a hand hauls.
 - **Field for the ink:** on the inner side of the left forearm, from 3 to 22 cm above the wrist and 8.5 cm wide. It is bare in all three ideas.
 
+- **What happens to the warden** is in `make/arms_falls.py`: seven more things the hands tell, each after photographs of people who do it. `make/look_night.py -- falls:c` (k, e, x, w) and `falls_empty` draw them.
+- **The ink:** `arm_ink` is a thin patch of skin on that field, cut from the arms themselves (`make/arm_ink.py patch`, again after every rebuild of the arms). `out/arm_ink/` holds 108 marks written by hand with a pen: strokes, bar, ring and an alphabet, and for each point of a mark the moment at which the pen comes by, so the name writes itself. A name of 23 letters comes out at 55 % of full size; that is the limit.
+
 **Build it so.**
 - Do not start from nothing: hands are the hardest thing here. `SOURCES.md`, section 1, lists free ones (CC0): the Godot XR Tools hands, WRAD ARMS, or arms cut from an MPFB body. Bring one in, scale it to `figure.ARMS`, cut it to the game's planes, hang it on the skeleton with `figure.hang`.
 - Work-worn, not old: broad knuckles, short nails, a thick thumb. Sleeve rolled above the elbow so that its end hides where the arm stops.
 - The curl that grips a 3 cm handle is about 75 to 85 degrees. Look at the strip from the palm's side too: fingers that pass through the handle are the commonest fault.
 
-**Where the lantern goes while the right hand works.** All 26 clips are made for the strap at the right wrist; Sonlm still picks (`DECISIONS.md`). The wire's opening is 8 x 3.5 cm, so no hand goes through it: a leather strap joins wire and wrist. With the belt or the other hand nearly all clips of the right hand are made again, with the other hand those of the left too.
+**Where the lantern goes while the right hand works.** All clips are made for the strap at the right wrist, as picked (`DECISIONS.md`). The wire's opening is 8 x 3.5 cm, so no hand goes through it: a leather strap joins wire and wrist. With the belt or the other hand nearly all clips of the right hand are made again, with the other hand those of the left too.
 
 **Weak points of the movements.** 
 - While the right hand works, one looks 25 to 55 degrees down and sees the lantern's hood, its glow and the lit planks, but not the flame. No pose of the arm changes that. A way out for the game: let the pierced holes of the hood glow.
 - In `bell_pull` and `cannot_right` the lantern leaves the picture for up to 0.45 s.
 - `lantern_hang`: the hook is 1.75 m from the eye and the arm 0.6 m long, so the lantern glides the rest of the way in 0.15 s.
-- There is no pose yet for an empty right hand while the lantern hangs on a pole.
+- In `climb_back` the lantern's glass is turned away until 3 s: one sees its light and not its flame.
+- In `knocked_down` a cut sleeve end shows for a moment to someone who looks 30 degrees down.
+- The rope in the fist is nearest to the lamp and burns out to yellow: the game gives it half of the light.
 - Clips of a quarter second last 0.267 s, eight pictures.
 
 **Second round, not in the contract yet.** The documents describe these moves but say nothing of the hands: crossing a gap hand over hand (ten reaches of 0.8 s, 0.48 s of it pulling), climbing back over the edge (5 s; a hand lying on the deck is in view from 26 cm ahead), edging along a beam (4 s), being knocked down (1.5 s). Ask Sonlm once the first round is liked.

@@ -19,6 +19,7 @@ import bpy
 import clay
 import diver as first
 import drapery
+import farewell
 import figure
 import kit
 import mourners
@@ -909,7 +910,8 @@ def walk_loop(m, need):
     m.walk("walk-loop", 1.3, 1.0, stance=.58, lift=.035, lean=0.0, bob=.020, sway=.036, hip_twist=5.0, swing=0.0, heel=22.0, extra=stiff, late={"head": .08})
 
 
-CLIPS = {**first.CLIPS, "walk-loop": walk_loop}
+CLIPS = {**first.CLIPS, "walk-loop": walk_loop, **farewell.DIVER}
+AIR["sink"] = farewell.AIR
 
 
 def clips(rig, only=()):

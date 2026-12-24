@@ -37,6 +37,7 @@ DENSE = {"hammer": 3000, "lantern": 2200, "hook": 3000, "plank": 819, "grappler"
          "lantern_pole": 600, "trap_ready": 400, "trap_spent": 400, "sweep_ready": 400, "sweep_spent": 400, "pole": 600,
          "swing_beam": 400,
          "trapdoor": 384, "practice_pin": 840,
+         "ribs": 600, "beam_stub": 780, "section_break": 400,
          "arms": 2600, "oil_flask": 1200, "wedge": 1200, "ally": 500, "bell": 700}      # texels to a metre
 THIN = {"hammer", "lantern", "hook"}
 WIDE = {"cliff_town": 3.0, "cliff_far": 3.0, "ridge": 40.0, "old_bridge": 1.5, "far_pier": 0.8, "far_crest": 0.8, "town_pier": 0.8, "town": 0.35, "town_yard": 0.4, "nest_crack": 0.8, "nest_slab": 0.6}  # metres that the shade looks out
@@ -262,6 +263,10 @@ def dress(word):
     print("texels without a recipe: %d of %d" % (left.sum(), there.sum()))
     there &= ~left
     kit.DRESSED.mkdir(parents=True, exist_ok=True)
+    most = kit.SPEC["assets"].get(name, {}).get("palest")          # fresh wood in the lantern's light burns out to yellow: no colour lighter than this (0 to 1, linear)
+    if most:
+        light = np.maximum(base[..., :3] @ np.array((0.21, 0.72, 0.07)), 1e-5)
+        base[..., :3] *= np.where(light > most * 0.6, (most * 0.6 + (light - most * 0.6) * 0.4) / light, 1.0)[..., None]
     images = [picture(name + "_colour", surface.display(spread(base, there, 6)), True),
               picture(name + "_normal", spread(bumps, there, 6), False), picture(name + "_rough", spread(rough, there, 6), False)]
     exact(name + "_lines", spread(lines, there, 8)[1::2, 1::2], stage.scene)

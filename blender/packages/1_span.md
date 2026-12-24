@@ -110,3 +110,14 @@ A nest sobs for 40 s inside a pier: wave 4 in the far one, wave 5 in the town's,
 - Behind both is a rough hole that ends in black, 57 cm deep in the wall and 37 cm deep in the floor.
 - Not on any single photograph: a pier stone broken like this one. The shell and the open joint are two real ones put together (`make/look_wedge.py` names them).
 - Made: `make/nests.py`.
+
+## `ribs`, `beam_stub`, `section_break`
+
+What happens to a section that loses its planks, and then itself.
+
+- `ribs`: seven split poles on two ropes, 8 to 19 cm under the planks, one below each place but the last. They answer Sonlm's "like i am walking on air": where planks are gone the feet stand on them, and the gap between them still reads as a gap. With the last plank they let go (clip `drop`, 1.2 s). Made after a rope bridge with a floor of poles (an old engraving); a real one has its poles close together, ours has one for each plank.
+- `section_break`: the whole section, made of the finished pieces that lie there today, so nobody sees the change. Clips: `creak-loop` (2 s, 5 cm deep, no plank tilts), `groan` (2 s, down to 25 cm: laths spring off at 0.40 and 0.97 s, the right beam cracks half through at 1.42 s, from 1.7 s on it goes), `fall` (2 s; at 1.5 s one sees nothing of it any more). How it falls is worked out from the weights by a free program for solid bodies (MuJoCo; `make/section_fall.py`), and how a beam breaks was learnt from photographs of twenty-four railway beams that were loaded until they broke, 1909.
+- `beam_stub` a, b: the torn beam ends that stay at the neighbours, a with the torn rope on its post. After the last picture of `fall` they stand exactly where the pieces are.
+- Seen from the next section the fall is dark, if no lantern hangs on that pole. From the edge it reads well.
+- `section_break` is too large for `tools/dress.py`: `make/section_break.py` paints itself, in three steps (its first lines tell them).
+- Made: `make/ribs.py`, `make/beam_stub.py`, `make/section_break.py`.

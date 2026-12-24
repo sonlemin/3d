@@ -67,18 +67,24 @@ Sonlm: "Is there more things to model or asset? do them". Claude compared the de
 |---|---|---|
 | The town's nest, and both nests break open | `night_nests.jpg` | Under the old cracked slab of the landing, left of the way: nearest to where the sobbing comes from, and nothing stands on it. It breaks from below in a star, stands up, takes the wedge straight down, or bursts. The stones of both nests fall as real stones would |
 | Icon, cover and banner for the game's page | `../store/` | The lantern as icon; one of the dead walking home as cover, with and without the name (a working title); the whole bridge as banner. Drawn from the models. They show the finished look, which the game itself does not have yet |
+| Your hands when you fall, climb back, are knocked down, edge along a beam and cross under a rope; and the empty right hand | `night_hands.jpg` | Nine more movements of the arms you picked. The hands tell what happens, for there is no text on the screen. Your view never shakes: only the hands move |
+| A section that breaks | `night_section.jpg` | It creaks, groans for two seconds while laths spring off, then tears in the middle and falls. Torn beam ends and a torn rope stay |
+| Poles under missing planks | `night_section.jpg` | You said "like i am walking on air" (DW-46). Now thin poles carry your feet where planks are gone. They go with the last plank |
+| A carved name, and the ink on your arm | `night_letters.jpg` | Cut with a knife as carpenters did in 1595; written by hand on the left forearm, planks and ropes as strokes in fives. The name in the pictures is invented: the six real names are yours to write |
+| Six more of the dead | `night_crowd.jpg` | Two more Grapplers, one more Diver, three more hatchlings, in other clothes: a coil of rope, a cloth over the head, a torn veil, a bundle. In the last wave up to 18 stand on the bridge at once |
+| How the dead leave | `night_farewell.jpg` | The one whose name the bell calls stops, stands up straight, lays a hand on its chest, and its coat falls empty. At first light the others kneel and run through between the planks |
+| Fog that turns under a Diver, falling dust, a burst, chimney smoke, fog banks | `night_effects.jpg` | Calculated like real air, not painted. With them come pale signs for players who cannot hear |
+| The thirteen skies as files for the game | `skies_in_godot.jpg` | Left Blender, right the game's engine. Which skies the game gets is still your word |
+
 ## Not drawn yet
 
 | Question | Ideas, the proposal first | Pick |
 |---|---|---|
-| Which forearm carries the ink? | The left: its inner side is turned to you in one move, and all three ideas for the arms leave it bare | open |
-| Do the hands show crossing a gap, climbing back, edging and being knocked down? | Yes, as a second round of `arms`; the documents say nothing of the hands there | open |
 | Is a circling Diver ever seen? | No, only heard (the architecture gives it a body when it dives; the GDD says "circling overhead") | open |
 | Where does a Diver land when a lantern hangs over the middle of its section? | Half a metre beside it: in the middle it would go through the lantern (seen while making the film's third shot). On the swing-beam's section it also has to land beside the pole that carries the log, over the middle, 4.2 m up | open |
 | Does the one who keeps coming back look different? | No: only its tune tells | open |
-| How does the one whose name is called pass, and how do the rest sink back at dawn? | none yet | open |
 | Does the wedge stay in the stone? | Yes: the stone stays closed and shows what was done | open |
 | A nest that was closed, or has burst, in wave 4 sobs again in wave 6. How, if its stone is wedged or lies in pieces? | Between two waves, while nobody looks, the bridge heals: the stone is whole again and the wedge is gone. Or: the second time it sobs behind another stone, higher up (not built) | open |
-| What carries the warden where planks are missing? (DW-46; Sonlm on the gray box: "like i am walking on air") | Thin joists from side beam to side beam that go with the last plank, for an empty section cannot be stood on; a rope to hold; nothing | open |
+| Which names stand on the bridge, and on which sections? | none yet: a name can be cut in a minute when it is written | open |
 | How thick and pale is the rail rope? (DW-83, story 2.9) | 8 cm, three pale strands, as in `night_style.jpg` | open |
 | Has the gate doors? | No: an open gate that has to be defended | open |

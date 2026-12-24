@@ -27,13 +27,17 @@ What holds for all:
 
 - At 4 m a figure is about 300 pixels high and a hand 35 (1080p). Three or four large shapes, one odd detail. No faces that need to be read.
 - Up to 18 at once in the last wave (6 Grapplers, 3 Divers, 8 hatchlings, one who keeps coming back). Same bones for all where possible (`figure.skeleton`), so moves can be shared.
-- Nothing kills them: they fall. A fall in the light is the reward for a well-sprung trap, so `fall-loop` is worth as much care as the walk. Two other ways to go are written, and nobody has picked their look: the one whose name is called "passes in peace" ("One figure lets go of the rail"), and at dawn those still on the span "sink back below".
+- Nothing kills them: they fall. A fall in the light is the reward for a well-sprung trap, so `fall-loop` is worth as much care as the walk. There are two other ways to go: the one whose name is called "passes in peace", and at dawn those still on the span "sink back below" (next lines).
+- **Variants** (`make/crowd.py <name>`; the bones of letter D, whose clips they borrow): so that eighteen on one bridge are not one coat copied. `grappler_e`: peaked hood, coat tied with a cloth, a coil of rope slung round, left arm bare. `grappler_f`: one pale cloth over head and shoulders, dark coat, longer at its left. `diver_e`: hood drawn far over, short mantle, a wide torn veil instead of the tail, hem in strips. `hatchling_e`: dark, slantwise folds, a cloth over the head. `hatchling_f`: paler, ringed hood, bare arms, two tails. `hatchling_g`: peaked hood, short cloak, a pale bundle roped to its back. After the same mourners, and after Riemenschneider's Saint Jerome.
+- Not perfect yet in the variants: `diver_e`'s veil stands up for a moment after the landing, its hand goes 4 cm into the cloth in the walk; `hatchling_e`'s hand 3 cm into the cloak; `hatchling_f`'s thigh shows through the cloak in `burst_up`; `grappler_e` is the palest at 4 m. In the light it is the shared pose that looks copied, not the coat.
+- `pass` (5.7 s, only the Grapplers of letter D) stands up, `sink` (3.2 s, all three kinds) lies down: never swap them. **`pass`**: it stops, straightens, back first and head last, the hands open, one goes to the chest, it looks to the town; then nobody is in the coat any more, and the coat falls empty. The fall of coat and hood is a real cloth simulation, kept in seven shape keys. **`sink`**: they turn the hood away, kneel, lay the forehead on the planks and run through between two of them. Both are proposals. `make/farewell.py`; after a photograph series of 1887, El Greco's nobleman with his hand on his chest, and clothes that lie on a floor.
+- Not perfect yet in these: in the last 0.3 s of `sink` the cloth lies in scraps on both planks; while the Grappler kneels its wide collar gapes black beside the hood; the fallen coat is thicker than a real one.
 - When a name is called, all of them stop where they are for 20 s: walking, hanging, edging, in mid-shove. Any frame may be held that long, so none may look broken.
 - Given by the GDD: walking speeds, haul 6 s, drop 1 s, recovery 2 s, crossing times. All other lengths are proposals, also the 0.5 s of `land`: the GDD only says that the landing weighs five times as much for 0.5 s.
 - The game will move them. Every loop plays on the spot; the planted foot goes back at the walking speed. `haul`, `burst` and `take_off` do travel: `haul` starts under the deck and ends at the origin. A wrong ring of the bell makes them walk half as fast again: the clip is simply played faster.
 - In every loop the left foot lands at the start and the right foot at the middle, because the game hangs footsteps on them.
 
-Clips meet like this, so that nothing jumps: `hang-loop` leads to `haul`, `haul` ends in the first pose of `walk-loop`; `slip` ends in `hang-loop`; `shove` starts and ends in `walk-loop`; `dive-loop` leads to `land`, `land` to `recover`, `recover` to `walk-loop`; `burst` ends in `run-loop`.
+Clips meet like this, so that nothing jumps: `hang-loop` leads to `haul`, `haul` ends in the first pose of `walk-loop`; `slip` ends in `hang-loop`; `shove` starts and ends in `walk-loop`; `dive-loop` leads to `land`, `land` to `recover`, `recover` to `walk-loop`; `burst` and `burst_up` end in `run-loop`; `sink` and `pass` start in the first pose of the walk or the run.
 
 ## `grappler`
 
@@ -82,6 +86,7 @@ Four at a time break out of a nest in a pier and run for the town: 3 m/s, 10 s f
 - Proposal for the outline: a low bundle, 65 to 75 cm high, all cloth and long pale hands. It runs on feet and hands. **No child's body and no child's face.**
 - `run-loop` has two gallops a second and a half: very low, the back nearly level, the hands reach far ahead.
 - `burst`: comes out of a crack folded small, both hands first, and opens as it lands.
+- `burst_up`, 0.8 s, letter D only: the same out of the hole in the town's landing: hands on the rim, hood between them, one knee over, off.
 - `edge-loop`: along the beam on all fours, head first (its beam runs ahead of it, not beside it), twice as quick as the others: 5 m in 6 s, 67 cm for each loop.
 - `fall-loop`: a ball of cloth, two hands out of it.
 - Four side by side must not look copied: the game starts each at another moment of the loop. If the budget allows, a second one with another bundle.

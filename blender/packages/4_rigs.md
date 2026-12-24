@@ -63,7 +63,8 @@ Rules both share:
 - Somewhere under the planks of one section a name is carved. The game draws nothing there yet, so size and place are a proposal: 7 cm below plank 1, which sinks up to 6 cm when the deck groans.
 - It may show only when four planks or fewer are left, so it lies under plank place 1, a strip from 6 to 56 cm from the section's far end, and never reaches into the slots beside it.
 - Read by lantern light from less than 2 m, looking down. Letters of 12 cm are 42 pixels high there.
-- **Leave it blank.** The six names are not written yet. Make the timber: one planed, honoured board among rough ones, with a shallow sunk field for the letters. The field of the one that is made holds nine letters of 12 cm in one line: whoever writes the names should know. Made: `make/name_timber.py`.
+- **The blank one:** one planed, honoured board among rough ones, with a shallow sunk field for the letters. Made: `make/name_timber.py`.
+- **With a name:** `make/letters.py -- "<NAME>" <number>` cuts any name into it, stroke by stroke with a knife's V, as carpenters cut theirs into beams (after one of 1595). `name_timber_1` is an example with an invented name. Capitals of 11.5 cm; a long name gets narrower, down to 62 %: "NGUYỄN THỊ HỒNG PHƯỢNG" fits at 75 %. Every accent of the European and the Vietnamese alphabet is there, but not Ł, Ø, Æ and ß. The strokes are heavier than real ones, to be read from 1.6 m. The six names are still to be written. A file carries the section's number, never the name.
 
 ## `dust`
 

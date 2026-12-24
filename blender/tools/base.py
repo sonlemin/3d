@@ -25,7 +25,7 @@ HERE = pathlib.Path(__file__).resolve().parent.parent / "work" / "bases"
 
 def get(word):
     """Downloads one model with its photographs. "<id>:<1k|2k|4k>" from Poly Haven; "mourner_1958_66" from the Cleveland Museum of Art
-    (four mourners of about 1400 to 1445, scanned by the museum: 1940_128, 1940_129, 1958_66, 1958_67). Both give them away as CC0."""
+    (four mourners of about 1400 to 1445, scanned by the museum: 1940_128, 1940_129, 1958_66, 1958_67; and 1946_82, Saint Jerome of about 1495). Both give them away as CC0."""
     name, _colon, size = word.partition(":")
     head = {"User-Agent": "model-reference-fetcher/1.0"}
     take = lambda url: urllib.request.urlopen(urllib.request.Request(url, headers=head), timeout=180).read()

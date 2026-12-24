@@ -7,6 +7,9 @@ fill    the lantern is held under the flask: the tap turns, oil runs, its level 
 chalk   the ally draws the fourth stroke on the slate
 bell    the rope is pulled, and the bell swings and strikes
 slab    the nest under the town's landing: a slab breaks from below, stands up and sobs; then it bursts, and what climbs out runs home
+broken  a section creaks, groans and falls under the warden; he catches the edge, climbs back and looks at the gap
+away    the bell calls a name: one of the dead stops, lays a hand on its chest, and its coat sinks down empty
+sinks   the first light: three of them kneel and run through between the planks
 """
 import math
 import os
@@ -48,6 +51,36 @@ def moved(item, path, points, axis):
         if curve.array_index == axis:
             for point in curve.keyframe_points:
                 point.interpolation = "LINEAR"
+
+
+def shapes(one, *moves):
+    """The shape keys of a figure go with its clips: moves are [(second, clip)], and after each its last picture stays. night.Figure moves only bones."""
+    for item in one.body:
+        keys = item.data.shape_keys
+        if keys is None:
+            continue
+        acts, there = {}, keys.animation_data
+        for track in there.nla_tracks if there else ():
+            if track.strips:
+                acts[track.name.split(".")[0]] = (track.strips[0].action, track.strips[0].action_slot)
+        if there and there.action:
+            acts.setdefault(there.action.name.split(".")[0], (there.action, there.action_slot))
+        runs = {}                                                      # {clip: {key: its values, one a picture}}
+        for clip in {m[1] for m in moves} & set(acts):
+            action, slot = acts[clip]
+            long = int(math.ceil(one.length(clip) * film.FPS)) + 1
+            runs[clip] = {c.data_path: [c.evaluate(k) for k in range(long)] for c in action.layers[0].strips[0].channelbag(slot).fcurves}
+        if there:
+            keys.animation_data_clear()
+        for key in keys.key_blocks[1:]:
+            path = 'key_blocks["%s"].value' % key.name
+            key.value = 0.0
+            key.keyframe_insert(data_path="value", frame=1)
+            for second, clip in moves:
+                first = int(round(frame(second)))
+                for k, value in enumerate(runs.get(clip, {}).get(path) or [0.0]):
+                    key.value = value
+                    key.keyframe_insert(data_path="value", frame=first + k)
 
 
 def fill():
@@ -159,6 +192,7 @@ def slab():
             who = shot.one("hatchling")
             start = out + late
             free = who.play(start, ("burst_up", None))
+            shapes(who, (start, "burst_up"), (free, "run-loop"))
             who.play(free, ("run-loop", shot.seconds + 0.8 - free))
             foot = y - 1.0                                          # burst_up ends a metre nearer to the town
             gone = free + (foot - TOWN) / 3.0
@@ -170,6 +204,117 @@ def slab():
     return shot
 
 
-film.SHOTS = {"fill": fill, "chalk": chalk, "bell": bell, "slab": slab}
+def broken():
+    """A section bears no more: it creaks, it groans for two seconds, and it falls while the warden still runs. He catches the edge, climbs back, and turns round."""
+    import section_break
+    shot = Shot(12.0, fallen=(3,))
+    bridge, scene = shot.world.bridge, shot.world.scene
+    middle, groans = 17.5, 1.7
+    falls, caught = groans + 2.0, groans + 2.32
+    climbed = caught + 5.0
+    shot.eye((0.0, 0.10, 19.6, 180.0, -3.0), (1.2, 0.08, 18.3, 180.0, -10.0), (1.9, 0.05, 17.9, 181.0, -38.0), (2.4, 0.05, 17.5, 181.0, -24.0), (3.0, 0.03, 16.5, 180.0, -9.0), (falls, 0.0, 15.35, 180.0, -5.0),
+             (caught, 0.0, 15.0, 180.0, 7.0), (caught + 0.9, 0.0, 15.0, 180.0, -2.0), (climbed - 0.6, 0.0, 15.0, 180.0, -2.0), (climbed + 0.5, 0.05, 14.35, 180.0, -7.0), (climbed + 1.5, 0.30, 14.1, 60.0, -14.0),
+             (climbed + 2.2, 0.32, 14.1, 4.0, -23.0), (12.0, 0.32, 14.15, 2.0, -25.0))
+    # how high the eye is over the deck: it sinks with the bow, drops, hangs at 0.2 m, and stands up again
+    heights = [(0.0, 1.6), (1.0, 1.58), (groans, 1.55), (2.6, 1.50), (3.2, 1.50), (falls, 1.52), (caught, 0.16), (caught + 0.22, 0.24), (caught + 0.5, 0.2), (climbed - 0.5, 0.2), (climbed + 0.45, 1.6), (12.0, 1.6)]
+    lamp, last = shot.world.night.lamps["lantern"], int(round(shot.seconds * film.FPS)) + 1
+    for f in range(1, last + 1):
+        t = (f - 1) / film.FPS
+        k = max(i for i, (s, _h) in enumerate(heights) if s <= t)
+        (a, low), (b, high) = heights[k], heights[min(k + 1, len(heights) - 1)]
+        much = 0.0 if b <= a else (t - a) / (b - a)
+        z = low + (high - low) * (much ** 2 if (a, b) == (falls, caught) else much * much * (3.0 - 2.0 * much))
+        shot.world.eye.location.z = z
+        shot.world.eye.keyframe_insert(data_path="location", index=2, frame=f)
+        lamp.location.z = night.CARRIED["at"][2] + z - film.EYE
+        lamp.keyframe_insert(data_path="location", index=2, frame=f)
+    shot.hands((caught, "climb_back"))
+    # the lantern lies on the planks while he climbs: its flame stands upright, and the scene's light goes with it
+    flame, held = shot.world.flame, shot.world.held.lamps["flame"]
+    upright = flame.constraints.new("COPY_ROTATION")
+    upright.target = shot.world.hold
+    follow = lamp.constraints.new("COPY_LOCATION")
+    over = bpy.data.objects.new("light of the lantern", None)
+    scene.collection.objects.link(over)
+    over.location = (0.0, 0.0, 0.22)
+    rise = over.constraints.new("COPY_LOCATION")
+    rise.target, rise.use_offset, follow.target = held, True, over
+    for made in (upright, follow):
+        for second, value in ((0.0, 0.0), (caught - 0.1, 0.0), (caught + 0.15, 1.0), (climbed - 0.15, 1.0), (climbed + 0.35, 0.0)):
+            made.influence = value
+            made.keyframe_insert(data_path="influence", frame=frame(second))
+    # the section itself, with the lantern's pole and the timber with the name on its bones
+    one = night.Figure(shot.dead, "section_break", pale=False)
+    one.root.location = (0.0, middle, 0.0)
+    one.play(0.0, ("creak-loop", groans), ("groan", None), ("fall", None))
+    down = section_break.Fall()
+    states = [section_break.creak(f / film.FPS % 2.0).moves for f in range(int(round(groans * film.FPS)))]
+    states += [section_break.groan(f / film.FPS).moves for f in range(int(2.0 * film.FPS))]
+    fine = [down.state(f) for f in range(int(2.0 * section_break.FPS) + 1)]
+    states += [fine[min(len(fine) - 1, int(round(f * section_break.FPS / film.FPS)))] for f in range(int(2.0 * film.FPS) + 1)]
+    for name, bone, spot in ((night.POLES[3], "pole", (2.375, 0.0, -0.08)), ("name_timber", "timber", (0.0, 2.1875, -0.21))):
+        if not night.made(name):
+            continue
+        for item in night.stand(shot.dead, name, Matrix.Identity(4)):
+            own, item.rotation_mode = item.matrix_world.copy(), "QUATERNION"
+            for f, moves in enumerate(states):
+                item.matrix_world = Matrix.Translation((0.0, middle, 0.0)) @ Matrix(moves[bone].tolist()) @ Matrix.Translation(spot) @ own
+                item.keyframe_insert(data_path="location", frame=f + 1)
+                item.keyframe_insert(data_path="rotation_quaternion", frame=f + 1)
+            shown([item], [(0.0, falls + 1.95)], shot.seconds)
+    for k, item in enumerate([o for o in scene.objects if o.name.startswith("gap_rope") and abs(o.matrix_world.translation.y - middle) < 0.1]):
+        night.sway(item, [(0.0, 0.0), (falls, 0.16), (falls + 1.5, 0.10), (shot.seconds, 0.03)], k, speed=0.7)
+        shown([item], [(falls, shot.seconds + 1.0)], shot.seconds)       # the two ropes under it stay
+    shot.dust((0.0, middle), falls)
+    shot.sound("bridge/placeholder_strain_1.wav", 0.15, (0.0, middle), -7.0)
+    shot.sound("crack", groans + 0.40, (1.9, middle), -9.0)
+    shot.sound("crack", groans + 0.97, (-1.9, middle), -6.0)
+    shot.sound("bridge/placeholder_strain_1.wav", groans + 0.3, (0.0, middle), 0.0)
+    shot.sound("crack", groans + 1.42, (1.9, middle), 0.0)
+    shot.sound("crack", falls + 0.05, (0.0, middle), 9.0)
+    shot.sound("thump", caught, (0.0, 14.9), 0.0)
+    for k, (late, x, loud) in enumerate(((0.7, -1.4, -6.0), (1.0, 1.2, -9.0), (1.5, 0.2, -12.0), (2.1, -0.6, -16.0))):
+        shot.sound("knock%d" % k, falls + late, (x, middle), loud)
+    shot.sound("creak1", caught + 2.6, (0.0, 14.6), -12.0)
+    shot.give()
+    return shot
+
+
+def away():
+    """The bell calls a name, and the one who bears it hears it: it stops, straightens, lays a hand on its chest, and is gone. Its coat sinks down empty."""
+    shot = Shot(10.2)
+    one, x, y, hears = shot.one("grappler"), 0.40, 6.50, 2.2
+    end = one.play(0.0, ("walk-loop", hears), ("pass", None))
+    shapes(one, (hears, "pass"))
+    way = [(0.0, x, y + 1.2 * hears, 0.0), (hears, x, y, 0.0), (shot.seconds + 0.5, x, y, 0.0)]
+    shot.way(one, way)
+    shot.eye((0.0, 0.05, 2.70, -2.0, 1.0), (1.4, 0.05, 3.15, -5.0, 0.0), (hears + 1.8, 0.06, 3.30, -6.0, 1.0), (hears + 3.6, 0.06, 3.45, -6.0, -3.0), (hears + 5.0, 0.06, 3.70, -7.0, -17.0), (shot.seconds, 0.06, 3.95, -7.0, -21.0))
+    shot.sound("town/placeholder_bell_1.wav", 1.1, (-2.0, -1.9), 0.0)
+    shot.steps_of([p[:3] for p in way[:2]], 0.2, hears, loud=-8.0)
+    print("away: it is gone at %.1f s" % end)
+    shot.give()
+    return shot
+
+
+def sinks():
+    """The first light: whoever is still on the bridge kneels, lays the forehead down and runs through between two planks."""
+    import farewell
+    shot = Shot(7.4, mood="dawn")
+    for kind, pace, start, rounds in (("grappler", 1.2, 0.0, 2), ("diver", 1.0, 0.0, 2), ("hatchling", 3.0, 1.0, 5)):
+        (x, y, _z), _turn = farewell.DEAD[kind]
+        one, clip = shot.one(kind), "run-loop" if kind == "hatchling" else "walk-loop"
+        kneels = start + rounds * one.length(clip)
+        one.play(start, (clip, kneels - start), ("sink", None))
+        shapes(one, (kneels, "sink"))
+        far = y + pace * (kneels - start)
+        shot.way(one, [(0.0, x, far, 0.0), (start + 0.001, x, far, 0.0), (kneels, x, y, 0.0), (shot.seconds + 0.5, x, y, 0.0)], weight=0.006)
+        shown(one.body, [(0.0, kneels + one.length("sink"))], shot.seconds)
+        print("sinks: %s kneels at %.2f s" % (kind, kneels))
+    shot.eye((0.0, 0.12, 2.60, 0.0, -3.0), (2.0, 0.14, 3.05, 0.0, -9.0), (3.4, 0.15, 3.35, 0.0, -21.0), (5.6, 0.15, 3.60, 0.0, -25.0), (6.4, 0.15, 3.62, 0.0, -14.0), (shot.seconds, 0.15, 3.62, 0.0, -2.0))
+    shot.give()
+    return shot
+
+
+film.SHOTS = {"fill": fill, "chalk": chalk, "bell": bell, "slab": slab, "broken": broken, "away": away, "sinks": sinks}
 if __name__ == "__main__":
     film.main(sys.argv[sys.argv.index("--") + 1:])

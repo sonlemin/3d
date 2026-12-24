@@ -17,6 +17,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "make")]
 import clay
+import farewell
 import hatchling as first
 import kit
 import mourners
@@ -486,6 +487,8 @@ CLIPS = {
     "edge-loop": own(first.edge_loop, narrow, stop=first.beam, spread=4.0, tails=(50, 34), broad=(0.0, .001), flare=6.0, stiff=60, flanks=(25,)),
     "shove": own(shove, stop=first.ground, spread=-2.0, tails=(44, 30), flanks=(30,)),
     "fall-loop": own(first.fall_loop, ball, spread=6.0, tails=(46, 34), flanks=(35,), off=(.1, .6, -.8)),
+    "sink": own(farewell.sink_hatchling, stop=first.ground, spread=-2.0, tails=(60, 40), broad=(.12, .06), flanks=(35,)),
+    "burst_up": own(farewell.burst_up, stop=farewell.well, spread=-2.0, tails=(80, 55), broad=(0.0, .001), flanks=(20,)),
 }
 
 

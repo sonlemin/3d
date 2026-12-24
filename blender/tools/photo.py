@@ -237,8 +237,8 @@ def scanned(name, s, paint):
 
 
 DARK = {"scan_arms_skin_a": 0.45, "scan_arms_skin_b": 0.40, "scan_arms_skin_c": 0.45, "scan_xr_hand": 0.80}                                    # how dark it is where the thing is closed (between the fingers)
-SIZES = {"scan_arms_worn_a": 0.0028, "scan_arms_worn_b": 0.0028, "scan_arms_worn_c": 0.0028, "scan_landing_slab": 0.018, "scan_tally_slate": 0.011}                                                      # metres between two ink lines, where it is not 4.2 mm
-INK = {"scan_arms_skin_a": 0.0, "scan_arms_skin_b": 0.0, "scan_arms_skin_c": 0.0, "scan_arms_worn_a": 0.0, "scan_arms_worn_b": 0.0, "scan_arms_worn_c": 0.0, "scan_ally_worn_a": 0.0, "scan_ally_worn_b": 0.0, "scan_ally_worn_c": 0.0, "scan_xr_hand": 0.0, "scan_coat_wool": 0.25, "scan_landing_slab": 0.6, "scan_tally_slate": 0.6}               # how strong those lines are, where not in full: none run over skin, or the hand looks like a zebra
+SIZES = {"scan_arms_worn_a": 0.0028, "scan_arms_worn_b": 0.0028, "scan_arms_worn_c": 0.0028, "scan_landing_slab": 0.018, "scan_tally_slate": 0.011, "scan_name_field": 0.0095}                                                      # metres between two ink lines, where it is not 4.2 mm
+INK = {"scan_name_field": 0.35, "scan_arms_skin_a": 0.0, "scan_arms_skin_b": 0.0, "scan_arms_skin_c": 0.0, "scan_arms_worn_a": 0.0, "scan_arms_worn_b": 0.0, "scan_arms_worn_c": 0.0, "scan_ally_worn_a": 0.0, "scan_ally_worn_b": 0.0, "scan_ally_worn_c": 0.0, "scan_xr_hand": 0.0, "scan_coat_wool": 0.25, "scan_landing_slab": 0.6, "scan_tally_slate": 0.6}               # how strong those lines are, where not in full: none run over skin, or the hand looks like a zebra
 
 
 # ------------------------------------------------------------------------------------------------ folds that few triangles cannot carry

@@ -24,10 +24,11 @@ BASES = {  # the real things that are built on, and how fine their photographs a
           "wooden_hammer_01 wooden_lantern_01",
     "1k": "crowbar_01 moon_rock_02 moon_rock_05 moon_rock_06 namaqualand_cliff_02 picke_dirty_01 rock_07 rusted_spade_01 spinning_wheel_01 "
           "wooden_axe wooden_bucket_01 wooden_bucket_02 wooden_crate_01 wooden_ladder wooden_stool_01",
-    "": "xr_hand mourner_1958_66 mourner_1958_67 mourner_1940_128 mourner_1940_129",
+    "": "xr_hand mourner_1958_66 mourner_1958_67 mourner_1940_128 mourner_1940_129 mourner_1946_82",
 }
 PIER = ["pier_deck", "pier_beam", "pier_pole", "pier_rope", "bridge_plank", "bridge_plank_side", "bridge_beam", "bridge_post", "bridge_rope"]      # what make/boards.py paints from the old pier
 FLOOR = {"landing_slab": "make/landing.py", "tally_slate": "make/tally_board.py"}      # photographs that one model's own script makes from a real thing
+CROWD = ["grappler_e", "grappler_f", "diver_e", "hatchling_e", "hatchling_f", "hatchling_g"]      # more of the dead in other clothes; they borrow the clips of the letter d
 SCRIPTS = {  # what must be built here first, because the repository does not have it, or because its surface needs a file that only the script writes
     "make/hook.py": (["hook"], ["out/hook.glb", "work/bases/hook_iron/photographs.json", "work/bases/old_iron/photographs.json"]),
     "make/lantern_pole.py": (["lantern_pole_a", "lantern_pole_b", "lantern_pole_c"], ["out/lantern_pole_a.glb", "out/lantern_pole_b.glb", "out/lantern_pole_c.glb", "work/bases/dead_quiver_trunk_night/photographs.json"]),
@@ -35,6 +36,7 @@ SCRIPTS = {  # what must be built here first, because the repository does not ha
     "make/grappler_d.py": (["folds"], ["work/bases/grappler_d/folds.npz"]),
     "make/diver_d.py": (["folds"], ["work/bases/diver_d/folds.npz"]),
     "make/hatchling_d.py": (["folds"], ["work/bases/hatchling_d/folds.npz"]),
+    "make/crowd.py": ([" / ".join(n + " folds" for n in CROWD)], ["work/bases/%s/folds.npz" % n for n in CROWD]),      # one figure a run; they stand on the three above
     "make/look_bell.py": (["bronze", "oak", "sally"], ["work/bases/bell_%s/photographs.json" % n for n in ("bronze", "oak", "sally")]),
     "make/look_wedge.py": (["wood"], ["work/bases/split_wood/photographs.json"]),
     "make/look_arms.py": (["skin:c"], ["work/bases/arms_%s_c/photographs.json" % what for what in ("skin", "worn")]),
@@ -48,6 +50,7 @@ MODELS = ["plank_a", "plank_b", "plank_c", "plank_d", "plank_e", "plank_f", "rai
           "far_pier", "far_crest", "town_pier", "cliff_town_d", "cliff_far_d", "old_bridge", "ridge", "town", "town_yard_d", "yard_things",
           "trapdoor", "swing_beam", "practice_pin"]
 MODELS += ["bell", "oil_flask", "wedge", "nest_crack", "nest_slab", "ally", "arms"]      # picked on 2026-12-24
+MODELS += ["ribs", "beam_stub_a", "beam_stub_b", "section_break", "name_timber_1", *CROWD]      # built because they were missing, the night after
 IDEAS = ["%s_%s" % (n, l) for n, letters in (("bell", "bc"), ("oil_flask", "ac"), ("nest_crack", "ab"), ("wedge", "ab"), ("ally", "ab"), ("arms", "ab")) for l in letters]      # the others that were drawn: only made when they are asked for by name
 IDEA_SCRIPTS = {  # the same as SCRIPTS, for the ideas
     "make/look_arms.py": (["skin:a", "skin:b", "skin:c"], ["work/bases/arms_%s_%s/photographs.json" % (what, l) for l in "abc" for what in ("skin", "worn")]),
@@ -57,7 +60,7 @@ IDEA_SCRIPTS = {  # the same as SCRIPTS, for the ideas
 
 def source(name):
     """The model that a dressed one comes from: grappler_1 is the grappler with grain 1."""
-    base = name[:-2] if name[-2:-1] == "_" and name[-1].isdigit() else name
+    base = name[:-2] if name[-2:-1] == "_" and name[-1].isdigit() and not name.startswith("name_timber") else name
     return (WORK if any("work/%s.glb" % base in files for _words, files in SCRIPTS.values()) else OUT) / (base + ".glb")
 
 
@@ -93,8 +96,13 @@ def script(name):
 
 def dress(name):
     """The surface of one model. The trapdoor has ten parts that move: it is dressed as one still thing and taken apart again (make/trapdoor.py)."""
-    if name.startswith("arms"):                                                  # their 26 clips come on after the surface: with them the painting takes more memory than there is
+    if name.startswith("arms"):                                                  # their clips come on after the surface: with them the painting takes more memory than there is
         return blender("tools/dress.py", name) + blender("make/look_arms.py", "clips:" + (name[-1] if name != "arms" else "c"))
+    if name == "section_break":                                                  # four thousand texels wide: it paints itself, with one photograph in memory at a time
+        script = "make/section_break.py"
+        return blender(script, "still") + blender(script, "paint") + run(sys.executable, str(HERE / "tools" / "half.py"), "section_break_a") + blender(script, "finished")
+    if name.startswith("name_timber_"):                                          # a carved name (make/letters.py)
+        return blender("make/letters.py", "finish", name[-1])
     if name != "trapdoor":
         return blender("tools/dress.py", name[:-2] + ":" + name[-1] if source(name).stem != name else name)
     script = str(HERE / "make" / "trapdoor.py")

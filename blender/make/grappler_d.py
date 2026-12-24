@@ -13,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "make")]
 import clay
 import drapery
+import farewell
 import figure
 import grappler as first
 import kit
@@ -182,7 +183,7 @@ class Climbs(robed.Moves):
 
 def clips(rig, only=()):
     figure.like(rig, first.JOINTS)
-    return made(Climbs(rig, SKIRT), first.CLIPS, only)
+    return made(Climbs(rig, SKIRT), {**first.CLIPS, **farewell.GRAPPLER}, only)
 
 
 if __name__ == "__main__":

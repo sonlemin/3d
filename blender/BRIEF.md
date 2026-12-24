@@ -127,13 +127,14 @@ State of 2026-12-24. `python <folder>/tools/kit.py list` prints the state of tod
 
 | Sheet | Made | Ideas are drawn, Sonlm picks | Nothing drawn yet |
 |---|---|---|---|
-| `1_span` | plank, side_beam, rail_rope, rail_post, gap_rope, far_pier, town_pier, landing; nest_crack (picked: C) and nest_slab, with their movements | | |
+| `1_span` | plank, side_beam, rail_rope, rail_post, gap_rope, far_pier, town_pier, landing; nest_crack (picked: C) and nest_slab, with their movements; ribs, beam_stub, section_break | | |
 | `2_landing` | tally_board, chalk_stroke, practice_pin; bell (picked: A), oil_flask (B), ally (C), with their movements; gate and town, letter D | gate, town: keep or change | |
 | `3_tools` | lantern with its door, hammer, lantern_pole; wedge (picked: C) | | |
-| `4_rigs` | trapdoor and swing_beam, both picked (C), with their movements; hook, hook_line, name_timber, dust | | |
-| `5_warden` | arms (picked: C, the rigger) with all 26 movements; the lantern hangs from the right wrist | | |
-| `6_dead` | grappler, diver, hatchling, letter D, with all their clips (those of idea A are still there) | keep or change | |
+| `4_rigs` | trapdoor and swing_beam, both picked (C), with their movements; hook, hook_line, name_timber (blank, and with any name), dust | | |
+| `5_warden` | arms (picked: C, the rigger) with all 34 movements; the lantern hangs from the right wrist; arm_ink | | |
+| `6_dead` | grappler, diver, hatchling, letter D, with all their clips, also how they leave (those of idea A are still there); six variants that borrow the clips: grappler_e, grappler_f, diver_e, hatchling_e, hatchling_f, hatchling_g | keep or change | |
 | `7_around` | cliff_town, cliff_far, far_crest, old_bridge, ridge, town_yard | | |
+| `9_effects` | swirl, falling dust, burst, smoke, fog banks, signs for players who cannot hear | | |
 
 The made ones set the house style, and Sonlm has not judged it yet: `pictures/look_span.png` and `pictures/night_style.jpg` show them together. New models must look as if the same hands had built them. Look at that picture and at a made neighbour's script before you start.
 
