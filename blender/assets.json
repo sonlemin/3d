@@ -303,6 +303,7 @@
   "trap_pin": {
     "package": "4_rigs",
     "ask": "how the trapdoor opens",
+    "picked": "c",
     "sizes": "a proposal of this pack: keep to it so that things fit, and say so if it hinders a good form",
     "origin": "on the deck's level, on the middle line, 3 cm inside the section's town-side edge (the GDD says only: sprung from that edge)",
     "box": [[-0.2, -0.03, -0.35], [0.2, 0.25, 0.3]],
@@ -314,6 +315,7 @@
   "swing_beam": {
     "package": "4_rigs",
     "ask": "how it hangs and which way it sweeps",
+    "picked": "c",
     "sizes": "a proposal of this pack: keep to it so that things fit, and say so if it hinders a good form",
     "origin": "the middle of the timber",
     "box": [[-0.27, -2.35, -0.27], [0.27, 2.35, 0.27]],
