@@ -113,6 +113,9 @@ def fill():
             item.rotation_mode = "XYZ"
             moved(item, "rotation_euler", [(begin - 0.25, 0.0), (begin, math.radians(lantern.OPEN)), (begin + 4.02, math.radians(lantern.OPEN)), (begin + 4.27, 0.0)], 2)
     shot.sound("peg", begin + 0.12, (-2.7, -1.7), -14.0)
+    shot.sound("latch", begin - 0.22, (-2.5, -1.7), 0.0)
+    shot.sound("trickle", begin + 0.32, (-2.6, -1.7), 0.0)
+    shot.sound("latch", begin + 4.24, (-2.5, -1.7), -2.0)
     shot.give()
     return shot
 
@@ -137,7 +140,7 @@ def chalk():
                 item.matrix_world = Matrix.Translation((0, 0, top)) @ Matrix.Scale(max(much, 0.02), 4, (0, 0, 1)) @ Matrix.Translation((0, 0, -top)) @ at
                 for path in ("location", "scale", "hide_render", "hide_viewport"):
                     item.keyframe_insert(data_path=path, frame=f)
-    shot.sound("creak1", begin + 0.60, (2.8, -1.4), -16.0)
+    shot.sound("chalk", begin + 0.61, (2.8, -1.4), 2.0)
     shot.give()
     return shot
 
@@ -204,8 +207,14 @@ def slab():
     return shot
 
 
+CLIMB = [  # what hands, hammer and lantern do in the clip "climb_back": the sound, seconds after they catch the edge, where, how loud
+    ("peg", 0.10, -0.35, 14.5, -12.0), ("latch", 0.30, 0.35, 14.6, 0.0), ("latch", 0.41, 0.35, 14.6, -5.0), ("knock3", 2.06, -0.13, 13.9, -8.0), ("creak1", 2.60, 0.0, 14.6, -9.0), ("latch", 3.10, 0.35, 14.5, -3.0),
+    ("knock1", 3.13, 0.20, 14.5, -7.0), ("knock4", 3.92, -0.38, 14.4, -12.0), ("latch", 4.48, 0.33, 14.6, -5.0), ("knock2", 4.52, 0.26, 14.6, -6.0),
+    ("knock0", 5.42, 0.1, 14.4, -9.0), ("knock3", 6.00, 0.2, 14.2, -10.5), ("knock1", 6.55, 0.3, 14.1, -9.0), ("knock4", 7.10, 0.3, 14.1, -10.5)]      # the last four: he stands up and turns round
+
+
 def broken():
-    """A section bears no more: it creaks, it groans for two seconds, and it falls while the warden still runs. He catches the edge, climbs back, and turns round."""
+    """A section bears no more: it creaks, it groans for two seconds, and it falls while the warden still runs, who catches the edge, climbs back, and turns round."""
     import section_break
     shot = Shot(12.0, fallen=(3,))
     bridge, scene = shot.world.bridge, shot.world.scene
@@ -275,7 +284,8 @@ def broken():
     shot.sound("thump", caught, (0.0, 14.9), 0.0)
     for k, (late, x, loud) in enumerate(((0.7, -1.4, -6.0), (1.0, 1.2, -9.0), (1.5, 0.2, -12.0), (2.1, -0.6, -16.0))):
         shot.sound("knock%d" % k, falls + late, (x, middle), loud)
-    shot.sound("creak1", caught + 2.6, (0.0, 14.6), -12.0)
+    for name, late, x, y, loud in CLIMB:
+        shot.sound(name, caught + late, (x, y), loud)
     shot.give()
     return shot
 
@@ -291,6 +301,7 @@ def away():
     shot.eye((0.0, 0.05, 2.70, -2.0, 1.0), (1.4, 0.05, 3.15, -5.0, 0.0), (hears + 1.8, 0.06, 3.30, -6.0, 1.0), (hears + 3.6, 0.06, 3.45, -6.0, -3.0), (hears + 5.0, 0.06, 3.70, -7.0, -17.0), (shot.seconds, 0.06, 3.95, -7.0, -21.0))
     shot.sound("town/placeholder_bell_1.wav", 1.1, (-2.0, -1.9), 0.0)
     shot.steps_of([p[:3] for p in way[:2]], 0.2, hears, loud=-8.0)
+    shot.sound("cloth", hears + 3.80, (x, y), 2.0)
     print("away: it is gone at %.1f s" % end)
     shot.give()
     return shot
@@ -309,6 +320,9 @@ def sinks():
         far = y + pace * (kneels - start)
         shot.way(one, [(0.0, x, far, 0.0), (start + 0.001, x, far, 0.0), (kneels, x, y, 0.0), (shot.seconds + 0.5, x, y, 0.0)], weight=0.006)
         shown(one.body, [(0.0, kneels + one.length("sink"))], shot.seconds)
+        if kind != "hatchling":
+            shot.sound("knock%d" % len(kind), kneels + 0.95, (x, y), -10.0)
+        shot.sound("cloth", kneels + 1.40, (x, y), -4.0 if kind != "hatchling" else -9.0)
         print("sinks: %s kneels at %.2f s" % (kind, kneels))
     shot.eye((0.0, 0.12, 2.60, 0.0, -3.0), (2.0, 0.14, 3.05, 0.0, -9.0), (3.4, 0.15, 3.35, 0.0, -21.0), (5.6, 0.15, 3.60, 0.0, -25.0), (6.4, 0.15, 3.62, 0.0, -14.0), (shot.seconds, 0.15, 3.62, 0.0, -2.0))
     shot.give()

@@ -53,6 +53,7 @@ VIEWS = {  # feet (x, y), what is looked at (x, y, z), eye height, and how much 
     "rail": ((1.75, 10.9), (2.75, 13.1, 0.62), 1.6),
     "down": ((2.15, 16.6), (4.6, 20.2, -3.2), 1.6),
     "start": ((0.3, -1.6), (0.0, 30.0, 1.2), 1.6),
+    "watch": ((0.0, 2.0), (0.0, 30.0, 1.35), 1.6),
     "over": ((-34.0, -6.0), (6.0, 16.0, -2.0), 13.0),
 }
 
@@ -142,7 +143,10 @@ def folder(scene, name):
 class World:
     """Everything that stands still, the lamps, the sky and the mist."""
 
-    def __init__(self, mood="black", gone=None, fallen=(), bodies=0, hung=()):
+    def __init__(self, mood="black", gone=None, fallen=(), bodies=0, hung=(), weather=None, without=()):
+        """`weather`: a sky of make/weather.py: {"mist", "far", "water", "heaven", "lamps"}. `without`: what is left out of AROUND, to try something fast."""
+        weather = weather or {}
+        self.wisps = weather.get("wisps", True)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         kept.clear()
         self.scene = scene = bpy.context.scene
@@ -150,10 +154,14 @@ class World:
         lamps = {"lantern": CARRIED, "gate": {**GATE, "shadows": True}}
         for section in hung:                                     # a lit lantern hangs over the middle of these sections
             lamps["hung%d" % section] = {**HUNG, "at": tuple(HOOK + Vector((0.0, look_span.base(section), -0.22)))}
-        self.night = ink.Night(scene, lamps, MOODS[mood], bodies)
+        for name, about in weather.get("lamps", {}).items():
+            lamps[name] = {**lamps[name], **about}
+        self.night = ink.Night(scene, lamps, weather.get("mist", MOODS[mood]), bodies, weather.get("far"), bool(weather.get("water")))
         self.bridge = Finished(scene, gone, fallen)
         self.around, self.panes, home = {}, {}, folder(scene, "around")
         for name, at in AROUND.items():
+            if name in without:
+                continue
             if not made(name):
                 missing.add(name)
                 continue
@@ -162,14 +170,21 @@ class World:
             else:
                 x, y, z, turn = (*at, 0)
             self.around[name] = stand(home, name, Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z"))
-        ink.sky(scene)
+        if "heaven" in weather:
+            import heaven
+            self.dome = heaven.sky(scene, weather["heaven"])
+        else:
+            self.dome = ink.sky(scene)
         self.air(folder(scene, "mist"))
         camera = bpy.data.objects.new("eye", bpy.data.cameras.new("eye"))
         scene.collection.objects.link(camera)
         scene.camera = self.eye = camera
         camera.data.sensor_fit, camera.data.angle, camera.data.clip_start, camera.data.clip_end = "VERTICAL", kit.VIEW_ANGLE, 0.03, 1500.0
         self.hung = {section: self.hang(section) for section in hung}
-        ink.outlines(scene)
+        if "fog" in weather:
+            import fog
+            fog.fill(scene, self.night, weather["fog"])
+        ink.outlines(scene, fog="fog" in weather)
         if missing:
             print("night: not made yet: %s" % ", ".join(sorted(missing)))
 
@@ -223,7 +238,7 @@ class World:
     def air(self, home):
         """Wisps that drift over the deck and in the gorge, smoke over the roofs, a glow round each lit window."""
         chance = random.Random(5)
-        for k in range(16):                                      # over the bridge: thin, tall as a man, across the way
+        for k in range(16 if self.wisps else 0):                                      # over the bridge: thin, tall as a man, across the way
             y, x = -2.0 + 2.2 * k + chance.uniform(-0.7, 0.7), chance.uniform(-1.5, 1.5)
             wide, high, turn = chance.uniform(3.6, 6.0), chance.uniform(1.8, 2.8), chance.uniform(-0.35, 0.35)
             side = Vector((math.cos(turn), math.sin(turn), 0.0)) * wide / 2

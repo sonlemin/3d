@@ -38,6 +38,17 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `yard_real.py` | Picke Dirty 01 | Dennis Halbeck | CC0 1.0 | https://polyhaven.com/a/picke_dirty_01 |
 | `gate_real.py`, `far_crest.py`, `look_bell.py` | Rock 07 | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/rock_07 |
 | `landing_things.py` | Rusted Spade 01 | Blemonade | CC0 1.0 | https://polyhaven.com/a/rusted_spade_01 |
+| `heaven.py`: the skies of `make/weather.py` | Belfast Sunset (Pure Sky) | Greg Zaal, Dimitrios Savva, Jarod Guest | CC0 1.0 | https://polyhaven.com/a/belfast_sunset_puresky |
+| `heaven.py`: the skies of `make/weather.py` | Kloppenheim 06 (Pure Sky) | Greg Zaal, Jarod Guest | CC0 1.0 | https://polyhaven.com/a/kloppenheim_06_puresky |
+| `heaven.py`: the skies of `make/weather.py` | Kloppenheim 07 (Pure Sky) | Greg Zaal, Jarod Guest | CC0 1.0 | https://polyhaven.com/a/kloppenheim_07_puresky |
+| `heaven.py`: the skies of `make/weather.py` | Table Mountain 1 (Pure Sky) | Greg Zaal, Jarod Guest | CC0 1.0 | https://polyhaven.com/a/table_mountain_1_puresky |
+| `heaven.py`: the skies of `make/weather.py` | Overcast Soil (Pure Sky) | Jarod Guest, Sergej Majboroda | CC0 1.0 | https://polyhaven.com/a/overcast_soil_puresky |
+| `heaven.py`: the skies of `make/weather.py` | Farm Field (Pure Sky) | Dimitrios Savva, Jarod Guest | CC0 1.0 | https://polyhaven.com/a/farm_field_puresky |
+| `plates.py`: the moon | The Moon in its First Quarter; in its Final Quarter; Full Moon, 1635 | Claude Mellan, The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/393278, https://www.metmuseum.org/art/collection/search/359769, https://www.metmuseum.org/art/collection/search/393543 |
+| `plates.py`: the lightning | Multiple cloud-to-cloud and cloud-to-ground lightning strokes | NOAA | public domain | https://commons.wikimedia.org/wiki/File:Multiple_cloud-to-cloud_and_cloud-to-ground_lightning_strokes_-_NOAA.jpg |
+| `fall.py`: how the rain is drawn (looked at, nothing copied) | Sudden Shower over Shin-Ohashi Bridge and Atake, 1857 | Utagawa Hiroshige, The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/55433 |
+| `cut_sky.py`: thunder, rain, dawn birds in the film of the skies | Thunder and birds; Dawn chorus (Yellowstone) | National Park Service, Jennifer Jerrett | public domain | https://www.nps.gov/yell/learn/photosmultimedia/sounds-thunder.htm, https://www.nps.gov/yell/learn/photosmultimedia/sounds-dawnchorus.htm |
+| the same | Thunder | National Park Service, Natural Sounds and Night Skies Division | public domain | https://www.nps.gov/subjects/sound/sounds-thunder.htm |
 | `real_things.py`, `yard_real.py` | Spinning Wheel 01 | Sofia Pahaoja | CC0 1.0 | https://polyhaven.com/a/spinning_wheel_01 |
 | `yard_real.py` | Wooden Axe | Ulan Cabanilla | CC0 1.0 | https://polyhaven.com/a/wooden_axe |
 | `hammer.py` | Wooden Axe 03 | Ulan Cabanilla | CC0 1.0 | https://polyhaven.com/a/wooden_axe_03 |

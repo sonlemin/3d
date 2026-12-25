@@ -33,6 +33,7 @@ MIST = {"red": 0.020, "green": 0.022, "blue": 0.027,            # the mist's own
         "floor": 1.0, "finer": 1.0,                             # the even light, times this; 1080 / the picture's height
         "sky": 1.0, "dawn": 0.0,                                # how light the sky is; 1: the sky pales, as in wave 6
         "windows": 1.0,                                         # how bright the town's lit windows burn
+        "wet": 0.0, "rain": 0.0, "flash": 0.0, "snow": 0.0,     # water on everything; rings on the puddles; lightning, 0 to 1; snow that lies
         "wind_x": 0.22, "wind_y": 0.10}                         # metres a second: how the mist drifts
 DAWN = (0.30, 0.31, 0.33)
 
@@ -238,8 +239,12 @@ class Night:
     behind whatever the warden looks at."""
     one = None                       # the night that materials are made for
 
-    def __init__(self, scene, lamps, mist=None, bodies=0):
+    def __init__(self, scene, lamps, mist=None, bodies=0, far=None, water=False):
+        """`far`: the moon, the sun, or lightning: {"at": (azimuth, height), "power", "colour", "above", "below"}: a light that comes from one side over
+        everything and throws real shadows (Blender's own sun lamp is asked for them); "above" and "below": the light of the whole sky and of the ground.
+        `water`: things can be wet (mist["wet"]) and mirror what is lit."""
         self.scene, self.lamps, self.bodies, self.cast_by = scene, {}, bodies, 0
+        self.far, self.water, self.sun = far, water, None
         home = bpy.data.collections.new("light")
         scene.collection.children.link(home)
         self.blocked = {name for name, about in lamps.items() if bodies and about.get("shadows")}
@@ -255,7 +260,10 @@ class Night:
         for key, value in {**MIST, **(mist or {})}.items():
             self.mist[key] = float(value)
         home.objects.link(self.mist)
-        gives = [n + " " + k for n in lamps for k in ("place*", "reach", "energy", "decay", "halo")] + ["mist*", "floor*", "thin", "low", "top", "soft", "sea", "glow", "finer", "sky", "dawn", "windows", "drift*", "time"]
+        if far:
+            self._far(home, far)
+        gives = [n + " " + k for n in lamps for k in ("place*", "reach", "energy", "decay", "halo")] + ["mist*", "floor*", "thin", "low", "top", "soft", "sea", "glow", "finer", "sky", "dawn", "windows", "drift*", "time", "wet", "rain", "flash", "snow"]
+        gives += ["far way*", "far light*", "far above*", "far below*"] if far else []
         self.tree = group("Night", [], gives, self._values)
         self.lamp = group("Lamp", ["place*", "reach", "energy", "decay", "point*", "normal*", "see*", "rough", "metal", "body"], ["scatter", "shine"], _lamp)
         self.panes = group("Windows", ["point*", "normal*"], ["warm"], self._panes)
@@ -263,8 +271,36 @@ class Night:
             self.body = group("Body", ["place*", "point*", "foot*", "head*", "wide"], ["open"], _body)
             self.shadow = group("Shadow", ["place*", "point*"], ["open"], self._shadow)
         self.air = group("Air", ["point*", "see*", "far"], ["veil", "air*", "dim", "lamps*"], self._air)
-        self.ink = group("Ink", ["colour*", "bent*", "rough", "metal", "line", "apart", "strength", "pale", "lines", "warm"], ["picture*", "air*", "lit"], self._ink)
+        self.ink = group("Ink", ["colour*", "bent*", "rough", "metal", "line", "apart", "strength", "pale", "lines", "warm"], ["picture*", "air*", "lit"] + ["mirror*", "gloss", "smooth"] * bool(water), self._ink)
         Night.one = self
+
+    def _far(self, home, about):
+        """The empty "far light" stands where the light comes from, 10 m off; move it, and the shadows turn. Its "power", and its colours, are among its properties."""
+        a, h = (math.radians(d) for d in about["at"])
+        spot = bpy.data.objects.new("far light", None)
+        spot.empty_display_type, spot.empty_display_size = "SPHERE", 0.4
+        spot.location = Vector((math.sin(a) * math.cos(h), math.cos(a) * math.cos(h), math.sin(h))) * 10.0
+        spot["power"] = float(about.get("power", 1.0))
+        for name, plain in (("colour", (0.62, 0.74, 1.0)), ("above", (0.0, 0.0, 0.0)), ("below", (0.0, 0.0, 0.0))):
+            for key, value in zip(("red", "green", "blue"), about.get(name, plain)):
+                spot[name + "_" + key] = float(value)
+        home.objects.link(spot)
+        middle = bpy.data.objects.new("what the far light looks at", None)
+        middle.empty_display_size = 0.2
+        home.objects.link(middle)
+        data = bpy.data.lights.new("far light", "SUN")
+        data.energy, data.angle, data.use_shadow = math.pi, math.radians(about.get("soft", 0.8)), True      # on a white sheet that faces it: 1.0
+        data.specular_factor = 0.0                                                           # its glint is reckoned with its true strength, in _ink
+        for key, value in {"shadow_maximum_resolution": about.get("fine", 0.012), "use_shadow_jitter": False}.items():
+            if hasattr(data, key):
+                setattr(data, key, value)
+        lamp = bpy.data.objects.new("far light's shadows", data)
+        home.objects.link(lamp)
+        for kind, goal in (("COPY_LOCATION", spot), ("DAMPED_TRACK", middle)):
+            made = lamp.constraints.new(kind)
+            made.target = goal
+        made.track_axis = "TRACK_NEGATIVE_Z"
+        self.sun = spot
 
     def _follow(self, node, k, item, path=None, axis=None, bone=""):
         """Socket k of a node takes its value from an empty: one of its custom properties, or where it is."""
@@ -294,7 +330,7 @@ class Night:
         for k, key in enumerate(("red", "green", "blue")):
             self._follow(node, k, self.mist, path=key)
         out["mist"] = Wire(net, node.outputs[0], True)
-        for key in ("thin", "low", "top", "soft", "sea", "glow", "finer", "floor", "sky", "dawn", "windows", "wind_x", "wind_y"):
+        for key in ("thin", "low", "top", "soft", "sea", "glow", "finer", "floor", "sky", "dawn", "windows", "wind_x", "wind_y", "wet", "rain", "flash", "snow"):
             node = net.node("ShaderNodeMath", operation="ADD", label=key)
             node.inputs[1].default_value = 0.0
             self._follow(node, 0, self.mist, path=key)
@@ -309,6 +345,20 @@ class Night:
         out["time"] = Wire(net, clock.outputs[0])
         out["drift"] = net.pack(out["wind_x"], out["wind_y"], 0.03) * out["time"]
         out["mist"] = net.mix(out["mist"], DAWN, out["dawn"])
+        if self.far:
+            node = net.node("ShaderNodeCombineXYZ", label="where the far light stands")
+            for k, axis in enumerate("XYZ"):
+                self._follow(node, k, self.sun, axis=axis)
+            out["far way"] = net.unit(Wire(net, node.outputs[0], True))
+            power = net.node("ShaderNodeMath", operation="ADD", label="how strong the far light is")
+            power.inputs[1].default_value = 0.0
+            self._follow(power, 0, self.sun, path="power")
+            for name in ("colour", "above", "below"):
+                node = net.node("ShaderNodeCombineXYZ", label="far light: " + name)
+                for k, key in enumerate(("red", "green", "blue")):
+                    self._follow(node, k, self.sun, path=name + "_" + key)
+                out["far " + {"colour": "light"}.get(name, name)] = Wire(net, node.outputs[0], True)
+            out["far light"] = out["far light"] * Wire(net, power.outputs[0])
         return out
 
     def _shadow(self, net, w):
@@ -380,6 +430,42 @@ class Night:
             lamps = lamps + n[name + " energy"] * n[name + " halo"] * n["glow"] * lit * Vector(WARM)
         return {"veil": veil, "air": air + lamps, "dim": 1.0 - veil * (1.0 - bright), "lamps": lamps}
 
+    def _open(self, net, way):
+        """1 where the far light reaches a surface, 0 where something stands in its way. Blender itself reckons it: a white sheet that is turned to the light."""
+        white, seen = net.node("ShaderNodeBsdfDiffuse"), net.node("ShaderNodeShaderToRGB")
+        white.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        net.join(way, white.inputs["Normal"])
+        net.tree.links.new(white.outputs[0], seen.inputs[0])
+        return net.clip(net.split(Wire(net, seen.outputs["Color"], True))[0])
+
+    def _nook(self, net, bent):
+        """How much of the sky a spot sees: little in a corner and under the deck."""
+        if not self.far.get("nooks", True):
+            return 1.0
+        node = net.node("ShaderNodeAmbientOcclusion", samples=8)
+        node.inputs["Distance"].default_value = self.far.get("near", 1.6)
+        net.join(bent, node.inputs["Normal"])
+        return 0.22 + 0.78 * Wire(net, node.outputs["AO"])
+
+    def _wetted(self, net, n, point, normal, base, bent, rough):
+        """Water on a surface: a film that makes it darker and smooth, puddles where it lies flat, and rings where drops fall into them."""
+        _x, _y, flat = net.split(normal)
+        wet, level = n["wet"], net.step(0.90, 0.995, flat)
+        lies = net.noise(point * Vector((0.85, 0.42, 1.0)) + 3.7, 2.0) * 0.72 + net.noise(point * Vector((3.1, 1.7, 1.0)), 1.0) * 0.28
+        pools = wet * level * net.step(0.60, 0.68, lies)
+        film = wet * net.mix(0.55, 1.0, net.clip(flat))
+        rings = net.node("ShaderNodeTexVoronoi", voronoi_dimensions="3D")
+        rings.inputs["Scale"].default_value = 1.0
+        beat = n["time"] * 1.15
+        net.join(point * 7.5 * Vector((1.0, 1.0, 0.0)) + net.pack(0.0, 0.0, net.floor(beat) * 7.3), rings.inputs["Vector"])
+        away = point * 7.5 * Vector((1.0, 1.0, 0.0)) + net.pack(0.0, 0.0, net.floor(beat) * 7.3) - Wire(net, rings.outputs["Position"], True)
+        off = net.length(away * Vector((1.0, 1.0, 0.0)))
+        age = beat - net.floor(beat)
+        wave = net.one("SINE", (off - age * 0.62) * 34.0) * net.exp(-1.0 * ((off - age * 0.62) / 0.085) ** 2.0) * (1.0 - age) * n["rain"]
+        up = net.unit(normal + away * Vector((1.0, 1.0, 0.0)) * (wave * 0.55 / net.high(off, 0.02)))
+        smooth = net.unit(net.mix(bent, normal, film * 0.45))
+        return base * (1.0 - 0.44 * film) * (1.0 - 0.30 * pools), net.unit(net.mix(smooth, up, pools)), net.mix(net.mix(rough, 0.21, film * 0.86), 0.10, pools), pools
+
     def _ink(self, net, w):
         """The surface in this light, and the lines in it. See _inked() in tools/surface.py: the same rules, but here a stroke
         keeps its width where every line becomes two ("even"): there it is halved, and in a still picture that shows as a seam."""
@@ -387,18 +473,32 @@ class Night:
         space, view = net.node("ShaderNodeNewGeometry"), net.node("ShaderNodeCameraData")
         point, normal, see = (Wire(net, space.outputs[k], True) for k in ("Position", "Normal", "Incoming"))
         far = Wire(net, view.outputs["View Distance"])
-        base, bent, metal = w["colour"], w["bent"], w["metal"]
+        base, bent, metal, rough = w["colour"], w["bent"], w["metal"], w["rough"]
+        pools = 0.0
+        if self.water:
+            base, bent, rough, pools = self._wetted(net, n, point, normal, base, bent, rough)
+            lies = net.step(0.52, 0.80, net.split(normal)[2] + 0.34 * (net.noise(point * 2.3, 2.0) - 0.5)) * n["snow"]
+            base = net.mix(base, (0.72, 0.75, 0.80), lies)
+            rough, bent = net.mix(rough, 0.85, lies), net.unit(net.mix(bent, normal, lies * 0.8))
         body = net.most(base)
         scatter, shine = w["warm"], 0.0                                                      # light from elsewhere: the town's windows
         for name in self.lamps:
             got = net.call(self.lamp, place=n[name + " place"], reach=n[name + " reach"], energy=n[name + " energy"], decay=n[name + " decay"],
-                           point=point, normal=bent, see=see, rough=w["rough"], metal=metal, body=body)
+                           point=point, normal=bent, see=see, rough=rough, metal=metal, body=body)
             open_ = 1.0
             if name in self.blocked:                                                     # the dead throw shadows, but not on themselves
                 open_ = net.high(net.call(self.shadow, place=n[name + " place"], point=point)["open"], w["pale"])
             scatter, shine = scatter + got["scatter"] * open_, shine + got["shine"] * open_
         seen = base * n["floor"] * (1.0 - 0.5 * metal)
         seen = seen + base * (scatter * (1.0 - 0.55 * metal)) * Vector(WARM) + (base * (0.4 / net.high(body, 1e-4)) + 0.6) * shine * Vector(WARM)
+        every = 0.0                                                                          # what the far light and the sky add to the drawing's own light
+        if self.far:
+            got = net.call(self.lamp, place=point + n["far way"] * 10.0, reach=1.0e5, energy=1.0, decay=0.0, point=point, normal=bent, see=see, rough=rough, metal=metal, body=body)
+            open_ = self._open(net, n["far way"])
+            _x, _y, up = net.split(bent)
+            sky_ = net.mix(n["far below"], n["far above"], up * 0.5 + 0.5) * self._nook(net, bent)
+            seen = seen + base * (1.0 - 0.55 * metal) * (n["far light"] * (got["scatter"] * open_) + sky_) + n["far light"] * (got["shine"] * open_)
+            every = net.most(n["far light"]) * open_ * (got["scatter"] + 0.8 * got["shine"]) + net.most(sky_)
         seen = net.mix(seen, net.most(seen) * Vector(PALE), w["pale"])                      # the dead take no colour from a lantern
         # how the surface lies: metres to a pixel across the grain, and lines to a pixel
         metres = net.node("ShaderNodeUVMap", uv_map="metres")
@@ -422,7 +522,7 @@ class Night:
         share, two = level - low, net.one("POWER", 2.0, low)
         line = (w["line"] + 0.30 * (net.noise(uv * 55.0) - 0.5)) / two
         between = net.named(two / steep, "pixels from line to line")
-        light = net.named(net.display(scatter + 0.8 * shine + net.most(n["floor"])), "light")
+        light = net.named(net.display(scatter + 0.8 * shine + net.most(n["floor"]) + every), "light")
         soft = net.noise(net.mix(uv * Vector((7.0, 95.0, 0.0)), uv * 38.0, anyway))
         tone = net.named(net.clip(light * (0.62 + 0.42 * net.display(body))) + 0.075 * (soft - 0.5), "tone")
         swell = 0.70 + 0.60 * net.noise(uv * 26.0)
@@ -434,20 +534,33 @@ class Night:
         whole = net.one("ROUND", line)
         odd = net.size(net.one("MODULO", whole, 2.0)) > 0.5
         near = net.size(line - whole) * between
-        dark = net.named(net.clip((0.5 * thick * (1.0 - odd * share * 0.9) - near) / n["finer"] + 0.5) * (between > 2.0) * (thick > 0.05) * w["lines"], "ink")
+        dark = net.named(net.clip((0.5 * thick * (1.0 - odd * share * 0.9) - near) / n["finer"] + 0.5) * (between > 2.0) * (thick > 0.05) * w["lines"] * (1.0 - 0.85 * pools) * ((1.0 - 0.8 * lies) if self.water else 1.0), "ink")
         seen = seen * (1.0 + 0.55 * net.step(0.16, 0.45, tone))
         seen = net.mix(seen, (0.0016,) * 3, dark)
         air = net.call(self.air, point=point, see=see, far=far)
-        return {"picture": seen * (1.0 - air["veil"]) + air["air"], "air": air["air"] + 0.0010 * (1.0 - air["veil"]),
-                "lit": net.step(0.05, 0.16, net.display(scatter + 0.8 * shine))}             # a lamp's light, not the night's own glow: far walls got ragged black nets
+        mirror = {}
+        if self.water:
+            glance = (1.0 - net.clip(net.dot(bent, see))) ** 5.0
+            mirror = {"mirror": bent, "gloss": (0.02 + 0.98 * glance) * n["wet"] * (1.0 - lies) * net.mix(0.62, 1.0, pools) * (1.0 - air["veil"]) * (1.0 - 0.7 * dark), "smooth": net.mix(0.20, 0.06, pools)}
+        return {**mirror, "picture": seen * (1.0 - air["veil"]) + air["air"], "air": air["air"] + 0.0010 * (1.0 - air["veil"]),
+                "lit": net.step(0.05, 0.16, net.display(scatter + 0.8 * shine + 0.7 * every))}             # a lamp's light, not the night's own glow: far walls got ragged black nets
 
 
 # ------------------------------------------------------------------------------------------------------ materials
-def _shown(net, picture, air, lit, method="DITHERED"):
-    """The end of every material: what is seen, and what the outlines need to know of it."""
+def _shown(net, picture, air, lit, mirror=None):
+    """The end of every material: what is seen, and what the outlines need to know of it. `mirror`: a wet thing mirrors what the picture shows round it:
+    {"mirror": which way it lies, "gloss": how much, "smooth": how rough the water is}."""
     shine, out = net.node("ShaderNodeEmission"), net.node("ShaderNodeOutputMaterial")
     net.join(picture, shine.inputs["Color"])
-    net.tree.links.new(shine.outputs[0], out.inputs["Surface"])
+    last = shine
+    if mirror and "gloss" in mirror:
+        glass, last = net.node("ShaderNodeBsdfAnisotropic"), net.node("ShaderNodeAddShader")
+        net.join(net.pack(mirror["gloss"], mirror["gloss"], mirror["gloss"]), glass.inputs["Color"])
+        net.join(mirror["smooth"], glass.inputs["Roughness"])
+        net.join(mirror["mirror"], glass.inputs["Normal"])
+        net.tree.links.new(shine.outputs[0], last.inputs[0])
+        net.tree.links.new(glass.outputs[0], last.inputs[1])
+    net.tree.links.new(last.outputs[0], out.inputs["Surface"])
     space, view = net.node("ShaderNodeNewGeometry"), net.node("ShaderNodeCameraData")
     for name, value in (("ink_far", Wire(net, view.outputs["View Distance"])), ("ink_way", Wire(net, space.outputs["Normal"], True) * 0.5 + 0.5),
                         ("ink_air", air), ("ink_lit", lit)):
@@ -485,7 +598,7 @@ def dressed(name, pale=False, lines=True):
     line, apart, strength = net.split(pictures["lines"])
     got = net.call(Night.one.ink, colour=pictures["colour"], bent=Wire(net, bend.outputs[0], True), rough=rough, metal=metal, line=line, apart=apart,
                    strength=strength, pale=1.0 if pale else 0.0, lines=1.0 if lines else 0.0, warm=0.0)
-    _shown(net, got["picture"], got["air"], got["lit"])
+    _shown(net, got["picture"], got["air"], got["lit"], got)
     return material
 
 
@@ -580,7 +693,7 @@ def tiled(kind, windows=False):
         line = net.dot(uv, Vector((0.16 if run == "wall" else 0.0, 1.0, 0.0))) / apart + 0.5 * net.noise(uv * 3.0)
         apart = -apart
     got = net.call(Night.one.ink, colour=colour, bent=bent, rough=rough, metal=metal, line=line, apart=apart, strength=strength, pale=0.0, lines=1.0, warm=warm)
-    _shown(net, got["picture"], got["air"], got["lit"])
+    _shown(net, got["picture"], got["air"], got["lit"], got)
     return material
 
 
@@ -788,10 +901,12 @@ def bring(name, pale=False, file=None):
 
 
 # ------------------------------------------------------------------------------------------------------ outlines
-def outlines(scene, wide=2):
+def outlines(scene, wide=2, fog=False):
     """Thin black lines round everything that stands before something else, and along sharp folds that light falls on:
-    outlines() of tools/surface.py, in the compositor. `wide`: pixels (render at twice the size and shrink the picture)."""
+    outlines() of tools/surface.py, in the compositor. `wide`: pixels (render at twice the size and shrink the picture). `fog`: there is real fog (tools/fog.py): a far line is as light as the
+    fog before it."""
     layer = scene.view_layers[0]
+    layer.eevee.use_pass_volume_direct = fog
     for name, kind in (("ink_far", "VALUE"), ("ink_way", "COLOR"), ("ink_air", "COLOR"), ("ink_lit", "VALUE")):
         if name not in layer.aovs:
             note = layer.aovs.add()
@@ -824,7 +939,8 @@ def outlines(scene, wide=2):
     mixed = net.node("ShaderNodeMix", data_type="RGBA")
     net.join(drawn, mixed.inputs[0])
     net.tree.links.new(passes.outputs["Image"], mixed.inputs[6])
-    net.tree.links.new(passes.outputs["ink_air"], mixed.inputs[7])
+    air = get("ink_air", True) + get("Volume Direct", True) if fog else get("ink_air", True)
+    net.tree.links.new(air.socket, mixed.inputs[7])
     net.tree.links.new(mixed.outputs[2], out.inputs[0])
     return tree
 

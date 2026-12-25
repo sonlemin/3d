@@ -49,6 +49,8 @@ You have picked the finish (**C**, real surfaces with ink lines on them), the tr
 | Your arms | **C**, the rigger | bare wrists, so every turn of the hand shows |
 | The lantern, while your right hand works | on the right wrist | it stays in the picture, and the hammer stays ready |
 
+**Say which skies belong in the game.** You asked for rain, fog, thunder, moon, sun and a rainbow on 2026-12-24. Thirteen skies are made (`sky_<name>.jpg`, and `packages/8_sky.md`). Dusk, night, the pale sky and sunrise fit the one night already. The others change how one plays, and each is yes, another night, or no.
+
 All of them are finished and stand in the night; bell, flask, ally, arms and lantern have their movements. What was still missing is built too: the town's nest, a section that breaks, what your hands do when you fall, how the dead leave, a carved name and the ink on your arm, the effects, and thirteen skies as game files. **You need not do anything.** If one of them is wrong for you, say which letter you want instead, or use prompt 2. `DECISIONS.md` has all pictures side by side.
 
 ## Prompt 1: finish what I pick

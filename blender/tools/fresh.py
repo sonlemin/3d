@@ -3,6 +3,7 @@
     uv run --no-project --with numpy --with pillow python tools/fresh.py              says what is missing or old, and does nothing
     ... tools/fresh.py do                                                              makes it. From nothing: 0.3 GB to download, about 50 Blenders, an hour or more
     ... tools/fresh.py do grappler plank_a                                             only these, old or not (after a change in tools/surface.py)
+    uv run --no-project --with numpy --with pillow --with scipy python tools/fresh.py do skies      what make/weather.py needs on top: photographed skies, moon, bolt, sounds (0.5 GB)
 
 Nothing of this lies in the repository, because it can all be had again: the real models and photographs of Poly Haven and others (work/bases/,
 work/photos/), stand-ins (work/<name>.glb), sheets that repeat, models with their surface on (work/scanned/), and the same textures half as fine
@@ -109,7 +110,27 @@ def dress(name):
     return run(sys.executable, script, "--", "still") + blender("tools/dress.py", "trapdoor_a") + run(sys.executable, script, "--", "finished")
 
 
+def skies(act):
+    """The skies are asked for by name, because only make/weather.py needs them and they are large."""
+    sys.path.insert(0, str(HERE / "tools"))
+    import skies as sky
+    lost = [n for n in [*sky.PURE, *sky.OTHERS] if not any((WORK / where / n / "photographs.json").exists() for where in ("skies", "weather_sounds"))]
+    plates = [WORK / "skies" / "plates" / (n + ".png") for n in ("moon_full_small", "moon_first_small", "moon_last_small", "bolt")]
+    cut = [p for p in plates if not p.exists()]
+    print("fresh: skies: %s" % (" ".join(lost + [p.stem for p in cut]) or "all there"))
+    if not act:
+        return True
+    good = [make("the sky " + n, [WORK / (sky.OTHERS[n][0] if n in sky.OTHERS else "skies") / n / "photographs.json"], lambda n=n: run(sys.executable, str(HERE / "tools" / "skies.py"), "get", n)) for n in lost]
+    if cut:
+        good.append(make("moon and bolt", plates, lambda: run(sys.executable, str(HERE / "tools" / "plates.py"))))
+    return all(good)
+
+
 def main(words):
+    if words[-1:] == ["skies"]:
+        if words not in (["skies"], ["do", "skies"]):
+            sys.exit("fresh: ask for the skies alone: fresh.py do skies")
+        return skies(words[0] == "do")
     act, names = words[:1] == ["do"], [w.replace(":", "_") for w in words[1:]]
     unknown = [n for n in names if n not in MODELS + IDEAS]
     if any(n in IDEAS for n in names):

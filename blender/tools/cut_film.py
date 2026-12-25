@@ -6,7 +6,8 @@
     ... tools/cut_film.py scene: climb nest        only the sound, scene/<shot>.flac: make/film.py -- give:climb puts it into the .blend
 
 The sounds are the game's own (game/audio/watch/: every cry is a CC0 recording of a person; wind, bell and rope are its stand-ins) and nine
-made here: "crack", "stone", "thump" and "knock"; for the traps "peg", "chop", "jerk", "swish" and "creak". Each one comes from its place: louder on its side, a little later at the far ear, 0.6 dB less for
+made here: "crack", "stone", "thump" and "knock"; for the traps "peg", "chop", "jerk", "swish" and "creak"; and four small ones, "trickle", "latch",
+"chalk" and "cloth". Each one comes from its place: louder on its side, a little later at the far ear, 0.6 dB less for
 each metre along the bridge and 2 dB less behind the warden (GDD, Game Mechanics 1). It is a film, not the game's own mix.
 """
 import json
@@ -111,6 +112,39 @@ def read(name):
             slip = rung(late, (1.0, low, 150.0), (0.6, low * 2.7 * over, 190.0), (0.3, low * 5.1 * over, 260.0)) * (0.25 + 0.75 * share) * chance.uniform(0.7, 1.0)
             out[k:k + len(late)] += slip[:many - k]
             at += 1.0 / (34.0 + 52.0 * share) * chance.uniform(0.9, 1.12)
+        return out / np.abs(out).max() * 0.4
+    if name == "trickle":                                          # oil that runs into a small tin tank for 3.4 s: round drops close together, higher as it fills, then three late ones
+        chance, out = np.random.default_rng(51), np.zeros(int(4.2 * RATE))
+        at = 0.0
+        while at < 4.0:
+            full = min(1.0, at / 3.4)
+            low, long = (430.0 + 380.0 * full) * chance.uniform(0.75, 1.5), chance.uniform(0.03, 0.07)
+            t = np.arange(int(long * RATE)) / RATE
+            drop = np.sin(math.tau * (low * t + 0.5 * low * 7.0 * t * t)) * np.exp(-t * 4.5 / long) * np.minimum(1.0, t / 0.002)
+            k = int(at * RATE)
+            out[k:k + len(t)] += drop[:len(out) - k] * chance.uniform(0.25, 1.0) ** 2 * min(1.0, at / 0.15 + 0.2)
+            at += chance.uniform(0.018, 0.055) if at < 3.35 else chance.uniform(0.16, 0.30)
+        t = np.arange(len(out)) / RATE
+        out += 0.10 * band(chance, 4.2, 700.0, 2600.0)[:len(out)] * np.clip(t / 0.2, 0.0, 1.0) * np.clip((3.45 - t) / 0.15, 0.0, 1.0)
+        return out / np.abs(out).max() * 0.35
+    if name == "latch":                                            # the lantern's little iron door
+        chance, out = np.random.default_rng(52), np.zeros(int(0.20 * RATE))
+        t = np.arange(int(0.09 * RATE)) / RATE
+        for at, loud in ((0.0, 0.6), (0.045, 1.0)):
+            k = int(at * RATE)
+            out[k:k + len(t)] += loud * (rung(t, (1.0, 1840.0, 90.0), (0.6, 3170.0, 120.0), (0.35, 4630.0, 150.0)) + 0.3 * chance.normal(size=len(t)) * np.exp(-t * 400.0))
+        return out / np.abs(out).max() * 0.3
+    if name == "chalk":                                            # one stroke on a slate, 0.26 s: it is set down, it drags, it lifts
+        chance, t = np.random.default_rng(53), np.arange(int(0.42 * RATE)) / RATE
+        grain = np.interp(t, np.arange(0.0, 0.43, 0.006), chance.uniform(0.35, 1.0, 72))
+        drag = band(chance, 0.42, 1300.0, 5200.0)[:len(t)] * grain * np.clip(t / 0.03, 0.0, 1.0) * np.clip((0.28 - t) / 0.05, 0.0, 1.0)
+        out = 0.8 * drag + 0.7 * rung(t, (1.0, 690.0, 110.0), (0.6, 1480.0, 150.0), (0.3, 2900.0, 190.0)) * np.minimum(1.0, t / 0.0008)
+        return out / np.abs(out).max() * 0.35
+    if name == "cloth":                                            # a heavy wool coat that falls in on itself
+        chance, t = np.random.default_rng(54), np.arange(int(1.1 * RATE)) / RATE
+        out = np.zeros(len(t))
+        for at, wide, low, high, loud in ((0.22, 0.13, 180.0, 1500.0, 0.6), (0.42, 0.10, 110.0, 900.0, 1.0), (0.62, 0.12, 200.0, 1300.0, 0.35)):
+            out += loud * band(chance, 1.1, low, high)[:len(t)] * np.exp(-((t - at) / wide) ** 2)
         return out / np.abs(out).max() * 0.4
     with wave.open(str(sounds() / name)) as file:
         assert file.getframerate() == RATE and file.getsampwidth() == 2, name

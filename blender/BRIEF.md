@@ -134,6 +134,7 @@ State of 2026-12-24. `python <folder>/tools/kit.py list` prints the state of tod
 | `5_warden` | arms (picked: C, the rigger) with all 34 movements; the lantern hangs from the right wrist; arm_ink | | |
 | `6_dead` | grappler, diver, hatchling, letter D, with all their clips, also how they leave (those of idea A are still there); six variants that borrow the clips: grappler_e, grappler_f, diver_e, hatchling_e, hatchling_f, hatchling_g | keep or change | |
 | `7_around` | cliff_town, cliff_far, far_crest, old_bridge, ridge, town_yard | | |
+| `8_sky` | thirteen skies: moon, sun, clouds, rain, storm, fog, smog, snow, rainbow | which of them the game has: Sonlm picks | |
 | `9_effects` | swirl, falling dust, burst, smoke, fog banks, signs for players who cannot hear | | |
 
 The made ones set the house style, and Sonlm has not judged it yet: `pictures/look_span.png` and `pictures/night_style.jpg` show them together. New models must look as if the same hands had built them. Look at that picture and at a made neighbour's script before you start.
@@ -197,6 +198,8 @@ Sonlm picked finish C on 2026-12-23 (real surfaces with ink lines on them) and s
 - The outermost row of pixels is not quite right where the outlines are laid on: `tools/cut_film.py` cuts two rows away. Do the same with a single picture.
 - `tools/ink.py` is finish C, live: the first lines say how to use it. It reckons the game's own light (Godot's formula), the mist and the lines in shader nodes, so no lamp of Blender's is needed and none would do anything.
 - `make/night.py` puts everything together and knows what moves by itself: clouds, mist, smoke, the gate's lamp a little. `make/film.py` adds the warden's way, the dead, and planks that give under a step.
+- `make/film_new.py` is a second film in seven short shots (oil, bell, chalk, the town's nest, the section that breaks, a name called, first light), with the same words as `make/film.py`; `tools/cut_film.py new fill bell chalk slab broken away sinks` joins them. The film of the skies is `make/weather.py` with `tools/cut_sky.py` (`packages/8_sky.md`).
+- A clip with hands in it needs its small sounds: a hand on wood, the lantern's iron. Without them five seconds of climbing were silent.
 - **The game's signs stay signs.** A rope that shakes, fog that swirls overhead, dust that falls from a pier and a flame that leans mean that somebody comes (`packages/7_around.md`). In a scene they are used for that and for nothing else.
 - Judge the drawing at its final size: with one sample a pixel thin lines and far planks turn into dots, and in a film the dots crawl. Draw 1.5 or 2 times as wide and shrink the picture (`WIDE=2340` before `make/look_night.py`; `still:` of `make/night.py` does it by itself).
 - Lines on folds stand only where a lamp shines (`lit` in `tools/ink.py`). When the night's own glow was enough for them, a stone wall 15 m away got a ragged black net.

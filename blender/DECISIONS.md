@@ -55,6 +55,26 @@ What the base game still had no look for. Each idea is made after a thing that p
 | Your own arms | `night_arms_a.jpg` to `_c` | A a night watchman: heavy red wool coat with turned-back cuffs over linen; B a herring woman: knitted jersey pushed up, cotton wound round the fingers; C a rigger: striped shirt sleeves rolled above the elbow, a band of leather round each hand, a strap at the right wrist | C: wrist and forearm stay bare, so every turn of the hand shows. Measured on four movements at night, C stands out most from what is behind it (11.9; B 11.1; A 10.4) and hides least of itself (3.7 %; 4.9; 5.4). The margin over B is small. Against C: bare arms on a cold night | **C** (Claude, 2026-12-24, on Sonlm's word) |
 | Where does the lantern go while your right hand hauls? | `night_lamp_a.jpg` to `_c` | A on a leather strap at the right wrist; B on the belt; C in the left hand, the hammer hangs from its cord | A: the lantern stays in the picture and the hammer stays ready, and all movements are made for it. Against A: while you work, its hood hides the flame, and you see only the glow. C shows most of the lantern, but it takes the hammer out of your hand; with B only a corner of the hood is seen | **A**, the right wrist (Claude, 2026-12-24, on Sonlm's word) |
 
+## Sky and weather: 2026-12-24
+
+Sonlm asked for "rain, fog, smog, thunder, lightning, mist, cloud (volumetric or something), shadow and light, sun, moon, half moon, sunlight, moonlight, rainbow". All of them are made as pictures over the same bridge (`packages/8_sky.md`). The one-night game's documents have only dusk, night, the paling sky and dawn; every other sky changes how one plays, so it is a decision for the design (GDD) and not only a look. Fog, rain and storm already have a place later, in the three seasons of the brainstorm (idea 80).
+
+| Sky | Picture in `pictures/` | Claude would say, and why | Pick |
+|---|---|---|---|
+| Dusk | `sky_dusk.jpg` | In this night. The plan already has a lesson at dusk. | open |
+| Night | `sky_night.jpg` | In this night. It is the game. | open |
+| The sky pales | `sky_pale.jpg` | In this night. The plan already has it for wave six. | open |
+| Sunrise | `sky_dawn.jpg` | In this night. The plan already ends the night at dawn. | open |
+| Rainbow | `sky_rainbow.jpg` | Another night. It only makes sense after a night with rain. | open |
+| Half moon | `sky_half.jpg` | Another night. A moon shows the dead before you hear them. The first night should teach your ears. | open |
+| Full moon | `sky_full.jpg` | Another night. The same as the half moon, only stronger. Good for a night when you know the cries already. | open |
+| Sea of mist | `sky_sea.jpg` | Another night. It fits the Swell Season too, when something rises from below. In this night the drop must stay black. | open |
+| Rain | `sky_rain.jpg` | Another night. It fits your Swell Season, the one with water and rot: wet wood does not burn. | open |
+| Thunderstorm | `sky_storm.jpg` | Another night. It fits your Wind Season, the last one, which takes away the sense you trust most. | open |
+| Thick fog | `sky_fog.jpg` | Another night. It is made for your Fog Season, where "the fog makes your ears matter more than your eyes". | open |
+| Smog | `sky_smog.jpg` | Leave it out. It turns the good place into a sick one. | open |
+| Snow | `sky_snow.jpg` | Another night. None of your three seasons is a winter. It would be a new one, with new sounds for steps. | open |
+
 ## Built before you picked
 
 So that the scene could move, these were built in full on the idea Claude would take: **gate C, town C, the dead A** (`"stand_in"` in `assets.json`; for gate and town the letter now only means the plan: the opening, and the places of the twelve windows). In the film also: the arms of the rigger (C), because one pair had to be finished with all its movements first; with other arms the film is drawn again. The rebuilt things of the first table stand in for lantern, hammer, hook, poles, planks, piers, gate, town and the dead: the three dead of D play the clips made for A, fitted to their own bodies. That is not your pick. If you take another letter, the model is built again; the bones, the clips and the tools stay.

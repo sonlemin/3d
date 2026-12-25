@@ -1,0 +1,92 @@
+{
+ "night": {
+  "mist": {}, "second": 2.0,
+  "heaven": {"back": [[0.019, 0.021, 0.026], [0.0030, 0.0034, 0.0043]], "clouds": {"cover": 0.40, "soft": 0.22, "thick": 2.2, "shine": 0.0, "belly": [0.0105, 0.0116, 0.0145]}}
+ },
+ "dusk": {
+  "second": 2.0, "water": false, "wisps": false,
+  "mist": {"thin": 0.0, "low": 0.0, "glow": 0.0, "floor": 1.0, "windows": 0.85, "red": 0.045, "green": 0.042, "blue": 0.055},
+  "far": {"at": [184, 7], "power": 0.26, "colour": [1.0, 0.54, 0.32], "above": [0.070, 0.075, 0.115], "below": [0.016, 0.014, 0.016], "soft": 5.0},
+  "heaven": {"back": [[0.10, 0.075, 0.070], [0.020, 0.026, 0.044]], "photo": {"name": "belfast_sunset", "turn": 38, "gain": 0.17, "white": 0.75, "low": 0.0, "high": 0.55, "floor": 0.42, "colour": 0.90, "tint": [1.0, 0.92, 0.94]}},
+  "fog": {"billows": 0.4, "billow": 14.0, "thin": 0.0035, "gorge": 0.09, "gorge_top": -6.0, "gorge_soft": 5.0, "even": [0.026, 0.024, 0.033], "far": 0.5, "lamps": 0.5}
+ },
+ "pale": {
+  "second": 2.0, "wisps": false,
+  "mist": {"thin": 0.0, "low": 0.0, "glow": 0.0, "floor": 1.0, "red": 0.045, "green": 0.048, "blue": 0.056},
+  "far": {"at": [14, 9], "power": 0.10, "colour": [0.80, 0.86, 1.0], "above": [0.050, 0.056, 0.074], "below": [0.010, 0.010, 0.012], "soft": 14.0},
+  "heaven": {"back": [[0.10, 0.105, 0.12], [0.022, 0.026, 0.036]], "photo": {"name": "kloppenheim_06", "turn": -114, "gain": 0.115, "low": 0.0, "high": 0.35, "floor": 0.40, "colour": 0.22, "tint": [0.90, 0.95, 1.06]}},
+  "fog": {"billows": 0.4, "billow": 14.0, "thin": 0.004, "bank": 0.010, "gorge": 0.16, "gorge_top": -4.5, "gorge_soft": 4.0, "even": [0.027, 0.029, 0.036], "far": 0.8, "lamps": 0.7}
+ },
+ "dawn": {
+  "second": 2.0, "wisps": false,
+  "mist": {"thin": 0.0, "low": 0.0, "glow": 0.0, "floor": 1.0, "windows": 0.35, "red": 0.10, "green": 0.095, "blue": 0.10},
+  "lamps": {"gate": {"energy": 1.6}, "lantern": {"energy": 0.35}},
+  "far": {"at": [14, 9], "power": 1.75, "colour": [1.0, 0.60, 0.27], "above": [0.105, 0.115, 0.165], "below": [0.050, 0.040, 0.036], "soft": 0.35},
+  "heaven": {"back": [[0.30, 0.25, 0.22], [0.10, 0.12, 0.17]], "photo": {"name": "kloppenheim_06", "turn": -114, "gain": 0.40, "low": 0.0, "high": 0.9, "floor": 0.5, "colour": 0.80, "tint": [1.0, 0.95, 0.92]}},
+  "fog": {"billows": 0.5, "billow": 14.0, "thin": 0.0030, "bank": 0.008, "gorge": 0.18, "gorge_top": -4.0, "gorge_soft": 4.0, "even": [0.070, 0.056, 0.052], "far": 1.5, "lamps": 0.3, "along": 0.62}
+ },
+ "rainbow": {
+  "second": 2.0, "water": true, "wisps": false,
+  "mist": {"thin": 0.0, "low": 0.0, "glow": 0.0, "floor": 1.0, "wet": 0.9, "rain": 0.35, "windows": 0.25, "red": 0.10, "green": 0.10, "blue": 0.11},
+  "lamps": {"gate": {"energy": 1.0}, "lantern": {"energy": 0.2}},
+  "far": {"at": [16, 13], "power": 1.0, "colour": [1.0, 0.80, 0.55], "above": [0.155, 0.175, 0.225], "below": [0.055, 0.048, 0.045], "soft": 0.35},
+  "heaven": {"back": [[0.16, 0.17, 0.19], [0.10, 0.11, 0.135]], "photo": {"name": "overcast_soil", "turn": 60, "gain": 0.135, "low": 0.0, "high": 0.25, "floor": 0.45, "colour": 0.15, "tint": [0.86, 0.94, 1.08]},
+             "bow": {"sun": [16, 9], "much": 0.17}},
+  "fog": {"billows": 0.4, "billow": 14.0, "thin": 0.003, "gorge": 0.12, "gorge_top": -5.0, "gorge_soft": 4.0, "even": [0.060, 0.064, 0.075], "far": 0.35, "lamps": 0.2},
+  "falls": {"rain": {"near": {"count": 1300, "much": 0.55, "long": 0.26}, "far": {"count": 2600, "much": 0.35}, "splashes": 1400}}
+ },
+ "half": {
+  "second": 2.0,
+  "mist": {"thin": 0.006, "red": 0.017, "green": 0.020, "blue": 0.028, "floor": 0.75, "sea": 0.35},
+  "far": {"at": [16, 27], "power": 0.115, "colour": [0.66, 0.78, 1.0], "above": [0.0050, 0.0062, 0.0095], "below": [0.0, 0.0, 0.0], "soft": 0.35},
+  "heaven": {"stars": 0.8, "back": [[0.012, 0.0138, 0.019], [0.0020, 0.0024, 0.0036]],
+     "moon": {"at": [16, 27], "face": "last", "tilt": -24, "size": 2.4, "bright": 0.80, "power": 1.0, "ring": 4.0, "rings": 0.10, "wide": 20.0, "wides": 0.012},
+     "clouds": {"cover": 0.515, "soft": 0.10, "thick": 7.0, "shine": 0.075, "through": 7.0, "belly": [0.0032, 0.0036, 0.0048], "ends": 0.05, "clear": 0.26, "steps": 26}}
+ },
+ "full": {
+  "second": 2.0, "wisps": false,
+  "mist": {"thin": 0.0, "low": 0.0, "glow": 0.006, "red": 0.020, "green": 0.024, "blue": 0.034, "floor": 0.75},
+  "far": {"at": [-20, 31], "power": 0.46, "colour": [0.66, 0.79, 1.0], "above": [0.011, 0.0135, 0.021], "below": [0.002, 0.002, 0.003], "soft": 0.35},
+  "heaven": {"stars": 0.6, "back": [[0.018, 0.022, 0.033], [0.0030, 0.0038, 0.0066]],
+     "moon": {"at": [-20, 31], "face": "full", "tilt": 12, "size": 2.4, "bright": 0.92, "power": 1.6, "ring": 6.0, "rings": 0.10, "wide": 30.0, "wides": 0.026},
+     "clouds": {"cover": 0.560, "soft": 0.10, "thick": 5.0, "shine": 0.080, "through": 5.0, "belly": [0.0050, 0.0058, 0.0084], "ends": 0.05, "clear": 0.26, "steps": 26}},
+  "fog": {"billows": 0.5, "billow": 12.0, "thin": 0.0035, "bank": 0.006, "gorge": 0.14, "gorge_top": -6.0, "gorge_soft": 4.0, "even": [0.0032, 0.0040, 0.0064], "far": 0.6, "lamps": 0.5}
+ },
+ "sea": {
+  "like": "full",
+  "fog": {"billows": 0.6, "billow": 12.0, "thin": 0.004, "bank": 0.004, "gorge": 0.42, "gorge_top": -2.6, "gorge_soft": 2.2, "size": 7.0, "even": [0.0060, 0.0074, 0.0114], "far": 1.0}
+ },
+ "rain": {
+  "second": 2.0, "water": true,
+  "mist": {"wet": 1.0, "rain": 1.0, "thin": 0.016, "red": 0.019, "green": 0.021, "blue": 0.027, "floor": 0.9},
+  "falls": {"rain": {}},
+  "heaven": {"back": [[0.019, 0.021, 0.027], [0.0075, 0.0085, 0.0110]], "photo": {"name": "overcast_soil", "turn": 20, "gain": 0.030, "low": 0.0, "high": 0.05, "floor": 0.55, "share": 0.85, "tint": [0.78, 0.86, 1.0]}}
+ },
+ "storm": {
+  "like": "rain", "second": 2.0,
+  "mist": {"flash": 1.0, "thin": 0.014},
+  "far": {"at": [-32, 38], "power": 0.42, "colour": [0.80, 0.87, 1.0], "above": [0.010, 0.011, 0.014], "below": [0.0, 0.0, 0.0], "soft": 2.0},
+  "heaven": {"photo": null, "back": [[0.014, 0.0155, 0.020], [0.0045, 0.0052, 0.0070]],
+     "flash": {"at": [-2.6, 5.6, 1.7], "wide": 1.5, "colour": [0.80, 0.86, 1.0], "much": 1.0},
+     "clouds": {"cover": 0.40, "soft": 0.13, "thick": 6.5, "shine": 0.02, "belly": [0.0042, 0.0047, 0.0062], "ends": 0.04, "clear": 0.22, "steps": 28, "low": 0.8, "high": 2.2}},
+  "bolt": {"at": [-24, 0], "far": 420, "high": 210, "wide": 0.65}
+ },
+ "fog": {
+  "second": 2.0, "wisps": false,
+  "mist": {"thin": 0.0, "low": 0.0, "glow": 0.0, "red": 0.024, "green": 0.026, "blue": 0.031, "floor": 0.9},
+  "heaven": {"back": [[0.020, 0.022, 0.026], [0.008, 0.009, 0.011]]},
+  "fog": {"billows": 0.85, "billow": 8.0, "thin": 0.030, "bank": 0.085, "bank_high": 2.8, "gorge": 0.25, "gorge_top": -3.0, "size": 3.6, "torn": 0.8, "even": [0.0185, 0.0202, 0.0240], "lamps": 1.7, "carried": 0.18}
+ },
+ "smog": {
+  "like": "fog",
+  "mist": {"red": 0.030, "green": 0.024, "blue": 0.015, "windows": 1.3},
+  "heaven": {"back": [[0.030, 0.023, 0.013], [0.012, 0.009, 0.005]]},
+  "fog": {"billows": 0.75, "billow": 10.0, "thin": 0.014, "bank": 0.050, "bank_high": 4.5, "town": 0.075, "gorge": 0.10, "size": 5.5, "torn": 0.7, "colour": [0.86, 0.68, 0.42], "even": [0.0190, 0.0140, 0.0075], "lamps": 1.1}
+ },
+ "snow": {
+  "second": 2.0, "water": true, "mirrors": false,
+  "mist": {"snow": 1.0, "thin": 0.012, "red": 0.024, "green": 0.027, "blue": 0.034, "floor": 1.25},
+  "falls": {"snow": {}},
+  "heaven": {"back": [[0.024, 0.027, 0.034], [0.012, 0.0135, 0.0175]], "photo": {"name": "overcast_soil", "turn": 20, "gain": 0.030, "low": 0.0, "high": 0.05, "floor": 0.7, "share": 0.7, "tint": [0.86, 0.92, 1.0]}}
+ }
+}

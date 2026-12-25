@@ -19,6 +19,8 @@ Sonlm asked on 2026-12-22 what to give a Claude in Blender to make the base game
 
 **Round five, asked in the night of 2026-12-24 ("Is there more things to model or asset? do them"), built 2026-12-25:** the town's own nest and both bursts, what the hands do in a fall, a climb and a crossing (34 clips), a section that groans and falls with torn stubs, poles under missing planks (DW-46), a carved name (any name in a minute; the six real names are Sonlm's to write), the ink on the left forearm, how the dead leave (`pass`, `sink`), calculated effects (`out/fx/`, sheet `9_effects.md`), the thirteen skies as Godot files (`out/sky/`), variants of the dead, icon, cover and banner. All of it is Claude's proposal, built because Sonlm said "do them": show it, say it can be changed, do not call it picked.
 
+**The pages, since 2026-12-25:** the first page is now "The bridge's models" (same address): every finished model to turn and move, and the films. "Sky over the bridge" (https://claude.ai/artifact/VBDe71g9F6KZbgDw6K9cMx) has the thirteen skies and a film of seven of them. Open there: which skies belong in the one night (Claude would say dusk, night, the pale sky, sunrise). Nobody has listened to the films yet: Claude can only measure sound.
+
 **Why:** the design documents plan sourced art only after gate 2; the Blender work is a newer wish of Sonlm's, written nowhere else. "Basic" and "barebone" are Sonlm's words for forms that Claude made up and for models shown alone. The bar is: real, rich, believable, moving.
 
 **How to apply:**
