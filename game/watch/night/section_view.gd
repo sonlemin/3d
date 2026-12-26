@@ -27,6 +27,13 @@ const GROAN_BOW: float = 0.25
 const FALL_S: float = 1.5
 ## View only: the falling pieces' acceleration, metres per second squared (a plain drop).
 const FALL_GRAVITY: float = 9.8
+## Story 3.0 (GDD Game Mechanics 4): a trapdoor's planks drop within 0.3 s, 18 ticks. Gray box: they hang under the far
+## edge, the first this far down and each this far under the one before (GD-79: strung on the trap's two ropes).
+const HANG_TICKS: int = 18
+const HANG_FIRST: float = 0.5
+const HANG_STEP: float = 0.45
+## Gray box: how far a struck pin leans.
+const PIN_LEAN: float = 1.1
 
 var _geometry: SpanGeometry
 var _materials: Dictionary[StringName, StandardMaterial3D]
@@ -47,6 +54,11 @@ var _falling: Node3D = null
 var _fall_time: float = 0.0
 ## The rope across the gap, once the section has fallen (made once, never freed).
 var _gap_rope: Node3D = null
+## Story 3.0: the trapdoor's pin; how far its planks hang, 0 flat to 1 all the way down; and how far they are hauled up
+## by the hold that runs, 0 to 1.
+var _pin: MeshInstance3D = null
+var _hang: float = 0.0
+var _hauled: float = 0.0
 ## Plan look: the black under the planks of a standing section.
 var _backing: MeshInstance3D = null
 ## Plan look: NightTypes.Side -> the dashes of its stripped rail.
@@ -99,6 +111,7 @@ func show_state(span: SpanState, n: int, groan_ticks: int) -> void:
 		_show_rail(side, span.rail_standing(n, side))
 	_show_weights(span.weights(n))
 	_bow(bow_depth(span.creaking(n), span.groan_left(n), groan_ticks))
+	_show_trapdoor(span.has_trapdoor(n), span.trap_down(n))
 
 
 ## The plan look of section `n`: standing, its backing, its planks where the night has them, and a
@@ -220,6 +233,33 @@ func shift_rail(side: NightTypes.Side, x: float) -> bool:
 	return true
 
 
+## Story 3.0: how far the running hold has hauled this section's trapdoor up, 0 to 1; 0 with no such hold.
+func set_hauled(share: float) -> void:
+	_hauled = share
+
+
+## Story 3.0: the pin of a trapdoor, leaning once it is struck, and its planks: they drop in HANG_TICKS and come up with
+## the hands that haul.
+func _show_trapdoor(there: bool, down: bool) -> void:
+	if not there:
+		if _pin != null:
+			_drop(_pin)
+			_pin = null
+		return
+	if _pin == null:
+		_pin = SpanView.box("Pin", _geometry.pin_box(_section), _materials[&"rail"])
+		add_child(_pin)
+	_pin.rotation.x = PIN_LEAN if down else 0.0
+	_hang = move_toward(_hang, 1.0 - _hauled if down else 0.0, 1.0 / HANG_TICKS)
+	if _hang <= 0.0:
+		return
+	for place: int in _planks:
+		var plank: MeshInstance3D = _planks[place]
+		var under: Vector3 = Vector3(0.0, -HANG_FIRST - (place - 1) * HANG_STEP,
+				_geometry.world_z(_geometry.section_start(_section)) + SpanGeometry.PLANK_ALONG / 2.0)
+		plank.position = plank.position.lerp(under, _hang * _hang)
+
+
 func _show_weights(count: int) -> void:
 	while _weights.size() > maxi(count, 0):
 		_drop(_weights.pop_back())
@@ -322,6 +362,8 @@ func _forget() -> void:
 	_frame.clear()
 	_backing = null
 	_rail_dashes.clear()
+	_pin = null
+	_hang = 0.0
 
 
 ## Takes `node` out at once (so its name is free for a part laid back) and frees it at frame end.

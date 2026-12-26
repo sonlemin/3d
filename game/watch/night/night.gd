@@ -62,6 +62,16 @@ func setup(session: WatchSession, def: NightDef, night_seed: int) -> void:
 	_hands.name = "Hands"
 	$Warden/Camera3D.add_child(_hands)
 	add_consumer(_hands.on_tick)
+	# Story 3.0: the dead that arrive, and the hammer in the left hand; only in a night where they do.
+	if def.dead_arrive:
+		var dead_views: DeadViews = DeadViews.new()
+		dead_views.name = "DeadViews"
+		add_child(dead_views)
+		add_consumer(dead_views.on_tick)
+		var hammer: HammerView = HammerView.new()
+		hammer.name = "Hammer"
+		$Warden/Camera3D.add_child(hammer)
+		add_consumer(hammer.on_tick)
 	# Story 2.7: the lantern, when the warden carries one: in the hand under the camera, as the
 	# forearm; its light under the warden's node, over the feet.
 	if def.carried_lantern:

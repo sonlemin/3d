@@ -28,6 +28,11 @@ static func target(eye: Vector3, yaw: float, pitch: float, geometry: SpanGeometr
 	for n: int in range(1, span.section_count() + 1):
 		if span.fallen(n):
 			continue
+		if span.has_trapdoor(n):
+			var pin_at: float = _hit(geometry.pin_grab_box(n), eye, to)
+			if pin_at < nearest:
+				nearest = pin_at
+				best = LookTarget.pin(n, pin_at)
 		var at: float = _hit(geometry.deck_box(n), eye, to)
 		if at < nearest:
 			nearest = at
@@ -40,6 +45,19 @@ static func target(eye: Vector3, yaw: float, pitch: float, geometry: SpanGeometr
 				nearest = at
 				best = LookTarget.rail(n, side, at)
 	return best
+
+
+## Pure (story 3.0; UX-9, GDD Game Mechanics 4): the section ahead, whose rig is worked from here: the feet are on the
+## next section toward the town, within HandConstants.REACH of the edge between the two, and the view is turned toward
+## the far pier. None otherwise. The next section must be a floor; the feet stand on it, so it is.
+static func ahead(feet: Vector3, yaw: float, geometry: SpanGeometry, span: SpanState) -> LookTarget:
+	if cos(yaw) < cos(deg_to_rad(WardenConstants.FACING_WITHIN_DEG)) - FACING_SLACK:
+		return LookTarget.none()
+	for n: int in range(1, span.section_count()):
+		var past: float = feet.z - geometry.world_z(geometry.section_end(n))
+		if past >= 0.0 and past <= HandConstants.REACH and SpanRules.stands(n + 1, span) and not span.fallen(n):
+			return LookTarget.ahead(n)
+	return LookTarget.none()
 
 
 ## Pure: the unit view direction for `yaw` and `pitch` (AD-67).

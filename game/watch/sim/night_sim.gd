@@ -38,6 +38,8 @@ var walk_step: float = 0.0
 var ticks: NightTicks
 ## What the warden looks at this tick (LookRules, step 1): derived each tick, never carried over.
 var look: LookTarget = LookTarget.none()
+## Story 3.0: the section ahead whose rig could be worked from here (LookRules.ahead()).
+var ahead: LookTarget = LookTarget.none()
 ## The hands: the hold in progress and the forearm (Novel Pattern 3). Only HoldRules changes them.
 var hands: HandsState = HandsState.new()
 ## UX-39's Holds option, a rule: set by NightCommand.set_option(). Hold until then.
@@ -57,6 +59,10 @@ var pending_warnings: Array[WarningStart] = []
 var waves: WaveState = WaveState.new()
 ## The id the next of the dead gets: from 1, never reused in a night.
 var next_dead_id: int = 1
+## Story 3.0: the rail (section, side) of the last Grappler's warning, which the next does not pick again (GD-20); a
+## section of 0 before the first. And the town's windows that still burn.
+var last_rail: Vector2i = Vector2i.ZERO
+var windows_lit: int = DeadConstants.TOWN_WINDOWS
 ## The ally's base facts (story 2.6 D7): the line being said, the lines that wait, the warnings whose
 ## call was asked, the StartState's lines still to come. Only AllyRules changes them.
 var ally: AllyState = AllyState.new()
@@ -204,6 +210,8 @@ func checksum_values() -> Array:
 	values.append(next_dead_id)
 	values.append(cue_mode)
 	values.append(ally.values())
+	values.append(last_rail)
+	values.append(windows_lit)
 	return values
 
 
@@ -221,6 +229,7 @@ func _step_inputs() -> void:
 	WardenRules.walk(self)
 	look = LookRules.target(warden.position + Vector3(0.0, WardenConstants.EYE_HEIGHT, 0.0), yaw, pitch,
 			geometry, span)
+	ahead = LookRules.ahead(warden.position, yaw, geometry, span) if WardenRules.walking(self) else LookTarget.none()
 	commands = _queued
 	_queued = []
 	for cmd: NightCommand in commands:
@@ -289,7 +298,7 @@ func _step_consequences_of_loads() -> void:
 
 ## 9. Crossings and windows (AD-34). No rule yet (epic 3).
 func _step_crossings_and_windows() -> void:
-	pass
+	GrapplerRules.cross_into_town(self)
 
 
 ## 10. Lanterns, oil and what is lit (AD-34). Nothing to tick: what is lit, which cues show and where
@@ -350,6 +359,7 @@ func _apply_start(start: StartState) -> void:
 			continue
 		SpanRules.move_parts(NightTypes.Part.ROPE, 1, PartPlace.rail(rail.x, rail.y as NightTypes.Side),
 				PartPlace.hand(), self)
+	_apply_trapdoors(start.trapdoors)
 	_apply_fallen(start.fallen)
 	for section: int in start.weights:
 		var count: int = start.weights[section]
@@ -378,6 +388,17 @@ func _apply_start(start: StartState) -> void:
 		span.add_lift(lift)
 	_apply_warnings(start.warnings)
 	_apply_lines(start.lines)
+
+
+## Story 3.0: the trapdoors the night starts with.
+func _apply_trapdoors(trapdoors: Array[int]) -> void:
+	for section: int in trapdoors:
+		if section < 1 or section >= def.section_count or HandRules.check(NightTypes.HandAction.BUILD_TRAPDOOR,
+				LookTarget.ahead(section), def, span) != NightTypes.Reason.NONE:
+			faults.report(&"span.bad_start", "a trapdoor on section %d (1 to %d, with 4 planks, and 2 ropes in hand)"
+					% [section, def.section_count - 1])
+			continue
+		SpanRules.move_parts(NightTypes.Part.ROPE, SpanConstants.TRAPDOOR_ROPES, PartPlace.hand(), PartPlace.rig(section), self)
 
 
 ## Story 2.2 D7: keeps the StartState's warnings, in list order, for step 5's gate to take on the

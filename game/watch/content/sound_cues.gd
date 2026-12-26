@@ -54,6 +54,11 @@ const ROWS: Array[Array] = [
 	[&"lesson_yes", "ally/lesson_yes", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
 	[&"lesson_again", "ally/lesson_again", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
 	[&"town_bell", "town/bell", &"Town", &"tally_chalked", NightTypes.Cue.ALWAYS],
+	# Story 3.0, stand-ins until 3.5, 4.2 and 5.9: what the ear needs to wait for the right moment. Each one's cue is the
+	# event itself, seen where light falls: the hook on its rail, the one who walks, the planks that drop.
+	[&"hook_lands", "deck/hook", &"Bridge", &"hook_set", NightTypes.Cue.PHYSICAL],
+	[&"deck_step", "deck/step", &"Bridge", &"dead_walks", NightTypes.Cue.PHYSICAL],
+	[&"trapdoor_drops", "deck/trapdoor", &"Bridge", &"planks_drop", NightTypes.Cue.PHYSICAL],
 ]
 
 

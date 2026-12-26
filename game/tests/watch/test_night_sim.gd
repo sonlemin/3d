@@ -258,7 +258,8 @@ func _test_event_fields_match_comments() -> void:
 	# Story 2.6: the calls bot's night emits ALLY_CALLED (for a rail on each side, a Diver and a nest)
 	# and ALLY_CALL_DROPPED (for a Grappler at a right rail).
 	# Story 2.8: each of these nights is the one night, whose first tick emits BELL_STRUCK and TALLY_CHALKED.
-	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls]:
+	for path: Callable in [NightBot.gaps, NightBot.beams, NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls,
+			NightBot.loop]:
 		var path_faults: WatchFaults = WatchFaults.new()
 		path.call(NightDefs.one_night(), 1, path_faults,
 				func(events: Array[NightEvent], _sim: NightSim) -> void: all.append_array(events))

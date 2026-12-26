@@ -245,7 +245,7 @@ static func fell_from(sim: NightSim) -> int:
 	if _on_floor(feet, _standing_floors(sim)):
 		return 0
 	for n: int in range(1, sim.def.section_count + 1):
-		if sim.span.fallen(n) and _on_floor(feet, [_floor_of(sim.geometry.deck_box(n))]):
+		if (sim.span.fallen(n) or sim.span.trap_down(n)) and _on_floor(feet, [_floor_of(sim.geometry.deck_box(n))]):
 			return n
 	return 0
 
@@ -257,7 +257,7 @@ static func fell_from(sim: NightSim) -> int:
 ## open meanwhile is passed.
 static func climb_target(from_section: int, sim: NightSim) -> int:
 	for n: int in range(from_section + 1, sim.def.section_count + 1):
-		if sim.span.planks(n) > 0 and not sim.span.fallen(n):
+		if SpanRules.stands(n, sim.span):
 			return n
 	return 0
 
@@ -405,7 +405,7 @@ static func feet_on_floor(sim: NightSim) -> bool:
 
 ## True when section `n` can be walked on: it has a plank and has not fallen.
 static func _floor_section(n: int, sim: NightSim) -> bool:
-	return sim.span.planks(n) > 0 and not sim.span.fallen(n)
+	return SpanRules.stands(n, sim.span)
 
 
 ## Clears an edging's or crossing's facts (the move itself is set by the caller).
@@ -424,7 +424,7 @@ static func _clear_move(warden: WardenState) -> void:
 static func _standing_floors(sim: NightSim) -> Array[Rect2]:
 	var floors: Array[Rect2] = []
 	for n: int in range(1, sim.def.section_count + 1):
-		if not sim.span.fallen(n):
+		if not sim.span.fallen(n) and not sim.span.trap_down(n):
 			floors.append(_floor_of(sim.geometry.deck_box(n)))
 	floors.append(_floor_of(sim.geometry.landing_box()))
 	return floors

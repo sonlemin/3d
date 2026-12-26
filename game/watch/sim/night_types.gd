@@ -64,10 +64,13 @@ enum Reason {
 	LAST_SECTION_MINIMUM,  ## GD-19: the town section keeps its last 4 planks.
 	DECK_FULL,  ## A re-lay onto a deck that has all its planks.
 	NO_PLANK_IN_HAND,  ## A re-lay with no plank carried.
+	RAIL_LOCKED,  ## Story 3.0: a rail a Grappler warns under or hangs from cannot be stripped.
+	TOO_FEW_PLANKS,  ## Story 3.0: a trapdoor is neither built nor sprung on fewer than 4 planks.
+	NOT_ENOUGH_ROPES,  ## Story 3.0: a trapdoor with fewer than 2 ropes carried.
 }
 
 ## What a hand does (HandRules.action_for()); `NONE` when nothing is running.
-enum HandAction { NONE, STRIP_PLANK, STRIP_RAIL, RELAY_PLANK }
+enum HandAction { NONE, STRIP_PLANK, STRIP_RAIL, RELAY_PLANK, STRIKE_PIN, BUILD_TRAPDOOR, HAUL_TRAPDOOR }
 
 ## The options that are rules (Data Patterns), set by NightCommand.set_option(): UX-39's Holds, and
 ## since story 2.6 the cue mode.

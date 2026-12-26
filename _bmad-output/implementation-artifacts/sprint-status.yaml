@@ -1,5 +1,5 @@
 # generated: 2026-11-20
-# last_updated: 2026-12-22
+# last_updated: 2026-12-26
 # project: 3d_game
 # project_key: NOKEY
 # tracking_system: file-system
@@ -42,7 +42,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 2026-11-20
-last_updated: 2026-12-22
+last_updated: 2026-12-26
 project: 3d_game
 project_key: NOKEY
 tracking_system: file-system
@@ -72,7 +72,9 @@ development_status:
   2-11-warning-log: backlog
   2-12-the-early-listen: backlog
   epic-2-retrospective: optional
-  epic-3: backlog
+  epic-3: in-progress
+  # Story 3.0 is built before 2.9 (GD-86, 2026-12-26).
+  3-0-small-playable-loop: review
   3-1-grapplers: backlog
   3-2-the-rail-rule: backlog
   3-3-divers: backlog

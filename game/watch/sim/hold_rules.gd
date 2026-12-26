@@ -54,8 +54,8 @@ static func tick(sim: NightSim) -> void:
 	if not hands.holding():
 		return
 	var moved: Vector2 = Vector2(sim.warden.position.x - hands.began_at.x, sim.warden.position.z - hands.began_at.z)
-	if moved.length() > HandConstants.HOLD_MOVE_LIMIT + MOVE_SLACK \
-			or HandRules.check(hands.action, hands.target, sim.def, sim.span) != NightTypes.Reason.NONE:
+	if (moved.length() > HandConstants.HOLD_MOVE_LIMIT + MOVE_SLACK and not HandRules.is_tap(hands.action)) \
+			or HandRules.check(hands.action, hands.target, sim.def, sim.span, sim.dead) != NightTypes.Reason.NONE:
 		_cancel(sim)
 		return
 	if sim.tick == hands.began_tick:
@@ -116,20 +116,21 @@ static func _press_hand(input: NightTypes.HandInput, sim: NightSim) -> void:
 	if not WardenRules.walking(sim) or hands.forearm_raised:
 		return
 	if hands.holding():
-		if sim.holds == NightTypes.Holds.PRESS_ONCE and input == hands.input:
+		if sim.holds == NightTypes.Holds.PRESS_ONCE and input == hands.input and not HandRules.is_tap(hands.action):
 			_cancel(sim)
 		return
 	if sim.holds == NightTypes.Holds.PRESS_ONCE and hands.done_tick >= 0 and input == hands.done_input \
 			and sim.tick - hands.done_tick <= sim.ticks.press_once_grace:
 		return
-	var action: NightTypes.HandAction = HandRules.action_for(input, sim.look)
-	var reason: NightTypes.Reason = HandRules.check(action, sim.look, sim.def, sim.span)
+	var target: LookTarget = HandRules.pick(input, sim.look, sim.ahead, sim.span)
+	var action: NightTypes.HandAction = HandRules.action_for(input, target)
+	var reason: NightTypes.Reason = HandRules.check(action, target, sim.def, sim.span, sim.dead)
 	if reason != NightTypes.Reason.NONE:
-		sim.refuse(reason, sim.look, action)
+		sim.refuse(reason, target, action)
 		return
 	hands.action = action
 	hands.input = input
-	hands.target = sim.look.copy()
+	hands.target = target.copy()
 	hands.began_at = sim.warden.position
 	hands.began_tick = sim.tick
 	hands.ticks_total = HandRules.ticks_of(action, sim.ticks)
@@ -143,7 +144,7 @@ static func _release(input: NightTypes.HandInput, sim: NightSim) -> void:
 		return
 	if input == NightTypes.HandInput.FOREARM:
 		sim.hands.forearm_raised = false
-	elif sim.hands.holding() and input == sim.hands.input:
+	elif sim.hands.holding() and input == sim.hands.input and not HandRules.is_tap(sim.hands.action):
 		_cancel(sim)
 
 
@@ -167,11 +168,21 @@ static func _complete(sim: NightSim) -> void:
 		NightTypes.HandAction.RELAY_PLANK:
 			SpanRules.move_parts(NightTypes.Part.PLANK, 1, PartPlace.hand(), PartPlace.deck(n), sim)
 			done = NightEvent.make(NightEvent.Kind.PLANK_RELAID)
+		NightTypes.HandAction.BUILD_TRAPDOOR:
+			SpanRules.move_parts(NightTypes.Part.ROPE, SpanConstants.TRAPDOOR_ROPES, PartPlace.hand(), PartPlace.rig(n), sim)
+			done = NightEvent.make(NightEvent.Kind.TRAPDOOR_BUILT)
+		NightTypes.HandAction.HAUL_TRAPDOOR:
+			sim.span.set_trap_down(n, false)
+			done = NightEvent.make(NightEvent.Kind.TRAPDOOR_HAULED)
+		NightTypes.HandAction.STRIKE_PIN:
+			done = TrapdoorRules.drop(n, sim)
 	done.section = n
 	hands.done_input = hands.input
 	hands.done_tick = sim.tick
 	_clear(hands)
 	sim.emit(done)
+	if done.kind == NightEvent.Kind.TRAPDOOR_DROPPED:
+		GrapplerRules.fall_from(n, sim)
 
 
 ## HOLD_STARTED or HOLD_CANCELLED for the running hold: its section, its action as `id`, and the

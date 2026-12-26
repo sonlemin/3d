@@ -1286,6 +1286,8 @@ Delivers: GDD Success Metrics (the early listen). FR112. GD-43. DW-10. Run by So
 
 ## Epic 3: The dead
 
+**Story 3.0, the small playable loop, comes before story 2.9** (GD-86, 2026-12-26): one wave of twelve Grapplers that arrive, one trapdoor ready and parts for a second, the hammer, in gray boxes, opened with `--show=loop`. It holds working first versions of parts of 3.1, 3.2, 3.6, 3.9, 4.1 and 4.2; what each of them still owes is listed in `3-0-small-playable-loop.md`. The rest of the epic waits for what Sonlm says about it.
+
 **Goal.** The three kinds of dead arrive, cross and cost the town its lights.
 
 **In**

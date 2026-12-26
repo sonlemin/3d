@@ -3,7 +3,7 @@
 class_name PartPlace
 extends RefCounted
 
-enum Kind { DECK, RAIL, HAND, LOST }
+enum Kind { DECK, RAIL, HAND, LOST, RIG }
 
 var kind: Kind = Kind.HAND
 ## 1 to n for a deck or a rail; 0 for none.
@@ -29,6 +29,11 @@ static func lost() -> PartPlace:
 
 
 ## For faults and the trace: `s3 deck`, `s3 L rail`, `hand`, `lost`.
+## Story 3.0: in the rig of section `n` (a trapdoor's two ropes).
+static func rig(n: int) -> PartPlace:
+	return _make(Kind.RIG, n, NightTypes.Side.LEFT)
+
+
 func label() -> String:
 	match kind:
 		Kind.DECK:
@@ -37,6 +42,8 @@ func label() -> String:
 			return "s%d %s rail" % [section, "L" if side == NightTypes.Side.LEFT else "R"]
 		Kind.HAND:
 			return "hand"
+		Kind.RIG:
+			return "s%d rig" % section
 	return "lost"
 
 

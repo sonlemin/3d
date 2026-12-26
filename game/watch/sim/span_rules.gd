@@ -48,14 +48,23 @@ static func strength(section: int, span: SpanState) -> int:
 ## Pure (AD-35, story 1.6): a section is open when it has no planks and has not fallen. Computed,
 ## never stored; epic 4 adds a trapdoor that is down.
 static func open(section: int, span: SpanState) -> bool:
-	return span.planks(section) == 0 and not span.fallen(section)
+	return (span.planks(section) == 0 or span.trap_down(section)) and not span.fallen(section)
+
+
+## Story 3.0: whether section `n` is a floor: it has not fallen, has a plank, and its trapdoor is not down.
+static func stands(section: int, span: SpanState) -> bool:
+	return not span.fallen(section) and not open(section, span)
 
 
 ## Pure (AD-35): the load on a section, worked out each time: its test weights, each
 ## SpanConstants.TEST_WEIGHT_LOAD. The warden is never part of it (story 1.5 AC 9); the dead join
 ## in epic 3. A float, every value a multiple of 0.5 (exact in binary), so == with a strength holds.
-static func load_on(section: int, span: SpanState) -> float:
-	return span.weights(section) * SpanConstants.TEST_WEIGHT_LOAD
+static func load_on(section: int, span: SpanState, dead: Array[DeadState] = []) -> float:
+	var load: float = span.weights(section) * SpanConstants.TEST_WEIGHT_LOAD
+	for one: DeadState in dead:
+		if one.section == section:
+			load += GrapplerRules.load_of(one)
+	return load
 
 
 ## Pure: a section at its limit creaks: its load equals its strength and is above 0 (a section
@@ -79,7 +88,7 @@ static func tick_loads(sim: NightSim) -> void:
 	for n: int in range(1, sim.def.section_count + 1):
 		if sim.span.fallen(n):
 			continue
-		var load: float = load_on(n, sim.span)
+		var load: float = load_on(n, sim.span, sim.dead)
 		var held: int = strength(n, sim.span)
 		if sim.span.groan_left(n) > 0:
 			if not overloaded(load, held):

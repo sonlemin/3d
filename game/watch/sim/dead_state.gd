@@ -10,7 +10,13 @@ class_name DeadState
 extends RefCounted
 
 ## What it is doing. Only the warning until epic 3.
-enum Phase { WARNING }
+enum Phase {
+	WARNING,  ## Its cry sounds; it has no body yet.
+	HAULING,  ## Story 3.0: its hook has landed; it hangs from it and hauls itself up.
+	WALKING,  ## Story 3.0: on the deck, toward the town.
+	EDGING,  ## Story 3.0: along the side beams of an open section.
+	CROSSING,  ## Story 3.0: over the gap of a fallen section, on its hook.
+}
 
 ## From 1, in the order the dead start; never reused in a night.
 var id: int = 0
@@ -34,6 +40,22 @@ var first_cry_only: bool = false
 var lesson_cue: NightTypes.LessonCue = NightTypes.LessonCue.NONE
 
 
-## For NightSim.checksum(): every base fact, in a fixed order.
+## Story 3.0: how long the running phase is in all (a haul, a crossing); 0 for a phase with no length.
+var ticks_total: int = 0
+## Story 3.0: where its body is along the span, in metres from the far pier, and across it. 0 while it warns.
+var along: float = 0.0
+var x: float = 0.0
+## Story 3.0: where along the span the running EDGING or CROSSING began.
+var from_along: float = 0.0
+## Story 3.0: its hook goes for the deck's edge, because no rail was free (GD-20).
+var deck_hook: bool = false
+
+
+## True once it has a body: from the moment its hook lands.
+func has_body() -> bool:
+	return phase != Phase.WARNING
+
+
 func values() -> Array:
-	return [id, kind, phase, ticks_left, began, section, side, pier, slot, first_cry_only, lesson_cue]
+	return [id, kind, phase, ticks_left, began, section, side, pier, slot, first_cry_only, lesson_cue,
+			ticks_total, along, x, from_along, deck_hook]

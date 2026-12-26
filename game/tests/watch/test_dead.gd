@@ -195,7 +195,8 @@ func _test_a_grappler_warns() -> void:
 				dead != null and dead.id == 1 and dead.kind == NightTypes.DeadKind.GRAPPLER
 				and dead.phase == DeadState.Phase.WARNING and dead.section == 3 and dead.side == RIGHT and dead.pier == FAR
 				and dead.slot == 1 and dead.began == 30 and dead.ticks_left == 360)
-		_check("grappler, %d sections: only the warning phase exists" % sections, DeadState.Phase.keys() == ["WARNING"])
+		_check("grappler, %d sections: a night in which nobody arrives never leaves the warning phase" % sections,
+				not sim.def.dead_arrive and not dead.has_body())
 		_check("grappler, %d sections: dead_by_id(1) is it, and (2) is nobody" % sections, sim.dead_by_id(1) == dead
 				and dead != null and sim.dead_by_id(2) == null and sim.dead_by_id(0) == null)
 		# GDD: 6 s. Begun on tick 30, it ends on tick 390 exactly (AD-33), not on 389. Story 2.4 AC 1:

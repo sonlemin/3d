@@ -98,6 +98,19 @@ const GAP_ROPE_PIECES: int = 10
 ## read-out (M1 of story 1.7, 2026-11-27) made the two widths heavier; each size is in this one
 ## place.
 ## Plan-view size; not a rule. A standing rail's line, across (0.12 until Sonlm's M1: too thin).
+## Story 3.0, gray box: a trapdoor's pin, a post standing in the middle of its section's town-side edge, and the box
+## that is hit when it is looked at: larger, so that it can be found from the next section.
+const PIN_SIZE: Vector3 = Vector3(0.16, 0.45, 0.16)
+const PIN_GRAB_SIZE: Vector3 = Vector3(0.9, 0.6, 0.5)
+## Story 3.0, gray box: how far under the deck a Grappler hangs when its hook lands.
+const HAUL_DROP: float = 2.4
+## Story 3.0, gray box: the town's windows: rows of WINDOWS_ACROSS, beyond the gate, seen from the bridge.
+const WINDOWS_ACROSS: int = 6
+const WINDOW_SIZE: Vector2 = Vector2(0.5, 0.7)
+const WINDOW_STEP: Vector2 = Vector2(1.5, 1.6)
+const WINDOW_BEYOND: float = 7.0
+const WINDOW_LOWEST: float = 6.2
+
 const PLAN_RAIL_WIDTH: float = 0.2
 ## Plan-view size; not a rule. A dashed line (a stripped rail, a fallen section's outline), across
 ## (0.05, the night rope's own thickness, until Sonlm's M1: too thin).
@@ -568,3 +581,29 @@ func _outside_x(side: NightTypes.Side, width: float) -> float:
 func _edge_x(side: NightTypes.Side) -> float:
 	var half: float = SpanConstants.SECTION_WIDTH / 2.0
 	return -half if side == NightTypes.Side.LEFT else half
+
+
+## Story 3.0: the pin of section `n`'s trapdoor, drawn.
+func pin_box(n: int) -> AABB:
+	var z: float = world_z(section_end(n)) - PIN_SIZE.z
+	return AABB(Vector3(-PIN_SIZE.x / 2.0, 0.0, z), PIN_SIZE)
+
+
+## Story 3.0: the box a look or a blow at that pin hits.
+func pin_grab_box(n: int) -> AABB:
+	var middle: Vector3 = pin_box(n).get_center()
+	return AABB(Vector3(-PIN_GRAB_SIZE.x / 2.0, 0.0, middle.z - PIN_GRAB_SIZE.z / 2.0), PIN_GRAB_SIZE)
+
+
+## Story 3.0: the feet of one of the dead `along` the span and `x` across it, `hang` metres under the deck.
+func dead_place(along: float, x: float, hang: float) -> Vector3:
+	return Vector3(x, -hang, world_z(along))
+
+
+## Story 3.0: the middle of the town's window `i` (0 first).
+func window_place(i: int) -> Vector3:
+	var column: int = i % WINDOWS_ACROSS
+	@warning_ignore("integer_division")
+	var row: int = i / WINDOWS_ACROSS
+	return Vector3((column - (WINDOWS_ACROSS - 1) / 2.0) * WINDOW_STEP.x, WINDOW_LOWEST + row * WINDOW_STEP.y,
+			landing_box().end.z + WINDOW_BEYOND)

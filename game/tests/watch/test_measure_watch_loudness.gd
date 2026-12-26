@@ -299,7 +299,8 @@ func _test_a_sound_needs_its_level() -> void:
 	# under a cry, so that a toll of six, louder than one stroke, stays clear of the floor of 23.
 	_check("level: the tune, the rope and the ally's six lines sit 0 LU from a cry, the wind 26 under, the town bell 28.5",
 			SoundConstants.SOUND_LEVEL_LU == {&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0, &"town_bell": -28.5, &"ally_below": 0.0,
-			&"ally_above": 0.0, &"ally_inside": 0.0, &"lesson_open": 0.0, &"lesson_yes": 0.0, &"lesson_again": 0.0},
+			&"ally_above": 0.0, &"ally_inside": 0.0, &"lesson_open": 0.0, &"lesson_yes": 0.0, &"lesson_again": 0.0,
+			&"hook_lands": -3.0, &"deck_step": -8.0, &"trapdoor_drops": 0.0},
 			str(SoundConstants.SOUND_LEVEL_LU))
 	_check("level: all three have their number", Tool.unlevelled([&"tune", &"rope_strained", &"wind"]).is_empty())
 	_check("level: a sound with none is named", Tool.unlevelled([&"tune", &"bell_tolled", &"rope_strained", &"hum"])
@@ -389,7 +390,8 @@ func _test_sound_gains_and_tables() -> void:
 	var made: Dictionary[String, Dictionary] = Tool.tables_for(cries, real_keys, {FakeSounds.TUNE_CLIP: 0.0}, {FakeSounds.TUNE_CLIP: "t"})
 	var library: WatchSoundLibrary = FakeSounds.library(listed, {"tune": made["t"], "bridge": FakeSounds.table_for(listed, "bridge"),
 			"ambience": FakeSounds.table_for(listed, "ambience"), "ally": FakeSounds.table_for(listed, "ally"),
-			"town": FakeSounds.table_for(listed, "town")})
+			"town": FakeSounds.table_for(listed, "town"),
+			"deck": FakeSounds.table_for(listed, "deck")})
 	library.discover()
 	_check("tables: the sound library reads the gain the tool wrote", library.problems.is_empty()
 			and is_equal_approx(library.gain_db(FakeSounds.TUNE_CLIP), -12.0), str(library.problems))
@@ -427,15 +429,16 @@ func _test_what_stops_a_run_with_two_libraries() -> void:
 	cries.discover()
 	var sounds: WatchSoundLibrary = FakeSounds.library(listed, {})
 	sounds.discover()
-	# Five folders since story 2.8: the tune's, the rope's, the wind's, the ally's and the town's.
-	_check("tool: the sounds' folders with no table: five problems", sounds.problems.size() == 5, str(sounds.problems))
-	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 5)
+	# Six folders since story 3.0: the tune's, the rope's, the wind's, the ally's, the town's and the deck's.
+	_check("tool: the sounds' folders with no table: six problems", sounds.problems.size() == 6, str(sounds.problems))
+	_check("tool: they stop --verify", Tool.blocking(cries.problems + sounds.problems, false).size() == 6)
 	_check("tool: and do not stop --write", Tool.blocking(cries.problems + sounds.problems, true).is_empty())
 	var no_tune: Dictionary = FakeSounds.good_listing()
 	no_tune["tune"] = []
 	sounds = FakeSounds.library(no_tune, {"bridge": FakeSounds.table_for(listed, "bridge"),
 			"ambience": FakeSounds.table_for(listed, "ambience"), "ally": FakeSounds.table_for(listed, "ally"),
-			"town": FakeSounds.table_for(listed, "town")})
+			"town": FakeSounds.table_for(listed, "town"),
+			"deck": FakeSounds.table_for(listed, "deck")})
 	sounds.discover()
 	_check("tool: a sound with no clip stops both", Tool.blocking(cries.problems + sounds.problems, false).size() == 1
 			and Tool.blocking(cries.problems + sounds.problems, true).size() == 1, str(sounds.problems))
@@ -728,7 +731,7 @@ func _test_a_quiet_clip_is_read_with_its_gain_taken_off() -> void:
 		var sound: StringName = row[SoundCues.SOUND]
 		if SoundConstants.SOUND_LEVEL_LU.has(sound) and Tool.is_far_down(sound, sound == &"wind"):
 			far_down.append(sound)
-	_check("quiet: of the game's sounds only the town bell is read so", far_down == PackedStringArray(["town_bell"]), str(far_down))
+	_check("quiet: of the game's sounds the town bell, the hook and the footfall are read so", far_down == PackedStringArray(["town_bell", "hook_lands", "deck_step"]), str(far_down))
 	_check("quiet: no cry is, and no clip that loops", not Tool.is_far_down(Tool.A_CRY, false) and not Tool.is_far_down(&"town_bell", true))
 	# The run itself plays in real time: its own text says that it asks.
 	var source: String = FileAccess.get_file_as_string("res://tools/measure_watch_loudness.gd")

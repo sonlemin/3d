@@ -16,7 +16,7 @@ extends RefCounted
 
 ## The steps, in order (a test compares the list literally).
 static func steps() -> Array[Callable]:
-	return [ConsequenceRules.weights_fall, ConsequenceRules.parts_lost, ConsequenceRules.warden_footing,
+	return [ConsequenceRules.weights_fall, ConsequenceRules.parts_lost, ConsequenceRules.dead_footing, ConsequenceRules.warden_footing,
 			ConsequenceRules.warden_on_beams]
 
 
@@ -48,6 +48,16 @@ static func parts_lost(sim: NightSim) -> void:
 		for side: NightTypes.Side in [NightTypes.Side.LEFT, NightTypes.Side.RIGHT]:
 			if sim.span.rail_standing(n, side):
 				SpanRules.move_parts(NightTypes.Part.ROPE, 1, PartPlace.rail(n, side), PartPlace.lost(), sim)
+		# Story 3.0: its rig goes with it.
+		if sim.span.has_trapdoor(n):
+			SpanRules.move_parts(NightTypes.Part.ROPE, SpanConstants.TRAPDOOR_ROPES, PartPlace.rig(n), PartPlace.lost(), sim)
+			sim.span.set_trap_down(n, false)
+
+
+## Story 3.0: who stood on, hung from or edged along a fallen section falls with it; who walks on a section whose last
+## plank went is on its side beams (GD-68).
+static func dead_footing(sim: NightSim) -> void:
+	GrapplerRules.settle_footing(sim)
 
 
 ## The warden's footing. Walking: feet on a section that fell, and on no standing floor, catch the

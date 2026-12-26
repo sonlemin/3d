@@ -14,3 +14,5 @@ const HOLD_MOVE_LIMIT: float = 0.5
 ## can land just after it finished; without this it would start a new hold that runs its full
 ## time with no one behind it.
 const PRESS_ONCE_GRACE_S: float = 0.25
+## GDD Controls: a hammer blow lands this long after the press.
+const STRIKE_S: float = 0.5

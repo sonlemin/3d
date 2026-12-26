@@ -89,7 +89,8 @@ static func good_listing() -> Dictionary:
 	for id: StringName in LINE_IDS:
 		lines.append("placeholder_%s_1.wav" % id)
 	return {"tune": ["placeholder_phrase_1.wav"], "bridge": ["placeholder_strain_1.wav"],
-			"ambience": ["placeholder_wind_1.wav"], "ally": lines, "town": ["placeholder_bell_1.wav"]}
+			"ambience": ["placeholder_wind_1.wav"], "ally": lines, "town": ["placeholder_bell_1.wav"],
+			"deck": ["placeholder_hook_1.wav", "placeholder_step_1.wav", "placeholder_trapdoor_1.wav"]}
 
 
 ## A table for each folder of `listed`, every clip at `gain_db`: what library() takes as `tables`.
@@ -107,6 +108,7 @@ static func good() -> WatchSoundLibrary:
 	var listed: Dictionary = good_listing()
 	var sounds: WatchSoundLibrary = library(listed, {"tune": table_for(listed, "tune", TUNE_GAIN_DB),
 			"bridge": table_for(listed, "bridge", ROPE_GAIN_DB), "ambience": table_for(listed, "ambience", WIND_GAIN_DB),
-			"ally": table_for(listed, "ally", LINE_GAIN_DB), "town": table_for(listed, "town", BELL_GAIN_DB)})
+			"ally": table_for(listed, "ally", LINE_GAIN_DB), "town": table_for(listed, "town", BELL_GAIN_DB),
+			"deck": table_for(listed, "deck")})
 	sounds.discover()
 	return sounds

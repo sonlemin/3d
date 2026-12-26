@@ -56,8 +56,8 @@ func _names(events: Array[NightEvent]) -> String:
 func _test_settle_steps_in_order() -> void:
 	# AD-64: the footing of the dead (here the test weights), rigs, lanterns, parts, hooks, the warden.
 	var names: Array = ConsequenceRules.steps().map(func(c: Callable) -> StringName: return c.get_method())
-	_check("settle: its steps are weights_fall, parts_lost, warden_footing, warden_on_beams, in that order",
-			names == [&"weights_fall", &"parts_lost", &"warden_footing", &"warden_on_beams"], str(names))
+	_check("settle: its steps are weights_fall, parts_lost, dead_footing, warden_footing, warden_on_beams, in that order",
+			names == [&"weights_fall", &"parts_lost", &"dead_footing", &"warden_footing", &"warden_on_beams"], str(names))
 
 
 func _test_what_falls_with_it() -> void:

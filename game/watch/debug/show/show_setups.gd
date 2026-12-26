@@ -174,6 +174,13 @@ const TOLL_WAVE_S: float = 20.0
 const TOLL_LULL_FROM_S: float = 10.0
 
 
+## Story 3.0, loop: how far past the trapdoor's edge the warden starts, in metres; the wave's length and the start of its
+## lull; and the second each of the twelve warnings is due. Starting values, to tune after Sonlm has played it.
+const LOOP_BESIDE_PIN: float = 1.0
+const LOOP_WAVE_S: float = 120.0
+const LOOP_LULL_FROM_S: float = 90.0
+const LOOP_AT_S: Array[float] = [5.0, 14.0, 32.0, 34.0, 37.0, 54.0, 56.0, 58.0, 74.0, 76.0, 78.0, 80.0]
+
 ## name -> [description, builder () -> NightDef, screen]. A new setup is one more row. `list` is
 ## taken: `--show=list` lists the setups (a test checks no row uses it). A gallery row's builder is
 ## an empty Callable: it has no night.
@@ -228,6 +235,8 @@ static func _table() -> Dictionary[StringName, Array]:
 				ShowSetups.cues_everywhere, NIGHT],
 		&"toll": ["from mid-span, facing the far pier: the town's bell tolls four waves, one every 20 s from the moment the night opens, over the wind and nothing else; the ally chalks each on the board at the town end (M1 to M3 of story 2.8)",
 				ShowSetups.toll, NIGHT],
+		&"loop": ["the small playable loop (story 3.0): one wave of twelve Grapplers that climb up and walk to the town, a trapdoor ready on the section ahead, ropes in hand for a second; left mouse strikes its pin, right mouse held hauls it up, 1 held builds one; about 2 min 30 s",
+				ShowSetups.loop, NIGHT],
 	}
 
 
@@ -661,3 +670,25 @@ static func _add_cue_rounds(start: StartState, rails: int, deck: int, pier: Nigh
 		start.warnings.append(WarningStart.diver(deck, tick + CUES_DIVER_AT))
 		start.warnings.append(WarningStart.returner(rails, NightTypes.Side.RIGHT, tick + CUES_RETURNER_AT))
 		start.warnings.append(WarningStart.nest(pier, tick + CUES_NEST_AT))
+
+
+## Story 3.0, the small playable loop: one wave of twelve Grapplers that arrive, each under a rail the night picks. A
+## trapdoor is up on the section two before the last; the warden stands at its pin on the next one, whose two rails are
+## stripped, as the last one's are: two ropes are in the trap and two in hand, enough for a second. They come one and
+## one, then in threes and more, so that waiting for one more is a choice.
+static func loop() -> NightDef:
+	var def: NightDef = NightDefs.one_night()
+	var last: int = def.section_count
+	def.dead_arrive = true
+	def.start = StartState.new()
+	for n: int in [last - 1, last]:
+		for side: NightTypes.Side in [NightTypes.Side.LEFT, NightTypes.Side.RIGHT]:
+			def.start.stripped_rails.append(Vector2i(n, side))
+	def.start.trapdoors = [last - 2]
+	def.start.warden_along = (last - 2) * SpanConstants.SECTION_LENGTH + LOOP_BESIDE_PIN
+	def.wave_s = LOOP_WAVE_S
+	def.lull_from_s = LOOP_LULL_FROM_S
+	def.tolled_waves = 1
+	for at_s: float in LOOP_AT_S:
+		def.timetable.append(TimetableEntry.grappler_anywhere(1, at_s))
+	return def

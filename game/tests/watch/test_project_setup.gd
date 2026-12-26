@@ -275,6 +275,7 @@ func _test_game_sound_credits() -> void:
 				"placeholder_lesson_again_1.wav", "placeholder_lesson_open_1.wav", "placeholder_lesson_yes_1.wav"]),
 		"ambience": PackedStringArray(["placeholder_wind_1.wav"]),
 		"bridge": PackedStringArray(["placeholder_strain_1.wav"]),
+		"deck": PackedStringArray(["placeholder_hook_1.wav", "placeholder_step_1.wav", "placeholder_trapdoor_1.wav"]),
 		"town": PackedStringArray(["placeholder_bell_1.wav"]),
 		"tune": PackedStringArray(["placeholder_phrase_1.wav"]),
 	}
@@ -283,8 +284,8 @@ func _test_game_sound_credits() -> void:
 		if folder != "cries":
 			folders.append(folder)
 	folders.sort()
-	_check("game sounds: beside cries/ the folders are ally, ambience, bridge, town and tune", folders == PackedStringArray(["ally",
-			"ambience", "bridge", "town", "tune"]) and folders == PackedStringArray(want.keys()), str(folders))
+	_check("game sounds: beside cries/ the folders are ally, ambience, bridge, deck, town and tune", folders == PackedStringArray(["ally",
+			"ambience", "bridge", "deck", "town", "tune"]) and folders == PackedStringArray(want.keys()), str(folders))
 	for folder: String in folders:
 		var dir: String = root_dir.path_join(folder)
 		var names: PackedStringArray = DirAccess.get_files_at(dir)

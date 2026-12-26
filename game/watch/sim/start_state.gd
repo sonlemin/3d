@@ -42,3 +42,6 @@ var warnings: Array[WarningStart] = []
 ## the ally's queue as a warning's call does. A bad entry is `ally.bad_start` and is dropped when the
 ## sim is built: a null entry, a line content/ally_lines.gd does not have, a tick below 0.
 var lines: Array[AllyLineStart] = []
+## Story 3.0: sections that start with a trapdoor, up, as planning will leave them (epic 5). Its two ropes come out of
+## the hand, so two rails must be stripped for each. A section with too few planks or ropes is `span.bad_start`.
+var trapdoors: Array[int] = []

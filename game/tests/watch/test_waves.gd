@@ -637,10 +637,10 @@ func _test_no_def_of_the_game_has_a_timetable_problem() -> void:
 			bad.append("%s: %s" % [show_name, WaveRules.timetable_problems(def)])
 	# Twenty-seven setups (story 2.7 added three, story 2.8 one), one of them the cry gallery, which has no
 	# night.
-	_check("defs: no show-me setup's night has a timetable problem (26 nights looked at)", bad.is_empty() and checked == 26,
+	_check("defs: no show-me setup's night has a timetable problem (27 nights looked at)", bad.is_empty() and checked == 27,
 			"%d looked at; %s" % [checked, bad])
-	_check("defs: two of them have a timetable, so the walk looked at entries: four_warnings and ally_calls",
-			with_entries == PackedStringArray(["four_warnings", "ally_calls"]), str(with_entries))
+	_check("defs: three of them have a timetable, so the walk looked at entries: four_warnings, ally_calls and loop",
+			with_entries == PackedStringArray(["four_warnings", "ally_calls", "loop"]), str(with_entries))
 
 
 func _test_the_base_facts() -> void:

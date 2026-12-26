@@ -234,9 +234,13 @@ const SOUND_TABLE_FILE: String = "loudness.json"
 ## toll, not at one stroke: a stroke rings for 4 s and the next comes 1.5 s later, so a toll of six is
 ## about 4.8 LU louder than one stroke. At -28.5 it sits about 23.7 under the cries' target. The
 ## loudness tool fails if a toll comes closer than the floor.
+##
+## Story 3.0's three (starting values, to tune by ear): a hook that lands 3 under a cry, a footfall 8 under, so that a
+## crowd's walk does not cover a whisper; a trapdoor's drop as loud as a cry.
 const SOUND_LEVEL_LU: Dictionary[StringName, float] = {
 	&"tune": 0.0, &"rope_strained": 0.0, &"wind": -26.0, &"town_bell": -28.5,
 	&"ally_below": 0.0, &"ally_above": 0.0, &"ally_inside": 0.0, &"lesson_open": 0.0, &"lesson_yes": 0.0, &"lesson_again": 0.0,
+	&"hook_lands": -3.0, &"deck_step": -8.0, &"trapdoor_drops": 0.0,
 }
 ## GDD Game Mechanics 1 (during the night; FR26): ambience sits at least this many dB under the
 ## quietest a cry can be.

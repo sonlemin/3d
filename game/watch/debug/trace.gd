@@ -21,7 +21,9 @@ const SIDE_KINDS: Array[NightEvent.Kind] = [
 ## the kind alone: the one it warns of has no id until the warning starts.
 const DEAD_KINDS: Array[NightEvent.Kind] = [
 	NightEvent.Kind.WARNING_STARTED, NightEvent.Kind.CRY_STARTED, NightEvent.Kind.WARNING_ENDED,
-	NightEvent.Kind.SOUNDED, NightEvent.Kind.WARNING_HELD,
+	NightEvent.Kind.SOUNDED, NightEvent.Kind.WARNING_HELD, NightEvent.Kind.HOOK_LANDED, NightEvent.Kind.CLIMBED_ON_DECK,
+	NightEvent.Kind.DEAD_TOOK_BEAMS, NightEvent.Kind.DEAD_TOOK_GAP, NightEvent.Kind.DEAD_STEPPED, NightEvent.Kind.DEAD_FELL,
+	NightEvent.Kind.DEAD_CROSSED,
 ]
 ## The ally's kinds (story 2.6 D8): their "who" is the line, followed by the warning the call is
 ## for, as that warning's own lines print it; a line with no warning prints the line alone.
@@ -109,6 +111,11 @@ static func _dead_line(event: NightEvent) -> String:
 		who = String(event.sound)
 	if event.kind == NightEvent.Kind.WARNING_HELD:
 		who = String(NightTypes.dead_kind_id(event.dead_kind as NightTypes.DeadKind))
+	# Story 3.0: who crossed is in the town; a Grappler whose rail is not picked yet waits anywhere.
+	if event.kind == NightEvent.Kind.DEAD_CROSSED:
+		return "%s town, %d windows" % [who, roundi(event.amount)]
+	if event.section == 0 and event.dead_kind != NightTypes.DeadKind.NEST:
+		return "%s anywhere" % who
 	if event.section == 0:
 		return "%s %s pier" % [who, "far" if event.along == 0.0 else "town"]
 	var where: String = "s%d" % event.section

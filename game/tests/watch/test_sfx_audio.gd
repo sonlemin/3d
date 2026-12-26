@@ -845,3 +845,27 @@ func _test_a_stroke_with_no_row_or_no_clip() -> void:
 	_check("bell: a rope with no gain sounds all the same, at 0 dB less its distance (17.5 m: 10.5 dB)", strained.size() == 1
 			and absf(strained[0].volume_db + 10.5) < TOL, str(strained[0].volume_db) if strained.size() == 1 else str(strained.size()))
 	_close()
+
+
+func _test_the_deck_sounds_come_from_their_places() -> void:
+	# Story 3.0: a hook sounds at its rail, a footfall and a trapdoor's drop from the middle of the deck, each `along` the span.
+	var sfx: SfxAudio = _open()
+	var sim: NightSim = _sim_with(_def_with(StartState.new(), 6), 1)
+	var kinds: Array[NightEvent.Kind] = [NightEvent.Kind.HOOK_LANDED, NightEvent.Kind.DEAD_STEPPED, NightEvent.Kind.TRAPDOOR_DROPPED]
+	var sounds: Array[StringName] = [&"hook_lands", &"deck_step", &"trapdoor_drops"]
+	var events: Array[NightEvent] = []
+	for i: int in 3:
+		var event: NightEvent = NightEvent.make(kinds[i])
+		event.sound = sounds[i]
+		event.section = 3
+		event.side = NightTypes.Side.RIGHT
+		event.along = 11.0 + i
+		events.append(event)
+	sfx.on_tick(events, sim)
+	var at: Array[Vector3] = []
+	for player: AudioStreamPlayer3D in _playing(sfx):
+		at.append(player.position)
+	_check("deck: three sounds at 11, 12 and 13 m along; the hook alone is at the right rail", at.size() == 3
+			and absf(at[0].z + 19.0) < 0.01 and absf(at[1].z + 18.0) < 0.01 and absf(at[2].z + 17.0) < 0.01
+			and at[0].x > 2.0 and at[1].x == 0.0 and at[2].x == 0.0, str(at))
+	_close()

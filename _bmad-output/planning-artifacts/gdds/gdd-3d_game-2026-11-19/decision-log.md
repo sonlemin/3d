@@ -514,3 +514,13 @@ The GDD names the bell, the spare flask, the wedge, the ally and the warden's ar
 | GD-85 | 2026-12-24 | While the right hand hauls, lays, builds or rings, the lantern hangs from a leather strap at the right wrist; the hammer stays in the left hand. (Declined: the belt; the left hand.) | GDD Controls, UX-2 |
 
 What this asks of later work, not decided here: E begins to work 2 m from the flask, and the refill is made for a warden who stands 0.65 m from the spout, so epic 4 says how the view gets there; whether the town pier's nest shows the same pale patch in a slab of the landing (proposed, one picture is drawn).
+
+## The small playable version comes before story 2.9 (2026-12-26)
+
+Asked "Isn't the core gameplay boring. You just set up traps?", the facilitator agreed that nobody has felt the loop yet: everything built so far is walking, taking planks and listening. The offer was a small version in gray boxes; Sonlm: "Build the small version before 2.9".
+
+| ID | Date | Decision | Closes |
+|---|---|---|---|
+| GD-86 | 2026-12-26 | A small playable version of the loop is built before story 2.9: Grapplers that arrive, the hammer on a trapdoor's pin, the haul up and a second trapdoor, in gray boxes, as story 3.0 (`--show=loop`). Its one question is whether waiting for the right moment is fun. No rule or number of the GDD changed. (Declined: epic 2 to its end first.) | the order of epics 2 to 4 |
+
+Two gaps in the GDD that the build had to close, both cheap to change: when a section falls while a Grappler warns under its rail, the hook finds nothing and the Grappler falls; and a Grappler lands its hook and walks in the lane of its own side, 0.7 m from the middle.

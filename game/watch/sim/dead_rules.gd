@@ -128,6 +128,9 @@ static func start_problem(entry: WarningStart, section_count: int) -> String:
 		if not NightTypes.Pier.values().has(entry.pier):
 			return "a nest in pier %d, which is no pier" % entry.pier
 		return ""
+	if entry.rolled:
+		return "" if entry.kind == NightTypes.DeadKind.GRAPPLER \
+				else "a %s with a rolled rail (only a Grappler has one)" % NightTypes.dead_kind_id(entry.kind)
 	if entry.section < 1 or entry.section > section_count:
 		return "a %s at section %d (1 to %d)" % [NightTypes.dead_kind_id(entry.kind), entry.section, section_count]
 	var at_a_rail: bool = entry.kind == NightTypes.DeadKind.GRAPPLER or entry.kind == NightTypes.DeadKind.RETURNER
@@ -152,6 +155,7 @@ static func at_rest(entry: WarningStart) -> WarningStart:
 			kept = WarningStart.returner(entry.section, entry.side, entry.tick)
 	kept.first_cry_only = entry.first_cry_only
 	kept.lesson_cue = entry.lesson_cue
+	kept.rolled = entry.rolled
 	return kept
 
 
@@ -171,6 +175,10 @@ static func start_warning(entry: WarningStart, sim: NightSim) -> void:
 	dead.section = entry.section
 	dead.side = entry.side
 	dead.pier = entry.pier
+	if entry.rolled:
+		GrapplerRules.pick_rail(dead, sim)
+	if sim.def.dead_arrive and dead.kind == NightTypes.DeadKind.GRAPPLER:
+		sim.last_rail = Vector2i(dead.section, dead.side)
 	dead.slot = VoiceRules.take(dead.id, sim)
 	dead.first_cry_only = entry.first_cry_only
 	dead.lesson_cue = entry.lesson_cue
@@ -190,6 +198,10 @@ static func tick(sim: NightSim) -> void:
 		return
 	var staying: Array[DeadState] = []
 	for dead: DeadState in sim.dead:
+		if dead.has_body():
+			GrapplerRules.tick(dead, sim)
+			staying.append(dead)
+			continue
 		if dead.began != sim.tick:
 			dead.ticks_left -= 1
 			if not dead.first_cry_only:
@@ -201,6 +213,8 @@ static func tick(sim: NightSim) -> void:
 		ended.slot = dead.slot
 		sim.emit(ended)
 		VoiceRules.release(dead.slot, sim)
+		if sim.def.dead_arrive and dead.kind == NightTypes.DeadKind.GRAPPLER and GrapplerRules.land_hook(dead, sim):
+			staying.append(dead)
 	sim.dead = staying
 
 
@@ -243,5 +257,6 @@ static func event_at(kind: NightEvent.Kind, dead_kind: NightTypes.DeadKind, sect
 	event.level = level
 	event.section = section
 	event.side = side
-	event.along = geometry.cry_along(level, section, pier)
+	# Story 3.0: a rolled rail that waits has no place yet.
+	event.along = 0.0 if section == 0 and level != NightTypes.Level.INSIDE else geometry.cry_along(level, section, pier)
 	return event

@@ -28,3 +28,9 @@ const TEST_WEIGHT_LOAD: float = 1.0
 ## falls" (story 1.6). An open section's strength (no planks, not fallen; decision D4: as the GDD is
 ## written, so a section at 1 plank is weaker than one with none). An int: it is a strength.
 const SIDE_BEAM_LOAD: int = 2
+## GDD Game Mechanics 4: a trapdoor's ropes, the planks its section needs to build or spring it, and what one drop costs.
+const TRAPDOOR_ROPES: int = 2
+const TRAPDOOR_MIN_PLANKS: int = 4
+const TRAPDOOR_DROP_COST: int = 1
+const BUILD_TRAPDOOR_S: float = 8.0
+const HAUL_TRAPDOOR_S: float = 6.0

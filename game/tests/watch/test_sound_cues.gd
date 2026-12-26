@@ -29,15 +29,19 @@ const ROWS: Array[Array] = [
 	[&"lesson_again", "ally/lesson_again", &"Ally", &"caption", NightTypes.Cue.ALWAYS],
 	# Story 2.8 D9: one stroke of the town's bell; the lasting cue of a toll is the tally on the board.
 	[&"town_bell", "town/bell", &"Town", &"tally_chalked", NightTypes.Cue.ALWAYS],
+	# Story 3.0: three on the deck, each its own event's sound.
+	[&"hook_lands", "deck/hook", &"Bridge", &"hook_set", NightTypes.Cue.PHYSICAL],
+	[&"deck_step", "deck/step", &"Bridge", &"dead_walks", NightTypes.Cue.PHYSICAL],
+	[&"trapdoor_drops", "deck/trapdoor", &"Bridge", &"planks_drop", NightTypes.Cue.PHYSICAL],
 ]
 
 
 func _test_the_rows() -> void:
 	var ids: Array[StringName] = SoundCues.ids()
-	_check("cues: the table has cry_below, cry_above, cry_inside, tune, rope_strained, wind, the ally's six lines and town_bell",
+	_check("cues: the table has cry_below, cry_above, cry_inside, tune, rope_strained, wind, the ally's six lines, town_bell and the deck's three",
 			ids == [&"cry_below", &"cry_above", &"cry_inside", &"tune", &"rope_strained", &"wind", &"ally_below", &"ally_above",
-			&"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again", &"town_bell"], str(ids))
-	_check("cues: the table has thirteen rows", SoundCues.ROWS.size() == 13, str(SoundCues.ROWS.size()))
+			&"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again", &"town_bell", &"hook_lands", &"deck_step", &"trapdoor_drops"], str(ids))
+	_check("cues: the table has sixteen rows", SoundCues.ROWS.size() == 16, str(SoundCues.ROWS.size()))
 	for want: Array in ROWS:
 		var id: StringName = want[0]
 		_check("cues: %s has a row" % id, SoundCues.has(id))
@@ -115,8 +119,10 @@ func _test_every_sound_of_a_warning_has_a_row() -> void:
 	# The three cries, the tune and the rope: every row but the wind (story 2.5), the ally's lines
 	# (story 2.6: the six ids written out) and the town bell (story 2.8) is a sound some warning names
 	# (until other sounds join the table with their stories).
-	var lines: Array[StringName] = [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again"]
-	_check("cues: the warnings name five sounds: every row of the table but the wind, the ally's six lines and the town bell",
+	# Story 3.0's three belong to what comes after a warning.
+	var lines: Array[StringName] = [&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again",
+			GrapplerRules.HOOK_SOUND, GrapplerRules.STEP_SOUND, TrapdoorRules.DROP_SOUND]
+	_check("cues: the warnings name five sounds: every row of the table but the wind, the ally's six lines, the town bell and the deck's three",
 			named.size() == 5 and not named.has(&"wind") and not named.has(&"town_bell") and SoundCues.ids().all(
 			func(id: StringName) -> bool: return named.has(id) or id == &"wind" or id == &"town_bell" or lines.has(id)),
 			str(named.keys()))
@@ -225,7 +231,8 @@ func _test_who_draws_each_cue() -> void:
 	# those not drawn yet, written out. A new row whose cue nobody draws fails here.
 	var by_cue_views: Array[StringName] = [&"ropes_shake", &"ropes_sway", &"fog_swirls", &"dust_falls"]
 	# The ally's lines by the caption's own node, the toll by the board beside the landing (story 2.8).
-	var by_another: Array[StringName] = [&"caption", &"tally_chalked"]
+	# Story 3.0: a hook and one who walks by DeadViews, a trapdoor's planks by its SectionView.
+	var by_another: Array[StringName] = [&"caption", &"tally_chalked", &"hook_set", &"dead_walks", &"planks_drop"]
 	# The fog's own drift: the fog is epic 7's.
 	var not_yet: Array[StringName] = [&"fog_drifts"]
 	var named: Dictionary[StringName, bool] = {}
@@ -234,7 +241,7 @@ func _test_who_draws_each_cue() -> void:
 		named[cue] = true
 		_check("cues: %s's cue %s has someone who draws it, or is known to be undrawn" % [id, cue],
 				by_cue_views.has(cue) or by_another.has(cue) or not_yet.has(cue))
-	_check("cues: and every cue on those lists is named by a row", named.size() == 7, str(named.keys()))
+	_check("cues: and every cue on those lists is named by a row", named.size() == 10, str(named.keys()))
 	_check("cues: the cue views say they draw those four", CueViews.CUES == by_cue_views, str(CueViews.CUES))
 	_check("cues: no row is of the classes PHYSICAL_GLOW and EVERYWHERE_ONLY yet", SoundCues.ids().all(func(id: StringName) -> bool:
 			return not [NightTypes.Cue.PHYSICAL_GLOW, NightTypes.Cue.EVERYWHERE_ONLY].has(SoundCues.row(id)[SoundCues.CUE_CLASS])))

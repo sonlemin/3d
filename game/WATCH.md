@@ -71,6 +71,7 @@ godot --path game -- --show=last_plank            # strip your last plank and ed
 godot --path game -- --show=readout_walk          # the read-out's span on foot (see Planning)
 godot --path game -- --show=lantern_cues          # the signs of the cries (its own part below)
 godot --path game -- --show=toll                  # the town's bell and the tally board (its own part below)
+godot --path game -- --show=loop                  # the small playable loop (its own part below)
 godot --path game -- --show=list                  # list the show-me setups, then quit
 godot --path game -- --start=night --trace        # print every event of the night
 ```
@@ -478,6 +479,29 @@ arithmetic. With `--trace` the first 25 s of `toll` print as:
  21.500 BELL_STRUCK       stroke 2
  21.500 TALLY_CHALKED     tally 2
 ```
+
+## The small playable loop
+
+Story 3.0. Twelve Grapplers come in one wave. Each whispers under a rail, hooks it, climbs up and walks to the
+town, where it puts out a window. A trapdoor is ready on the section ahead of you.
+
+In the editor, open *Debug > Customize Run Instances*, put this in *Main Run Args*, **have the sound on**, and
+press **F5**:
+
+```
+-- --show=loop
+```
+
+- **Drop it:** look at the pin at your feet and click the **left mouse** button. All who stand on the planks fall,
+  and one plank is lost.
+- **Haul it up:** look at the trapdoor and hold the **right mouse** button for 6 s.
+- **Build a second one:** face a section with at least 4 planks and hold **1** for 8 s. It costs 2 ropes, and you
+  start with 2.
+
+It lasts about two and a half minutes.
+
+**For an agent.** `NightDef.dead_arrive` turns it on; every other night leaves the dead in their warning. The rules
+are `GrapplerRules` and `TrapdoorRules`, the views `DeadViews` and `HammerView`, the bot path `NightBot.loop`.
 
 ## Sound: the cries
 
@@ -1317,9 +1341,9 @@ The ear test's tests are in `tests/ear_test/test_ear_test.gd` (120 passed, 23 ex
   floor (`measure_watch_loudness.gd -- --verify`: about 210 s for 23 clips, it prints the cries' spread in LU), the
   stereo check (`measure_watch_stereo.gd`: about 33 s, swap and mono), and 120-frame smoke runs
   of the game, the ear test, the game with each `--start` value (with `--seed=1`), the game with
-  each show-me setup that `--show=list` prints (27 of them: the cry gallery, the three cry nights,
+  each show-me setup that `--show=list` prints (28 of them: the cry gallery, the three cry nights,
   the four warning nights, `four_warnings`, `ambience`, `ally_calls`, `caption`, the three cue nights
-  and `toll` among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
+  `toll` and `loop` among them), and one traced night (`--trace`), whose first line must name the seed. Last, one night
   that leaves while a cry sounds (the engine's `--fixed-fps 60`, so that a frame is a tick, then
   `-- --frames=90 --show=cry_turn --trace --seed=1`): its output must hold the `CRY_STARTED` line
   and a `GAME_LEFT` line with at least one player sounding (`cry_turn` plays no wind, so that

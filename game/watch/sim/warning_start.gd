@@ -27,6 +27,9 @@ var tick: int = 0
 ## one; its length and its slot are unchanged. For tests and for the show-me setups that were timed
 ## around single cries (cry_turn, cry_rooms, cry_distance). A timetable entry never has it.
 var first_cry_only: bool = false
+## Story 3.0: the sim picks the rail as the warning starts (GrapplerRules.pick_rail()); `section` is 0 until then.
+## Only for a Grappler.
+var rolled: bool = false
 ## Story 2.7 D8: the lesson's hold on the warning's cue: NONE (a night's), HELD or REVEALED. For tests
 ## and show-me setups until story 2.9's lesson rules set it. A timetable entry never has it.
 var lesson_cue: NightTypes.LessonCue = NightTypes.LessonCue.NONE
@@ -39,6 +42,14 @@ static func grappler(at_section: int, at_side: NightTypes.Side, on_tick: int) ->
 	entry.section = at_section
 	entry.side = at_side
 	entry.tick = on_tick
+	return entry
+
+
+## Story 3.0: a Grappler due on `on_tick`, under a rail the sim picks as its warning starts.
+static func grappler_anywhere(on_tick: int) -> WarningStart:
+	var entry: WarningStart = WarningStart.new()
+	entry.tick = on_tick
+	entry.rolled = true
 	return entry
 
 
@@ -86,4 +97,4 @@ func with_lesson_cue(state: NightTypes.LessonCue) -> WarningStart:
 
 ## For NightSim.checksum(): every fact, in a fixed order.
 func values() -> Array:
-	return [kind, section, side, pier, tick, first_cry_only, lesson_cue]
+	return [kind, section, side, pier, tick, first_cry_only, lesson_cue, rolled]

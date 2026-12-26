@@ -52,11 +52,17 @@ const STROKE_SIZE: Vector3 = Vector3(0.06, 0.6, 0.02)
 const STROKE_GAP: float = 0.18
 ## Where the first stroke stands, across from the board's middle: to a reader's left.
 const FIRST_STROKE_X: float = -0.51
+## Story 3.0, gray box: a window's depth, and its colour once it is out.
+const WINDOW_DEPTH: float = 0.1
+const WINDOW_DARK: Color = Color(0.05, 0.05, 0.06)
 
+var _shown_lit: int = 0
 var _board: Node3D
 var _chalk: StandardMaterial3D
 ## The strokes on the board, in the order they were chalked.
 var _strokes: Array[MeshInstance3D] = []
+## Story 3.0: the town's windows, lit from the first; the last to be lit goes dark first.
+var _windows: Array[MeshInstance3D] = []
 
 
 func _init(geometry: SpanGeometry) -> void:
@@ -86,6 +92,8 @@ func _init(geometry: SpanGeometry) -> void:
 ## A consumer of the night (`on_tick(events, sim)`): chalks or takes away strokes until the board
 ## holds as many as the clock says. A stroke that is there is left as it is, and none is ever hidden.
 func on_tick(_events: Array[NightEvent], sim: NightSim) -> void:
+	if sim.def.dead_arrive:
+		_show_windows(sim)
 	var count: int = WaveRules.tallies_at(sim.tick, sim.def)
 	if not CueRules.is_shown(SoundCues.row(WaveRules.TOLL_SOUND)[SoundCues.CUE_CLASS], false, sim.cue_mode, NightTypes.LessonCue.NONE):
 		count = 0
@@ -109,6 +117,27 @@ static func light_range(geometry: SpanGeometry) -> float:
 
 ## The board, in a node of its own at the slate's middle and turned as the board is, so every part of
 ## it, and every stroke, is placed as a reader sees it: x to the reader's right, y up, z toward them.
+## Story 3.0, gray box (story 3.6 owns them): a dark house front beyond the gate with the town's windows in it. Only in a
+## night where the dead arrive.
+func _show_windows(sim: NightSim) -> void:
+	if _windows.is_empty():
+		var size: Vector3 = Vector3(SpanGeometry.WINDOW_SIZE.x, SpanGeometry.WINDOW_SIZE.y, WINDOW_DEPTH)
+		for i: int in DeadConstants.TOWN_WINDOWS:
+			var window: MeshInstance3D = _box_at("Window%d" % (i + 1), sim.geometry.window_place(i), size, _window(true))
+			add_child(window)
+			_windows.append(window)
+		_shown_lit = _windows.size()
+	while _shown_lit > sim.windows_lit:
+		_shown_lit -= 1
+		(_windows[_shown_lit].mesh as BoxMesh).material = _window(false)
+
+
+static func _window(lit: bool) -> StandardMaterial3D:
+	var material: StandardMaterial3D = _material(LanternView.FLAME_COLOR if lit else WINDOW_DARK)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return material
+
+
 func _build_board(geometry: SpanGeometry) -> void:
 	_board = Node3D.new()
 	_board.name = "TallyBoard"

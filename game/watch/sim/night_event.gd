@@ -34,6 +34,16 @@ enum Kind {
 	ALLY_CALL_DROPPED,  ## Step 12 (story 2.6 D8): a line that was due could not start within 4 s and will not be said; `id` is the line, with its warning's facts as ALLY_CALLED has them; nothing sounds. Fields: t, id, dead_id, dead_kind, level, section, side, along.
 	BELL_STRUCK,  ## Step 5 (story 2.8 D7): the town's bell rang one stroke of a wave's toll, the first on the wave's first tick; `sound` is its row of content/sound_cues.gd, `amount` the stroke's number in that toll, from 1. Fields: t, sound, amount.
 	TALLY_CHALKED,  ## Step 5 (story 2.8 D7): on the last stroke of a wave's toll, right after it, the ally chalked that wave's line on the board; `amount` is how many the board now holds. Fields: t, amount.
+	HOOK_LANDED,  ## Step 6 (story 3.0): a Grappler's warning is over and its hook holds: on its rail, or on the deck's edge (`amount` 1, the plank it tore off). Fields: t, dead_id, dead_kind, level, section, side, along, sound, amount.
+	CLIMBED_ON_DECK,  ## Step 6 (story 3.0): its haul is over; it is on that section and its hook is gone. Fields: t, dead_id, dead_kind, section, side, along.
+	DEAD_TOOK_BEAMS,  ## Step 6, 4 or 8 (story 3.0): it goes along the side beams of that open section. Fields: t, dead_id, dead_kind, section, side, along.
+	DEAD_TOOK_GAP,  ## Step 6 (story 3.0): it crosses the gap of that fallen section on its hook. Fields: t, dead_id, dead_kind, section, side, along.
+	DEAD_STEPPED,  ## Step 6 (story 3.0): a footfall of one that walks the deck. Fields: t, dead_id, dead_kind, section, side, along, sound.
+	DEAD_FELL,  ## Step 2, 4, 6 or 8 (story 3.0): it fell from that section and is gone until dawn. Fields: t, dead_id, dead_kind, section, side, along.
+	DEAD_CROSSED,  ## Step 9 (story 3.0): it stepped onto the landing and put a window out; `amount` is how many still burn. Fields: t, dead_id, dead_kind, side, along, amount.
+	TRAPDOOR_BUILT,  ## Step 2 (story 3.0): two ropes from the hand to that section's trapdoor, which is up. Fields: t, section.
+	TRAPDOOR_DROPPED,  ## Step 2 (story 3.0): the blow landed on its pin: its planks hang and one is lost; `amount` is how many of the dead stood on it. Fields: t, section, along, sound, amount.
+	TRAPDOOR_HAULED,  ## Step 2 (story 3.0): that trapdoor is up again. Fields: t, section.
 }
 
 var kind: Kind = Kind.NIGHT_STARTED
@@ -58,7 +68,8 @@ var slot: int = 0
 var sound: StringName = &""
 ## Why a press was refused, on REFUSED; NONE on every other kind.
 var reason: NightTypes.Reason = NightTypes.Reason.NONE
-## A stroke's number on BELL_STRUCK, the board's count on TALLY_CHALKED; 0 on every other kind.
+## A stroke's number on BELL_STRUCK, the board's count on TALLY_CHALKED; since story 3.0 the planks a hook tore off,
+## the windows still lit and who stood on a trapdoor; 0 on every other kind.
 var amount: float = 0.0
 ## A line, hint, name, night or fault code.
 var id: StringName = &""

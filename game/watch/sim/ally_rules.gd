@@ -136,6 +136,8 @@ static func _ask(sim: NightSim) -> void:
 	if not sim.def.ally_calls:
 		return
 	for dead: DeadState in sim.dead:
+		if dead.phase != DeadState.Phase.WARNING:
+			continue
 		var run: int = DeadRules.warning_ticks(dead.kind, sim.ticks) - dead.ticks_left
 		var level: NightTypes.Level = DeadRules.level_of(dead.kind)
 		var due: bool = false

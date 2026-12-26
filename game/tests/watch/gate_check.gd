@@ -17,6 +17,8 @@ const GAP_TICKS: int = 90
 const SLOTS: int = 4
 const TICKS_PER_SECOND: float = 60.0
 const SECTION_M: float = 5.0
+## Story 3.0: the section of a due Grappler whose rail the night picks as it starts: any place is right.
+const ANYWHERE: int = -1
 
 ## Every warning of the night in the order they come due, each [due tick, kind, section, side,
 ## along], with a field its kind does not use at rest (as the sim's events carry it).
@@ -40,9 +42,15 @@ func _init(due: Array[Array]) -> void:
 static func due_of(def: NightDef) -> Array[Array]:
 	var listed: Array[Array] = []
 	for entry: WarningStart in def.start.warnings:
+		if entry.rolled:
+			listed.append([entry.tick, entry.kind, ANYWHERE, NightTypes.Side.LEFT, 0.0])
+			continue
 		listed.append([entry.tick] + _place(entry.kind, entry.section, entry.side, entry.pier, def.section_count))
 	for entry: TimetableEntry in def.timetable:
 		var tick: int = (entry.wave - 1) * roundi(def.wave_s * TICKS_PER_SECOND) + roundi(entry.at_s * TICKS_PER_SECOND)
+		if entry.rolled:
+			listed.append([tick, entry.kind, ANYWHERE, NightTypes.Side.LEFT, 0.0])
+			continue
 		listed.append([tick] + _place(entry.kind, entry.section, entry.side, entry.pier, def.section_count))
 	# A stable sort by due tick (Array.sort_custom() does not keep the order of equals).
 	var ordered: Array[Array] = []
@@ -149,5 +157,7 @@ func problems(tick: int, starts: Array[Array], holds: Array[Array], in_warning: 
 
 ## True when two [kind, section, side, along] are the same warning's.
 static func _same(a: Array, b: Array) -> bool:
+	if a.size() == 4 and b.size() == 4 and b[1] == ANYWHERE:
+		return a[0] == b[0]
 	return a.size() == 4 and b.size() == 4 and a[0] == b[0] and a[1] == b[1] and a[2] == b[2] \
 			and is_equal_approx(a[3] as float, b[3] as float)

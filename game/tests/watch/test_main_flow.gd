@@ -219,7 +219,8 @@ func _test_start_sound_problems_reach_the_title() -> void:
 	var sound_listed: Dictionary = FakeSounds.good_listing()
 	var sounds: WatchSoundLibrary = FakeSounds.library(sound_listed, {"tune": FakeSounds.table_for(sound_listed, "tune"),
 			"ambience": FakeSounds.table_for(sound_listed, "ambience"), "ally": FakeSounds.table_for(sound_listed, "ally"),
-			"town": FakeSounds.table_for(sound_listed, "town")})
+			"town": FakeSounds.table_for(sound_listed, "town"),
+			"deck": FakeSounds.table_for(sound_listed, "deck")})
 	problems = MainScript.start_sound(cries, sounds)
 	_check("main: a problem of the other sounds is returned after the cries'", problems.size() == 2
 			and problems[0].begins_with("sound.no_clips: ") and problems[1].begins_with("sound.no_loudness_table: ")

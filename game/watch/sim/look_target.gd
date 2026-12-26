@@ -4,7 +4,13 @@
 class_name LookTarget
 extends RefCounted
 
-enum Kind { NONE, DECK, RAIL }
+enum Kind {
+	NONE,
+	DECK,
+	RAIL,
+	PIN,  ## Story 3.0: the pin of the section's trapdoor.
+	AHEAD,  ## Story 3.0: the section ahead, worked on from its town-side edge (UX-9). Not looked at: LookRules.ahead().
+}
 
 var kind: Kind = Kind.NONE
 ## 1 to n; 0 for NONE.
@@ -25,6 +31,14 @@ static func deck(n: int, at: float) -> LookTarget:
 
 static func rail(n: int, rail_side: NightTypes.Side, at: float) -> LookTarget:
 	return _make(Kind.RAIL, n, rail_side, at)
+
+
+static func pin(n: int, at: float) -> LookTarget:
+	return _make(Kind.PIN, n, NightTypes.Side.LEFT, at)
+
+
+static func ahead(n: int) -> LookTarget:
+	return _make(Kind.AHEAD, n, NightTypes.Side.LEFT, 0.0)
 
 
 func copy() -> LookTarget:

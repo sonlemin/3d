@@ -19,6 +19,10 @@ var _lost: Dictionary[NightTypes.Part, int] = {NightTypes.Part.PLANK: 0, NightTy
 ## The most planks a deck holds; a rail holds one rope.
 var _planks_per_section: int = 0
 var _faults: WatchFaults
+## Story 3.0: the ropes in each section's rig: 2 while it holds a trapdoor, 0 with no rig. And whether that trapdoor
+## is down: sprung and not yet hauled up.
+var _rig_ropes: Dictionary[int, int] = {}
+var _trap_down: Dictionary[int, bool] = {}
 ## Story 1.5: section -> true once it has fallen; a gap for the rest of the night. Stored, since a
 ## section with no planks may be open or fallen.
 var _fallen: Dictionary[int, bool] = {}
@@ -43,6 +47,8 @@ func _init(sections: int, planks_per_section: int, faults: WatchFaults) -> void:
 		_fallen[n] = false
 		_creaking[n] = false
 		_groan_left[n] = 0
+		_rig_ropes[n] = 0
+		_trap_down[n] = false
 		_weights[n] = 0
 
 
@@ -91,6 +97,27 @@ func weights(n: int) -> int:
 ## Decision D1: the lifts still to come, each Vector2i(section, tick). A copy.
 func lifts() -> Array[Vector2i]:
 	return _lifts.duplicate()
+
+
+## Story 3.0: whether section `n` holds a trapdoor, up or down.
+func has_trapdoor(n: int) -> bool:
+	if not _rig_ropes.has(n):
+		_faults.report(&"span.bad_section", "has_trapdoor(%d)" % n)
+		return false
+	return _rig_ropes[n] > 0
+
+
+## Story 3.0: whether section `n`'s trapdoor is down.
+func trap_down(n: int) -> bool:
+	if not _trap_down.has(n):
+		_faults.report(&"span.bad_section", "trap_down(%d)" % n)
+		return false
+	return _trap_down[n]
+
+
+func set_trap_down(n: int, down: bool) -> void:
+	if _check(n, "set_trap_down"):
+		_trap_down[n] = down
 
 
 func set_fallen(n: int) -> void:
@@ -157,6 +184,8 @@ func holds(kind: NightTypes.Part, place: PartPlace) -> bool:
 			return kind == NightTypes.Part.PLANK and _planks.has(place.section)
 		PartPlace.Kind.RAIL:
 			return kind == NightTypes.Part.ROPE and _ropes.has(Vector2i(place.section, place.side))
+		PartPlace.Kind.RIG:
+			return kind == NightTypes.Part.ROPE and _rig_ropes.has(place.section)
 	return true
 
 
@@ -171,6 +200,8 @@ func count_at(kind: NightTypes.Part, place: PartPlace) -> int:
 			return _ropes[Vector2i(place.section, place.side)]
 		PartPlace.Kind.HAND:
 			return _hand[kind]
+		PartPlace.Kind.RIG:
+			return _rig_ropes[place.section]
 	return _lost[kind]
 
 
@@ -189,6 +220,8 @@ func fits_at(kind: NightTypes.Part, place: PartPlace, count: int) -> int:
 			if _fallen[place.section]:
 				return 0
 			return clampi(1 - _ropes[Vector2i(place.section, place.side)], 0, count)
+		PartPlace.Kind.RIG:
+			return 0 if _fallen[place.section] else clampi(SpanConstants.TRAPDOOR_ROPES - _rig_ropes[place.section], 0, count)
 	return maxi(count, 0)
 
 
@@ -201,6 +234,8 @@ func total(kind: NightTypes.Part) -> int:
 	else:
 		for key: Vector2i in _ropes:
 			sum += _ropes[key]
+		for n: int in _rig_ropes:
+			sum += _rig_ropes[n]
 	return sum
 
 
@@ -216,6 +251,8 @@ func add_at(kind: NightTypes.Part, place: PartPlace, delta: int) -> void:
 			_ropes[Vector2i(place.section, place.side)] += delta
 		PartPlace.Kind.HAND:
 			_hand[kind] += delta
+		PartPlace.Kind.RIG:
+			_rig_ropes[place.section] += delta
 		PartPlace.Kind.LOST:
 			_lost[kind] += delta
 
@@ -225,7 +262,7 @@ func add_at(kind: NightTypes.Part, place: PartPlace, delta: int) -> void:
 func values() -> Array:
 	var out: Array = []
 	for n: int in range(1, _planks.size() + 1):
-		out.append_array([_fallen[n], _creaking[n], _groan_left[n], _weights[n]])
+		out.append_array([_fallen[n], _creaking[n], _groan_left[n], _weights[n], _rig_ropes[n], _trap_down[n]])
 	out.append(_lifts.duplicate())
 	return out
 

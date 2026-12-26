@@ -17,7 +17,7 @@ enum Reading { NOTHING, IN_REACH, READY, HOLDING }
 
 ## The buttons that can start a hold (Tab raises the forearm and starts none).
 const HAND_INPUTS: Array[NightTypes.HandInput] = [
-	NightTypes.HandInput.HAMMER, NightTypes.HandInput.ROPE, NightTypes.HandInput.USE,
+	NightTypes.HandInput.HAMMER, NightTypes.HandInput.ROPE, NightTypes.HandInput.USE, NightTypes.HandInput.BUILD_TRAPDOOR,
 ]
 ## Sizes in the project's 1280 x 720 canvas units. Debug sizes, not rules.
 const DOT_RADIUS: float = 2.5
@@ -95,8 +95,8 @@ static func would_start(input: NightTypes.HandInput, sim: NightSim) -> bool:
 	if sim.holds == NightTypes.Holds.PRESS_ONCE and hands.done_tick >= 0 and input == hands.done_input \
 			and sim.tick - hands.done_tick <= sim.ticks.press_once_grace:
 		return false
-	var action: NightTypes.HandAction = HandRules.action_for(input, sim.look)
-	return HandRules.check(action, sim.look, sim.def, sim.span) == NightTypes.Reason.NONE
+	var target: LookTarget = HandRules.pick(input, sim.look, sim.ahead, sim.span)
+	return HandRules.check(HandRules.action_for(input, target), target, sim.def, sim.span, sim.dead) == NightTypes.Reason.NONE
 
 
 ## Pure: the one reading for the mark.
@@ -120,6 +120,10 @@ static func word_of(sim: NightSim) -> String:
 			return "deck"
 		LookTarget.Kind.RAIL:
 			return "rail"
+		LookTarget.Kind.PIN:
+			return "pin"
+		LookTarget.Kind.AHEAD:
+			return "trapdoor"
 	return ""
 
 

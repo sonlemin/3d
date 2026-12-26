@@ -21,6 +21,8 @@ var section: int = 0
 var side: NightTypes.Side = NightTypes.Side.LEFT
 ## For a nest.
 var pier: NightTypes.Pier = NightTypes.Pier.FAR
+## Story 3.0: the sim picks the rail (WarningStart.rolled).
+var rolled: bool = false
 
 
 ## A Grappler under the `at_side` rail of `at_section`, due `second` s into wave `in_wave`.
@@ -28,6 +30,13 @@ static func grappler(in_wave: int, second: float, at_section: int, at_side: Nigh
 	var entry: TimetableEntry = _at(in_wave, second, NightTypes.DeadKind.GRAPPLER)
 	entry.section = at_section
 	entry.side = at_side
+	return entry
+
+
+## Story 3.0: a Grappler under a rail the sim picks (WarningStart.rolled).
+static func grappler_anywhere(in_wave: int, second: float) -> TimetableEntry:
+	var entry: TimetableEntry = _at(in_wave, second, NightTypes.DeadKind.GRAPPLER)
+	entry.rolled = true
 	return entry
 
 

@@ -156,6 +156,7 @@ static func warning_of(entry: TimetableEntry, def: NightDef) -> WarningStart:
 	start.section = entry.section
 	start.side = entry.side
 	start.pier = entry.pier
+	start.rolled = entry.rolled
 	start.tick = due_tick(entry, def)
 	return start
 

@@ -62,6 +62,9 @@ func on_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	for event: NightEvent in events:
 		if event.kind == NightEvent.Kind.SECTION_FELL and event.section >= 1 and event.section <= _sections.size():
 			_sections[event.section - 1].fall(events)
+	var hauling: bool = sim.hands.action == NightTypes.HandAction.HAUL_TRAPDOOR
+	for i: int in _sections.size():
+		_sections[i].set_hauled(HoldRules.progress(sim.hands) if hauling and sim.hands.target.section == i + 1 else 0.0)
 	show_span(sim.geometry, sim.span, sim.ticks.groan)
 
 

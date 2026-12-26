@@ -58,6 +58,15 @@ var caption_min: int = 0
 ## EXPERIENCE.md, caption-line: the gap after a caption (AllyConstants.CAPTION_GAP_S), in ticks.
 var caption_gap: int = 0
 
+## Story 3.0: a Grappler's haul and its two crossings, a footfall's gap; the trapdoor's two holds; a hammer blow.
+var grappler_haul: int = 0
+var grappler_edge: int = 0
+var grappler_gap: int = 0
+var dead_step: int = 0
+var build_trapdoor: int = 0
+var haul_trapdoor: int = 0
+var strike: int = 0
+
 
 func _init() -> void:
 	strip_plank = of(SpanConstants.STRIP_PLANK_S)
@@ -82,6 +91,13 @@ func _init() -> void:
 	ally_drop = of(AllyConstants.DROP_AFTER_S)
 	caption_min = of(AllyConstants.CAPTION_MIN_S)
 	caption_gap = of(AllyConstants.CAPTION_GAP_S)
+	grappler_haul = of(DeadConstants.GRAPPLER_HAUL_S)
+	grappler_edge = of(DeadConstants.GRAPPLER_EDGE_S)
+	grappler_gap = of(DeadConstants.GRAPPLER_GAP_S)
+	dead_step = of(DeadConstants.STEP_EVERY_S)
+	build_trapdoor = of(SpanConstants.BUILD_TRAPDOOR_S)
+	haul_trapdoor = of(SpanConstants.HAUL_TRAPDOOR_S)
+	strike = of(HandConstants.STRIKE_S)
 
 
 ## Whole ticks for a time in seconds, rounded to the nearest tick.

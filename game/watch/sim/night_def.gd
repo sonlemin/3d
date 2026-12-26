@@ -36,3 +36,7 @@ var ally_calls: bool = false
 ## every night the game can open has it but a def that says otherwise (`gate_cues`; the listening round
 ## of story 2.10). Epic 4 replaces this switch with the lanterns' own state (oil, the shutter, poles).
 var carried_lantern: bool = false
+## Story 3.0: whether what a Grappler's warning announces arrives: its hook lands, it hauls itself up and walks
+## to the town (GrapplerRules). False on a bare def, so every night and setup made before it only warns. Story
+## 3.1 makes it the rule of the one night and takes this out.
+var dead_arrive: bool = false

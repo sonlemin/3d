@@ -46,7 +46,8 @@ class_name SfxAudio
 extends Node3D
 
 ## The events this node plays a sound for. _start() has an arm for each, which says where it plays.
-const CARRIED_OUT: Array[NightEvent.Kind] = [NightEvent.Kind.SOUNDED, NightEvent.Kind.ALLY_CALLED, NightEvent.Kind.BELL_STRUCK]
+const CARRIED_OUT: Array[NightEvent.Kind] = [NightEvent.Kind.SOUNDED, NightEvent.Kind.ALLY_CALLED, NightEvent.Kind.BELL_STRUCK,
+		NightEvent.Kind.HOOK_LANDED, NightEvent.Kind.DEAD_STEPPED, NightEvent.Kind.TRAPDOOR_DROPPED]
 
 var _sounds: WatchSoundLibrary
 var _faults: WatchFaults
@@ -137,6 +138,10 @@ func _start(event: NightEvent, sim: NightSim) -> void:
 			place = sim.geometry.ally_place()
 		NightEvent.Kind.BELL_STRUCK:
 			place = sim.geometry.town_bell_place()
+		NightEvent.Kind.HOOK_LANDED:
+			place = Vector3(sim.geometry.rail_box(event.section, event.side).get_center().x, 0.0, sim.geometry.world_z(event.along))
+		NightEvent.Kind.DEAD_STEPPED, NightEvent.Kind.TRAPDOOR_DROPPED:
+			place = Vector3(0.0, 0.0, sim.geometry.world_z(event.along))
 	var clips: PackedStringArray = _sounds.clips_of(event.sound)
 	if clips.is_empty():
 		return

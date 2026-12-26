@@ -155,6 +155,8 @@ var _toll: TollCheck = null
 ## Story 2.8: how many ticks the toll's check has looked at in this run. Raised inside _toll_problems(),
 ## on the line before the check.
 var _toll_checked: int = 0
+## Story 3.0: how many of the dead have crossed into the town. Reset per run.
+var _crossed: int = 0
 
 
 func _reset_run() -> void:
@@ -174,6 +176,7 @@ func _reset_run() -> void:
 	_cues_checked = 0
 	_toll = null
 	_toll_checked = 0
+	_crossed = 0
 	_forget_move()
 
 
@@ -244,8 +247,11 @@ func _each_tick(events: Array[NightEvent], sim: NightSim) -> void:
 	_move_last = sim.warden.position
 	# Story 2.2 AC 7: the slots and the warnings.
 	problems.append_array(_warning_problems(events, tick, _warned))
+	# Story 3.0: only one that warns holds a slot; those with a body have their own check.
+	var warning: Array[DeadState] = sim.dead.filter(func(one: DeadState) -> bool: return one.phase == DeadState.Phase.WARNING)
 	problems.append_array(_cry_problems(events, sim.dead))
-	problems.append_array(_slot_problems(sim.dead, sim.voices.values()))
+	problems.append_array(_slot_problems(warning, sim.voices.values()))
+	problems.append_array(_body_problems(events, sim))
 	# Story 2.4 AC 1 to 4: every sound of every warning on its own tick, and once.
 	problems.append_array(_score_problems(events, tick, _scored, sim.dead))
 	# No bot path asks for a warning's first cry only (D6: a facility of setups and tests).
@@ -477,6 +483,32 @@ func _cry_problems(events: Array[NightEvent], dead: Array[DeadState]) -> PackedS
 	return problems
 
 
+## Story 3.0, every tick of every path, for each of the dead with a body, by this file's own arithmetic: one that walks is
+## on the section it says, which has planks, stands and is not a sprung trapdoor; nobody hangs, walks or edges on a fallen
+## section; one over a gap is over a fallen one. And the town has 12 windows less one for each that crossed.
+func _body_problems(events: Array[NightEvent], sim: NightSim) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for event: NightEvent in events:
+		if event.kind == NightEvent.Kind.DEAD_CROSSED:
+			_crossed += 1
+	if sim.windows_lit != 12 - _crossed:
+		problems.append("%d windows burn after %d crossed" % [sim.windows_lit, _crossed])
+	for one: DeadState in sim.dead:
+		if one.phase == DeadState.Phase.WARNING:
+			continue
+		if not sim.def.dead_arrive or one.section < 1 or one.section > sim.def.section_count:
+			problems.append("dead %d has a body on section %d" % [one.id, one.section])
+			continue
+		if one.along < (one.section - 1) * 5.0 - 0.001 or one.along > one.section * 5.0 + 0.001:
+			problems.append("dead %d is %.3f m along, not on section %d" % [one.id, one.along, one.section])
+		var open: bool = sim.span.planks(one.section) == 0 or sim.span.trap_down(one.section)
+		if sim.span.fallen(one.section) != (one.phase == DeadState.Phase.CROSSING):
+			problems.append("dead %d is in phase %d on section %d" % [one.id, one.phase, one.section])
+		elif one.phase == DeadState.Phase.WALKING and open:
+			problems.append("dead %d walks on the open section %d" % [one.id, one.section])
+	return problems
+
+
 ## Story 2.2 AC 7, the state at the end of one tick: `dead` is sim.dead and `holders` the slot table
 ## (the dead id holding each slot, 0 for free), handed in as plain values so a test can hand in
 ## wrong ones. Wrong: one of the dead with no slot of the four; two of the dead in one slot; one
@@ -516,6 +548,8 @@ func _distance_gains(sim: NightSim) -> Array[Array]:
 	var out: Array[Array] = []
 	var feet_along: float = sim.warden.position.z + _length
 	for one: DeadState in sim.dead:
+		if one.phase != DeadState.Phase.WARNING:
+			continue
 		var cry_along: float = one.section * 5.0 - 2.5
 		if one.kind == NightTypes.DeadKind.NEST:
 			cry_along = 0.0 if one.pier == NightTypes.Pier.FAR else _length
@@ -654,7 +688,7 @@ func _stepped_off(ended: Array, sim: NightSim) -> PackedStringArray:
 ## also when the section first caught falls during the climb.
 func _hang_edge(sim: NightSim) -> float:
 	for n: int in range(_fell_from + 1, sim.def.section_count + 1):
-		if sim.span.planks(n) > 0 and not sim.span.fallen(n):
+		if sim.span.planks(n) > 0 and not sim.span.fallen(n) and not sim.span.trap_down(n):
 			return (n - 1) * 5.0
 	return _length
 
@@ -669,7 +703,7 @@ func _inside(sim: NightSim) -> bool:
 	if absf(x) > 2.2 + 0.001 or along < 0.3 - 0.001 or along > _length + 3.7 + 0.001 or sim.warden.position.y != 0.0:
 		return false
 	for n: int in range(1, sim.def.section_count + 1):
-		if sim.span.planks(n) == 0 and along > (n - 1) * 5.0 - 0.3 + 0.001 and along < n * 5.0 + 0.3 - 0.001:
+		if (sim.span.planks(n) == 0 or sim.span.trap_down(n)) and along > (n - 1) * 5.0 - 0.3 + 0.001 and along < n * 5.0 + 0.3 - 0.001:
 			return false
 	return true
 
@@ -688,6 +722,8 @@ func _inside(sim: NightSim) -> bool:
 func _seeds_of(path: Callable) -> Array[int]:
 	if path == NightBot.crowd or path == NightBot.calls or path == NightBot.cues or path == NightBot.toll:
 		return [1]
+	if path == NightBot.loop:
+		return [1, 2, 3]
 	var seeds: Array[int] = []
 	seeds.assign(range(1, 21))
 	return seeds
@@ -1741,7 +1777,7 @@ func _test_warnings_reaches_its_cases() -> void:
 			_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
 	# The path is among those every bot test runs (the per-tick checks over 20 seeds, the same seed
 	# twice, every kind produced).
-	_check("bot: warnings is one of the twelve paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 12,
+	_check("bot: warnings is one of the thirteen paths", NightBot.paths().has(NightBot.warnings) and NightBot.paths().size() == 13,
 			str(NightBot.paths().size()))
 	# The cries path's two nests go through the same check: 2 Grapplers (a cry and a rope each), 2
 	# Divers (two cries each), 2 nests (seven sobs each): 22 sounds.
@@ -2106,7 +2142,7 @@ func _test_crowd_reaches_its_cases() -> void:
 		# each: 21): 49.
 		_check("%s: the score check looked at its 49 sounds" % label, _score_checked == 49, str(_score_checked))
 		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
-	_check("bot: crowd is one of the twelve paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 12,
+	_check("bot: crowd is one of the thirteen paths", NightBot.paths().has(NightBot.crowd) and NightBot.paths().size() == 13,
 			str(NightBot.paths().size()))
 
 
@@ -2315,7 +2351,7 @@ func _test_calls_reaches_its_cases() -> void:
 				_ally_checked == 5700 and _ally != null and _ally.called() == 11 and _ally.dropped() == 1 and _ally.judged() == 4
 				and _ally.faced() == 2, "%d %d %d %d %d" % [_ally_checked, _ally.called(), _ally.dropped(), _ally.judged(), _ally.faced()])
 		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))
-	_check("bot: calls is one of the twelve paths", NightBot.paths().has(NightBot.calls) and NightBot.paths().size() == 12,
+	_check("bot: calls is one of the thirteen paths", NightBot.paths().has(NightBot.calls) and NightBot.paths().size() == 13,
 			str(NightBot.paths().size()))
 	# The older paths' warnings are called too on the one night, and go through the same check: the
 	# cries path's six warnings are all called (all in wave 1 of 2 minutes), none judged at 4 s.
@@ -2965,7 +3001,7 @@ func _test_toll_reaches_its_cases() -> void:
 				"%s %s" % [" | ".join(_broken), faults.codes()])
 		_check("%s: the toll's check looked at 3600 ticks: 21 strokes and 6 tallies" % label, _toll_checked == 3600 and _toll != null
 				and _toll.struck() == 21 and _toll.chalked() == 6, "%d %d %d" % [_toll_checked, _toll.struck(), _toll.chalked()])
-	_check("bot: toll is one of the twelve paths", NightBot.paths().has(NightBot.toll) and NightBot.paths().size() == 12,
+	_check("bot: toll is one of the thirteen paths", NightBot.paths().has(NightBot.toll) and NightBot.paths().size() == 13,
 			str(NightBot.paths().size()))
 	# The older paths go through the same check: the one night's first wave on the cries path, and on the
 	# test def, which tolls nothing, no stroke at all.
@@ -3124,3 +3160,24 @@ func _test_every_tick_is_checked_for_the_toll() -> void:
 	_broken = []
 	_reset_run()
 	_check("toll check: a run's reset forgets the toll's check", _toll == null and _toll_checked == 0)
+
+
+func _test_loop_reaches_its_cases() -> void:
+	# Story 3.0: what the loop bot's night is written to meet, on 6 and on 4 sections.
+	for sections: int in [6, 4]:
+		var label: String = "loop, %d sections" % sections
+		var counts: Dictionary[NightEvent.Kind, int] = {}
+		var refused: Array[NightTypes.Reason] = []
+		var faults: WatchFaults = WatchFaults.new()
+		var def: NightDef = NightDefs.one_night() if sections == 6 else _def_with(StartState.new(), 4)
+		var sim: NightSim = NightBot.loop(def, 1, faults, func(events: Array[NightEvent], _s: NightSim) -> void:
+			for event: NightEvent in events:
+				counts[event.kind] = counts.get(event.kind, 0) + 1
+				if event.kind == NightEvent.Kind.REFUSED:
+					refused.append(event.reason))
+		_check("%s: one trapdoor built, dropped twice, hauled up once" % label, counts.get(NightEvent.Kind.TRAPDOOR_BUILT, 0) == 1
+				and counts.get(NightEvent.Kind.TRAPDOOR_DROPPED, 0) == 2 and counts.get(NightEvent.Kind.TRAPDOOR_HAULED, 0) == 1, str(counts))
+		_check("%s: the only refusal is the locked rail" % label, refused == [NightTypes.Reason.RAIL_LOCKED], str(refused))
+		_check("%s: two or three fell, and at least two put a window out" % label, counts.get(NightEvent.Kind.DEAD_FELL, 0) in [2, 3]
+				and counts.get(NightEvent.Kind.DEAD_CROSSED, 0) >= 2 and sim.windows_lit <= 10, str(counts))
+		_check("%s: no fault" % label, faults.total() == 0, str(faults.codes()))

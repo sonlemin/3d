@@ -94,13 +94,18 @@ const CUES_TICKS: int = 2600
 const TOLL_WAVE_S: float = 10.0
 const TOLL_LULL_FROM_S: float = 5.0
 const TOLL_WARNING_S: float = 0.5
+## Story 3.0, loop: the first blow (the first Grappler is on the deck from tick 720), the haul (the second climbs onto the
+## open section on tick 900), and the night's length: by then the two who walked past are in the town.
+const LOOP_FIRST_BLOW: int = 770
+const LOOP_HAUL: int = 830
+const LOOP_TICKS: int = 3600
 
 
 ## Every path, each `(def, seed, faults, each_tick) -> NightSim`: it builds its night on `def`
 ## (the one night or a shorter test def), runs it and returns the sim.
 static func paths() -> Array[Callable]:
 	return [NightBot.span_counts, NightBot.walk, NightBot.strip, NightBot.overload, NightBot.gaps, NightBot.beams,
-			NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls, NightBot.cues, NightBot.toll]
+			NightBot.cries, NightBot.warnings, NightBot.crowd, NightBot.calls, NightBot.cues, NightBot.toll, NightBot.loop]
 
 
 ## Story 1.2: the span_counts show's StartState, then 600 ticks with a changing move wish,
@@ -815,3 +820,43 @@ static func _aim(sim: NightSim, point: Vector3, each_tick: Callable) -> void:
 static func _aim_at_deck(sim: NightSim, along: float, each_tick: Callable) -> void:
 	_aim(sim, Vector3(sim.warden.position.x, -SpanGeometry.PLANK_THICKNESS / 2.0, sim.geometry.world_z(along)),
 			each_tick)
+
+
+## Story 3.0: the small loop. The section before the last has fallen, so the warden works from the one before it on the
+## section ahead: tries a locked rail, builds a trapdoor there, drops one Grappler off the deck, hauls it up while the
+## next goes along its side beams, and drops that one too. Two more walk on, cross the gap on their hooks and put a
+## window out each; the last comes under a rail the night's own dice pick.
+static func loop(def: NightDef, night_seed: int, faults: WatchFaults, each_tick: Callable) -> NightSim:
+	var last: int = def.section_count
+	var stand: int = last - 2
+	var trap: int = last - 3
+	var left: NightTypes.Side = NightTypes.Side.LEFT
+	var right: NightTypes.Side = NightTypes.Side.RIGHT
+	def.dead_arrive = true
+	def.start = StartState.new()
+	if last < STRIP_MIN_SECTIONS:
+		faults.report(&"bot.bad_def", "loop needs %d sections, the def has %d" % [STRIP_MIN_SECTIONS, last])
+		return NightSim.new(def, night_seed, faults)
+	def.start.stripped_rails = [Vector2i(last, left), Vector2i(last, right)]
+	def.start.fallen = [last - 1]
+	def.start.warden_along = stand * SpanConstants.SECTION_LENGTH - 4.0
+	def.start.warnings = [WarningStart.grappler(trap, left, 0), WarningStart.grappler(stand, right, 90),
+			WarningStart.grappler(trap, right, 180), WarningStart.grappler(trap, left, 900), WarningStart.grappler_anywhere(1000)]
+	var sim: NightSim = NightSim.new(def, night_seed, faults)
+	var g: SpanGeometry = sim.geometry
+	var at: float = g.section_start(stand) + 1.0
+	var rope: Vector3 = g.rail_box(stand, right).get_center()
+	_go_to(sim, rope.x - WardenConstants.CLEARANCE, at, each_tick)
+	_aim(sim, Vector3(rope.x, rope.y, sim.warden.position.z), each_tick)
+	_ticks(sim, 100 - sim.tick, each_tick)
+	_tap(sim, NightTypes.HandInput.ROPE, each_tick)
+	_go_to(sim, 0.0, at, each_tick)
+	_aim(sim, g.pin_grab_box(trap).get_center(), each_tick)
+	_hold(sim, NightTypes.HandInput.BUILD_TRAPDOOR, sim.ticks.build_trapdoor, each_tick)
+	_ticks(sim, LOOP_FIRST_BLOW - sim.tick, each_tick)
+	_hold(sim, NightTypes.HandInput.HAMMER, sim.ticks.strike, each_tick)
+	_ticks(sim, LOOP_HAUL - sim.tick, each_tick)
+	_hold(sim, NightTypes.HandInput.ROPE, sim.ticks.haul_trapdoor, each_tick)
+	_hold(sim, NightTypes.HandInput.HAMMER, sim.ticks.strike, each_tick)
+	_ticks(sim, LOOP_TICKS - sim.tick, each_tick)
+	return sim

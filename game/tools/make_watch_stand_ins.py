@@ -3,9 +3,9 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy==2.5.5"]
 # ///
-"""Make the game's stand-in sounds: the tune's phrase, the straining rope, the town bell, the wind, the ally's six lines.
+"""Make the game's stand-in sounds: the tune's phrase, the straining rope, the town bell, the wind, the ally's six lines, three knocks on the deck.
 
-    uv run game/tools/make_watch_stand_ins.py            make the ten clips and their CREDITS.md
+    uv run game/tools/make_watch_stand_ins.py            make the thirteen clips and their CREDITS.md
     uv run game/tools/make_watch_stand_ins.py --check    make them in memory; say whether the files
                                                          on disk are the same bytes (exit 1 if not)
 
@@ -36,7 +36,10 @@ differ only in length: a tone that was higher for "Above!" and lower for "Below!
 for level that no document has, and it would vanish with the recordings. The caption carries the
 words.
 
-and a CREDITS.md in each of those five folders, one table row per clip. Every clip is mono, 16-bit,
+and, since story 3.0 (the small playable version), under deck/: placeholder_hook_1.wav (0.8 s, a hook that lands),
+placeholder_step_1.wav (0.4 s, a footfall) and placeholder_trapdoor_1.wav (1.6 s, the planks that drop);
+
+and a CREDITS.md in each of those six folders, one table row per clip. Every clip is mono, 16-bit,
 44.1 kHz, normalized as the cry clips are (tools/cut_cries.py): -18 dBFS RMS over its sounding
 part, peaks kept under -1 dBFS. The tune, the rope and the bell have their edges faded (the bell's
 start over 2 ms only: its stroke is there). The wind
@@ -95,6 +98,10 @@ PHRASE_SAMPLES = 189630
 STRAIN_SAMPLES = 74970
 BELL_SAMPLES = 176400
 WIND_SAMPLES = 882000
+# Story 3.0's three on the deck: starting values (stories 3.5 and 4.2 own them).
+HOOK_SAMPLES = 35280
+STEP_SAMPLES = 17640
+TRAPDOOR_SAMPLES = 70560
 
 WATCH_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio", "watch"))
 # The game's cry clips: credited recordings, never a stand-in. Nothing here is written there.
@@ -326,6 +333,47 @@ def make_bell(rng):
     return finish(ring, fade_in_s=BELL_RISE_S)
 
 
+# ------------------------------------------------------------------------------------------ the deck (story 3.0)
+
+def knocks(rng, samples, hits):
+    """`samples` of knocks on wood or iron. Each hit: [when in s, level, its tones in Hz, the seconds its ring takes to
+    fall by 60 dB, how much of it is a dull thud of noise]."""
+    out = np.zeros(samples)
+    for at_s, level, tones, t60, thud in hits:
+        first = int(at_s * RATE)
+        t = np.arange(samples - first) / RATE
+        ring = np.zeros(len(t))
+        for hz in tones:
+            ring += np.sin(2.0 * np.pi * hz * (1.0 + 0.02 * (rng.random() - 0.5)) * t) / len(tones)
+        body = shaped(noise(rng, len(t)), band(60.0, 420.0, 2))
+        body /= max(np.abs(body).max(), 1e-9)
+        decay = np.exp(-6.908 * t / t60)
+        out[first:] += level * decay * ((1.0 - thud) * ring + thud * body)
+    return out
+
+
+def make_hook(rng):
+    """An iron hook that bites: a hard clank, a second knock as it settles."""
+    return finish(knocks(rng, HOOK_SAMPLES, [[0.0, 1.0, [870.0, 1310.0, 2130.0, 3370.0], 0.5, 0.25],
+                                             [0.14, 0.6, [640.0, 1190.0, 1870.0], 0.4, 0.4]]), fade_in_s=0.002)
+
+
+def make_step(rng):
+    """A heavy bare foot on a plank."""
+    return finish(knocks(rng, STEP_SAMPLES, [[0.0, 1.0, [95.0, 170.0, 260.0], 0.28, 0.7],
+                                             [0.07, 0.4, [140.0, 310.0], 0.2, 0.6]]), fade_in_s=0.002)
+
+
+def make_trapdoor(rng):
+    """The peg goes, eight planks drop and knock against one another, and one falls away."""
+    hits = [[0.0, 0.7, [520.0, 930.0], 0.2, 0.4]]
+    for i in range(14):
+        hits.append([0.08 + 0.35 * rng.random(), 0.5 + 0.5 * rng.random(),
+                     [120.0 + 160.0 * rng.random(), 300.0 + 260.0 * rng.random()], 0.35 + 0.3 * rng.random(), 0.55])
+    hits.append([0.9, 0.35, [180.0, 330.0], 0.5, 0.6])
+    return finish(knocks(rng, TRAPDOOR_SAMPLES, hits), fade_in_s=0.002)
+
+
 # ------------------------------------------------------------------------------------------ the wind
 
 # Two bands of noise: the body of the wind, and a thinner band over it. Each swells on its own.
@@ -416,6 +464,12 @@ STAND_INS = [
      "a soft tone as long as the line \"Yes.\" (0.5 s)", 8],
     ["ally", "placeholder_lesson_again_1.wav", tone_of(LESSON_AGAIN_SAMPLES), LESSON_AGAIN_SAMPLES, "Ally line credits",
      "a soft tone as long as the line \"Listen again.\" (1.0 s)", 9],
+    ["deck", "placeholder_hook_1.wav", make_hook, HOOK_SAMPLES, "Deck sound credits",
+     "an iron hook that bites (0.8 s)", 10],
+    ["deck", "placeholder_step_1.wav", make_step, STEP_SAMPLES, "Deck sound credits",
+     "a heavy foot on a plank (0.4 s)", 11],
+    ["deck", "placeholder_trapdoor_1.wav", make_trapdoor, TRAPDOOR_SAMPLES, "Deck sound credits",
+     "a trapdoor's planks that drop (1.6 s)", 12],
 ]
 
 # What replaces a folder's stand-ins, where it is not story 5.9's real sounds: [the two lines of the

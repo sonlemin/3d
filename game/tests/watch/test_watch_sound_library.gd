@@ -91,10 +91,10 @@ func _test_a_good_library_has_no_problem() -> void:
 			and is_equal_approx(sounds.gain_db(FakeSounds.WIND_CLIP), -28.4) and sounds.has_gain(FakeSounds.WIND_CLIP),
 			str(sounds.clips_of(&"wind")))
 	# Story 2.6: the ally's six lines are six more rows it reads, from their one folder and its table.
-	# Story 2.8: the town bell's row is one more, from the folder town and its own table.
-	_check("sounds: it read the ten rows that are not a level's cry, in table order", sounds.sounds() == [TUNE, ROPE, &"wind",
-			&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again", &"town_bell"],
-			str(sounds.sounds()))
+	# Story 2.8: the town bell's row is one more, from the folder town and its own table; story 3.0's three are from deck.
+	_check("sounds: it read the thirteen rows that are not a level's cry, in table order", sounds.sounds() == [TUNE, ROPE, &"wind",
+			&"ally_below", &"ally_above", &"ally_inside", &"lesson_open", &"lesson_yes", &"lesson_again", &"town_bell",
+			&"hook_lands", &"deck_step", &"trapdoor_drops"], str(sounds.sounds()))
 	_check("sounds: the town bell has its one clip, town/placeholder_bell_1.wav, at its own table's gain (-26.3 dB)",
 			sounds.clips_of(&"town_bell") == PackedStringArray(["res://audio/watch/town/placeholder_bell_1.wav"])
 			and is_equal_approx(sounds.gain_db(FakeSounds.BELL_CLIP), -26.3) and sounds.has_gain(FakeSounds.BELL_CLIP),
