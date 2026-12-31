@@ -1184,14 +1184,14 @@ def carried(spots, others, values, near=4):
     return np.array(out)
 
 
-def neckcloth(p, s, coat, back=.012, front=-.062, tall=.034, tails=(.105, .085), seed=1.0):
+def neckcloth(p, s, coat, back=.012, front=-.062, tall=.034, tails=(.105, .085), seed=1.0, skin=None):
     """A small square of cloth, rolled and tied round the neck, its knot in front, two short ends. It lies on the skin and on the shirt `coat`, higher behind (`back`) than
     in front (`front`; metres from the joint of the neck). Returns one skin."""
     neck = np.array(s.place["head"])
     body = s.posed(p.piece("body"))
     body = biggest(keep(body, body.v[:, 2] > 1.2))
-    under = [body, coat]
-    points = np.concatenate([rounder(q, 1).v for q in under])
+    under = [body if skin is None else skin, coat]
+    points = np.concatenate([rounder(q, 1).v if hasattr(q, "q") else q.v for q in under])
     a, b = neck + (0, .070, back), neck + (0, -.095, front)       # it lies in a plane through these two
     y = (a - b) / np.linalg.norm(a - b)
     x = np.array([1.0, 0.0, 0.0])
@@ -1204,7 +1204,7 @@ def neckcloth(p, s, coat, back=.012, front=-.062, tall=.034, tails=(.105, .085),
     def reach(h):                                                 # how far the skin or the shirt comes out at this height, in every direction
         some = (np.abs(flat[:, 2] - h) < .006) & (far < .094)
         r = np.array([np.max(far[some & (np.abs((turn - w + np.pi) % (2 * np.pi) - np.pi) < .11)], initial=.055) for w in t])
-        for _k in range(3):
+        for _k in range(3 if skin is None else 14):
             r = np.maximum(r, .25 * np.roll(r, 1) + .5 * r + .25 * np.roll(r, -1))
         return r
     v = []
@@ -1224,6 +1224,9 @@ def neckcloth(p, s, coat, back=.012, front=-.062, tall=.034, tails=(.105, .085),
             if near is not None:
                 v[i] = v[i] + np.array(out) * max(0.0, .0035 - float((v[i] - np.array(near)) @ np.array(out)))
     ring = sheet(v, q, np.zeros((len(v), len(OWNER))))
+    if skin is not None:                                          # a face with every fold in it makes lumps
+        ring = calm(ring, 4)
+        v = ring.v
     if (ways(ring) * (ring.v - middle)).sum() < 0:
         ring = sheet(ring.v, [f[::-1] for f in ring.q], ring.w)
     front_ = v.reshape(rows, n, 3)[rows // 2, int(np.argmin(np.abs(t - 1.5 * np.pi)))]
@@ -1460,20 +1463,22 @@ import robed  # noqa: E402
 class Dressed(robed.Robed):
     """robed.Robed for the living: the shells bring their weights with them (.w, from the real skin under the cloth), and all of it has one sheet of photographs (make/ally_wear.py)."""
 
-    def __init__(self, name, stand, *hems, tool=None, sleeves=(".R",)):
+    def __init__(self, name, stand, *hems, tool=None, sleeves=(".R",), extra=(), open_=()):
         """`tool`: (its two ends, in the pose): a thing in the left hand with a bone of its own. `sleeves`: at these shoulders a bone more, "sleeve", that turns half as
-        far as the arm: without it a raised arm closes its armhole to a knot, as every skin does between two bones that lie far apart."""
+        far as the arm: without it a raised arm closes its armhole to a knot, as every skin does between two bones that lie far apart.
+        `extra`: further bones (name, start, end, parent), in the pose; `open_`: on these sides the four fingers keep their own bone, so that the fist can open."""
         joints = {k: v for k, v in stand.joints().items() if not k.startswith("knuckles")}
         more = [("tool", tuple(tool[0]), tuple(np.asarray(tool[0]) + (np.asarray(tool[1]) - tool[0]) * 0.25), "hand.L")] if tool is not None else []
         for side in sleeves:
             a, b = (np.array(stand.place[bone + side]) for bone in ("arm", "forearm"))
             more.append(("sleeve" + side, tuple(a), tuple(a + (b - a) * 0.35), "chest"))
-        self.sleeves = sleeves
+        more += list(extra)
+        self.sleeves, self.open_, self.dense_of = sleeves, open_, {}
         super().__init__(name, joints, {}, *hems, more=more)
         self.given, self.stand, self.labels, self.never = list(OWNER), stand, [], ()
 
-    def shell(self, piece, triangles, fine=None, hems=False, pale=None, rounds=2, bone=None, cloth=None, dim=None, look=None, mark=None):
-        """`look`: its name among the looks of the script (make/ally_wear.py); `mark`: a number for each corner of the clay, 0 to 1, that the look wants to know; `bone`: all of it hangs on this one; `hems`: its lower part hangs on the chains; `cloth(points)`: how much of a corner may hang on them, 0 to 1."""
+    def shell(self, piece, triangles, fine=None, hems=False, pale=None, rounds=2, bone=None, cloth=None, dim=None, look=None, mark=None, share=None, dense=1.0):
+        """`look`: its name among the looks of the script (make/ally_wear.py); `mark`: a number for each corner of the clay, 0 to 1, that the look wants to know; `share(points, names, weight)`: a last word on the weights, gives (names, weight); `dense`: so many times as many texels; `bone`: all of it hangs on this one; `hems`: its lower part hangs on the chains; `cloth(points)`: how much of a corner may hang on them, 0 to 1."""
         def hang(points, names, weight, few):
             if bone:
                 return [bone], np.ones((len(points), 1))
@@ -1481,7 +1486,7 @@ class Dressed(robed.Robed):
             inherit(made, piece, near=3)
             names, rows = [], []
             for k, name in enumerate(self.given):
-                own = name.replace("fingers", "hand")
+                own = name if name[-2:] in self.open_ else name.replace("fingers", "hand")
                 if own in names:
                     rows[names.index(own)] = rows[names.index(own)] + made.w[:, k]
                 else:
@@ -1491,20 +1496,23 @@ class Dressed(robed.Robed):
             weight /= np.maximum(weight.sum(1, keepdims=True), 1e-9)
             if hems:
                 for chain in self.hems:
-                    much, share = chain.weights(points)
+                    much, parts_ = chain.weights(points)
                     if cloth is not None:
                         much = much * np.clip(cloth(points), 0.0, 1.0)
                     legs = sum(weight[:, names.index(b + s)] for b in ("arm", "forearm", "hand") for s in (".L", ".R"))
                     much = much * (1.0 - legs)
-                    weight = np.concatenate([weight * (1.0 - much)[:, None], share.reshape(len(points), -1) * much[:, None]], 1)
+                    weight = np.concatenate([weight * (1.0 - much)[:, None], parts_.reshape(len(points), -1) * much[:, None]], 1)
                     names = names + [chain.bone(k, j) for k in range(chain.count) for j in range(chain.parts)]
             for side in self.sleeves:                            # what lies between chest and arm hangs on the bone between them
                 a, b = names.index("chest"), names.index("arm" + side)
                 half = np.minimum(weight[:, a], weight[:, b])
                 weight[:, a], weight[:, b] = weight[:, a] - half, weight[:, b] - half
                 weight, names = np.column_stack([weight, 2.0 * half]), names + ["sleeve" + side]
+            if share is not None:
+                names, weight = share(points, names, weight)
             keep_ = weight.max(0) > 0.0
             return [n for n, k in zip(names, keep_) if k], weight[:, keep_]
+        self.dense_of[len(self.labels)] = dense
         self.labels.append(look)
         pale = pale or (lambda q: np.zeros(len(q)) if mark is None else mark)
         return super().shell(piece, triangles, fine=fine, bones=("hips",), hang=hang, pale=pale, rounds=0 if bone else rounds, dim=dim)
@@ -1527,6 +1535,12 @@ class Dressed(robed.Robed):
 
     def _carry(self, whole, **more):
         import bpy
+        shell, uv = whole.data.attributes["shell"].data, whole.data.uv_layers[0].data
+        for face in whole.data.polygons:                         # a face, a hand: more texels
+            much = self.dense_of.get(shell[face.index].value, 1.0)
+            if much != 1.0:
+                for loop in face.loop_indices:
+                    uv[loop].uv = uv[loop].uv * much
         bpy.ops.object.select_all(action="DESELECT")             # the pieces of the sheet closer together: three times as many texels for the same cloth
         whole.select_set(True)
         bpy.context.view_layer.objects.active = whole

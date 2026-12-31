@@ -33,6 +33,7 @@ import arms_skin
 import base
 import bpy
 import kit
+import photo
 import numpy as np
 from surface import noise
 
@@ -47,7 +48,7 @@ BUILD = {  # how much thicker or thinner than the base, about each bone
 SKIN = {  # see arms_skin.paint
     "a": {"tone": (0.46, 0.30, 0.20), "inner": (1.20, 1.20, 1.18), "sun": (0.94, 0.86, 0.80), "wrinkles": 1.15, "veins": 1.15, "tendons": 1.1, "hair": 420, "spots": 0.7, "dirt": 0.62, "red": 1.0, "seed": 0},
     "b": {"tone": (0.55, 0.365, 0.265), "inner": (1.12, 1.13, 1.13), "sun": (0.97, 0.87, 0.80), "wrinkles": 0.60, "veins": 0.55, "tendons": 0.75, "hair": 0, "spots": 0.45, "dirt": 0.42, "red": 1.45, "contrast": 1.2, "photo": 0.62, "seed": 11},
-    "c": {"tone": (0.385, 0.235, 0.140), "inner": (1.26, 1.30, 1.32), "sun": (0.88, 0.80, 0.74), "wrinkles": 0.75, "veins": 1.25, "tendons": 1.3, "hair": 260, "spots": 0.0, "dirt": 0.85, "red": 0.75, "seed": 23}}
+    "c": {"tone": (0.385, 0.235, 0.140), "inner": (1.26, 1.30, 1.32), "sun": (0.88, 0.80, 0.74), "wrinkles": 1.15, "veins": 1.7, "tendons": 2.0, "hair": 320, "spots": 0.8, "dirt": 0.9, "red": 1.15, "ink": 0.92, "seed": 23}}
 WOOL, LINEN, JERSEY = (0.135, 0.058, 0.038), (0.56, 0.47, 0.345), (0.165, 0.120, 0.082)
 LEATHER, STRAP = (0.235, 0.112, 0.050), (0.115, 0.055, 0.028)
 
@@ -85,6 +86,78 @@ def stitches(along, off, long=0.0034, thick=0.00045):
     """A row of stitches: `off`: how far from its line, `along`: how far along it (metres)."""
     t = np.abs((along / long) % 1.0 - 0.5) * 2.0
     return np.exp(-(off / thick) ** 2) * step(0.72, 0.55, t)
+
+
+def creased(weave, seed, worn_at=None, slant=0.55, many=1.0):
+    """Cloth that has been rolled up every night for years: soft creases that run slanting round the arm, each with a pen stroke in its deepest part that swells and
+    dies away; and where the edge is folded (`worn_at`, metres up the arm) it is rubbed thin: pale, with ends of thread that stand out."""
+    def fold(s, way):
+        a = np.radians(way)
+        x, y, z = np.cos(a) * 1.15 * many, np.sin(a) * 1.15 * many, (s * 78.0 * many + slant * np.sin(a + seed) + 0.6 * slant * np.sin(2.0 * a + 2.0 * seed))
+        return noise(x + 7.0, y + 7.0, z + 31.0, seed=int(seed * 10)) - 0.5
+
+    def deep(s, way):
+        n = fold(s, way)
+        e = 0.0005
+        grow = np.abs(fold(s + e, way) - fold(s - e, way)) / (2.0 * e)
+        off = np.abs(n) / np.maximum(grow, 9.0)
+        a = np.radians(way)
+        there = step(0.40, 0.62, noise(np.cos(a) * 2.1 + 9.0, np.sin(a) * 2.1 + 9.0, s * 30.0 + 11.0, seed=int(seed * 10) + 1)) * step(8.0, 22.0, grow)
+        return off, there
+
+    def seen(u, v, s, way):
+        got, cx, cy, dull = weave(u, v, s, way)
+        off, there = deep(s, way)
+        high = lambda s_, w_: (lambda o, t: -0.0016 * t * np.exp(-(o / 0.0032) ** 2))(*deep(s_, w_))
+        e = 0.0006
+        cx = cx + np.clip((high(s + e, way) - high(s - e, way)) / (2.0 * e), -1.0, 1.0)
+        shade = there * np.exp(-(off / 0.0042) ** 2)
+        got = got * (1.0 - 0.42 * shade)[:, None]
+        ink = np.zeros(len(u), dtype=np.float32)
+        dirt = step(0.45, 0.75, noise(u * 26.0, v * 26.0, seed=int(seed * 10) + 2))
+        got = got * (1.0 + dirt[:, None] * (np.array([0.74, 0.66, 0.55], dtype=np.float32) - 1.0))      # sweat, oil and hands
+        if worn_at is not None:
+            near = np.exp(-((s - worn_at) / 0.0030) ** 2)
+            frayed = step(0.42, 0.62, noise(way * 0.9, s * 160.0, seed=int(seed * 10) + 3)) * near
+            got = got * (1.0 + 0.35 * near)[:, None]
+            ink = np.maximum(ink, 0.75 * step(0.55, 0.75, noise(way * 1.7, s * 90.0, seed=int(seed * 10) + 4)) * near * (frayed < 0.4))
+        got = got * (1.0 - 0.6 * ink)[:, None]
+        return got, cx, cy, dull
+
+    def ink(u, v, s, way):
+        """The strokes, for the shader: signed millimetres from the crease's deepest line, and how strong."""
+        off, there = deep(s, way)
+        d = off * 1000.0 * np.sign(fold(s, way))
+        return np.stack([np.clip(d / arms_skin.FULL, -0.34, 0.34), 0.9 * there * step(arms_skin.BAND, arms_skin.BAND - 0.5, np.abs(d))], 1)
+    seen.ink = ink
+    return seen
+
+
+def threads(w, side, over, s, seed, many=7):
+    """Ends of thread that hang from the worn edge: each a thin three-sided string of four pieces."""
+    chance = np.random.default_rng(seed)
+    colour = np.array([0.50, 0.43, 0.32], dtype=np.float32)
+    for k in range(many):
+        p, x, y, up = w.spot(over, s, float(chance.uniform(0.0, 360.0)))
+        long, half, bend, lean = chance.uniform(0.010, 0.024), 0.00055, chance.uniform(-0.5, 0.5), chance.uniform(0.15, 0.7)
+        rows = []
+        for t in np.linspace(0.0, 1.0, 5):
+            at = p - up * 0.0002 + long * (-y * t * 0.8 + up * lean * t * (1.0 - 0.6 * t) + x * bend * t * t)
+            rows.append([at + half * (1.0 - 0.6 * t) * (x * math.cos(a) + up * math.sin(a)) for a in (0.5, 2.6, 4.7)])
+        points = np.array(rows).reshape(-1, 3)
+        faces, flat = [], []
+        for j in range(4):
+            for i in range(3):
+                a, b, c, d = 3 * j + i, 3 * j + (i + 1) % 3, 3 * j + 3 + (i + 1) % 3, 3 * j + 3 + i
+                q = lambda i_, j_: (long * j_ / 4.0, 0.0012 * i_)
+                faces += [(a, b, c), (a, c, d)]
+                flat += [(q(i, j), q(i + 1, j), q(i + 1, j + 1)), (q(i, j), q(i + 1, j + 1), q(i, j + 1))]
+        faces, flat = np.array(faces), np.array(flat)
+        tri = points[faces] - points.mean(0)
+        if np.einsum("ij,ij->i", tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum() < 0.0:
+            faces, flat = faces[:, ::-1], flat[:, ::-1]
+        plain = lambda u, v, d, _w: (np.tile(colour, (len(u), 1)) * (0.8 + 0.4 * noise(u * 900.0, v * 900.0, seed=5))[:, None], np.zeros(len(u), dtype=np.float32), np.zeros(len(u), dtype=np.float32), np.full(len(u), 0.9, dtype=np.float32))
+        w.put(side, "thread%d" % k, points, faces, flat, np.tile(w.limb.shares(p[None])[0], (len(points), 1)), plain, np.zeros(len(points)), np.zeros(len(points)))
 
 
 # ------------------------------------------------------------------------------------------------ a: the night watchman
@@ -191,12 +264,13 @@ def rigger(w):
     for side, seed in ((".R", 1.7), (".L", 5.2)):
         e = elbow
         under(w, side, e + 0.074)
-        sleeve = w.sleeve(side, "arms_c_shirt" + side[1], weave, (e + 0.060, end), lambda s, way: 0.0035 + sag(0.0200)(s, way), 1.32, {**shirt, "seed": int(seed * 3)}, rows=21, cols=30,
+        sleeve = w.sleeve(side, "arms_c_shirt" + side[1], creased(weave, seed + 0.9), (e + 0.060, end), lambda s, way: 0.0035 + sag(0.0200)(s, way), 1.32, {**shirt, "seed": int(seed * 3)}, rows=21, cols=30,
                           tint=lambda u, v, s, way, ridge: stripe(v) * (1.0 - 0.10 * noise(u * 20.0, v * 20.0, seed=71))[..., None])
         for k, (name, profile) in enumerate((("roll_in", [(None, 0.0700), (-0.0060, 0.0640), (-0.0052, 0.052), (-0.0046, 0.0385), (-0.0022, 0.0345), (0.0012, 0.0350), (0.0030, 0.0400), (0.0036, 0.0560), (0.0036, 0.076)]),
-                                             ("roll", [(0.0030, 0.074), (0.0034, 0.052), (0.0040, 0.0455), (0.0058, 0.0425), (0.0080, 0.0445), (0.0092, 0.0520), (0.0096, 0.0660), (0.0094, 0.0820), (0.0084, 0.0935), (0.0058, 0.0962), (0.0024, 0.0940), (-0.0006, 0.0890)]))):
-            w.cuff(side, name + side[1], weave, e, profile, over=sleeve, cols=(48, 64)[k], wave=0.0030, seed=seed + 0.45 * k, lobes=(2, 3, 5), keep=False,
+                                             ("roll", [(0.0030, 0.074), (0.0034, 0.052), (0.0042, 0.0450), (0.0068, 0.0410), (0.0102, 0.0438), (0.0122, 0.0520), (0.0118, 0.0660), (0.0126, 0.0820), (0.0106, 0.0940), (0.0064, 0.0968), (0.0024, 0.0940), (-0.0006, 0.0890)]))):
+            cuff = w.cuff(side, name + side[1], creased(weave, seed + 0.3 * k, e + 0.0425 if k else None), e, profile, over=sleeve, cols=(48, 64)[k], wave=0.0042, seed=seed + 0.45 * k, lobes=(2, 5, 8), keep=False,
                    tint=lambda u, v, s, way, ridge, k=k: stripe(v + 0.003 * k + 0.05 * (s - e)) * (1.0 - 0.09 * noise(u * 20.0, v * 20.0, seed=72) - 0.34 * k * stitches(v, s - e - 0.0880))[..., None])
+        threads(w, side, cuff, e + 0.0425, int(seed * 10))
         palm(w, side)
     strap(w, ".R")
 
@@ -207,11 +281,13 @@ def palm(w, side):
     ways, middles, halves = (0.0, 60.0, 90.0, 120.0, 180.0, 235.0, 270.0, 315.0, 360.0), (34.0, 30.0, 30.5, 35.0, 44.0, 40.0, 35.0, 34.0, 34.0), (21.0, 16.0, 15.0, 15.0, 15.0, 16.5, 18.5, 20.5, 21.0)
     even = lambda table: (lambda way: np.mean([np.interp((way + d) % 360.0, ways, table) for d in range(-24, 25, 6)], axis=0) / 1000.0)
     wide = 2.0 * float(even(halves)(np.arange(0.0, 360.0, 5.0)).mean())
-    w.girdle(side, "palm" + side[1], lambda u, v, s, way: leather(hide, 0.0036)(u, v, np.minimum(s, wide - s), v), even(middles), even(halves), 0.0026)
+    band = leather(hide, 0.0036)
+    look = lambda u, v, s, way: band(u, v, np.minimum(s, wide - s), v)
+    w.girdle(side, "palm" + side[1], look, even(middles), even(halves), 0.0026)
 
 
 def leather(hide, line, burnish=0.55, sewn=False):
-    """Leather with two lines pressed along its edge, `line` metres from it, or a row of stitches; dark and smooth where it is rubbed."""
+    """Leather with two lines pressed along its edge, `line` metres from it, or a row of stitches; dark and smooth where it is rubbed; creased where the hand closes."""
     def seen(u, v, deep, along):
         got, cx, cy, dull = hide(u, v, deep, along)
         thread = stitches(along + 0.0, deep - line, 0.0042, 0.00055) * sewn
@@ -366,6 +442,62 @@ def moving(letter):
     print("clips: %s, %d of them, %d bones, %.1f MB" % (file, len(bpy.data.actions), len(rig.data.bones), file.stat().st_size / 1e6))
 
 
+THIN = 0.24                                                         # at this the shader draws a full stroke about two and a half picture points thick, and a weak one truly thin: at 1 all came out as thick as it allows, with blunt ends
+
+
+def inked(letter):
+    """Lays the strokes of make/arms_skin.py (and those in the sleeves' creases) into the finished arms: work/scanned/arms_lines.exr, which the shader of the ink reads live.
+    tools/dress.py has only one kind of line, a grain, and skin must have none of that. Which texel belongs to which place of the skin is read from the two layouts that
+    every finished model carries: "UVMap" (its own sheet) and "metres" (that of make/arms_skin.py)."""
+    import arms_base
+    name = kit.named("arms", letter)
+    still = kit.WORK / "arms" / ("arms_%s_finished_plain.glb" % letter)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    body = max((o for o in kit._import(still) if o.type == "MESH"), key=lambda o: len(o.data.polygons))
+    mesh = body.data
+    mesh.calc_loop_triangles()
+    loops = np.array([t.loops for t in mesh.loop_triangles])
+    layer = lambda k: (lambda a: (mesh.uv_layers[k].data.foreach_get("uv", a), a.reshape(-1, 2))[1])(np.empty(len(mesh.loops) * 2, dtype=np.float32))[loops]
+    atlas, metres = layer(0), layer(1)
+    file = kit.DRESSED / (name + "_lines.exr")
+    old = bpy.data.images.load(str(file))
+    old.colorspace_settings.name = "Non-Color"
+    wide, tall = old.size
+    lines = np.empty(wide * tall * 4, dtype=np.float32)
+    old.pixels.foreach_get(lines)
+    lines = lines.reshape(tall, wide, 4)[..., :3]
+    if wide < bpy.data.images.load(str(kit.DRESSED / (name + "_colour.png"))).size[0]:      # a stroke is thinner than a grain: as fine as the colours
+        lines, wide, tall = np.repeat(np.repeat(lines, 2, 0), 2, 1), wide * 2, tall * 2
+    fields = [np.load(kit.WORK / "bases" / ("arms_%s_%s" % (what, letter)) / "textures" / "ink.npy") for what in ("skin", "worn")]
+    side, dense = arms_skin.SIDE, arms_skin.DENSE
+    spots = atlas * np.array([wide, tall]) - 0.5
+    middle = np.round(spots.mean(1)).astype(int)
+    worn = np.abs(np.abs(lines[middle[:, 1].clip(0, tall - 1), middle[:, 0].clip(0, wide - 1), 1]) - photo.SIZES["scan_arms_worn_" + letter]) < 5e-4
+    made = 0
+    for k, (a, b, c) in enumerate(spots):
+        (x0, y0), (x1, y1) = np.floor(spots[k].min(0)).astype(int) - 1, np.ceil(spots[k].max(0)).astype(int) + 2
+        x, y = np.meshgrid(np.arange(max(x0, 0), min(x1, wide)), np.arange(max(y0, 0), min(y1, tall)))
+        area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(area) < 1e-9 or not x.size:
+            continue
+        p, q = ((b[0] - x) * (c[1] - y) - (c[0] - x) * (b[1] - y)) / area, ((c[0] - x) * (a[1] - y) - (a[0] - x) * (c[1] - y)) / area
+        hit = (p > -0.05) & (q > -0.05) & (p + q < 1.05)
+        x, y, p, q = x[hit], y[hit], p[hit], q[hit]
+        at = (np.outer(p, metres[k, 0]) + np.outer(q, metres[k, 1]) + np.outer(1.0 - p - q, metres[k, 2])) * dense
+        i, j = np.floor(at[:, 0]).astype(int) % side, np.floor(at[:, 1]).astype(int) % side
+        got = fields[int(worn[k])][j, i]
+        lines[y, x] = np.stack([got[:, 0], np.full(len(x), -0.0011), got[:, 1] * THIN], 1)
+        made += (got[:, 1] > 0.05).sum()
+    new = bpy.data.images.new("lines", wide, tall, alpha=False, float_buffer=True, is_data=True)
+    new.pixels.foreach_set(np.dstack([lines, np.ones((tall, wide), dtype=np.float32)]).ravel())
+    kept = bpy.context.scene.render.image_settings
+    kept.file_format, kept.color_mode, kept.color_depth, kept.exr_codec = "OPEN_EXR", "RGB", "16", "ZIP"
+    out = file.with_name("_new_" + file.name)
+    new.save_render(str(out), scene=bpy.context.scene)
+    out.replace(file)
+    print("inked: %s, %d x %d, %.1f %% of it under strokes, %d of %d triangles cloth, %.1f MB" % (file, wide, tall, 100.0 * made / (wide * tall), worn.sum(), len(worn), file.stat().st_size / 1e6))
+
+
 def finish(letter, fresh=False, clips=False):
     _body, rig = model(letter, fresh)
     if clips:                                                       # all of them (make/arms_moves.py, then make/arms_falls.py): for the idea that is picked
@@ -379,7 +511,7 @@ def finish(letter, fresh=False, clips=False):
 
 if __name__ == "__main__":
     words = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    unknown = [w for w in words if w not in WEAR and w not in ("fresh", "clips") and w not in [what + letter for what in ("skin:", "clips:") for letter in WEAR]]
+    unknown = [w for w in words if w not in WEAR and w not in ("fresh", "clips") and w not in [what + letter for what in ("skin:", "clips:", "ink:") for letter in WEAR]]
     if unknown:
         sys.exit("look_arms.py: what is %s?" % ", ".join(unknown))
     for word in words:
@@ -387,5 +519,8 @@ if __name__ == "__main__":
             photographs(word[5:], "fresh" in words)
         if word.startswith("clips:"):
             moving(word[6:])
+            inked(word[6:])
+        if word.startswith("ink:"):
+            inked(word[4:])
     good = [finish(letter, "fresh" in words, "clips" in words) for letter in words if letter in WEAR]
     sys.exit(0 if all(good) else 1)

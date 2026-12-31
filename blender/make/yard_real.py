@@ -21,7 +21,9 @@ import sys
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
 import base
 import bmesh
+import boards
 import kit
+import landing_things
 import numpy as np
 import shape
 import town_yard
@@ -34,10 +36,11 @@ COMMON = {"package": "7_around", "sizes": "a proposal of this pack: keep to it s
           "box": [[-6.6, -13.5, -0.6], [6.6, -5.3, 2.4]], "fit": "inside", "tolerance": 0.1, "groups": 0, "game": {"eye": [0, 4], "at": [0, -8, 0.6], "places": [[0, 0, 0, 0]]}}
 SCANS = ["wooden_barrels_01_barrel01", "wooden_barrels_01_barrel02", "wooden_bucket_02", "wooden_crate_01", "wooden_stool_01", "wooden_ladder", "picke_dirty_01", "wooden_axe",
          "spinning_wheel_01", "dead_tree_trunk", "wooden_hammer_01"]
-ENTRIES = {"yard_things": {**COMMON, "box": [[-6.6, -13.5, -0.6], [6.6, -5.1, 2.35]], "triangles": 22000, "closed": False, "materials": ["scan_" + s for s in SCANS] + ["wood_new", "wood_beam"]},
+ENTRIES = {"yard_things": {**COMMON, "box": [[-6.6, -13.5, -0.6], [6.6, -5.1, 2.35]], "triangles": 27000, "closed": False, "materials": ["scan_" + s for s in SCANS] + ["scan_pier_rope", "scan_pier_rope__small", "wood_new", "wood_beam"]},
            "town_yard_d": {**COMMON, "triangles": 9000, "materials": ["wood_beam", "wood_deck", "wood_board", "wood_tool", "wood_new", "iron", "rope", "stone_landing"]}}
 RACK = Matrix.Translation((-4.85, -7.65, ground(-7.65))) @ Matrix.Rotation(math.radians(-42.0), 4, "Z")          # as in town_yard.rack()
 BLOCK = (2.62, -6.45)
+DENSE = 0.20                                                     # with 1700 texels a metre (tools/dress.py): 340 on the real thing, an ink line every 21 mm; see make/landing_things.py
 
 
 # ------------------------------------------------------------------------------------------------ the real ones
@@ -164,6 +167,36 @@ def pick(things):
     things.stand(one, 3.98, -6.05, ground(-6.0), turn=96, lean=(17.0, -84.0))
 
 
+def ropes(things):
+    """Three coils of the pier's rope on the pegs of the rack, one on the ground; they hang there as town_yard.coil() winds them, but round and in the real rope's photograph."""
+    some = things.chance.uniform
+    for number, (x, z, wide, tall, turns, thick, tail) in enumerate(((-.92, 1.555, .40, .64, 3.6, .052, .34), (-.38, 1.555, .34, .50, 2.6, .044, .24), (.78, 1.555, .42, .70, 3.6, .052, .28))):
+        path, count, off = [], 14, 1.3 + 2.1 * number
+        for k in range(int(turns * count) + 1):
+            a, turn = math.tau * k / count, k / count
+            grow = 1.0 + .07 * math.sin(turn * 2.4 + off) + .02 * math.sin(a * 2 + off)
+            half = tall * grow / 2.0
+            path.append(Vector((x + wide / 2.0 * grow * math.sin(a), -.30 + thick * .98 * turn + .010 * math.sin(3 * a), z - half + half * math.cos(a))))
+        end = path[-1]
+        on = path[-1] - path[-2]                                 # its end swings on out of the turn and then hangs
+        path += [end + on * .7 + Vector((0, .02, -.03)), end + on * 1.0 + Vector((0, .03, -.03 - tail * .45)), end + on * .9 + Vector((0, .032, -.03 - tail))]
+        tie = [Vector((x + .060 * math.cos(math.tau * k / 8.0), -.25 + (.020 + thick * turns * .62) * math.sin(math.tau * k / 8.0), z - .10 + .034 * (k / 8.0))) for k in range(23)]
+        for item in (boards.rope(things.home, "coil", path, thick, 8, number=number), boards.rope(things.home, "tie", tie, thick * .55, 6, number=3)):
+            hang(things, item)
+    big = []                                                     # and the big one that lies beside the rack, laid down turn upon turn
+    for k in range(3 * 20 + 6):
+        a, turn = math.tau * k / 20, k / 20
+        wide = .30 + .020 * math.sin(a * 2 + turn * 1.7) + .012 * math.sin(turn * 5.0)
+        big.append(Vector((1.62 + wide * math.cos(a), .52 + wide * math.sin(a), .030 + .052 * turn)))
+    hang(things, boards.rope(things.home, "big", big, .056, 8, number=2))
+
+
+def hang(things, item):
+    landing_things.cut(item, 1.6)
+    move(item, RACK)
+    things.parts.append(item)
+
+
 # ------------------------------------------------------------------------------------------------ what was good already
 def block(yard):
     """The chopping block without the log and the wedge; round it what was split today."""
@@ -177,6 +210,9 @@ def block(yard):
 def old_part(name):
     kit.SPEC["assets"].setdefault(name, ENTRIES[name])
     yard = town_yard.Yard(name)
+    town_yard.coil = lambda *_a, **_k: None                      # its ropes are real ones now: ropes(), in yard_things
+    thin = yard.line
+    yard.line = lambda path, radius, *rest: thin(path, radius, *rest) if radius < .02 else None
     for part in (town_yard.planks, town_yard.beams, block, town_yard.woodpile, town_yard.rack, town_yard.trough, town_yard.cart):
         part(yard)
     kit.join(yard.parts, name)
@@ -188,15 +224,21 @@ def real_part(name):
     weather()
     for word in SCANS:
         base.known(word)
-    things = Things(kit.start(name, reference=False), 8, dense=0.36)
-    for part in (barrels, chests, hewn, axe, trunks, ladder, under_the_roof, pick):
+    things = Things(kit.start(name, reference=False), 8, dense=DENSE)
+    for part in (barrels, chests, hewn, axe, trunks, ladder, under_the_roof, pick, ropes):
         before = len(things.parts)
         part(things)
         print("part: %s, %d triangles" % (part.__name__, sum(len(p.vertices) - 2 for i in things.parts[before:] for p in i.data.polygons)))
     for item in things.parts:                                    # our own pieces: a little coarser too, nobody comes nearer than 2 m
         if not item.data.materials[0].name.startswith("scan_"):
             for corner in item.data.uv_layers[0].data:
-                corner.uv = corner.uv * .6
+                corner.uv = corner.uv * .32
+        elif item.data.materials[0].name.startswith("scan_pier_rope"):
+            for corner in item.data.uv_layers[0].data:
+                corner.uv = corner.uv * .32
+            for stuff in item.data.materials:
+                if stuff.name not in things.metres:
+                    stuff["metres"] = things.metres[stuff.name] = float(stuff["metres"]) * .32
     things.done(name)
     return kit.export(name) and kit.check(name)
 

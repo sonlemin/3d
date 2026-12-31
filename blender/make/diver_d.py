@@ -1,12 +1,14 @@
-"""The Diver built on real things, able to move: robe and hood of the mourner 1958.66, folds of 1958.67 and 1940.128 where its arms were (Cleveland
-Museum of Art, CC0, https://3d.clevelandart.org/1958.66/mobile/1958.66.glb, and so on), hands and legs of MakeHuman's base body (CC0,
-https://github.com/makehumancommunity/mpfb2). Its bones and its eight clips are those of make/diver.py.
+"""The Diver built on real things, able to move: robe and hood of the mourner 1958.66, folds of 1958.67 where its arms were and of 1940.128 on its wings
+(Cleveland Museum of Art, CC0, https://3d.clevelandart.org/1958.66/mobile/1958.66.glb, and so on), hands and legs of MakeHuman's base body (CC0,
+https://github.com/makehumancommunity/mpfb2). Looked at for the shape, nothing taken from them: photographs of gannets in flight, of Loie Fuller dancing with
+cloth on her arms, of a standing marabou (work/refs/r6_birds, r6_perch: public domain and CC0). Its clips have the names and times of make/diver.py.
 
     blender --background --factory-startup --python-exit-code 1 --python <folder>/make/diver_d.py -- diver_d
     ... -- diver_d walk-loop land        draws only the strips of these clips        ... -- quick     body and weights only, for tools/try_clip.py
 
 The statue is one block, its right hand on the breast, the left one at the robe. Here its arms are planed off, the robe is hollow up to the belly, slit in
-front along one of its own folds and behind, lined dark, and two thin legs stand in it: in the dive it opens to two wings. Coat and sleeves are one skin.
+front along one of its own folds and behind, lined dark, and two thin legs stand in it. Coat and narrow sleeves are one skin. Over each arm lies a wide torn
+cloth, from the nape to the wrist, that hangs to the shin: folded wings when he stands, two swept wings when he dives.
 """
 import math
 import pathlib
@@ -104,7 +106,7 @@ def without_arms(p):
 
 
 BOW = 0.010
-HEM, CEILING, WALL = 0.085, 1.000, 0.012                          # where the robe is cut off below, how far up one looks into it, how thick it is
+HEM, CEILING, WALL = 0.170, 1.000, 0.012                          # where the robe is cut off below, how far up one looks into it, how thick it is
 FLAP = -58.0                                                     # the statue's own flap ends there, on its right; it is drawn round to the front
 TURN = 23.0
 SLIT = ((0.05, -34.0), (0.25, -33.0), (0.34, -28.0), (0.50, -25.5), (0.65, -25.5), (0.75, -27.5), (0.90, -32.0), (1.00, -38.0))      # (height, direction): along that edge
@@ -132,6 +134,14 @@ def shoulders(p):
     edge = np.interp(p.v[:, 2], (1.38, 1.50, 1.56, 1.62), (0.200, 0.152, 0.142, 0.120))
     p.v[:, 0] = np.where((x > edge) & (p.v[:, 2] > 1.38) & (p.v[:, 2] < 1.655), np.sign(p.v[:, 0]) * (edge + 0.15 * (x - edge)), p.v[:, 0])
     return clay.ease(p, 14, only=smooth(0.075, 0.105, x) * smooth(1.50, 1.55, z) * (1.0 - smooth(1.650, 1.664, z)))
+
+
+def thrust(p):
+    """The hood goes down between the shoulders and ahead of them, as the head of a heron at rest."""
+    up = smooth(1.575, 1.690, p.v[:, 2])
+    p.v[:, 2] -= 0.070 * up
+    p.v[:, 1] -= 0.035 * up
+    return p
 
 
 def nape(p):
@@ -221,9 +231,9 @@ def blade(where, low, high, thick, inner=0.02, outer=0.34):
 
 def robe():
     """The whole coat: hood, body and robe in one closed skin, open from below, slit in front along its flap and behind up to the thighs, its hem torn."""
-    p = lined(room(nape(shoulders(drawn_out(without_arms(without_tail(mourners.hollowed())))))).largest())
+    p = lined(room(nape(thrust(shoulders(drawn_out(without_arms(without_tail(mourners.hollowed()))))))).largest())
     p = clay.one_skin(p, blade(_slit, -0.1, CEILING + 0.02, (0.018, 0.004)), blade(lambda z: VENT, -0.1, 0.68, (0.016, 0.004)), how="DIFFERENCE").largest()
-    return mourners.rags(p, HEM, 0.30, 0.045, 0.7)
+    return mourners.rags(p, HEM, 0.50, 0.135, 0.7)
 
 
 # ------------------------------------------------------------------------------------------ its bones and its rest pose
@@ -295,8 +305,15 @@ class Skirt(first.Skirt):
         return 1.0 - moves._smooth(z[0] - .13, z[0] + .09, points[:, 2]), out
 
     def _rests(self, poser, solved, turns, up):
-        """Where a leg goes out to its side, its half of the robe goes with it."""
+        """Where a leg goes out to its side, its half of the robe goes with it. With "cone": (how wide it is at the knees, at the feet, against the hips): it streams
+        along the legs and runs together to a point."""
         out = np.empty((len(solved), *up.shape))
+        if self.air.get("cone"):
+            sizes, line = (1.0, *self.air["cone"]), up.copy()
+            for j in range(self.parts):
+                line[:, j, :2] = self.points[:, 0, :2] * (sizes[j + 1] - sizes[j])
+            out[:] = line * (np.linalg.norm(up, axis=2) / np.linalg.norm(line, axis=2))[..., None]
+            return out
         for f, (_turn, place) in enumerate(solved):
             out[f] = up
             for side, right, chains in ((".L", 1, (1, 2)), (".R", -1, (3, 4))):
@@ -406,22 +423,44 @@ class Tail(first.Strands):
         return out
 
 
-class Bag(first.Drape):
-    """What hangs down from the forearm in a wide sleeve: one bone. It hangs straight down, whatever the arm does, and the wind takes it. (The second part of
-    the chain is only reckoned with: it has no bone.)"""
+class Wing(first.Drape):
+    """The cloth that hangs from an arm: chains of its own bones, each from a place on that arm. It hangs straight down, whatever the arm does. With "to" in its
+    air it streams: for each chain the ways of its parts in the world, for the left side (or [(second, ways), ...]); how strongly is "form"."""
 
-    def __init__(self, side, root, tip, solid):
-        self.side, end = side, np.array(tip) + (np.array(tip) - np.array(root)) * 0.25
-        super().__init__("bag" + side, "forearm" + side, [[tuple(root), tuple(tip), tuple(end)]], solid, form=7.0, calm=3.0, bend=60.0, open_=[(1.0 if side == ".L" else -1.0, 0.0, 0.0)], flat=0.105, beyond=0.02)
+    def __init__(self, names, side, parent, chains, solid, **about):
+        self.side, self.names = side, names
+        flip = (1.0 if side == ".L" else -1.0, 1.0, 1.0)
+        chains = [[tuple(np.array(q) * flip) for q in c] for c in chains]
+        super().__init__("wing" + side, parent + side, chains, solid, open_=[(flip[0], 0.0, 0.0)] * len(chains), **about)
+
+    def swing(self, poser, solved, *rest, **more):
+        """"sweep": a stream of its own, [(second, (x, y, z)), ...] in the world, for the left side."""
+        self.air = {**self.air, "hang": True}                    # it hangs from nothing but its own arm: no force holds it out
+        if "sweep" in self.air:
+            when, ways = zip(*self.air["sweep"])
+            now = np.arange(len(solved)) / kit.FPS
+            self.air["air"] = np.stack([np.interp(now, when, [w[i] for w in ways]) for i in range(3)], 1) * (1.0 if self.side == ".L" else -1.0, 1.0, 1.0)
+        return super().swing(poser, solved, *rest, **more)
 
     def bone(self, chain, part):
-        return ("bag" if part == 0 else "bag end") + self.side
+        return (self.names[chain][part] if part < len(self.names[chain]) else "none%d%d" % (chain, part)) + self.side
 
     def bones(self):
-        return super().bones()[:1]
+        real = {n + self.side for row in self.names for n in row}
+        return [b for b in super().bones() if b[0] in real]
 
     def _rests(self, poser, solved, turns, up):
-        return -turns[:, 2][:, None, None, :] * np.linalg.norm(up, axis=2)[None, ..., None]
+        size, to = np.linalg.norm(up, axis=2), self.air.get("to")
+        if to is None:
+            return -turns[:, 2][:, None, None, :] * size[None, ..., None]
+        to = to if isinstance(to, list) else [(0.0, to)]
+        rows, flip = np.array([np.array(w[self.names[0][0]], dtype=float) for _s, w in to]), np.array([1.0 if self.side == ".L" else -1.0, 1.0, 1.0])
+        out = np.empty((len(solved), *up.shape))
+        for f in range(len(solved)):
+            way = np.stack([[np.interp(f / kit.FPS, [t for t, _w in to], rows[:, k, i]) for i in range(3)] for k in range(rows.shape[1])]) * flip      # chain, xyz
+            way = way / np.linalg.norm(way, axis=1, keepdims=True)
+            out[f] = np.einsum("ij,kj->ki", turns[f].T, way)[:, None] * size[..., None]
+        return out
 
 
 LEGS = first.LEGS
@@ -430,12 +469,28 @@ SKIRT = Skirt("robe", "hips", [[(math.cos(math.radians(a)) * r * wide, math.sin(
               LEGS, [(0, 1, .165), (1, 2, .52), (2, 3, .36), (3, 4, .50)], form=9.0, calm=2.4, bend=85.0,
               open_=[(.10, -1, 0), (.10, -1, 0), (.40, .90, 0), (-.40, .90, 0), (-.20, -1, 0)], flat=.064, beyond=.050)
 BACKS = [("hips", .185, .178, 0, 1), ("spine", .178, .160, 0, 1), ("chest", .160, .100, 0, 1)]
-TAIL = Tail("tail", "head", [[(.022, .140, 1.700), (.016, .176, 1.230), (.006, .172, .760)]], [("hips", .170, .160, 0, 1), ("spine", .160, .140, 0, 1), ("chest", .140, .080, 0, 1), ("head", .125, .152, .25, .92)],
+TAIL = Tail("tail", "head", [[(.022, .118, 1.640), (.016, .190, 1.390), (.006, .195, 1.130)]], [("hips", .170, .160, 0, 1), ("spine", .160, .140, 0, 1), ("chest", .140, .080, 0, 1), ("head", .125, .152, .25, .92)],
             form=4.0, calm=3.0, bend=120.0, open_=[(0, 1, 0)], flat=.040, beyond=.03)
-HANG = 0.21                                                      # how far a sleeve hangs down at its mouth
-BAGS = [Bag(side, (E + (W - E) * .84 + (0, .01, -.03)) * (flip, 1, 1), (E + (W - E) * .84 + (0, .035, -.03 - HANG * .85)) * (flip, 1, 1),
-            [("hips", .150, .150, 0, 1), ("spine", .140, .135, 0, 1), ("chest", .135, .120, 0, .9)]) for side, flip in ((".L", 1.0), (".R", -1.0))]
-CLOTHS = (SKIRT, TAIL, *BAGS)
+HANG = 0.075                                                     # how far a sleeve hangs down at its mouth: it is narrow, the wing hangs over it
+FLANK = [("hips", .185, .185, 0, 1), ("spine", .175, .160, 0, 1), ("chest", .160, .120, 0, .9), ("thigh.L", .125, .115, 0, 1), ("thigh.R", .125, .115, 0, 1), ("shin.L", .110, .100, 0, 1), ("shin.R", .110, .100, 0, 1)]
+ROOTS = {"inner": S + (E - S) * .55 + (.035, .040, -.02), "elbow": E + FORE * .02 + (.050, .025, -.02), "tip": W - FORE * .03 + (.040, 0, -.02)}
+DROPS = {"inner": (.74,), "elbow": (.42, .46), "tip": (.45, .52)}     # how long the bones of each chain are
+
+
+def _chain(name):
+    """The points of a chain at rest: straight down from the arm, a little outward."""
+    root, spots = ROOTS[name], [ROOTS[name]]
+    for long in DROPS[name]:
+        spots.append(spots[-1] + _unit((.10, .02, -1.0)) * long)
+    if len(DROPS[name]) == 1:                                    # the second part of it is only reckoned with
+        spots.append(spots[-1] + _unit((.10, .02, -1.0)) * .15)
+    return [tuple(q) for q in spots]
+
+
+WINGS = [w for side in (".L", ".R") for w in (
+    Wing((("wing1",),), side, "arm", [_chain("inner")], FLANK, form=6.0, calm=3.0, bend=50.0, flat=.065, beyond=.02),
+    Wing((("bag", "bag2"), ("tip1", "tip2")), side, "forearm", [_chain("elbow"), _chain("tip")], FLANK, tied=[(0, 1, .46)], form=5.0, calm=3.0, bend=60.0, flat=.115, beyond=.03))]
+CLOTHS = (SKIRT, TAIL, *WINGS)
 
 
 # ------------------------------------------------------------------------------------------ sleeves, hands, legs, tail
@@ -485,9 +540,9 @@ def sleeve(long=150, round_it=144):
     under = (1 - way) * np.array([0.0, 1.0, 0.0]) + way * _unit((0.0, 0.10, -1.0))
     side, under = (q / np.linalg.norm(q, axis=1, keepdims=True) for q in (side, under))
     size = lambda *knots: np.interp(u, *zip(*knots))
-    wide = size((0, .012), (.03, .044), (.10, .066), (.30, .074), (elbow, .076), (.82, .066), (1, .058))
-    low = size((0, .014), (.03, .056), (.10, .084), (.30, .088), (elbow - .06, .098), (elbow + .10, .130), (.88, HANG - .010), (1, HANG))
-    top = size((0, .014), (.03, .056), (.10, .080), (.30, .072), (elbow, .062), (.80, .050), (1, .044))
+    wide = size((0, .012), (.03, .042), (.10, .060), (.30, .062), (elbow, .064), (.82, .060), (1, .058))
+    low = size((0, .014), (.03, .056), (.10, .080), (.30, .076), (elbow - .06, .078), (elbow + .10, .076), (.88, HANG - .006), (1, HANG))
+    top = size((0, .014), (.03, .054), (.10, .058), (.30, .054), (elbow, .052), (.80, .046), (1, .044))
     a = 2 * np.pi * np.arange(round_it) / round_it
     c, s = np.cos(a), np.sin(a)
     deep = np.maximum(s, 0.0)
@@ -521,10 +576,106 @@ def sleeve(long=150, round_it=144):
     p.k[(p.f >= len(rows) * round_it).any(1) & (p.f.max(1) == len(rows) * round_it)] = robed.CLOTH          # the end in the shoulder
     p.k[(p.f == len(rows) * round_it + 1).any(1)] = robed.DARK
     hangs = ((p.v - path[which]) * under[which]).sum(1) * smooth(elbow - 0.12, elbow + 0.10, u[which])
-    bag = smooth(0.035, 0.160, hangs)
+    bag = 0.0 * hangs                                            # (once a bone of its own; the wing has it now)
     fore = smooth(elbow - 0.13, elbow + 0.13, u[which])
     sewn = 0.55 * (1.0 - smooth(0.05, 0.20, np.linalg.norm(p.v - S, axis=1))) * (1 - fore) * (1 - bag)
     return p, np.stack([sewn, (1 - fore) * (1 - bag) - sewn, fore * (1 - bag), bag], 1)
+
+
+TEARS = ((.30, .20, .030), (.47, .13, .022), (.60, .27, .034), (.79, .24, .030), (.90, .12, .020))      # where a wing's hem is torn: (along it, how deep in metres, half as wide)
+LONG = ((0, .30), (.10, .44), (.20, .72), (.29, .86), (.36, .80), (.52, .86), (.66, .84), (.80, 1.00), (.95, 1.08), (1, .92))      # how far it hangs down: in points, the longest at the hand
+
+
+def wing(tears=TEARS, long=LONG, seed=0.0, across=230, down=190, thick=0.0085, coat=None):
+    """The left wing: one great sheet of cloth that begins behind the neck, lies over the shoulder and along the arm as the sleeve of a houppelande does, and hangs from there to
+    the shin, torn in long points. Its folds are those of the back of 1940.128, as large as there. `coat`: the coat it lies on. Gives (the closed piece, for each corner (along, metres down))."""
+    side = drapery.unroll(clay.statue("1940_128"))
+    relief = drapery.folds(side, 18.0)
+    knots = [np.array(q) for q in ((.020, .112, 1.600), (.090, .092, 1.680), S + (.034, .012, .150), S + (E - S) * .55 + (.050, .035, .105), E + (.022, .018, .066), E + (W - E) * .5 + (.012, 0, .062), W + FORE * .015 + (.004, 0, .052))]
+    reach = np.cumsum([0.0] + [np.linalg.norm(b - a) for a, b in zip(knots, knots[1:])]) / sum(np.linalg.norm(b - a) for a, b in zip(knots, knots[1:]))
+    s = np.linspace(0.0, 1.0, across)
+    line = np.stack([np.interp(s, reach, [q[k] for q in knots]) for k in range(3)], 1)
+    for _k in range(500):
+        line[1:-1] = 0.25 * line[:-2] + 0.5 * line[1:-1] + 0.25 * line[2:]
+    way = np.gradient(line[:, :2], axis=0)
+    out = np.stack([way[:, 1], -way[:, 0]], 1)
+    out *= np.sign((out * (line[:, :2] - (0.0, 0.0))).sum(1))[:, None]
+    out = out / np.linalg.norm(out, axis=1, keepdims=True)
+    for _k in range(300):                                        # it turns calmly from the back to the side
+        out[1:-1] = 0.25 * out[:-2] + 0.5 * out[1:-1] + 0.25 * out[2:]
+    out = np.concatenate([out / np.linalg.norm(out, axis=1, keepdims=True), np.zeros((across, 1))], 1)
+    drop = np.interp(s, *zip(*long))
+    for _k in range(20):
+        drop[1:-1] = 0.25 * drop[:-2] + 0.5 * drop[1:-1] + 0.25 * drop[2:]
+    for at, deep, wide in tears:
+        drop = drop - deep * np.maximum(0.0, 1.0 - np.abs(s - at) / wide) ** 0.8
+    drop = drop - 0.012 * (0.5 + 0.5 * np.sin(s * 95.0 + seed)) - 0.018 * (0.5 + 0.5 * np.sin(s * 41.0 + 2.0 + seed))
+    t = np.linspace(-0.16, 1.0, down)                            # below 0: over the arm and into the coat
+    rows, facts = [], []
+    arm = np.interp(s, (0, .12, .30, .60, 1), (.014, .052, .088, .070, .054))      # how far out the arm holds it
+    for k in range(down):
+        d = drop * max(t[k], 0.0)
+        lip = min(t[k], 0.0) / 0.16                              # 0 to -1
+        turn = np.clip(d / 0.13, 0.0, 1.0)
+        over = np.interp(s, (0, .08, .20, .45, .62, 1), (.02, .095, .150, .150, .090, .066))      # over the arm to its front, as a shawl lies
+        off = arm * np.sin(turn * np.pi / 2) + 0.05 * np.maximum(d - 0.13, 0.0) - over * np.sin(-lip * np.pi / 2)
+        fall = np.where(d > 0, d - 0.35 * arm * np.sin(turn * np.pi), 0.0) + np.interp(s, (0, .08, .22, .45, .62, 1), (.03, .09, .21, .21, .11, .08)) * (1.0 - np.cos(-lip * np.pi / 2))
+        angle, high = 112.0 + 150.0 * s + seed * 17.0, 0.300 - d * 0.205
+        fold = np.clip(side.at(angle, high, relief), -0.0055, 0.0055) * 4.3 * smooth(0.02, 0.30, d)
+        slow = 0.050 * np.sin(s * 25.0 + 0.8 * np.sin(d * 4.0) + seed) * smooth(0.12, 0.62, d) * smooth(0.0, 0.12, s)      # and long tubes of its own towards the hem
+        rows.append(line + out * (off + fold + slow)[:, None] - np.outer(fall, (0.0, 0.0, 1.0)))
+        facts.append(np.stack([s, d], 1))
+    face = np.array(rows)
+    if coat is not None:                                         # nothing of the coat comes through where it lies on back, shoulder and arm
+        tree, lies = BVHTree.FromPolygons(coat.v.tolist(), coat.f.tolist()), np.flatnonzero((t > -0.135) & (t < 0.30))
+        for _again in range(3):
+            push = np.zeros(face.shape)
+            for k in lies:
+                for j in range(0, across, 2):
+                    at, normal, _i, _far = tree.find_nearest(tuple(face[k, j]))
+                    lacks = 0.014 - (Vector(face[k, j]) - at) @ normal
+                    if 0.0 < lacks < 0.09:
+                        push[k, j] = np.array(normal) * lacks
+            push[:, 1:-1:2] = 0.5 * (push[:, 0:-2:2] + push[:, 2::2])
+            for _k in range(6):                                  # as a whole, not corner by corner
+                for axis in (0, 1):
+                    push = 0.25 * np.roll(push, 1, axis) + 0.5 * push + 0.25 * np.roll(push, -1, axis)
+            face = face + 1.15 * push
+    a, b = np.gradient(face, axis=1), np.gradient(face, axis=0)
+    n = np.cross(a, b)
+    n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
+    n *= np.sign((n * out[None]).sum(2).mean())
+    v = np.concatenate([face.reshape(-1, 3), (face - n * thick).reshape(-1, 3)])
+    f, one = [], across * down
+    for k in range(down - 1):
+        for j in range(across - 1):
+            p, q, r, u = k * across + j, k * across + j + 1, (k + 1) * across + j, (k + 1) * across + j + 1
+            f += [(p, q, r), (q, u, r), (one + p, one + r, one + q), (one + q, one + r, one + u)]
+    rim = [j for j in range(across)] + [k * across + across - 1 for k in range(1, down)] + [(down - 1) * across + j for j in range(across - 2, -1, -1)] + [k * across for k in range(down - 2, 0, -1)]
+    for p, q in zip(rim, rim[1:] + rim[:1]):
+        f += [(p, one + p, q), (q, one + p, one + q)]
+    return mourners.outward(Piece(v, f, "dead_linen")), np.concatenate([np.concatenate(facts)] * 2), reach
+
+
+def on_wing(facts, reach):
+    """How each corner of a wing hangs: near the arm on what it lies on, further down on the chains of that arm. Gives ([bone without its side], weights)."""
+    s, d = facts.T
+    names = ["chest", "arm", "forearm", "wing1", "bag", "bag2", "tip1", "tip2"]
+    w = np.zeros((len(s), len(names)))
+    arm = smooth(reach[1], reach[2] + .10, s)                    # what it lies on: back, upper arm, forearm
+    fore = smooth(reach[4] - .10, reach[4] + .10, s)
+    lies = np.stack([1 - arm, arm * (1 - fore), arm * fore], 1)
+    a, b, c = reach[3], reach[4] + .02, .965                     # where the chains hang
+    to_b, to_c = smooth(a, b, s), smooth(b + .02, c, s)
+    inner = smooth(reach[1] - .06, reach[3], s)                  # behind the neck it stays with the back
+    much = smooth(.05, .30, d) * inner
+    w[:, :3] = lies * (1 - much)[:, None]
+    chains = {"wing1": (1 - to_b), "bag": to_b * (1 - to_c), "tip1": to_b * to_c}
+    w[:, 3] = much * chains["wing1"]
+    for one, two, long in (("bag", "bag2", .42), ("tip1", "tip2", .45)):
+        low = smooth(long - .13, long + .15, d)
+        w[:, names.index(one)], w[:, names.index(two)] = much * chains[one] * (1 - low), much * chains[one] * low
+    return names, w
 
 
 class Near:
@@ -593,19 +744,19 @@ def leg():
     return p
 
 
-def tail(coat, high=1.812, low=0.735):
+def tail(coat, high=1.745, low=1.340):
     """The tail of the hood, from the end of what is left of it on the crown down his back: a flat strip, folded over on both sides as the statue's is."""
     tree = BVHTree.FromPolygons(coat.v.tolist(), coat.f.tolist())
     z = np.linspace(high, low, 90)
-    x = np.interp(z, (low, 1.24, 1.70, high), (0.006, 0.016, 0.024, 0.026))
+    x = np.interp(z, (low, 1.42, 1.63, high), (0.006, 0.016, 0.024, 0.026))
     y = np.array([max(tree.ray_cast(Vector((a + d, 0.5, h)), Vector((0.0, -1.0, 0.0)), 0.6)[0][1] for d in (-0.012, 0.0, 0.012)) for a, h in zip(x, z)])
-    y = np.where(z < 1.64, y + 0.010, np.interp(z, (1.64, 1.70, 1.785, high), (0.130, 0.121, 0.106, 0.102)))
+    y = np.where(z < 1.57, y + 0.034, np.interp(z, (1.57, 1.63, 1.715, high), (0.140, 0.108, 0.072, 0.068)))
     for _k in range(30):
         y[1:-1] = 0.25 * y[:-2] + 0.5 * y[1:-1] + 0.25 * y[2:]
     far = smooth(0.06, 0.40, high - z)                           # wet cloth, not a strap: it swings to and fro and turns
     x, y = x + 0.012 * np.sin((high - z) * 13.0 + 0.4) * far, y + 0.009 * (1.0 + np.sin((high - z) * 17.0)) * far
-    wide = np.interp(z, (low, low + 0.05, low + 0.16, 1.10, 1.60, 1.79, high), (0.008, 0.020, 0.029, 0.027, 0.0195, 0.0185, 0.015)) * (1.0 + 0.10 * np.sin((high - z) * 21.0) * far)
-    thick = np.interp(z, (low, 1.2, 1.79, high), (0.004, 0.006, 0.009, 0.006))
+    wide = np.interp(z, (low, low + 0.04, low + 0.10, 1.48, 1.57, 1.72, high), (0.008, 0.020, 0.029, 0.027, 0.0195, 0.0185, 0.015)) * (1.0 + 0.10 * np.sin((high - z) * 21.0) * far)
+    thick = np.interp(z, (low, 1.3, 1.72, high), (0.004, 0.006, 0.009, 0.006))
     turn = np.radians(26.0 * np.sin((high - z) * 9.0 + 0.8) * far)
     outline = np.array([(-1.0, -0.2), (-0.96, 0.75), (-0.55, 1.0), (-0.16, 0.55), (0.0, 0.30), (0.16, 0.55), (0.55, 1.0), (0.96, 0.75), (1.0, -0.2), (0.5, -0.8), (0.0, -1.0), (-0.5, -0.8)])
     rows = []
@@ -744,35 +895,60 @@ def build():
         inner = np.hypot(v[:, 0], v[:, 1]) < 0.105
         return np.clip(0.45 + 0.55 * smooth(1.45, 1.70, v[:, 2]) - 0.45 * (v[:, 2] < CEILING + 0.01) * inner, 0.0, 1.0)
 
-    s = w.shell(coat, 5290, fine=fine, bones=robed.TRUNK, soft=0.045, hang=hang, pale=pale, rounds=bends)
+    s = w.shell(coat, 4700, fine=fine, bones=robed.TRUNK, soft=0.045, hang=hang, pale=pale, rounds=bends)
     s.lined = True
     hand, shin, strip = paw(), leg(), tail(bare)
     for side in (".L", ".R"):
-        w.shell(hand, 480, bones=("forearm" + side, "hand" + side, "fingers" + side), soft=0.012, rounds=1).lined = False
-        w.shell(shin, 300, bones=("thigh" + side, "shin" + side, "foot" + side), soft=0.03, rounds=1).lined = False
+        w.shell(hand, 860, bones=("forearm" + side, "hand" + side, "fingers" + side), soft=0.012, rounds=1).lined = False
+        w.shell(shin, 640, bones=("thigh" + side, "shin" + side, "foot" + side), soft=0.03, rounds=1, fine=lambda v: smooth(0.16, 0.10, v[:, 2])).lined = False
         hand, shin = (p.copy().mirror() for p in (hand, shin))
 
     def flies(points, names, weight, few):
         much, share = TAIL.weights(points)
         return ["head"] + [TAIL.bone(0, j) for j in range(2)], np.concatenate([1.0 - much[:, None], share[:, 0] * much[:, None]], 1)
-    w.shell(strip, 140, bones=(), hang=flies, pale=lambda v: np.full(len(v), 0.84), rounds=1).lined = False
+    w.shell(strip, 130, bones=(), hang=flies, pale=lambda v: np.full(len(v), 0.74), rounds=1).lined = False
+    winged(w, coat)
     return w
+
+
+def winged(w, over, triangles=1080, right=None, pale=0.0, **about):
+    """Hangs a wing on each arm of the figure `w`: the right one is torn elsewhere. `right`: its (tears, long)."""
+    tears, long = right or (tuple((1.02 - a, d * .9, h) for a, d, h in TEARS), tuple((a, d * f) for (a, d), f in zip(LONG, (1, .95, .92, 1.06, 1.12, .94, 1.04, .92, 1.0, 1.05))))
+    for side, how in ((".L", {}), (".R", dict(tears=tears, long=long, seed=1.7))):
+        over = over if side == ".L" else over.copy().mirror()    # each is made as a left one
+        cloth, facts, reach = wing(**{**about, **how}, coat=over)
+        if side == ".R":
+            cloth.mirror()
+        near = Near(cloth.v)
+
+        def hang(points, names, weight, few, near=near, facts=facts, reach=reach, side=side):
+            bones, much = on_wing(facts[near(points)[0]], reach)
+            return [b if b == "chest" else b + side for b in bones], much
+
+        def bleached(v, near=near, facts=facts):
+            """Palest where the light and the rain fall on it, over shoulder and arm; dark and wet at its hem."""
+            down = facts[near(v)[0]][:, 1] + 0.30 * (mourners.noise(v, 0.15, 7) - 0.5)
+            return 0.94 + pale - 0.50 * smooth(0.45, 1.15, down)
+        s = w.shell(cloth, triangles, bones=(), hang=hang, pale=bleached, rounds=1)
+        s.lined = False
 
 
 # ------------------------------------------------------------------------------------------ its clips: those of the first Diver, held as the statue stands
 
-GRASP = {".L": (0, -34, 0), ".R": (0, 6, 0)}                      # the fingers of a hand that lies on the robe
+GRASP = {".L": (0, -16, 0), ".R": (0, -4, 0)}                     # the fingers of a hand that hangs
 OPEN = [(1.25, -.25, 0), (.75, -.05, 0), (.28, .30, 0), (-.30, .30, 0), (-1.15, -.20, 0)]      # where the robe opens to in the air: from the vent behind to the slit's two edges, a fan to each side
 WIDE_OPEN = (1.5, 2.4, 2.2, 2.4)
+STOOPS = {"wing1": [(.06, .20, .98)], "bag": [(.18, .20, .96), (.40, .17, .90)]}      # how the cloth of a wing streams in the dive, on its left: the chain at the upper arm; those at elbow and hand
 AIR = {                                                          # what the air does to his cloth, by clip: laid over what the first Diver's coat got
-    "walk-loop": {"robe": {"deck": 0.0}, "tail": {"takes": 0.35}},
+    "walk-loop": {"robe": {"deck": 0.0}, "wing": {"deck": 0.0, "gust": 1.2}, "tail": {"takes": 0.35}},
     "edge-loop": {"tail": {"takes": 0.35}},
-    "shove": {"robe": {"deck": 0.0}, "tail": {"takes": 0.35}},
-    "dive-loop": {"robe": {"blow": 27.0, "gust": 17.0, "ways": OPEN, "slack": WIDE_OPEN, "bend": 40.0}, "tail": {"gust": 9.0, "form": 1.5, "bend": 60.0}, "bag": {"gust": 9.0}},
-    "land": {"robe": {"ways": OPEN, "slack": WIDE_OPEN}, "tail": {"back": True, "gust": [(0, 7.0), (.12, 0.0), (.5, 0.0)], "form": [(0, 1.5), (.10, 20.0), (.25, 160.0), (.5, 220.0)], "calm": [(0, 4.0), (.12, 9.0), (.25, 22.0), (.5, 26.0)]}},
-    "recover": {"robe": {"slack": [(0, WIDE_OPEN), (.95, WIDE_OPEN), (1.55, (1, 1, 1, 1))], "push": 0.0, "join": 0.8}, "tail": {"hang": False, "back": True, "form": [(0, 220.0), (1.1, 220.0), (1.6, 40.0), (2.0, 8.0)], "calm": [(0, 26.0), (1.1, 26.0), (1.6, 11.0), (2.0, 5.0)]}},      # as he gets up it hangs behind his legs and falls to slowly: pushed before them it whipped round
-    "take_off": {"bag": {"form": 40.0, "calm": 10.0}},           # else the arm that is torn from his breast throws the sleeve over its top
-    "fall-loop": {"robe": {"ways": [(1.1, -.2, 0), (.8, -.1, 0), (.1, .7, 0), (-.1, .7, 0), (-1, -.2, 0)], "slack": (1.5, 1.5, .7, 1.5), "takes": (1, 1, .68, .68, 1)}, "tail": {"blow": 30.0, "ways": [(1, .45, 0)], "gust": 7.0, "form": 1.5}}}      # (round the hood, not through it)
+    "shove": {"robe": {"deck": 0.0}, "wing": {"deck": 0.0, "calm": 5.0, "join": .30}, "tail": {"takes": 0.35}},
+    "dive-loop": {"robe": {"blow": 0.0, "gust": 5.0, "cone": (.98, .60), "form": 110.0, "calm": 8.0, "ways": OPEN, "bend": 20.0}, "tail": {"gust": 5.0, "form": 1.5, "bend": 40.0}, "wing": {"gust": 7.0, "form": 160.0, "calm": 9.0, "bend": 25.0, "to": STOOPS}},
+    "land": {"wing": {"sweep": [(0, (0, 0, 17)), (.08, (2, 2, 17)), (.13, (9, 7, 2)), (.20, (11, 8, -12)), (.5, (8, 6, -14))], "calm": [(0, 9.0), (.08, 3.0), (.5, 3.0)], "form": [(0, 160.0), (.06, 20.0), (.14, 0.0), (.5, 0.0)], "to": STOOPS},
+             "robe": {"ways": OPEN, "slack": WIDE_OPEN, "air": np.stack([np.zeros(16), np.zeros(16), np.interp(np.arange(16) / 30, (0, .10, .16, .24, .5), (17.0, 17.0, 0.0, -12.0, -15.0))], 1)}, "tail": {"back": True, "gust": [(0, 7.0), (.12, 0.0), (.5, 0.0)], "form": [(0, 1.5), (.10, 20.0), (.25, 160.0), (.5, 220.0)], "calm": [(0, 4.0), (.12, 9.0), (.25, 22.0), (.5, 26.0)]}},
+    "recover": {"wing": {"sweep": [(0, (6, 5, -12)), (.6, (0, 0, -4)), (.9, (0, 0, 0)), (2.0, (0, 0, 0))], "form": [(0, 0.0), (.8, 0.0), (1.4, 5.0), (2.0, 5.0)]}, "robe": {"slack": [(0, WIDE_OPEN), (.95, WIDE_OPEN), (1.55, (1, 1, 1, 1))], "push": 0.0, "join": 0.8}, "tail": {"hang": False, "back": True, "form": [(0, 220.0), (1.1, 220.0), (1.6, 40.0), (2.0, 8.0)], "calm": [(0, 26.0), (1.1, 26.0), (1.6, 11.0), (2.0, 5.0)]}},      # as he gets up it hangs behind his legs and falls to slowly: pushed before them it whipped round
+    "take_off": {"wing": {}},           # else the arm that is torn from his breast throws the sleeve over its top
+    "fall-loop": {"wing": {"to": {"wing1": [(.35, 0, 1)], "bag": [(.35, .1, 1), (.60, -.1, 1)]}, "form": 45.0, "calm": 6.0, "gust": 9.0, "bend": 40.0}, "robe": {"ways": [(1.1, -.2, 0), (.8, -.1, 0), (.1, .7, 0), (-.1, .7, 0), (-1, -.2, 0)], "slack": (1.5, 1.5, .7, 1.5), "takes": (1, 1, .68, .68, 1)}, "tail": {"blow": 30.0, "ways": [(1, .45, 0)], "gust": 7.0, "form": 1.5}}}      # (round the hood, not through it)
 
 
 class Clips(first.Clips):
@@ -780,10 +956,11 @@ class Clips(first.Clips):
 
     def __init__(self, rig, *hems):
         super().__init__(rig, *hems)
-        self.grip = {".R": super().hand(".R", (.000, -.172, 1.425), (.90, .24, .34), (.22, -.97, .08), deep=0, off=0),
-                     ".L": super().hand(".L", (.190, -.172, 1.090), (-.30, -.06, -.95), (.42, -.88, .10), deep=0, off=0)}
-        self.elbow = {".R": (-.80, -.05, -.60), ".L": (.72, .62, -.32)}
-        self.on = {".R": "chest", ".L": "spine"}                 # with what the place of each goes
+        # how it holds its arms: as a bird its folded wings, elbows out and behind, the hands hanging limp before the hips
+        self.grip = {".R": super().hand(".R", (-.350, -.120, 1.075), (.10, -.24, -.96), (-.72, -.66, .10), deep=0, off=0),
+                     ".L": super().hand(".L", (.330, -.155, 1.105), (-.10, -.32, -.94), (.66, -.72, .14), deep=0, off=0)}
+        self.elbow = {".R": (-.80, .58, .30), ".L": (.78, .58, .34)}
+        self.on = {".R": "chest", ".L": "chest"}                 # with what the place of each goes
 
     def hand(self, side, spot, point, back, deep=0.10, off=0.035):
         """Its hands are larger than the first Diver's: before the palm lies on a thing and not in it, the wrist is a little farther from it."""
@@ -793,7 +970,7 @@ class Clips(first.Clips):
         """The first Diver's words for the air, for this one's cloth."""
         coat = weather.get("coat", {})
         super().blown(robe={k: v for k, v in coat.items() if k in ("blow", "gust", "deck", "form", "calm", "bend")}, tail=weather.get("hair", {}),
-                      bag={k: v for k, v in coat.items() if k in ("gust", "deck")})
+                      wing={k: v for k, v in coat.items() if k in ("gust", "deck")})
 
     def play(self, name, seconds, lines, **more):
         return super().play(name, seconds, MENDED[name](self, dict(lines)) if name in MENDED else lines, **more)
@@ -806,9 +983,9 @@ class Clips(first.Clips):
                 if share > 0.0:
                     p["fingers" + side] = tuple(a * (1 - share) + b * share for a, b in zip(p.get("fingers" + side, (0, 0, 0)), held))
         own, all_ = AIR[name], {k: dict(v) for k, v in self.weather.items()}
-        for cloth in ("robe", "tail", "bag"):
+        for cloth in ("robe", "tail", "wing"):
             all_[cloth] = {**all_.get(cloth, {}), **own.get(cloth, {})}
-        all_["bag.L"] = all_["bag.R"] = all_.pop("bag")
+        all_["wing.L"] = all_["wing.R"] = all_.pop("wing")
         self.weather = all_
         return super()._keep(name, poses, loop, late, air, after, before)
 
@@ -841,8 +1018,22 @@ def more(line, *add):
 
 
 def _dive(m, lines):
-    """The arms farther back than the first one's, clear of the robe that opens beside his hips."""
-    return {**lines, "arm.L": more(lines["arm.L"], -24, 9, 0), "arm.R": more(lines["arm.R"], -26, 8, 0)}
+    """A falcon's stoop (and the track of a sky diver): head, back and legs one line, a little off the plumb; the upper arms out, the forearms swept back from the elbow
+    as a wing from its wrist, the cloth of both drawn out behind them; the robe streams along the legs."""
+    out = {}
+    for f in range(31):
+        phase, now = f / 30, f / 30
+        a, b, quick = wave(phase), wave(phase, .3), wave(3 * phase, .1)
+        p = {"at": (.010 * a, .20, .085 + .010 * wave(2 * phase, .2)), "hips": (169 + 1.0 * b, 1.5 * a, 2.5 * b), "spine": (-3 + .8 * quick, 1.0 * wave(phase, .1), -2.0 * wave(phase, .2)),
+             "chest": (-3 - .8 * wave(3 * phase, .25), -1.0 * a, -1.5 * wave(phase, .15)), "head": (-13 - 1.0 * b, -1.5 * a, 1.5 * b),
+             "arm.L": (-9 + 1.5 * wave(2 * phase, .1), 37 + 2.0 * wave(2 * phase), 0), "arm.R": (-8 + 1.5 * wave(2 * phase, .45), 35 + 2.0 * wave(2 * phase, .3), 0),
+             "forearm.L": (3 + 2 * wave(3 * phase, -.12), -24 + 2.0 * wave(2 * phase, -.1), 0), "forearm.R": (4 + 2 * wave(3 * phase, .28), -21 + 2.0 * wave(2 * phase, .2), 0),
+             "hand.L": (0, -4 + 4 * wave(3 * phase, -.25), 0), "hand.R": (0, -4 + 4 * wave(3 * phase, .15), 0), "fingers.L": (0, 2 + 4 * wave(3 * phase, -.4), 0), "fingers.R": (0, 2 + 4 * wave(3 * phase), 0),
+             "thigh.L": (2 + 1.2 * wave(2 * phase, .3), -4, 0), "thigh.R": (-2 + 1.2 * wave(2 * phase, .8), -4, 0), "shin.L": (-5 + 2 * wave(2 * phase, .1), 0, 0), "shin.R": (-3 + 2 * wave(2 * phase, .6), 0, 0),
+             "foot.L": (-58 + 2 * wave(2 * phase, .2), 0, 0), "foot.R": (-55 + 2 * wave(2 * phase, .7), 0, 0)}
+        for key, value in p.items():
+            out.setdefault(key, []).append((now, value))
+    return out
 
 
 BROW, KNEEL = -13.0, 0.024                                        # its hood reaches farther ahead than the first one's head: so much less bowed, so much higher it crouches
@@ -861,10 +1052,10 @@ def _land(m, lines):
     own, out to its side: the first one's feet and hand turned over between two frames."""
     share, brow = [(.05, 0), (.10, 1), (.18, 1.3), (.21, 1.3), (.32, 1)], [(.05, 0), (.10, 1), (.16, 2.0), (.23, 2.0), (.36, 1)]      # it goes down too far first, but not into the deck
     k, one, two = first.crouched(m), 1 / 30, 2 / 30
-    way = {"foot.L": ((.08, 1.08, .98), (.09, .62, .215)), "foot.R": ((-.11, .97, 1.26), (-.10, .72, .33)), "hand.R": ((-.64, -.41, .71), (-.56, -.49, .34))}
+    way = {"foot.L": ((.08, 1.06, 1.12), (.09, .68, .24)), "foot.R": ((-.10, .98, 1.32), (-.10, .74, .36)), "hand.R": ((-.70, -.06, .74), (-.60, -.38, .36))}
     aim = {"knee.L": ((.05, 0, -1), (.20, -.78, -.63)), "knee.R": ((-.05, .36, -.93), (-.20, -.60, -.79)), "elbow.R": ((0, -1, .1), (-.87, -.50, .20))}
     face = {"foot.L": ((-136, 0, 8), (-66, 0, 10)), "foot.R": ((-170, 0, 7), (-106, 0, 8))}
-    arm = [Vector(v) for v in ((-.25, .03, .52), (-.52, -.17, .13), (-.42, -.18, -.31), (-.05, -.04, -.59))]      # from the shoulder to the wrist, in each frame: the hand turns with it
+    arm = [Vector(v) for v in ((-.48, .07, .35), (-.52, -.17, .13), (-.42, -.18, -.31), (-.05, -.04, -.59))]      # from the shoulder to the wrist, in each frame: the hand turns with it
     step = [a.rotation_difference(b) for a, b in zip(arm, arm[1:])]
     dive, there = (m.poser.solve(m.last("dive-loop"))[0]["hand.R"] @ m.poser.over["hand.R"].inverted()).to_quaternion(), k["face hand.R"].to_quaternion()
     face["hand.R"] = [(step[0] @ dive).slerp((step[2] @ step[1]).inverted() @ there, 1 / 3).to_matrix(), (step[1] @ step[0] @ dive).slerp(step[2].inverted() @ there, 2 / 3).to_matrix()]
@@ -875,7 +1066,8 @@ def _land(m, lines):
         quick["face " + limb] = [(one, face[limb][0]), (two, face[limb][1]), (.10, k["face " + limb]), (.5, k["face " + limb])]
     for joint, (a, b) in aim.items():
         quick["aim " + joint] = [(0, a), (one, a), (two, b), (.10, k["aim " + joint]), (.5, k["aim " + joint])]
-    return {**lines, **quick, "pin hand.L": more(lines["pin hand.L"], *REST), "aim elbow.L": more(lines["aim elbow.L"], *RAISE), "head": lifted(lines["head"], brow, BROW, 0, 0),
+    wide = {"arm.L": [(0, m.last("dive-loop")["arm.L"]), (.05, (-40, 62, 0)), (.12, (-46, 78, 0)), (.20, (-34, 66, 0)), (.34, (10, 30, 0)), (.5, (20, 10, 0))], "forearm.L": [(0, m.last("dive-loop")["forearm.L"]), (.08, (0, 0, 0)), (.24, (10, 0, 0)), (.36, (20, 0, 0)), (.5, (20, 0, 0))]}      # its left wing opens and brakes
+    return {**lines, **quick, **wide, "pin hand.L": more(lines["pin hand.L"], *REST), "aim elbow.L": more(lines["aim elbow.L"], *RAISE), "head": lifted(lines["head"], brow, BROW, 0, 0),
             "at": lifted(lines["at"], share, 0, 0, KNEEL)}
 
 
@@ -888,30 +1080,37 @@ def _recover(m, lines):
 
 def _take_off(m, lines):
     """While he bends the right hand slides down on his breast: the hood comes down there."""
-    return {**lines, "coat hand.R": [(0, (1, 0, 0)), (.09, (1, 0, -.02)), (.20, (1, .010, -.075)), (.31, (1, .015, -.080)), (.41, (0, 0, -.05)), (1.0, (0, 0, 0))]}
+    return {**lines, "coat hand.R": [(0, m.first("walk-loop")["coat hand.R"]), (.09, (1, 0, -.02)), (.20, (1, .010, -.075)), (.31, (1, .015, -.080)), (.41, (0, 0, -.05)), (1.0, (0, 0, 0))]}
 
 
 def _shove(m, lines):
     """The right hand comes back to his breast from in front."""
     pin = [(s, v) for s, v in lines["pin hand.R"] if s < .5]
-    return {**lines, "pin hand.R": pin + [(.57, (-.56, -.10, 1.24)), (.68, (-.30, -.33, 1.34))]}
+    there = m.first("walk-loop")["coat hand.R"]
+    return {**lines, "coat hand.R": [(.04, there)] + [q for q in lines["coat hand.R"] if .04 < q[0] < .8] + [(.8, there)], "pin hand.R": pin + [(.57, (-.56, -.10, 1.24)), (.68, (-.30, -.33, 1.34))]}
 
 
-MENDED = {"dive-loop": _dive, "land": _land, "recover": _recover, "shove": _shove, "take_off": _take_off}
+def _sink(m, lines):
+    """He walks with his hips a little behind his feet: from there he goes over into the lines of farewell.sink_diver()."""
+    return {**lines, "at": lifted(lines["at"], [(0, 1), (.45, 0)], 0, m.first("walk-loop")["at"][1], 0)}
+
+
+MENDED = {"sink": _sink, "dive-loop": _dive, "land": _land, "recover": _recover, "shove": _shove, "take_off": _take_off}
 
 
 def walk_loop(m, need):
-    """Small stiff steps, the hood thrown back a little, and the hands where the statue has them."""
+    """The walk of a heron or a marabou: long shins, small stiff steps, the shoulders high, the head thrust forward and low between them; it nods as the foot comes down. The
+    wings hang from the raised elbows and swing late."""
     def stiff(phase):
         step, limp = wave(2 * phase, .06), wave(phase, .29)
-        return {"at": (.006 * limp, 0, -.010 * limp), "hips": (-1.0, 2.6 * wave(phase, .18), 0), "spine": (-1.0 + .8 * step, -1.8 * wave(phase, .14), 0), "chest": (-2.0 + 1.0 * wave(2 * phase, -.02), -2.0 * wave(phase, .08), 0),
-                "head": (-13.0 + 2.5 * wave(2 * phase, -.14), 4.0 * wave(phase, -.10), 5.0 * wave(phase, .28)),
-                "coat hand.L": (1, .004 * step, .005 * step), "coat hand.R": (1, 0, .004 * wave(2 * phase, -.1))}
-    m.walk("walk-loop", 1.3, 1.0, stance=.58, lift=.035, lean=0.0, bob=.020, sway=.036, hip_twist=5.0, swing=0.0, heel=22.0, extra=stiff, late={"head": .08})
+        return {"at": (.006 * limp, .045, -.012 - .010 * limp), "hips": (5.0, 2.6 * wave(phase, .18), 0), "spine": (11.0 + .8 * step, -1.8 * wave(phase, .14), 0), "chest": (19.0 + 1.4 * wave(2 * phase, -.02), -2.0 * wave(phase, .08), 0),
+                "head": (-13.0 + 4.0 * wave(2 * phase, -.14), 3.0 * wave(phase, -.10), 5.0 * wave(phase, .28)),
+                "coat hand.L": (1, .010 * wave(phase, .1), .012 * step), "coat hand.R": (1, -.010 * wave(phase, .1), .012 * wave(2 * phase, -.1))}
+    m.walk("walk-loop", 1.3, 1.0, stance=.58, lift=.050, lean=0.0, bob=.020, sway=.036, hip_twist=5.0, swing=0.0, heel=24.0, extra=stiff, late={"head": .08})
 
 
 CLIPS = {**first.CLIPS, "walk-loop": walk_loop, **farewell.DIVER}
-AIR["sink"] = farewell.AIR
+AIR["sink"] = {**farewell.AIR, "wing": farewell.AIR["bag"]}
 
 
 def clips(rig, only=()):

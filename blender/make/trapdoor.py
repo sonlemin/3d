@@ -2,6 +2,7 @@
 
     ../ink/light.sh timeout 900 ../blender-5.2.6/blender --background --factory-startup --python-exit-code 1 --python make/trapdoor.py -- reckon:8
     ... -- reckon:7      ... -- reckon:4       how drop_8 and haul_7 (drop_7 and haul_6 ...) go: work/trapdoor/reckon_8.npz ... Side by side; only when the moves change
+    ... -- tar                                 work/bases/pier_tarred, pier_limed and rope_tarred: the pier's boards and rope as pine tar leaves them, and limed. Once
     ... -- build                               the pieces, the bones, the eleven clips: out/trapdoor.glb, and the check
 The finish, after each build:
     uv run -q --no-project --with numpy python make/trapdoor.py -- still          work/trapdoor_a.glb: the trap as one still object, its planks pulled apart
@@ -271,19 +272,22 @@ class Strand:
         return np.stack([self.s * (COIL_AT[0] - r * np.cos(a) - 0.012 * np.sin(4.1 * turn + self.s)), COIL_AT[1] + r * np.sin(a), 0.002 + THICK * (0.5 + 0.32 * turn)], -1)
 
 
+NECK = 0.118                                             # so far from the pin's middle an eye is bound together: 31 cm of rope go round in it, as much as round the pin's head
+
+
 class Line:
     """One of the two ropes that hold the levers: from a lever's head through the ring at the post's top and the one at its foot, along the edge to a loop in the middle."""
     BONES, PAIR = 19, 0.018                              # bones; how far before and after a ring of the post one stands
 
     def __init__(self, s):
-        self.s, self.z = s, 0.040 if s < 0 else 0.072
+        self.s, self.z = s, -0.013 if s < 0 else 0.014      # the two loops lie one on the other in the slot, below the red wool
         self.top, self.foot, self.bend = np.array((s * 2.436, 0.030, 1.030)), np.array((s * 2.426, 0.026, 0.0593)), np.array((s * 2.36, 0.028, 0.052))
         self.hold = np.array((s * (AXIS + 0.045), 0.030, 0.965))
-        self.loop = np.array((s * 0.003, 0.027, self.z))
+        self.loop = np.array((s * 0.003, 0.008, self.z))
         self.one = 1.457 / 6.0                           # from place to place: six of them run through the rings when the lever falls, so that one is in each ring before and after
         first = np.linalg.norm(self.top - self.hold)
         self.at = first + self.one * np.array([k + off for k in range(15) for off in ((-self.PAIR / self.one, self.PAIR / self.one) if k in (0, 4, 6, 10) else (0.0,))])
-        self.long = first + 4 * self.one + np.linalg.norm(self.bend - self.foot) + (2.36 - 0.0535)
+        self.long = first + 4 * self.one + np.linalg.norm(self.bend - self.foot) + (2.36 - NECK)
         self.at[-1] = self.long
         letter = "l" if s < 0 else "r"
         self.names = ["line_%s_%02d" % (letter, k + 1) for k in range(self.BONES)]
@@ -309,12 +313,12 @@ class Line:
     def path(self, theta):
         """Where it runs: a line of points."""
         s, much = self.s, float(soft((theta - 6.0) / 60.0))
-        end = 0.0535 + self.drawn(theta)
+        end = NECK + self.drawn(theta)
         x = np.linspace(2.36, end, 40)
         lies = np.interp(x, (0.9, 2.02, 2.20, 2.36), (-0.019, -0.012, 0.030, 0.052))        # on the fallen lever
-        straight = np.interp(x, (0.0535, 0.35, 2.36), (self.z, self.z, 0.052))
+        straight = np.interp(x, (NECK, 0.35, 2.36), (self.z, self.z, 0.052))
         z = straight * (1.0 - much) + lies * much
-        y = 0.028 - 0.001 * np.interp(x, (0.0535, 0.4), (1.0, 0.0)) + 0.011 * much * np.sin(9.0 * x + s) * np.interp(x, (2.1, 2.36), (1.0, 0.0))
+        y = 0.028 - 0.020 * np.interp(x, (NECK, 0.9), (1.0, 0.0)) * (1.0 - much) + 0.011 * much * np.sin(9.0 * x + s) * np.interp(x, (2.1, 2.36), (1.0, 0.0))
         return np.concatenate([[self.head(theta), self.top], [self.foot], np.stack([s * x, y, z], -1)])
 
     def lie(self, theta):
@@ -338,7 +342,7 @@ BOARDS = [(p, part) for p in range(1, 9) for part in (PARTS if p in SPLIT else (
 BONES = (["base", "ledge_l", "ledge_r", "toggle", "cord"] + ["board_%d%s" % (p, "_" + part if part else "") for p, part in BOARDS]
          + [name for strand in STRANDS for name in strand.names[1:]] + [name for line in LINES for name in line.names])
 NUMBER = {name: k for k, name in enumerate(BONES)}
-CORD = np.array(((0.14, 0.031, -0.184), (0.10, 0.045, -0.176), (0.0, 0.027, -0.012)))
+CORD = np.array(((0.16, 0.050, -0.186), (0.085, 0.052, -0.172), (0.0, 0.008, -0.036)))
 HEADS = np.zeros((len(BONES), 3))
 for _k, _s in enumerate(SIDES):
     HEADS[NUMBER["ledge_" + "lr"[_k]]] = (_s * AXIS, 0.0, BEAM)
@@ -346,7 +350,9 @@ for _k, _s in enumerate(SIDES):
         HEADS[NUMBER[_n]] = _spot
     for _n, _spot in zip(LINES[_k].names, LINES[_k].rest):
         HEADS[NUMBER[_n]] = _spot
-HEADS[NUMBER["toggle"]], HEADS[NUMBER["cord"]] = (0.0, 0.027, -0.015), CORD[1]
+HEADS[NUMBER["toggle"]], HEADS[NUMBER["cord"]] = (0.0, 0.008, -0.045), CORD[1]
+LIMED = 1.52                                             # from here outward a board of the section is whitened with lime
+PIN_Y, PIN_TOP, PIN_FOOT = 0.008, 0.200, -0.045         # the pin: in the middle of the open slot, its struck end 20 cm over the deck; so far down goes its foot
 STRIP = {"far": 0.211, "middle": 0.0, "near": -0.211, "": 0.0}
 for _p, _part in BOARDS:
     HEADS[NUMBER["board_%d%s" % (_p, "_" + _part if _part else "")]] = seat(_p) + (0.0, STRIP[_part], 0.0)
@@ -544,15 +550,40 @@ def spent(n, clip=None, f=0):
 
 
 def down(v):
-    """The toggle on its way out: `v` 0 to 0.3: driven down, on to 1: it falls over and lies in the slot, on the near sill."""
-    foot = np.array((0.0, 0.027, -0.015))
-    lean = -90.0 * float(share((v - 0.3) / 0.7)) ** 2
-    spot = foot + (0.0, 0.0, -0.170 * float(share(v / 0.3)))
-    spot = spot + (np.array((0.085, 0.028, -0.154)) - spot) * float(soft((v - 0.3) / 0.7)) if v > 0.3 else spot
+    """The pin on its way out: `v` 0 to 0.3: driven down on to the sill, its head level with the planks; to 0.6: it falls over on the sill, under the first plank; to 1: it rolls off it and hangs from its
+    cord, head down, below the edge and out of the warden's sight."""
+    foot, on = np.array((0.0, PIN_Y, PIN_FOOT)), np.array((0.105, 0.030, -0.140))
+    sunk = foot + (0.0, 0.0, -0.145 * float(share(v / 0.3)))
+    over, off = float(share((v - 0.3) / 0.3)), float(share((v - 0.6) / 0.4))
+    lean = -90.0 * over ** 1.6 - 86.0 * float(soft(off))
+    spot = sunk + (on - sunk) * float(soft(over))
+    spot = spot + np.array((0.045 * float(soft(off)), 0.086 * float(soft(off / 0.45)), -0.215 * off ** 1.5))
     made = np.eye(4)
     made[:3, :3] = about("y", lean)
     made[:3, 3] = spot - made[:3, :3] @ foot
     return made
+
+
+def out(t):
+    """How far the pin is on that way, so many seconds after the blow."""
+    return 0.3 * float(share(t / 0.030)) + 0.3 * float(share((t - 0.05) / 0.13)) + 0.4 * float(share((t - 0.18) / 0.30))
+
+
+def back(t):
+    """And in the haul: the last pull but one brings it up from below, the last one sets it."""
+    return 1.0 - 0.4 * float(soft((t - 5.05) / 0.28)) - 0.3 * float(soft((t - 5.33) / 0.27)) - 0.3 * float(soft((t - 5.63) / 0.12))
+
+
+def newest(name, turns, spots):
+    """The pin, its cord and the two ropes that hold the levers are not reckoned but laid, after the ledges' turn: so they are laid anew over what is on disk."""
+    clip = Clip(len(turns), [])
+    m = to_matrix(turns[:, NUMBER["ledge_r"]])
+    clip.theta = np.degrees(np.arctan2(m[:, 0, 2], m[:, 0, 0])) * -SIDES[1]
+    clip.toggle = np.array([down((out if name.startswith("drop") else back)(f / FPS)) for f in range(len(turns))])
+    new, where = clip.bones()
+    for i in [NUMBER["toggle"], NUMBER["cord"]] + [NUMBER[n] for line in LINES for n in line.names]:
+        turns[:, i], spots[:, i] = to_quat(new[:, i]), where[:, i]
+    return turns, spots
 
 
 # ------------------------------------------------------------------------------------------------ the drop
@@ -781,7 +812,7 @@ def drop(n, seconds=3.0):
     clip.carry()
     clip.theta = theta[::FINE][:count].copy()
     clip.theta[-20:] = OPEN
-    clip.toggle = np.array([down(0.3 * float(share(t / 0.030)) + 0.7 * float(share((t - 0.05) / 0.38))) for t in now])
+    clip.toggle = np.array([down(out(t)) for t in now])
     print("trapdoor: drop_%d: the ledges let go after %.3f s, plank %d breaks after %.3f s; the highest plank is %.2f, %.2f, %.2f m lower after 0.1, 0.2, 0.3 s" % (
         n, free * STEP_S, lost, broken * STEP_S, *[-0.040 - max(clip.spot[f, p - 1, 2] for p in left(n)) for f in (3, 6, 9)]), flush=True)
     return clip
@@ -874,7 +905,7 @@ def haul(n, seconds=6.0, again=False):
                 i = NUMBER["board_%d%s" % (p, "_middle" if p in SPLIT else "")]
                 clip.spot[:, p - 1], clip.turn[:, p - 1] = kept["spots"][:, i], to_matrix(kept["turns"][:, i].astype(float))
     clip.theta, clip.mix = turned(now), soft((now - 0.10) / 0.40)
-    clip.toggle = np.array([down(0.3 + 0.7 * (1.0 - float(soft((t - 5.38) / 0.22))) if t < 5.62 else 0.3 * (1.0 - float(soft((t - 5.63) / 0.12)))) for t in now])
+    clip.toggle = np.array([down(back(t)) for t in now])
     for p, where in (hoisted(n) if not again else {}).items():
         spots, turns = posed(where[::FINE])
         spots, turns = [np.concatenate([v, np.repeat(v[-1:], count - len(v), 0)]) for v in (spots, turns)]
@@ -1000,6 +1031,7 @@ def relaid(item):
 
 def plank(item, p, chance):
     """A board of the picked trap as plank p: the ropes' four holes, in the old ones two cracks right through these, in the first one the notches for the ropes' ends."""
+    import base
     import bmesh
     import bpy
     import boards
@@ -1028,12 +1060,23 @@ def plank(item, p, chance):
                 y, wide = y0 + e * 0.1755 + chance.uniform(-much, much), chance.uniform(0.0016, 0.0032)
                 rows.append([(x, y - 0.0005, -0.115), (x, y + 0.0005, -0.115), (x, y + wide, 0.030), (x, y - wide, 0.030)])
             kit.cut(item, knife(rows, line=p + 3), 0.05)
+    tarred(item)
     # each strip follows its own bone
     item.vertex_groups.clear()                           # the tool that thinned the board leaves one behind
     made = bmesh.new()
     made.from_mesh(mesh)
+    # the last forearm of each board is limed, as kerbs and steps are whitened where one must not step wrong in the dark: two pale rows down the section's sides, seen from afar
+    marks = [LIMED + chance.uniform(-0.035, 0.035) for _s in SIDES]
+    for s, x in zip(SIDES, marks):
+        bmesh.ops.bisect_plane(made, geom=made.verts[:] + made.edges[:] + made.faces[:], dist=1e-5, plane_co=(s * x, y0, 0.0), plane_no=(1.0, chance.uniform(-0.05, 0.05), 0.0))
     bmesh.ops.dissolve_degenerate(made, dist=4e-4, edges=made.edges[:])
     bmesh.ops.triangulate(made, faces=[f for f in made.faces if len(f.verts) > 3])
+    metres = next(slot.material["metres"] for slot in item.material_slots if "pier_tarred" in slot.material.name)
+    mesh.materials.append(base.use("pier_limed", metres))
+    for f in made.faces:
+        middle = f.calc_center_median()
+        if abs(middle.x) > marks[0 if middle.x * SIDES[0] > 0.0 else 1] and "pier_tarred" in item.material_slots[f.material_index].material.name:
+            f.material_index = len(mesh.materials) - 1
     layer = made.verts.layers.deform.verify()
     names = ["board_%d%s" % (p, "_" + part if part else "") for part in (PARTS if p in SPLIT else ("",))]
     for name in names:
@@ -1050,6 +1093,41 @@ def plank(item, p, chance):
     made.to_mesh(mesh)
     made.free()
     mesh.validate(clean_customdata=False)
+    return item
+
+
+def tar():
+    """work/bases/pier_tarred and rope_tarred: the pier's boards and rope (make/boards.py), black-brown from pine tar and rubbed paler where feet go. So the section that falls is told from the deck
+    beside it, and on it the pale ropes and the pin's head are what one sees."""
+    import look_bell
+    import photo
+    import surface
+    for name, of, tone, keep_ in (("pier_tarred", "pier_deck", (0.112, 0.085, 0.061), 0.80), ("rope_tarred", "pier_rope", (0.105, 0.078, 0.054), 0.9), ("pier_limed", "pier_deck", (0.66, 0.635, 0.565), 0.40)):
+        folder = HERE / "work" / "bases" / of / "textures"
+        colour, way, arm = (photo.read(folder / (n + ".png"))[::-1] for n in ("colour", "normal", "arm"))
+        colour = surface.linear(colour).astype(np.float32)
+        if len(colour) > 2048:
+            colour, way, arm = (a.reshape(2048, 2, 2048, 2, 3).mean((1, 3)) for a in (colour, way, arm))
+        light = colour.mean(-1)
+        light = light / light.mean()
+        spots = np.stack([*np.meshgrid(np.arange(2048) / 2048.0, np.arange(2048) / 2048.0, indexing="xy"), np.zeros((2048, 2048))], -1).astype(np.float32)
+        worn = look_bell.cloud(spots * (1.0, 6.0, 1.0), 7, (0.16, 0.05)) if of == "pier_deck" else 0.5
+        if name == "pier_limed":                         # thin lime, trodden and rained off in places: there the tarred wood shows
+            worn = np.clip(1.25 - 1.6 * (1.0 - share(worn * 1.6)), 0.12, 1.0)
+        made = np.array(tone, np.float32) * (np.clip(light, 0.05, 2.2) ** keep_ * (0.80 + 0.40 * worn))[..., None]
+        n = way * 2.0 - 1.0
+        deep = np.maximum(n[..., 2], 0.25)
+        look_bell.write(name, made, np.zeros((2048, 2048), np.float32), np.clip(arm[..., 1] * 0.92, 0.0, 1.0), np.zeros((2048, 2048)), 1.0, more=(-n[..., 0] / deep, -n[..., 1] / deep))
+
+
+def tarred(item):
+    """Its board or rope as tar has left it."""
+    import base
+    for slot in item.material_slots:
+        name = slot.material.name.split(".")[0] if slot.material else ""
+        new = {"scan_pier_deck": "pier_tarred", "scan_pier_deck__small": "pier_tarred__small", "scan_pier_rope": "rope_tarred", "scan_pier_rope__small": "rope_tarred__small"}.get(name)
+        if new:
+            slot.material = base.use(new, slot.material["metres"])
     return item
 
 
@@ -1086,7 +1164,9 @@ def pieces():
     """The picked trap (make/look_trapdoor.py, strung()), piece for piece, each with the bone it follows; the ropes laid anew, where the bones are. Gives back {object of the file: [pieces]}."""
     import bpy
     import look_trapdoor
+    import strike_head
     import traps_move
+    from mathutils import Matrix
     m = traps_move.Kept(11)
     look_trapdoor.strung(m, "ready")
     notes, out = list(m.asked), {"trapdoor": [], "pin": []}
@@ -1094,21 +1174,33 @@ def pieces():
     chance, seen = random.Random(4), {}
     for note in notes:
         k = seen[note.kind] = seen.get(note.kind, -1) + 1
-        if note.kind in ("rope", "coil"):
+        if note.kind in ("rope", "coil", "eye") or note.by is by[2]:          # laid anew below; and the drafts' pin
             for item in note.items:
                 bpy.data.objects.remove(item, do_unlink=True)
         elif note.kind == "board":
             out["plank_%d" % (8 - k)] = [plank(note.items[0], 8 - k, chance)]
         else:
-            bone = {"wound": "ledge_" + "lr"[k % 2], "eye": LINES[k % 2].names[-1]}.get(note.kind) or ("ledge_l" if note.by is by[0] else "ledge_r" if note.by is by[1] else "toggle" if note.by is by[2] else "base")
-            out["pin" if bone == "toggle" else "trapdoor"] += [follow(item, bone) for item in note.items]
+            bone = {"wound": "ledge_" + "lr"[k % 2]}.get(note.kind) or ("ledge_l" if note.by is by[0] else "ledge_r" if note.by is by[1] else "base")
+            out["trapdoor"] += [follow(tarred(item) if note.kind == "wound" else item, bone) for item in note.items]
+    # the pin (make/strike_head.py): a pale head with its red band over the deck, a thin foot in the two eyes; it sinks 14.5 cm on to the sill when it is struck
+    place = lambda z: Matrix.Translation((0.0, PIN_Y, z))
+    neck = PIN_TOP - strike_head.HEAD - strike_head.WOOL
+    for item in [*strike_head.peg(m.home, by=place(PIN_TOP)), strike_head.shank(m.home, [(neck + 0.006, 0.038), (neck - 0.012, 0.0265), (-0.030, 0.0250), (PIN_FOOT, 0.0190)], by=place(0.0))]:
+        out["pin"].append(follow(item, "toggle"))
     rope = lambda rings, thick, sides, names: out["trapdoor"].append(follow(m.rope([tuple(q) for q, _by in rings], thick, sides=sides), [[(names(b), w) for b, w in by_] for _q, by_ in rings]))
     for k, s in enumerate(SIDES):
         strand, line = STRANDS[k], LINES[k]
         start = [(np.array((s * WIDE, 4.985, -0.046)), ((0, 1.0),)), (np.array((s * WIDE, 4.950, -0.044)), ((0, 1.0),))]      # over the far sill, where it is nailed
         rope(start + strand.rings, 0.030, 5, lambda b: strand.names[b])
         rope(strand.tail_rings, THICK, 6, lambda b: strand.names[b])
-        rope(line.rings, 0.030, 6, lambda b: "ledge_" + "lr"[k] if b == "ledge" else line.names[b])
+        rope(line.rings, 0.028, 6, lambda b: "ledge_" + "lr"[k] if b == "ledge" else line.names[b])
+        tarred(out["trapdoor"][-1])
+        # its eye, drawn long by the pull, and the thin cord that binds it
+        x, y, z = 0.0, line.loop[1], line.z
+        eye = [(s * NECK, y + 0.004, z), (s * 0.088, y + 0.020, z), (s * 0.045, y + 0.034, z), (0.0, y + 0.0395, z), (-s * 0.028, y + 0.028, z), (-s * 0.0395, y, z), (-s * 0.028, y - 0.028, z), (0.0, y - 0.0395, z),
+               (s * 0.045, y - 0.034, z), (s * 0.088, y - 0.020, z), (s * NECK, y - 0.004, z)]
+        out["trapdoor"].append(follow(tarred(m.rope(eye, 0.026, sides=6)), line.names[-1]))
+        out["trapdoor"].append(follow(tarred(m.wound((s * (NECK + 0.004), y + 0.002, z), (1.0, 0.0, 0.0), (0.013, 0.017), 0.011, 3, step=0.028, sides=4)), line.names[-1]))
         for y in (4.957, 4.977):
             out["trapdoor"].append(follow(m.nail((s * WIDE + 0.004, y, -0.031), (0.0, 0.0, 1.0), 0.026, 12), "base"))
         # the rope's end: made fast to a ring in the near sill
@@ -1116,7 +1208,7 @@ def pieces():
         out["trapdoor"].append(follow(m.hoop((x, 0.068, z + 0.016), (1.0, 0.0, 0.0), 0.021, 0.009, sides=8), "base"))
         out["trapdoor"].append(follow(m.nail((x, 0.0565, z + 0.030), (0.0, 1.0, 0.0), 0.034, 12), "base"))
         out["trapdoor"].append(follow(m.wound((x, y + 0.001, z + 0.052), (0.0, 0.0, 1.0), (0.009, 0.009), 0.020, 2, step=0.03), strand.names[-1]))
-    out["trapdoor"].append(follow(m.rope([tuple(q) for q in CORD], 0.012, sides=4), [[("base", 1.0)], [("cord", 1.0)], [("toggle", 1.0)]]))
+    out["trapdoor"].append(follow(tarred(m.rope([tuple(q) for q in CORD], 0.012, sides=4)), [[("base", 1.0)], [("cord", 1.0)], [("toggle", 1.0)]]))
     cost = {}
     for item in out["trapdoor"]:
         smaller(item)
@@ -1169,7 +1261,7 @@ def clips():
             turns, spots = to_quat(np.concatenate([t for t, _s in both])), np.concatenate([s for _t, s in both])
         else:
             with np.load(KEPT / (name + ".npz")) as kept:
-                turns, spots = kept["turns"].astype(float), kept["spots"].astype(float)
+                turns, spots = newest(name, kept["turns"].astype(float), kept["spots"].astype(float))
         out[name] = []
         for b in range(len(BONES)):
             every = np.arange(len(turns))
@@ -1465,7 +1557,7 @@ def still():
         bones = table["JOINTS_0"][np.arange(len(points)), table["WEIGHTS_0"].argmax(1)]
         ring = (np.abs(points[:, 0]) > 2.40) & (points[:, 2] > -0.08) & (np.array(names)[bones] == "base") & (name == "scan_old_iron")      # the posts' rings: the ropes run through them, another piece in each picture
         points[:, 1] -= away[bones] + (1.0 if mesh == "pin" else 0.0) - 0.5 * ring                         # up is y in such a file
-        if name == "scan_pier_deck__small":              # the same places of the same photograph, twice as fine: the pin lies nearest to the eye; and one photograph less in memory
+        if name == "scan_pier_deck__small" and "scan_pier_deck" in wide:              # the same places of the same photograph, twice as fine: the pin lies nearest to the eye; and one photograph less in memory
             uv[:, 0], uv[:, 1] = uv[:, 0] * wide["scan_pier_deck"] / wide[name], 1.0 - (1.0 - uv[:, 1]) * wide["scan_pier_deck"] / wide[name]
             name = "scan_pier_deck"
         count = np.arange(first, first + len(points))
@@ -1534,6 +1626,8 @@ if __name__ == "__main__":
             keep("haul_%s" % word[5:], haul(int(word[5:])))
         elif word.startswith("ropes:"):                  # its ropes again, the planks as they are kept
             keep("haul_%s" % word[6:], haul(int(word[6:]), again=True))
+        elif word == "tar":
+            tar()
         elif word == "build":
             sys.exit(0 if build() else 1)
         elif word.startswith("moves:"):                  # the clips again into a file that another tool has written (the finish)

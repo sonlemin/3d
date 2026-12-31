@@ -19,14 +19,15 @@ photographed, and the ways they are put together (class Town; town.py and town_y
    Photographs, R. Zinggeler: ...EAD-ZING-15716.tif (Brione, 1934), 15709 (Frasco, 1934), 15740 (Bignasco, one valley on); Brione today:
    https://commons.wikimedia.org/wiki/File:Brione,_Verzasca_15.JPG, .../File:Brione,_Verzasca_14.JPG
    Not to be guessed: a roof of slabs that lie flatter than it slopes, so that its edge is a stair; lime laid round each window like a
-   frame, iron bars in it; a thin slab over the window, half as long again as it is; the chimney's little house, its slab, and
+   frame; a thin slab over the window, half as long again as it is; the chimney's little house, its slab, and
    the pointed stone on that; the slab roof over the door.
 4. skirted(), near on the right: a log house of Vlkolinec in the Carpathians.
    Photographs: https://commons.wikimedia.org/wiki/File:Fatra_2023_P286_Vlkolinec_house_number_9043.jpg, ...P308..._9061.jpg
    Not to be guessed: the roof runs round the front as a skirt of long shingles, and the gable of boards stands back behind it; clay and
    lime over the logs, so that the joints are soft waves; only the uppermost three logs run out at the corner, each longer.
 
-What was changed on them: the places and sizes of the twelve windows are the game's. No name, year or sign was taken over.
+What was changed on them: the places and sizes of the twelve windows are the game's, and those are larger than in such houses, for they are counted from
+30 m away. No name, year or sign was taken over.
 The places of the windows, the lamps before them and the houses round them: town.py.
 """
 import math
@@ -42,6 +43,7 @@ import kit
 import shape
 
 SEED = 7
+HIGH = dict(size=1.35, foot=8.62)                               # the two high houses are built 1.35 times as big: at their old size a window was 12 x 18 pixels from section 1
 OUT, UP = Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0))
 # Stones of the wall that was photographed for `town_stone` (Rustic Stone Wall 02, Poly Haven), read off the sheet that lies on the
 # walls: four corners each (top, top, foot, foot), along and up, in centimetres of the 2.2 m after which it repeats. Town.photographed
@@ -130,11 +132,12 @@ class Town:
         self.collection, self.chance = kit.start(name), random.Random(SEED)
         self.parts, self.windows, self.place, self.settle = [], [], Matrix(), None
 
-    def stand(self, x=0.0, y=0.0, z=0.0, turn=0.0, lean=0.0):
-        """What is built from here on stands there, turned by `turn` degrees; `lean`: how far it leans to +x, metres for each metre up."""
+    def stand(self, x=0.0, y=0.0, z=0.0, turn=0.0, lean=0.0, size=1.0, foot=0.0):
+        """What is built from here on stands there, turned by `turn` degrees; `lean`: how far it leans to +x, metres for each metre up; `size`: so many
+        times as big, and the height `foot` stays where it is."""
         crooked = Matrix.Identity(4)
         crooked[0][2] = lean
-        self.place = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ crooked
+        self.place = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ crooked @ Matrix.Translation((0, 0, foot)) @ Matrix.Scale(size, 4) @ Matrix.Translation((0, 0, -foot))
         self.settle = None
 
     def add(self, solid, material, grain="x", move=None, keep=True):
@@ -474,11 +477,11 @@ def shingled(town):
     some = town.chance.uniform
     panes = ((0.0, 11.60, .8, 1.1), (1.15, 9.3, .9, 1.35), (-1.15, 9.3, .9, 1.35))
     top, kink, foot, half = 13.46, (1.66, 11.86), (3.04, 10.98), 2.30
-    town.stand(7.6, -1.0, 0.0, 9.0)
+    town.stand(7.6, -1.0, 0.0, 9.0, **HIGH)
     town.settle = settled(panes, 3.0, .025)
     steep, flat = (top - kink[1]) / kink[0], (kink[1] - foot[1]) / (foot[0] - kink[0])
     deck = lambda x: top - abs(x) * steep if abs(x) <= kink[0] else kink[1] - (abs(x) - kink[0]) * flat
-    town.mass([(-2.2, -1.2), (2.2, -1.2), (2.2, deck(2.2) - .10), (1.66, deck(1.66) - .10), (0, top - .12), (-1.66, deck(1.66) - .10), (-2.2, deck(2.2) - .10)], -5.8, -.275)
+    town.mass([(-2.2, .8), (2.2, .8), (2.2, deck(2.2) - .10), (1.66, deck(1.66) - .10), (0, top - .12), (-1.66, deck(1.66) - .10), (-2.2, deck(2.2) - .10)], -5.8, -.275)
     niche = [(x - w / 2 - .06, x + w / 2 + .06, z - h / 2 - .06, z + h / 2 + .06, -.235, 1.0) for x, z, w, h in panes]
     town.wall([-half, -1.66, -.64, -.46, 0, .46, .64, 1.66, half], [7.5, 8.565, 10.035, 10.99, 12.21, 12.8, 13.4],
               lambda x: deck(x) - .07, -.26, niche, "town_shingle")
@@ -489,7 +492,7 @@ def shingled(town):
     for number, (x, z, w, h) in enumerate(panes):
         town.pane(x, z, w, h, 0.0)
         town.casing(x, z, w, h, 0.0, .10, .05, .035, "wood_beam", .05, cornice, sill)
-        town.bars(x, z, w, h, 0.0, (0.0,), (.125,), .048)
+        town.bars(x, z, w, h, 0.0, (0.0,), (.125,), .032)
         a, b, low = x - w / 2 - .17, x + w / 2 + .17, z - h / 2 - .095
         arches = [(b, low), (a, low), (a, low - .10)]
         for k in range(4):
@@ -558,11 +561,11 @@ def lying_logs(town):
     some = town.chance.uniform
     panes = ((0.0, 11.5, .8, 1.0), (1.15, 9.4, .9, 1.35), (-1.15, 9.4, .9, 1.35))
     half, top, steep, over = 2.62, 12.95, .445, 3.66
-    town.stand(-8.5, -1.5, 0.0, -12.0)
+    town.stand(-8.5, -1.5, 0.0, -12.0, **HIGH)
     town.settle = settled(panes, 11.0, .022)
     deck = lambda x: top - abs(x) * steep
     town.mass([(-2.46, 6.3), (2.46, 6.3), (2.46, deck(2.46) - .16), (0, top - .16), (-2.46, deck(2.46) - .16)], -6.4, -.20)
-    town.mass([(-2.60, -1.2), (2.58, -1.2), (2.56, 6.6), (-2.56, 6.6)], -6.3, .02, "town_dark")
+    town.mass([(-2.60, .8), (2.58, .8), (2.56, 6.6), (-2.56, 6.6)], -6.3, .02, "town_dark")
 
     # the joints: a log is thicker at its foot, and they lie with their feet by turns to the left and to the right
     heights = (6.50, 6.92, 7.36, 7.74, 8.20, 8.655, 9.00, 9.28, 9.72, 10.145, 10.46, 10.925, 11.24, 11.52, 11.80, 12.075, 12.42, 12.80)
@@ -594,7 +597,7 @@ def lying_logs(town):
     for x, z, w, h in panes:
         town.pane(x, z, w, h, 0.0)
         town.casing(x, z, w, h, 0.0, .065, .045, .022, "wood_beam", .030, None, ((-.224, 0.0), (-.145, 0.0), (.05, .03), (.075, .045), (.07, .085), (-.224, .085)))
-        town.bars(x, z, w, h, 0.0, (0.0,), (-.167, .167), .036)
+        town.bars(x, z, w, h, 0.0, (0.0,), (-.167, .167), .026)
     town.timber((.62, .17, 8.40), (1.74, .17, 8.415), .30, .045, "wood_beam", UP, .0, .008)
     for x in (.80, 1.56):
         town.head(x, [(-.05, 8.10), (.05, 8.13), (.10, 8.25), (.26, 8.34), (.27, 8.385), (-.05, 8.385)], .07, "wood_board")
@@ -646,15 +649,15 @@ def lying_logs(town):
 def dry_stone(town):
     """Stone from the ground to the ridge, and slabs of stone on it; lime round its windows."""
     some = town.chance.uniform
-    panes = ((1.68, 3.17, .66, .98), (2.3, 1.50, .70, 1.15), (.9, 1.50, .70, 1.15))
+    panes = ((1.64, 3.08, .90, 1.12), (2.38, 1.42, .95, 1.40), (.92, 1.42, .95, 1.40))
     left, right, ridge, top, steep, face = 5.02, .22, 2.62, 5.12, .72, .18
     town.stand(lean=.010)
     town.settle = settled(panes, 21.0, .035)
     deck = lambda x: top - abs(x - ridge) * steep
     town.mass([(.30, -1.0), (4.94, -1.0), (4.94, deck(4.94) - .16), (ridge, top - .18), (.30, deck(.30) - .16)], -5.4, -.275)
-    xs = [right, .48, 1.32, 1.86, 2.04, ridge, 2.74, 3.50, 4.24, 4.64, left]
-    zs = [-.20, .30, .86, 1.78, 2.14, 2.65, 3.20, 3.70, 4.30, 5.00]
-    holes = [(1.32, 2.04, 2.65, 3.70, -.02, .94), (1.86, 2.74, .86, 2.14, -.235, .86), (.48, 1.32, .86, 2.14, -.235, .90), (3.50, 4.24, -.20, 1.78, -.06, .97)]
+    xs = [right, .355, 1.16, 1.485, 1.815, 2.12, ridge, 2.945, 3.50, 4.24, 4.64, left]
+    zs = [-.20, .30, .655, 1.78, 2.185, 2.49, 3.14, 3.68, 4.30, 5.00]
+    holes = [(1.16, 2.12, 2.49, 3.68, -.02, .94), (1.815, 2.945, .655, 2.185, -.235, .88), (.355, 1.485, .655, 2.185, -.235, .90), (3.50, 4.24, -.20, 1.78, -.06, .97)]
     front = town.wall(xs, zs, lambda x: deck(x) - .13, -.26, holes, "town_stone", lambda x, z: face + .022 * noise.noise(Vector((x * 1.3, z * 1.6, 4.0))))
 
     lime(town, *panes[0], .22, face, (.045, .045), .11)
@@ -667,19 +670,15 @@ def dry_stone(town):
         for line in (((a, c), (a, d)), ((b, c), (b, d)), ((a, c), (b, c)), ((a, d), (b, d))):
             (x0, z0), (x1, z1) = line
             town.timber((x0, wall - .135, z0), (x1, wall - .135, z1), .055, .045, "wood_board", rough=.003)
-        town.bars(x, z, w, h, wall, (0.0,), (.02,) if number else (.0,), .042)
-    for x in (.735, .905, 1.075):                                                      # iron: three rods through two flat bars
-        town.timber((x, .115, .90), (x, .115, 2.10), .020, .020, "town_dark", rough=.002)
-    for z in (1.26, 1.72):
-        town.timber((.50, .118, z), (1.30, .118, z + .004), .034, .016, "town_dark", rough=.002)
+        town.bars(x, z, w, h, wall, (0.0,), (.10,) if number else (.0,), .034)
 
     # over each window a thin slab, half as long again; under it a sill, and stones that stand out of the wall round it
-    slabs = ((1.68, 3.80, .60, .20), (2.28, 2.235, .72, .21), (.90, 2.245, .60, .19))
+    slabs = ((1.64, 3.795, .66, .20), (2.40, 2.290, .70, .21), (.92, 2.295, .62, .19))
     for number, (x, z, reach, out) in enumerate(slabs):
         town.add(shape.solid([[Vector((x + a * reach + some(-.05, .05), y + some(-.02, .02), z + s + some(-.008, .008) - (y - face) * .10)) for a, y in ((-1, face - .1), (1, face - .1), (1, face + out), (.25, face + out + .03), (-1, face + out - .02))] for s in (0.0, .052)]), "wood_beam" if number == 1 else "stone_gate", "x")
-    for x, z, reach, out in ((1.68, 2.605, .46, .11), (2.30, .845, .56, .15), (.90, .85, .52, .14)):
+    for x, z, reach, out in ((1.64, 2.445, .54, .11), (2.38, .640, .64, .15), (.92, .645, .60, .14)):
         town.add(shape.solid([[Vector((x + a * reach + some(-.03, .03), y + some(-.012, .012), z + s - (y - face) * .12)) for a, y in ((-1, face - .1), (1, face - .1), (1, face + out), (-1, face + out - .015))] for s in (-.065, 0.0)]), "stone_landing", "x")
-    frames = [(1.14, 2.22, 2.49, 3.87), (1.70, 2.90, .74, 2.31), (.32, 1.48, .74, 2.31), (3.30, 4.45, -.1, 2.02), (2.76, 3.35, .92, 2.08)]      # windows, door, shutter
+    frames = [(.94, 2.35, 2.33, 3.90), (1.66, 3.11, .50, 2.41), (.24, 1.65, .50, 2.41), (3.30, 4.45, -.1, 2.02)]      # windows, door
     town.photographed(front, .24, 4.55, .04, 4.6, frames, face, lambda x: deck(x) - .20, 60)
     z = -.05
     while z < 3.1:                                                                     # the corner: long and short stones, and gaps between them
@@ -689,7 +688,6 @@ def dry_stone(town):
         z += tall
 
     door_under_slabs(town, 3.87, face)
-    town.leaf(2.78, 3.33, face + .05, face + .13, .94, 2.06, 3, "wood_board", (.18, .78), "wood_beam", 3.0)
 
     # the roof: slabs that lie flatter than it slopes. Its edge toward the bridge is a stair, two slabs to a step
     step = .335
@@ -756,7 +754,7 @@ def door_under_slabs(town, x, face):
 def skirted(town):
     """Logs under clay and lime, a roof that runs round the front like a skirt, a gable of dark boards behind it."""
     some = town.chance.uniform
-    panes = ((-1.6, 3.17, .66, .98), (-2.3, 1.50, .70, 1.15), (-.9, 1.50, .70, 1.15))
+    panes = ((-1.68, 3.07, .86, 1.08), (-2.38, 1.42, .95, 1.40), (-.92, 1.42, .95, 1.40))
     left, right, ridge, top, steep = -.24, -4.10, -2.14, 5.30, 1.39
     town.stand(lean=-.014)
     town.settle = settled(panes, 35.0, .028)
@@ -766,14 +764,14 @@ def skirted(town):
     town.mass([(-.47, .2), (-.245, .2), (-.25, 2.33), (-.47, 2.33)], -.8, -.045, "town_wall")             # the corner, seen from the steps
 
     # the log wall. Clay fills the joints, so they are waves; the uppermost three logs run out at the corners and carry the eave
-    heights = (.27, .53, .80, 1.07, 1.31, 1.58, 1.82, 2.075, 2.31)
+    heights = (.24, .46, .685, .98, 1.265, 1.55, 1.835, 2.125, 2.365)
     tilts = [(.010 if k % 2 else -.010) * some(.5, 1.3) for k in range(9)]
     lines = [lambda x, z=z, t=t: z + (x + 2.1) * t + .017 * math.sin(x * 2.3 + z * 7.0) for z, t in zip(heights, tilts)]
 
     def spans(k):
         long = (.02, .02, .02, .02, .02, .13, .27, .42)[k]
         a, b = right - long, left + min(long, .30)
-        return [(a, -2.74), (-1.86, -1.34), (-.46, b)] if .79 < heights[k] < 1.9 else [(a, b)]
+        return [(a, -2.945), (-1.815, -1.485), (-.355, b)] if .68 < heights[k] < 1.9 else [(a, b)]
 
     town.lying(lines, spans, 0.0, -.18, .010, .058, "town_wall", 2)
     for k in range(10):                                                                # what it stands on
@@ -788,20 +786,20 @@ def skirted(town):
         town.casing(x, z, w, h, wall, .125 if number else .10, .035, .040, "wood_board" if number else "wood_beam", .0 if number else .03, None, sill)
         if number:                                                                     # under the sill lies a fourth board
             town.timber((x - w / 2 - .155, .016, z - h / 2 - .135), (x + w / 2 + .155, .016, z - h / 2 - .13), .12, .05, "wood_board", OUT, .018, .003)
-        town.bars(x, z, w, h, wall, (0.0,), (.16,), .046)
+        town.bars(x, z, w, h, wall, (0.0,), (.16,), .036)
 
     # the skirt: beam ends, boards on them, three courses of long shingles, and in their light the gable behind
-    eave, low, foot = .86, 2.185, 2.60
+    eave, low, foot = .86, 2.185, 2.49
     rise = foot - low
     long = math.hypot(eave - .24, rise)
-    town.timber((-4.24, .53, 2.36), (0.0, .53, 2.36), long * .98, .022, "wood_board", (0, -rise, .24 - eave))
+    town.timber((-4.24, .53, 2.31), (0.0, .53, 2.31), long * .98, .022, "wood_board", (0, -rise, .24 - eave))
     for x in (-3.98, -3.30, -2.86, -1.60, -.36):                                       # beam ends carry it; between the windows there is no room to see them
-        town.head(x, [(-.12, 2.235), (.50, 2.235), (.62, 2.255), (.44, 2.37), (-.12, 2.42)], .12, "wood_beam")
+        town.head(x, [(-.12, 2.235), (.50, 2.235), (.62, 2.245), (.44, 2.31), (-.12, 2.36)], .12, "wood_beam")
     frame = axes((.12, eave, low + .02), (-1, 0, 0), (0, .24 - eave, rise))
     town.cover(frame, lambda t: .30 * t / long, lambda t: 4.48 - .26 * t / long, [0.0, .25, .50, long + .01], (23, 12, 6), .026, .16, "wood_beam", .030, "y", .9)
     town.crooked((-3.98, .275, foot + .010), (-.32, .275, foot + .008), .085, .05, "wood_beam", OUT, 2, .006)
     roof = lambda x: deck(x) - .11
-    town.boards(-4.02, -.27, foot - .08, roof, .235, [(-2.035, -1.165, 2.60, 3.77)], .24, "wood_board", .0, "wood_board", .07)
+    town.boards(-4.02, -.27, foot - .08, roof, .235, [(-2.195, -1.150, 2.46, 3.73)], .24, "wood_board", .0, "wood_board", .07)
 
     # the roof
     for side in (1, -1):
@@ -822,12 +820,12 @@ def skirted(town):
     chimney(town, -2.86, -2.2, 3.9, 5.95, .54, .54, "stone_landing", "slabs")
 
     # split wood under the eave, as high as one can reach, a stake at its end
-    town.split_wood(-4.02, -3.00, .30, 1.72, .36, size=(.15, .27))
-    town.timber((-2.93, .33, -.05), (-2.96, .20, 1.84), .075, .07, "wood_beam", OUT, .015)
+    town.split_wood(-4.04, -3.14, .30, 1.72, .36, size=(.15, .27))
+    town.timber((-3.07, .33, -.05), (-3.09, .20, 1.84), .075, .07, "wood_beam", OUT, .015)
     town.timber((-4.10, .33, -.05), (-4.08, .22, 1.80), .075, .07, "wood_beam", OUT, .015)
     for x in (-3.80, -3.2):
         town.stone(x - .16, x + .16, -.06, .29, -.05, .34, "stone_gate", .01)
-    town.timber((-4.10, .24, .285), (-2.92, .25, .285), .30, .05, "wood_board", UP)
+    town.timber((-4.10, .24, .285), (-3.05, .25, .285), .30, .05, "wood_board", UP)
 
 
 # ------------------------------------------------------------------------------------------------ chimneys

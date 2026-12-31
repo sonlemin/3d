@@ -567,27 +567,6 @@ def tatters(p):
     return clay.ease(p, 2, only=smooth(0.62, 0.50, p.v[:, 2]))
 
 
-def mantle():
-    """The short cloak of 1958.67, thrown over both shoulders, its edge deep at its left and short at its right; the head cut off and the hands under it."""
-    p = clay.statue("1958_67")
-    p.cut((0, 0, 0.3375), (0, 0, 1), close="dead_cloth").largest()
-    slope, rise = 0.42, 0.95                                     # and shorter before than behind: his hand lies on his breast
-    p.cut((0, 0, 0.2800), (-slope, -rise, -1.0), close="dead_dark", deep=0.006).largest()
-    x, y, z = p.v.T
-    edge = 0.2800 - slope * x - rise * y
-    p.v[:, 2] -= (0.004 * np.sin(x * 210.0 + 1.0) + 0.0035 * np.sin(np.arctan2(x, -y) * 9.0)) * (1.0 - smooth(0.0, 0.018, z - edge))
-    p.v[:, 0] = (p.v[:, 0] + 0.002) * (0.95 + 0.22 * smooth(0.330, 0.285, p.v[:, 2])) + 0.002
-    p.v[:, 1] = p.v[:, 1] * np.where(p.v[:, 1] < 0, 0.80, 1.04) - 0.001
-    p = D.drawn_out(p)
-    x, y, z = p.v.T
-    top, low = z.max(), z.max() - 0.13                           # where the statue's head was cut off its shoulders are flat: they fall away from the neck again, and the cloth stands up round it
-    off = np.hypot(x, 1.25 * (y - 0.01))
-    falls = top + 0.045 * smooth(0.115, 0.060, off) - 0.62 * np.maximum(off - 0.085, 0.0)
-    p.v[:, 2] = np.where(z > low, low + (z - low) * np.maximum(falls - low, 0.03) / (top - low), z)
-    print("crowd: the mantle's upper edge at %.3f m" % top)
-    return clay.ease(p, 6, only=smooth(low, low + 0.05, p.v[:, 2]))
-
-
 def drawn_hood(p):
     """The hood of the statue drawn far over the face: beak() for the whole statue of 1958.66."""
     y, z = p.v[:, 1].copy() - 0.008, p.v[:, 2].copy() - 0.330
@@ -599,22 +578,22 @@ def drawn_hood(p):
 
 def robe_e():
     p = D.drawn_out(drawn_hood(D.without_arms(D.without_tail(mourners.hollowed()))))
-    p = D.lined(D.room(D.nape(D.shoulders(p))).largest())
+    p = D.lined(D.room(D.nape(D.thrust(D.shoulders(p)))).largest())
     p = clay.one_skin(p, D.blade(D._slit, -0.1, D.CEILING + 0.02, (0.022, 0.013)), D.blade(lambda z: D.VENT, -0.1, 0.68, (0.022, 0.013)), how="DIFFERENCE").largest()
-    p = tatters(mourners.rags(p, D.HEM, 0.30, 0.030, 2.4))
+    p = tatters(mourners.rags(p, D.HEM, 0.50, 0.135, 2.4))
     p.v[:, 2] = np.maximum(p.v[:, 2], 0.030)
     return p
 
 
-def veil(coat, high=1.800, low=0.60):
-    """Instead of the hood's long thin tail a wide old cloth, sewn to the crown behind: it hangs over the back down to the knees, wider than he is, and in the dive it flies.
+def veil(coat, high=1.745, low=0.98):
+    """Instead of the hood's long thin tail a wide old cloth, sewn to the crown behind: it lies between the two wings down to the small of the back, and in the dive it flies.
     In folds along its length, its end torn in two."""
     tree = tree_of(coat)
     many, rows = 72, 84
     z = np.linspace(high, low, rows)
     t = np.linspace(-1.0, 1.0, many)
-    middle = np.interp(z, (low, 1.24, 1.70, high), (0.010, 0.012, 0.018, 0.022))
-    wide = np.interp(z, (low, .80, 1.10, 1.45, 1.62, 1.74, high), (.165, .185, .180, .150, .100, .072, .058))
+    middle = np.interp(z, (low, 1.24, 1.64, high), (0.010, 0.012, 0.018, 0.022))
+    wide = np.interp(z, (low, 1.10, 1.25, 1.42, 1.56, 1.69, high), (.095, .105, .110, .104, .084, .070, .058))
     far = smooth(0.05, 0.45, high - z)
     x = middle[:, None] + wide[:, None] * t[None] * (1.0 + 0.05 * np.sin(z * 14.0))[:, None] + (0.012 * np.sin((high - z) * 9.0) * far)[:, None]
     y = np.empty_like(x)
@@ -701,45 +680,27 @@ def two_sleeves(coat, left, right):
     return made, where
 
 
-def hung(much):
-    """The Diver's left sleeve that hangs so deep at its mouth."""
-    kept, D.HANG = D.HANG, much
-    try:
-        return D.sleeve()
-    finally:
-        D.HANG = kept
-
-
 def diver(name):
-    """Robe torn to strips, mantle, a wide veil, one sleeve deep and one narrow, on the bones of diver_d."""
+    """Robe torn to strips, a wide veil, wings torn elsewhere than those of diver_d, on its bones."""
     skirt = Strips("robe", "hips", [[(math.cos(math.radians(a)) * r * wide, math.sin(math.radians(a)) * r * deep, z) for z, r in ((.985, .92), (.545, 1.0), (.115, 1.02))]
                                     for a, wide, deep in ((250, .150, .130), (303, .150, .130), (417, .160, .130), (483, .160, .130), (577, .150, .130))],
                    D.LEGS, [(0, 1, .165), (1, 2, .52), (2, 3, .36), (3, 4, .50)], form=9.0, calm=2.4, bend=85.0, open_=[(.10, -1, 0)] * 5, flat=.064, beyond=.050)      # its places are SKIRT's
     w = Open(name, D.JOINTS, D.THICK, skirt, *D.CLOTHS[1:])
-    left, goes_left = hung(0.225)
-    right, goes_right = hung(0.085)
+    (left, goes_left), (right, goes_right) = D.sleeve(), D.sleeve()
     right.mirror()
     goes = np.concatenate([goes_left, goes_right])
     bare = robe_e()
-    over = mantle()
-    dressed = clay.one_skin(bare, over).largest()
-    coat, where = two_sleeves(dressed, left, right)
-    tubes, cape = D.Near(np.concatenate([left.v, right.v])), D.Near(over.v)
-    robe_ = D.Near(bare.v)
+    coat, where = two_sleeves(bare, left, right)
+    tubes = D.Near(np.concatenate([left.v, right.v]))
     neck, S = np.array(D.JOINTS["neck"]), D.S
-
-    def caped(points):
-        """How much of a corner is mantle."""
-        a, b = cape(points)[1], robe_(points)[1]
-        return b / np.maximum(a + b, 1e-6) * smooth(1.20, 1.26, points[:, 2]) * smooth(1.70, 1.66, points[:, 2])
 
     def pale(v):
         z, cloud = v[:, 2] / 2.0, noise(v, 0.16, 5)
         base = 0.46 + 0.20 * smooth(0.60, 0.80, z + 0.16 * (cloud - 0.5)) - 0.22 * (1 - smooth(0.02, 0.45, z + 0.2 * (cloud - 0.5)))
-        return base + 0.24 * caped(v) * smooth(0.35, 0.65, cloud + 0.25) - 0.20 * smooth(1.70, 1.76, v[:, 2])      # the mantle bleached, the hood dark
+        return base - 0.16 * smooth(1.60, 1.68, v[:, 2])         # the hood dark
 
     def hang(points, names, weight, few):
-        """diver_d's own, with the mantle: it lies on the shoulders and goes with the upper arms."""
+        """diver_d's own."""
         inner = robed.settle(few, points.copy(), 5, 0.8)
         much, share = skirt.weights(points, inner)
         much = much * (1.0 - (1.0 - smooth(0.05, 0.10, np.hypot(points[:, 0], points[:, 1]))) * smooth(0.90, 0.97, points[:, 2]))
@@ -747,15 +708,8 @@ def diver(name):
         much = much * (1.0 - 0.85 * (1.0 - smooth(8.0, 34.0, np.abs(turned))) * smooth(0.80, 0.97, points[:, 2]))
         weight = np.concatenate([weight * (1.0 - much)[:, None], share.reshape(len(points), -1) * much[:, None]], 1)
         names = names + [skirt.bone(k, j) for k in range(skirt.count) for j in range(skirt.parts)]
-        cloak = caped(points)
-        chest = names.index("chest")
-        weight = weight * (1.0 - cloak)[:, None]
-        weight[:, chest] += cloak
         for side, flip in ((".L", 1.0), (".R", -1.0)):
-            plain = robed.limb(weight.copy(), names, points, S * (flip, 1, 1), "arm" + side, 0.20, 0.50, up=(0.4 * flip, 0, 1.0))
-            weight = plain if weight.shape[1] == plain.shape[1] else np.concatenate([weight, np.zeros((len(points), 1))], 1)
-            covers = robed.limb(weight.copy(), names, points, S * (flip, 1, 1) + (0.02 * flip, 0, -0.05), "arm" + side, 0.34, 0.72, up=(1.0 * flip, 0, 0.35), above=-0.13)
-            weight = plain * (1.0 - cloak)[:, None] + covers * cloak[:, None]
+            weight = robed.limb(weight, names, points, S * (flip, 1, 1), "arm" + side, 0.20, 0.50, up=(0.4 * flip, 0, 1.0))
         front = smooth(0.02, -0.05, points[:, 1])
         up = points[:, 2] - (neck[2] + 0.055 - 0.050 * front)
         head = smooth(-0.045, 0.045, up)
@@ -779,18 +733,21 @@ def diver(name):
         inner = np.hypot(v[:, 0], v[:, 1]) < 0.105
         return np.clip(0.45 + 0.55 * smooth(1.45, 1.70, v[:, 2]) - 0.45 * (v[:, 2] < D.CEILING + 0.01) * inner, 0.0, 1.0)
 
-    w.shell(coat, 5000, fine=fine, bones=robed.TRUNK, soft=0.045, hang=hang, pale=pale, rounds=bends).lined = True
+    w.shell(coat, 4450, fine=fine, bones=robed.TRUNK, soft=0.045, hang=hang, pale=pale, rounds=bends).lined = True
     hand, shin, strip = D.paw(), D.leg(), veil(coat)
     for side in (".L", ".R"):
-        w.shell(hand, 480, bones=("forearm" + side, "hand" + side, "fingers" + side), soft=0.012, rounds=1).lined = False
-        w.shell(shin, 300, bones=("thigh" + side, "shin" + side, "foot" + side), soft=0.03, rounds=1).lined = False
+        w.shell(hand, 760, bones=("forearm" + side, "hand" + side, "fingers" + side), soft=0.012, rounds=1).lined = False
+        w.shell(shin, 560, bones=("thigh" + side, "shin" + side, "foot" + side), soft=0.03, rounds=1, fine=lambda v: smooth(0.16, 0.10, v[:, 2])).lined = False
         hand, shin = (p.copy().mirror() for p in (hand, shin))
 
     def flies(points, names, weight, few):
         much, share = D.TAIL.weights(points)
         return ["head"] + [D.TAIL.bone(0, j) for j in range(2)], np.concatenate([1.0 - much[:, None], share[:, 0] * much[:, None]], 1)
-    cloth = w.shell(strip, 420, bones=(), hang=flies, pale=lambda v: 0.20 + 0.16 * noise(v, 0.12, 2), rounds=1)
+    cloth = w.shell(strip, 280, bones=(), hang=flies, pale=lambda v: 0.20 + 0.16 * noise(v, 0.12, 2), rounds=1)
     cloth.lined = False
+    D.winged(w, coat, pale=-0.07, seed=3.1,
+             right=(((.24, .16, .040), (.44, .30, .055), (.66, .22, .030), (.88, .30, .050)), ((0, .30), (.10, .48), (.20, .70), (.32, .84), (.46, .72), (.56, .92), (.70, .80), (.80, 1.00), (.95, .84), (1, .70))), tears=((.27, .22, .050), (.55, .30, .060), (.70, .12, .025), (.86, .26, .045)),
+             long=((0, .28), (.10, .50), (.20, .80), (.30, .74), (.40, .78), (.52, .70), (.62, .86), (.74, .72), (.87, .62), (1, .74)))
     return w
 
 

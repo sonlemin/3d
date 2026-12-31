@@ -582,8 +582,9 @@ def _over(points, faces):
     u, v = (np.cross(off, two[None]) * normal).sum(-1) / size, (np.cross(one[None], off) * normal).sum(-1) / size
     high = (off * normal).sum(-1) / np.sqrt(size)
     lost = np.maximum(np.maximum(-u, -v), u + v - 1)
-    score = np.abs(high) + np.maximum(lost, 0) * 1.0
-    pick = np.where(lost < .02, score, 9.0).argmin(1)
+    # over a crease a point can lie beside its own small face, over none: then the nearest counts, not the one on the arm's far side that it happens to stand over
+    reach = np.sqrt(np.maximum((one ** 2).sum(-1), (two ** 2).sum(-1)))
+    pick = np.hypot(high, np.maximum(lost, 0) * reach).argmin(1)
     return high[np.arange(len(points)), pick]
 
 

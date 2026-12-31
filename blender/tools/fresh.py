@@ -38,6 +38,8 @@ SCRIPTS = {  # what must be built here first, because the repository does not ha
     "make/diver_d.py": (["folds"], ["work/bases/diver_d/folds.npz"]),
     "make/hatchling_d.py": (["folds"], ["work/bases/hatchling_d/folds.npz"]),
     "make/crowd.py": ([" / ".join(n + " folds" for n in CROWD)], ["work/bases/%s/folds.npz" % n for n in CROWD]),      # one figure a run; they stand on the three above
+    "make/strike_head.py": (["photographs"], ["work/bases/strike_ash/photographs.json", "work/bases/strike_wool/photographs.json"]),      # the pale struck head and its red wool
+    "make/trapdoor.py": (["tar"], ["work/bases/%s/photographs.json" % n for n in ("pier_tarred", "pier_limed", "rope_tarred")]),
     "make/look_bell.py": (["bronze", "oak", "sally"], ["work/bases/bell_%s/photographs.json" % n for n in ("bronze", "oak", "sally")]),
     "make/look_wedge.py": (["wood"], ["work/bases/split_wood/photographs.json"]),
     "make/look_arms.py": (["skin:c"], ["work/bases/arms_%s_c/photographs.json" % what for what in ("skin", "worn")]),
@@ -97,8 +99,12 @@ def script(name):
 
 def dress(name):
     """The surface of one model. The trapdoor has ten parts that move: it is dressed as one still thing and taken apart again (make/trapdoor.py)."""
-    if name.startswith("arms"):                                                  # their clips come on after the surface: with them the painting takes more memory than there is
-        return blender("tools/dress.py", name) + blender("make/look_arms.py", "clips:" + (name[-1] if name != "arms" else "c"))
+    if name.startswith("arms"):                                                  # out/ holds them with their clips, and with those the painting takes more memory than there is:
+        letter = name[-1] if name != "arms" else "c"                             # so built without, painted, built with again, and the finished ones get theirs last
+        said = blender("make/look_arms.py", letter) + blender("tools/dress.py", name) + blender("make/look_arms.py", letter, "clips")
+        return said + blender("make/look_arms.py", "clips:" + letter)            # new arms need a new patch for the ink: make/arm_ink.py patch, then fit
+    if name == "gate_d":                                                         # its stone is toned to the lamp after every finish
+        return blender("tools/dress.py", name) + blender("make/gate_real.py", "tone")
     if name == "section_break":                                                  # four thousand texels wide: it paints itself, with one photograph in memory at a time
         script = "make/section_break.py"
         return blender(script, "still") + blender(script, "paint") + run(sys.executable, str(HERE / "tools" / "half.py"), "section_break_a") + blender(script, "finished")

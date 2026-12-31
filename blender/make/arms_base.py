@@ -1,6 +1,6 @@
 """arms_base.py: the warden's two bare arms on one skeleton: the base of arms_a, arms_b and arms_c. Real things under it:
-the hand of Godot XR Tools (Miodrag Sejic, CC0, https://github.com/GodotVR/godot-xr-tools) and the arm of MakeHuman's body (CC0,
-https://github.com/makehumancommunity/mpfb2), brought to the build of somebody who works with rope and hammer.
+the hand of Godot XR Tools (Miodrag Sejic, CC0, https://github.com/GodotVR/godot-xr-tools) and the arm of "Body Male - Realistic" (Dan Ulrich, in Blender
+Studio's Human Base Meshes, CC0), brought to the build of somebody of fifty who has hauled rope and swung a hammer all his life (make/arms_form.py).
 
     blender --background --factory-startup --python-exit-code 1 --python <folder>/make/arms_base.py        writes out/arms_base.glb
 
@@ -19,10 +19,10 @@ import pathlib
 import sys
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent / "tools"), str(pathlib.Path(__file__).resolve().parent)]
+import arms_form
 import base
 import bmesh
 import bpy
-import clay
 import figure
 import kit
 import numpy as np
@@ -413,14 +413,14 @@ def worker(h):
     calm *= 1.0 - share[:, [HAND.index("thumb3")]].sum(1)
     spots = even(spots, faces, links, calm, 14)
     out = np.array([1.0, 0.0, 0.0])
-    for digit, high, wide in (("index", 2.2, 9.0), ("middle", 2.8, 9.5), ("ring", 2.2, 8.5), ("little", 2.0, 7.5)):
+    for digit, high, wide in (("index", 3.0, 8.5), ("middle", 3.7, 9.0), ("ring", 3.0, 8.0), ("little", 2.6, 7.0)):
         at = chain[digit][0]
         spots = swell(spots, faces, at + out * 0.010, out, wide / 1000.0, high / 1000.0)
     for a, b in zip(FINGERS, FINGERS[1:]):
-        spots = swell(spots, faces, (chain[a][0] + chain[b][0]) / 2 + out * 0.009 + np.array([0, 0.004, 0]), out, 0.0055, -0.0016)
+        spots = swell(spots, faces, (chain[a][0] + chain[b][0]) / 2 + out * 0.009 + np.array([0, 0.004, 0]), out, 0.0055, -0.0023)
     for digit in FINGERS:                                          # the middle joints
         back = unit(-(frames[digit + "1"][:, 2] + frames[digit + "2"][:, 2]))
-        spots = swell(spots, faces, chain[digit][1] + back * 0.008, back, 0.0070, 0.0009)
+        spots = swell(spots, faces, chain[digit][1] + back * 0.008, back, 0.0070, 0.0016)
     palm = np.array([-1.0, 0.0, 0.0])
     spots = swell(spots, faces, np.array([-0.026, 0.022, -0.028]), unit((-1, 0, -0.5)), 0.022, 0.0025)       # the heel at the little finger's side
     h["spots"] = spots
@@ -438,6 +438,60 @@ def hand():
     spots, chain, frames, turns = relaxed(spots, share, chain, frames)
     h = worker({"spots": spots, "faces": faces, "flat": flat, "share": share, "chain": chain, "frames": frames, "links": links})
     h["spots"], h["plate"] = nail(h["spots"], faces, frames, bed)
+    return rounder(h)
+
+
+def rounder(h, bow=21.0, least=0.0028):
+    """More points where the skin turns fast from one to the next, set out on the round form (Phong's tessellation): a finger near the eye had corners."""
+    spots, faces, flat, share, plate = h["spots"], h["faces"], h["flat"], h["share"], h["plate"]
+    ways = normals_of(spots, faces)
+    count = {}
+    for f in faces:
+        for a, b in zip(f, f[1:] + f[:1]):
+            count[(min(a, b), max(a, b))] = count.get((min(a, b), max(a, b)), 0) + 1
+    new, more, own, nails = {}, [], [], []
+    for (a, b), times in sorted(count.items()):
+        size = np.linalg.norm(spots[a] - spots[b])
+        if times < 2 or size < least or max(plate[a], plate[b]) > 0.0 or ways[a] @ ways[b] > math.cos(math.radians(bow)):
+            continue
+        m = (spots[a] + spots[b]) / 2.0
+        out = sum(m - ((m - spots[k]) @ ways[k]) * ways[k] for k in (a, b)) / 2.0
+        new[(a, b)] = len(spots) + len(more)
+        more.append(m + 0.75 * (out - m))
+        own.append((share[a] + share[b]) / 2.0)
+        nails.append(0.0)
+    if not more:
+        return h
+    points = np.concatenate([spots, more])
+    faces_, flat_ = [], []
+    for f, uv in zip(faces, flat):
+        ring, at = [], []
+        for k in range(len(f)):
+            j = (k + 1) % len(f)
+            ring.append(f[k])
+            at.append(uv[k])
+            mid = new.get((min(f[k], f[j]), max(f[k], f[j])))
+            if mid is not None:
+                ring.append(mid)
+                at.append(tuple((np.array(uv[k]) + uv[j]) / 2.0))
+        split = len(f) == 4 and len(ring) == 6 and [i for i, v in enumerate(ring) if v >= len(spots)]
+        if split and split[1] - split[0] == 3:                      # two sides that face each other: two four-cornered ones
+            i, j = split
+            parts = [list(range(i, j + 1)), list(range(j, 6)) + list(range(0, i + 1))]
+        else:
+            parts, left = [], list(range(len(ring)))
+            while len(left) > 4 or (len(left) == 4 and len(ring) > 4):      # the shortest cut across comes first
+                n = len(left)
+                gap = [np.linalg.norm(points[ring[left[i - 1]]] - points[ring[left[(i + 1) % n]]]) + (ring[left[i]] >= len(spots)) for i in range(n)]      # never the new one itself: it lies nearly on the line between its two
+                i = int(np.argmin(gap))
+                parts.append([left[i - 1], left[i], left[(i + 1) % n]])
+                left.pop(i)
+            parts.append(left)
+        for part in parts:
+            faces_.append([ring[i] for i in part])
+            flat_.append([at[i] for i in part])
+    print("rounder: %d points more, %d triangles instead of %d" % (len(more), sum(len(f) - 2 for f in faces_), sum(len(f) - 2 for f in faces)))
+    h.update(spots=points, faces=faces_, flat=flat_, share=np.concatenate([share, own]), plate=np.r_[plate, nails], links=neighbours(faces_, len(points)))
     return h
 
 
@@ -457,7 +511,7 @@ _t = unit(HAND_UP - ALONG * (HAND_UP @ ALONG))
 FORE_IN_VIEW = np.stack([np.cross(ALONG, _t), ALONG, _t], 1)      # the same three, where the forearm goes straight on
 PALM_TURN = math.degrees(math.atan2(-FORE_IN_VIEW[:, 0] @ OUTER, -FORE_IN_VIEW[:, 0] @ FRONT))       # how far the palm's side is turned from the bend of the elbow
 GIRTH = ((0.010, 0.030, 0.050, 0.080, 0.110, 0.150, 0.190, 0.220, 0.2745, 0.315, 0.355, 0.395, 0.445, 0.515),      # from the wrist up the arm, metres
-         (0.180, 0.178, 0.186, 0.212, 0.240, 0.272, 0.290, 0.288, 0.276, 0.274, 0.288, 0.302, 0.318, 0.330))
+         (0.182, 0.181, 0.189, 0.214, 0.245, 0.281, 0.300, 0.298, 0.281, 0.276, 0.290, 0.304, 0.320, 0.332))
 FILLET = 0.046
 
 
@@ -474,35 +528,6 @@ def middle_line(far, wrist, elbow, shoulder, bend):
     return (1 - t) ** 2 * a + 2 * t * (1 - t) * elbow + t ** 2 * b, -unit(2 * (1 - t) * (elbow - a) + 2 * t * (b - elbow))
 
 
-def human_arm(steps, angles):
-    """The form of MakeHuman's arm: its radius at so many metres of OUR arm up from the wrist, at each angle from the inner line."""
-    body, joints = clay.human()
-    spots, faces = body.v * np.array([-1.0, 1.0, 1.0]), body.f[:, ::-1]
-    s, e, w = (joints["l-" + k] * np.array([-1.0, 1.0, 1.0]) for k in ("shoulder", "elbow", "hand"))
-    thumb = joints["l-finger-2-1"] * np.array([-1.0, 1.0, 1.0]) - joints["l-finger-5-1"] * np.array([-1.0, 1.0, 1.0])
-    along, down, size, upper = unit(w - e), unit(e - s), np.linalg.norm(w - e) / FORE, np.linalg.norm(e - s) / UPPER
-    front = unit(along * (down @ along) - down)
-    outer = np.cross(along, front)
-    palm = math.degrees(math.atan2(thumb @ outer, thumb @ front)) - 90.0
-    tree = tree_of(spots, faces.tolist())
-    out = np.zeros((len(steps), len(angles)))
-    for j, far in enumerate(steps):
-        there = far * size if far <= FORE else FORE * size + (far - FORE) * upper
-        at, way = middle_line(there, w, e, s, FILLET * size)
-        ahead = np.cross(outer, way)
-        around = angles + palm * spiral(far)
-        for i, angle in enumerate(np.radians(around)):
-            hit = tree.ray_cast(Vector(at), Vector(ahead * math.cos(angle) + outer * math.sin(angle)), 0.2)
-            out[j, i] = hit[3] if hit[3] is not None else np.nan
-    for j in range(len(steps)):
-        good = ~np.isnan(out[j])
-        out[j] = np.interp(np.arange(len(angles)), np.nonzero(good)[0], out[j][good], period=len(angles))
-    kernel = np.exp(-0.5 * (np.arange(-4, 5) / 1.8) ** 2)
-    kernel /= kernel.sum()
-    out = sum(k * np.roll(out, i, axis=1) for i, k in zip(range(-4, 5), kernel))
-    return out
-
-
 def spiral(far):
     """The share of the palm's turn that the skin has taken, so far up from the wrist: all at the wrist, none at the elbow."""
     return 1.0 - float(np.clip((far - 0.012) / (0.88 * FORE - 0.012), 0.0, 1.0))
@@ -513,7 +538,24 @@ def ring_length(radii, angles):
     return np.linalg.norm(p - np.roll(p, -1, 0), axis=1).sum()
 
 
-ROWS = (0.0170, 0.0245, 0.0340, 0.0470, 0.0640, 0.0860, 0.1120, 0.1410, 0.1700, 0.1970, 0.2210, 0.2400, 0.2560, 0.2705, 0.2850, 0.3000, 0.3180, 0.3450, 0.3850, 0.4400, 0.5100)
+ROWS = (0.0170, 0.0245, 0.0330, 0.0430, 0.0540, 0.0660, 0.0790, 0.0920, 0.1050, 0.1180, 0.1310, 0.1440, 0.1570, 0.1700, 0.1830, 0.1960, 0.2090, 0.2215, 0.2335, 0.2450, 0.2560, 0.2665, 0.2765, 0.2870, 0.2985, 0.3120, 0.3290, 0.3520, 0.3850, 0.4400, 0.5100)
+CALM, HARD = 0.90, 2.0                                           # how much of the real arm's own relief stays, and how high the muscles of make/arms_form.py stand on it
+
+
+def low(radii, share=0.30):
+    """The arm without its muscles: only what a soft pipe has (the mean, the oval, a little of the three-sided)."""
+    f = np.fft.rfft(radii, axis=1)
+    f[:, 3] *= share
+    f[:, 4:] = 0.0
+    return np.fft.irfft(f, radii.shape[1], axis=1)
+
+
+def muscled(steps, around):
+    """How far the skin lies from the arm's middle, at each place up it and round it: the real arm, its own relief, and the rigger's muscles."""
+    seen = arms_form.real(steps, around, FORE, UPPER, spiral, middle_line, FILLET)
+    soft_ = low(seen)
+    hard = arms_form.relief(np.asarray(steps)[:, None], np.asarray(around)[None])
+    return soft_ + CALM * (seen - soft_) + HARD * (hard - hard.mean(1, keepdims=True))
 
 
 def limb(h):
@@ -555,12 +597,14 @@ def limb(h):
     many = len(ring)
     level = angle[0] + np.arange(many) * 360.0 / many
     level += (angle - level).mean()
-    steps, around = np.array(ROWS), np.linspace(0.0, 360.0, 72, endpoint=False)
-    form = human_arm(steps, around)
+    steps, around = np.array(ROWS), np.linspace(0.0, 360.0, 120, endpoint=False)
+    form = muscled(steps, around)
     own = np.hypot(r[:, 0], r[:, 2])
     rows, sheet = [ring], [np.stack([np.full(many, 0.0), angle], 1)]
     made = [here]
     number = len(here)
+    twice = lambda a, turn_=0.0: np.stack([a, (a + np.r_[a[1:], a[0] + turn_]) / 2.0], 1).ravel()      # the hand's ring has 20 points: the arm twice as many
+    angle, level, own, count_ = twice(angle, 360.0), twice(level, 360.0), twice(own), 2 * many
     for far, radii in zip(steps, form):
         radii = radii * np.interp(far, *GIRTH) / ring_length(radii, np.radians(around))
         part = soft((far - 0.010) / 0.040)
@@ -577,25 +621,28 @@ def limb(h):
             points = points @ twist_.T
             at = WRIST + twist_ @ (at - WRIST)
         made.append(points + at)
-        rows.append(list(range(number, number + many)))
-        number += many
-        sheet.append(np.stack([np.full(many, far), angles], 1))
+        rows.append(list(range(number, number + count_)))
+        number += count_
+        sheet.append(np.stack([np.full(count_, far), angles], 1))
     made.append(made[-1].mean(0)[None] + middle_line(ROWS[-1], WRIST, ELBOW, SHOULDER, FILLET)[1] * -0.012)
     lid = number
     new = []
-    for a, b in zip(rows, rows[1:]):
-        for i in range(many):
-            j = (i + 1) % many
+    for i in range(many):                                           # from the hand's ring to the arm's first, which has twice as many points
+        a, b, j = rows[0], rows[1], (i + 1) % many
+        new += [[a[i], b[2 * i], b[2 * i + 1]], [a[i], b[2 * i + 1], a[j]], [a[j], b[2 * i + 1], b[2 * j]]]
+    for a, b in zip(rows[1:], rows[2:]):
+        for i in range(count_):
+            j = (i + 1) % count_
             new.append([a[i], b[i], b[j], a[j]])
-    for i in range(many):
-        new.append([rows[-1][i], lid, rows[-1][(i + 1) % many]])
+    for i in range(count_):
+        new.append([rows[-1][i], lid, rows[-1][(i + 1) % count_]])
     points = np.concatenate(made)
     # the faces look outward
     f = new[0]
-    out = np.cross(points[f[2]] - points[f[0]], points[f[3]] - points[f[1]])
+    out = np.cross(points[f[1]] - points[f[0]], points[f[2]] - points[f[0]])
     if out @ (points[f].mean(0) - middle) < 0.0:
         new = [f[::-1] for f in new]
-    h.update(view=points, all_faces=faces + new, own_faces=len(faces), rows=rows, ways=np.array([s[:, 1] for s in sheet]), fars=np.r_[-float(q[ring, 1].mean()), steps], lid=lid, q=q)
+    h.update(view=points, all_faces=faces + new, own_faces=len(faces), rows=rows, ways=[s[:, 1] for s in sheet], fars=np.r_[-float(q[ring, 1].mean()), steps], lid=lid, q=q)
     return h
 
 
@@ -775,20 +822,24 @@ def sheet_of(h):
         if j == 0:
             u_of.append(np.zeros(len(row) + 1))
         else:                                                       # measured on the skin itself, evened out round the ring
-            step = np.linalg.norm(points[row] - points[h["rows"][j - 1]], axis=1)
+            before = points[h["rows"][j - 1]]
+            if len(before) < len(row):                              # the hand's ring: half as many points
+                before = np.stack([before, (before + np.roll(before, -1, 0)) / 2.0], 1).reshape(-1, 3)
+                u_of[-1] = np.zeros(len(row) + 1)
+            step = np.linalg.norm(points[row] - before, axis=1)
             step = 0.5 * step + 0.5 * step.mean()
             u_of.append(u_of[-1] + np.r_[step, step[0]])
-    many = len(h["rows"][0])
     index = {v: (j, i) for j, row in enumerate(h["rows"]) for i, v in enumerate(row)}
     for f in h["all_faces"][h["own_faces"]:]:
         known = [index[v] for v in f if v in index]
-        wrap = {i for _j, i in known} == {0, many - 1}
+        parts = [i / len(h["rows"][j]) for j, i in known]
+        wrap = max(parts) - min(parts) > 0.5
         uv = []
         for v in f:
             if v in index:
                 j, i = index[v]
-                i = many if wrap and i == 0 else i
-                uv.append((float(u_of[j][i]), float(v_of[j][i])))
+                i = len(h["rows"][j]) if wrap and i == 0 else i
+                uv.append((float(u_of[j][i]) if j else 0.0, float(v_of[j][i])))
             else:
                 uv.append(None)
         lid = [p for p in uv if p]

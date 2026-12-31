@@ -18,7 +18,8 @@ Real things that the models here are built on, or whose photographs lie on them.
 |---|---|---|---|---|
 | `grappler_d.py`, `diver_d.py`, `hatchling_d.py`: the dead | Mourners from the tomb of Philip the Bold, Duke of Burgundy, 1404 to 1410 (1940.128, 1958.66, 1958.67) | carved by Claus de Werve, scanned by the Cleveland Museum of Art | CC0 1.0 | https://www.clevelandart.org/art/1940.128, /art/1958.66, /art/1958.67 |
 | the same | Mourner from the tomb of John the Fearless and Margaret of Bavaria, 1443 to 1445 (1940.129) | carved by Jean de la Huerta, scanned by the Cleveland Museum of Art | CC0 1.0 | https://www.clevelandart.org/art/1940.129 |
-| the same three: hands, arms and legs; `arms_base.py`: the warden's forearms | The base mesh of MakeHuman | MakeHuman Team | CC0 1.0 | https://github.com/makehumancommunity/mpfb2 |
+| the same three: hands, arms and legs | The base mesh of MakeHuman | MakeHuman Team | CC0 1.0 | https://github.com/makehumancommunity/mpfb2 |
+| `arms_form.py`: the warden's forearms; `ally_face.py`: the ally's head | Body Male - Realistic, in Human Base Meshes 1.4.1 | Dan Ulrich, Blender Studio | CC0 1.0 | https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip |
 | `dressed.py` (`ally_a.py`, `ally_b.py`, `ally_c.py`): the ally's body, and the suits that coats, shirts and breeches were cut from | The base mesh of MakeHuman and its system clothes (male_elegantsuit01, male_casualsuit01, male_casualsuit06) | MakeHuman Team; the suits: Data Collection AB, Joel Palmius, Jonas Hauquier | CC0 1.0 | https://github.com/makehumancommunity/mpfb2 |
 | `ally_a.py`, `ally_b.py`: boots | Boots_Ankle_Male (toigo_ankle_boots_male) | MRT, put up by toigo | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/shoes01.html |
 | `ally_c.py`: boots | male_boots (culturalibre_male_boots) | culturalibre, after Roachburn | CC0 1.0 | https://static.makehumancommunity.org/assets/assetpacks/shoes01.html |
@@ -63,13 +64,16 @@ Real things that the models here are built on, or whose photographs lie on them.
 | `scanwall.py`, `photo.py` | Broken Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/broken_wall |
 | `look_arms.py`, `photo.py`, `ally_wear.py` | Brown Leather | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_leather |
 | `letters.py`: the sunk field of a carved name | Fine Grained Wood | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/fine_grained_wood |
+| `strike_head.py`: the pale heads that are struck | Ash Veneer | Jenelle van Heerden | CC0 1.0 | https://polyhaven.com/a/ash_veneer |
+| `landing_floor.py` | Monastery Stone Floor | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/monastery_stone_floor |
+| `landing_floor.py` | Stony Dirt Path | eye-candy.xyz | CC0 1.0 | https://polyhaven.com/a/stony_dirt_path |
 | `boards.py` | Brown Planks 09 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/brown_planks_09 |
 | `real_hand.py`, `look_arms.py`, `photo.py`, `ally_wear.py` | Caban | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/caban |
-| `look_bell.py`: the wool grip on the bell's rope; `photo.py` | Curly Teddy Natural | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/curly_teddy_natural |
+| `look_bell.py`: the wool grip on the bell's rope; `strike_head.py`: the red band; `photo.py` | Curly Teddy Natural | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/curly_teddy_natural |
 | `photo.py`, `ally_wear.py` | Hessian 380 | colormass, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/hessian_380 |
 | `boards.py` | Planks Brown 10 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/planks_brown_10 |
 | `photo.py` | Plastered Stone Wall | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/plastered_stone_wall |
-| `landing.py` | Red Sandstone Pavement | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/red_sandstone_pavement |
+| `landing.py`, `landing_floor.py` | Red Sandstone Pavement | Amal Kumar | CC0 1.0 | https://polyhaven.com/a/red_sandstone_pavement |
 | `scanwall.py`, `photo.py` | Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rock_face_03 |
 | `photo.py`: the burst stone of the nest | Rock Boulder Dry | Dimitrios Savva, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/rock_boulder_dry |
 | `photo.py` | Rock Wall 02 | Rob Tuytel | CC0 1.0 | https://polyhaven.com/a/rock_wall_02 |
@@ -92,6 +96,22 @@ Photographs from museums, libraries and archives were only looked at while build
 |---|---|---|---|
 | Wolfenschiessen, 1930; Frasco, 1934; Blatten, before 1936 | Rudolf Zinggeler, Swiss National Library (EAD-ZING-9251, -15709, -5760) | public domain | https://commons.wikimedia.org/wiki/File:CH-NB_Archive_Rudolf_Zinggeler_EAD-ZING-9251.tif, and the same with 15709 and 5760 |
 | Vlkolínec, house number 9043, 2023 | Fallaner | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) | https://commons.wikimedia.org/wiki/File:Fatra_2023_P286_Vlkolinec_house_number_9043.jpg |
+
+Looked at for the second version of these models (2026-12-31), nothing copied:
+
+| For | Picture | Author | Licence | Address |
+|---|---|---|---|---|
+| the struck heads | Wooden stake holding guy rope | User:H (English Wikipedia) | public domain | https://commons.wikimedia.org/wiki/File:Wooden_stake_holding_guy_rope.jpg |
+| the same | A mallet; a chisel, with the adze 96.4.7 | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/559637, https://www.metmuseum.org/art/collection/search/547575 |
+| `gate_real.py` | East Gate, Winchelsea | J. M. W. Turner, The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/382969 |
+| the same | Old bridge, Stirling | Library of Congress | public domain | https://commons.wikimedia.org/wiki/File:Old_bridge,_Stirling,_Scotland-LCCN2002695059.jpg |
+| the same | Arch in Farmyard, Swansea | Cleveland Museum of Art | CC0 1.0 | https://clevelandart.org/art/1991.40 |
+| the same: the lamp | Le premier réverbère | not named | public domain | https://commons.wikimedia.org/wiki/File:T4-_d018_-_Fig._007._%E2%80%94_Le_premier_r%C3%A9verb%C3%A8re.png |
+| the same: the lamp | Wall Bracket for a Lamp | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/472750 |
+| `arms_form.py` | Study of a hand | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/191861 |
+| `ally_face.py` | The face of an old man; two portraits of old men | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/623026, https://www.metmuseum.org/art/collection/search/440840, https://www.metmuseum.org/art/collection/search/437055 |
+| `ally_c.py` | Standing Old Man Leaning On a Staff; Standing Youth Leaning on a Long Staff | The Metropolitan Museum of Art | CC0 1.0 | https://www.metmuseum.org/art/collection/search/340216, https://www.metmuseum.org/art/collection/search/338614 |
+| the same | A log driver of Løten | Domkirkeodden | public domain | https://www.europeana.eu/item/753/_011012774256 |
 
 On the six sheets of the traps, `pictures/six_trapdoor_*.jpg` and `pictures/six_swingbeam_*.jpg`, stand these. All are public domain or CC0. The machines of `look_trapdoor.py` and `look_swingbeam.py` are made after them:
 

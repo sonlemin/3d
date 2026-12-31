@@ -250,6 +250,7 @@ class Worn:
         n = arms_skin.SIDE
         self.colour, self.way, self.rough = np.zeros((n, n, 3), dtype=np.float32), np.zeros((n, n, 3), dtype=np.float32), np.zeros((n, n, 1), dtype=np.float32)
         self.there = np.zeros((n, n), dtype=bool)
+        self.pen = np.zeros((n, n, 2), dtype=np.float16)             # its strokes of ink, as arms_skin.Strokes gives them
         self.hidden = {".L": np.zeros(len(h["triangles"]), dtype=bool), ".R": np.zeros(len(h["triangles"]), dtype=bool)}
 
     def room(self, long, wide):
@@ -374,6 +375,8 @@ class Worn:
         rows_, cols__ = (np.arange(py) + y0), (np.arange(px) + x0)
         spot = np.ix_(rows_, cols__)
         self.colour[spot], self.rough[spot], self.there[spot] = np.clip(np.swapaxes(got, 0, 1), 0.003, 0.9), np.clip(dull.T[..., None], 0.1, 1.0), True
+        if hasattr(cloth, "ink"):
+            self.pen[spot] = np.swapaxes(cloth.ink(U.ravel().astype(np.float32), V.ravel().astype(np.float32), S.ravel().astype(np.float32), W.ravel().astype(np.float32)).reshape(px, py, 2), 0, 1)
         way = np.stack([-(sx + cx), -(sy + cy), np.ones_like(sx)], -1)
         self.way[spot] = np.swapaxes(unit(way), 0, 1)
         return low
@@ -630,6 +633,7 @@ class Worn:
         there = self.there
         folder = base.HERE / name
         arms_skin.keep(folder / "textures" / "colour.png", kit.display(arms_skin.spread(self.colour, there, 8)))
+        np.save(folder / "textures" / "ink.npy", arms_skin.spread(self.pen, there, 4))
         way = arms_skin.spread(self.way, there, 8)
         arms_skin.keep(folder / "textures" / "normal.png", np.where(np.abs(way).sum(-1, keepdims=True) > 0, way, np.array([0.0, 0.0, 1.0], dtype=np.float32)) * 0.5 + 0.5)
         arms_skin.keep(folder / "textures" / "rough.png", np.repeat(arms_skin.spread(self.rough, there, 8), 3, axis=2))

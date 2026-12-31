@@ -3,7 +3,8 @@
     ../ink/light.sh timeout 300 ../blender-5.2.6/blender --background --factory-startup --python-exit-code 1 --python make/look_wedge.py -- wood a b c
         wood      work/bases/split_wood/: the photograph of fresh split wood for the cut sides
         a b       out/wedge_<letter>.glb and out/nest_crack_<letter>.glb (its part "loose" is what bursts out later: about 60 cm wide)
-        c         out/wedge.glb: the picked one. Its stone, and the slab of the town's landing, are finished and move: make/nests.py, which builds with what is here
+        c         out/wedge.glb: the one of the game: 39 cm of split ash with the bridge's struck head (make/strike_head.py): a broad pale butt, broomed by blows, red wool below it.
+                  The two nests it goes into: make/nests.py, which builds with what is here
 
 The stone is always block N itself (make/far_pier.py: the same measured rock, the same outline); it is broken here, not modelled anew.
 
@@ -691,14 +692,53 @@ def wedge(letter):
         ring = shape.band(shape.outline(h / 2 + 0.0024, w / 2 + 0.0024, c), 0.0062, -0.016, 0.016)
         m.solid(ring, "iron", by=Matrix.Translation((0, -s, 0)) @ Matrix.Rotation(math.radians(90.0), 4, "X"), crease=40.0)
         items += m.items
-    else:                                                  # broad and thin, split in layers
-        made = billet(chance, 0.42, (0.150, 0.178), (0.010, 0.064), 6, chamfer=(0.002, 0.002), crush=0.0060, checks={2: 0.19, 4: 0.09}, step=(0.0030, 0.0062), tear=0.012, stations=5, splinters=11, burst=True)
-        items = [wood(home, made, name, {1: "gray", 0: "gray"}, 7)]
+    else:                                                  # the one of the game: the bridge's struck head on a split wedge of the same ash
+        import strike_head
+        long, wide, high, short = 0.39, 0.140, 0.095, 2 / 3      # its head is a third shorter than the pins': driven home, the stone reaches up to the red
+        by = Matrix.Translation((0, -long, 0)) @ Matrix.Rotation(math.radians(90.0), 4, "X") @ Matrix.Diagonal((1.0, 1.0, short, 1.0))
+        items = strike_head.butt(home, wide=wide, high=high, head=0.052 / short, wool=strike_head.WOOL / short, seed=8, by=by)
+        items.append(blade(home, chance, long, 0.092, (wide * 0.44, high * 0.44), (0.047, 0.0045)))
     whole = kit.join(items, name)
     base.settle(whole)
     print("wedge %s: %d triangles" % (letter, sum(len(p.vertices) - 2 for p in whole.data.polygons)))
     kit.export(name)
     return kit.check(name)
+
+
+def blade(home, chance, long, top, broad, thin):
+    """The wedge below its head: split and cut with an axe, eight-sided at the top, thin as a finger at the end. `broad`, `thin`: half its sizes there."""
+    import strike_head
+    made = bmesh.new()
+    layer, rows = made.loops.layers.uv.new("UVMap"), []
+    stops = [top + (long - top) * t for t in (0.0, 0.14, 0.33, 0.52, 0.71, 0.88, 1.0)]
+    lean = [[chance.uniform(-1, 1) for _k in range(8)] for _s in stops]
+    for n, s in enumerate(stops):
+        t = (s - top) / (long - top)
+        w, h = broad[0] + (thin[0] - broad[0]) * t ** 0.9, broad[1] + (thin[1] - broad[1]) * t
+        c = min(0.016 * (1 - t) + 0.003, 0.45 * h)
+        ring = [(-w + c, -h), (w - c, -h), (w, -h + c), (w, h - c), (w - c, h), (-w + c, h), (-w, h - c), (-w, -h + c)]
+        rows.append([made.verts.new((x + 0.0016 * lean[n][k], -long + s + (0.006 * lean[n][k] if n == 6 else 0.0), z * (1.0 + 0.05 * lean[n][k]))) for k, (x, z) in enumerate(ring)])
+    round_ = [0.0]
+    for k in range(8):
+        round_.append(round_[-1] + (rows[0][(k + 1) % 8].co - rows[0][k].co).length)
+    for a, b in zip(rows, rows[1:]):
+        for k in range(8):
+            j = (k + 1) % 8
+            for loop, i in zip(made.faces.new((a[k], a[j], b[j], b[k])).loops, (k, k + 1, k + 1, k)):
+                loop[layer].uv = (0.06 + loop.vert.co.y + long, 0.004 + round_[i])
+    for row in (rows[0][::-1], rows[-1]):
+        for loop in made.faces.new(row).loops:
+            loop[layer].uv = (strike_head.ENDS[0] + loop.vert.co.x * 0.7, strike_head.END + loop.vert.co.z * 0.7)
+    bmesh.ops.triangulate(made, faces=made.faces)
+    outward(made)
+    mesh = bpy.data.meshes.new("blade")
+    made.to_mesh(mesh)
+    made.free()
+    mesh.materials.append(base.use("strike_ash", strike_head.ASH))
+    item = bpy.data.objects.new("blade", mesh)
+    home.objects.link(item)
+    kit.crisp(item, 25.0)
+    return item
 
 
 def stone_a(home):

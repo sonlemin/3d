@@ -96,6 +96,21 @@ Sonlm: "Is there more things to model or asset? do them". Claude compared the de
 | Fog that turns under a Diver, falling dust, a burst, chimney smoke, fog banks | `night_effects.jpg` | Calculated like real air, not painted. With them come pale signs for players who cannot hear |
 | The thirteen skies as files for the game | `skies_in_godot.jpg` | Left Blender, right the game's engine. Which skies the game gets is still your word |
 
+## Made again on 2026-12-31
+
+Sonlm asked for five fixes, one round. Same names, same clips. Two raters who knew nothing of the work gave marks from the pictures alone (1 to 10): Fable, then Opus 5.6. The aim was 8 from both; nothing got it.
+
+| Thing | Picture in `pictures/` | What is new | Marks |
+|---|---|---|---|
+| Gate, town | `night_gate_d.jpg`, `night_town_d.jpg` | A true stone arch; the lamp's flame is turned away from the bridge; bigger windows | 7 and 7.5; 7 and 7.5 |
+| Landing and yard, wedge, nest crack | `night_landing_d.jpg`, `night_yard_d.jpg`, `night_wedge_done.jpg`, `night_nests.jpg` | Old flags in earth and moss; a star crack at both nests; a bigger wedge | 6 and 7; 7 and 7.5; 5.5 and 7 |
+| Trapdoor, swing-beam, practice pin | `night_trapdoor_done.jpg`, `night_swing_beam_done.jpg`, `night_practice_pin_done.jpg` | Pale beaten head and red wool on all that is struck | 7 and 8; 6.5 and 7; 6 and 7 |
+| Diver | `night_diver_done.jpg`, `six_diver_done.jpg` | Cloth wings, a bird's stoop | 7 and 6.5 |
+| Arms | `night_arms_done.jpg` | Muscles, live ink, scars | 6.5 and 6.5 |
+| Ally | `night_ally_done.jpg`, `six_ally_done.jpg` | A real, old face; both hands on the pole; new clothes | 7 and 7.5 |
+
+What both raters named: branches of the lantern poles cross windows; the Diver and the ally are too dark from afar; the landing of the dive is a heap; the crack looks like an ornament more than a hole; the paving has hardly any ink beside the hatched pillars; the hands on the rope look like mittens. One of them: the ally's red scarf is the red that marks things to strike.
+
 ## Not drawn yet
 
 | Question | Ideas, the proposal first | Pick |

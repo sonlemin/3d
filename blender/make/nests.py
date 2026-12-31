@@ -4,21 +4,25 @@
     ... -- try nest_slab      only the stones and their fall, no export: numbers, and work/nests/<name>.blend to look at
 
 What they do in the game: a nest sobs for 40 s inside a pier. Whoever hears it has to come and hammer a wedge into the stone, six blows in 3 s; or it bursts, and
-four hatchlings come out. The far pier's stone is letter c of make/look_wedge.py, picked on 2026-12-24: its face has flaked off in a shell and lies open, fresh and pale.
-The town's nest lies under the landing's slab number 8 (make/landing.py): the one that always had an old crack, left of the way, nearest to where the sobbing comes from.
+four hatchlings come out.
+Both wear one sign, and it is part of the stone itself: a star. Something struck it from inside; the middle is broken out, black and as wide as a hand is long, seven cracks run
+from there and grow thin, the pieces round the hole stand up out of the stone like a crown, and along the cracks the stone is broken fresh and pale. So one finds it by lantern
+light, from 3 m and flat from the bridge's end. The wedge goes into the middle; driven home it fills the hole, the crown lies down round it and the cracks close.
+The town's nest lies under the biggest flag of the landing (make/landing_floor.py), left of the way, nearest to where the sobbing comes from.
 Until it sobs for the first time the game shows the whole stone (part "nest_stone" of far_pier and of landing); then it hides that one and shows the model made here.
 
 Clips, 30 pictures a second:
   heave   1.2 s  (only the slab) it breaks from below, and its pieces stand up round the hole
   sob     2.0 s  one breath behind the stone: the pieces lift a few millimetres and lie down again
-  shut    3.0 s  six blows, one each half second, as in the hands' "wedge_drive" and "wedge_down"; the bone "wedge" goes in with each, 25 cm in all: hang the wedge on it
+  shut    3.0 s  six blows, one each half second, as in the hands' "wedge_drive" and "wedge_down"; the bone "wedge" goes in with each, 25 cm in all, slantwise as the hammer swings
+                 (TILT): hang the wedge on it; the crown lies down
   burst   2.6 s  pushed from inside at 0.10 and at 0.65 s, broken open at 1.20 s; the stones fly, fall and lie. The hatchlings start at 1.20 s
   burst_gap      the same for the far pier when the planks before it are gone: nothing holds the stones, they go down into the dark
 
 How the stones fall is not drawn by hand: Blender's own sums for solid bodies (Bullet) let each piece fly with its weight, strike the others, the planks or the paving, and come to rest.
 
-Real things: the shell and the bed joint as in make/look_wedge.py (benchmark stone in Hamilton Street, the broken abutment HAER PA-500-8); for the slab: pavement lifted and broken by roots
-and frost, looked at only: https://commons.wikimedia.org/wiki/Category:Pavement_damaged_by_tree_roots .
+Real things: stone struck in one point breaks in a star, with a hole in the middle and flakes off the edges: "All Cracked Up", looked at only:
+https://commons.wikimedia.org/wiki/File:NS-01913_-_All_Cracked_Up.._(29047869241).jpg ; pavement lifted and broken by roots and frost, looked at only: https://commons.wikimedia.org/wiki/Category:Pavement_damaged_by_tree_roots .
 Local axes. nest_crack: x right, y into the wall, z up, from the middle of the stone's face (0, 30, 1.2 on the bridge). nest_slab: x right, y toward the bridge, z up, from the middle of the slab.
 """
 import math
@@ -31,7 +35,7 @@ import bmesh
 import bpy
 import figure
 import kit
-import landing
+import landing_floor
 import look_wedge as first
 import numpy as np
 import scanwall
@@ -40,7 +44,10 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 from mathutils.geometry import tessellate_polygon
 
 FPS = kit.FPS
-CUT = 8                                                          # the landing's slab over the nest
+STAR = (0.004, -0.158)                                           # the middle of the far pier's star, from the middle of the stone's face
+LONG, OUT = 0.39, 0.33                                           # the wedge, and how much of it stands out before the first blow; the six blows drive it 25 cm
+# The eye for the hands' clips: "wedge_down" at (-0.93, -1.460, 1.6), look -56.5 degrees; "wedge_drive" at (0.004, 28.777, 1.6), look -9 (seen in make/floor_night.py, blow())
+TILT = {"nest_crack": 12.0, "nest_slab": 11.5}                   # degrees: the wedge goes in a little upward in the wall, a little toward the warden in the floor: along the hammer's blow
 OPEN = 1.20                                                      # when it breaks open
 PUSHES = ((0.10, 0.45), (0.65, 0.75), (OPEN, 0.0))               # when it is pushed from inside before that, and how strongly
 FLAT = Matrix.Rotation(math.radians(-90.0), 4, "X")              # a stone in a wall, laid on its back in the floor
@@ -52,30 +59,78 @@ def soft(t):
 
 
 # ------------------------------------------------------------------------------------------------------------------ the town's slab
-def slab_corners():
-    """The outline of the landing's slab 8 as one stone, and its old crack, in the landing's axes."""
-    one, two = [(part, photo) for n, _k, part, _kinds, photo in landing.laid() if n == CUT]
-    a, b = one[0], two[0]
-    return np.concatenate([a[:6], b[1:9]]), np.array([a[5], a[6], a[7], a[0]]), one[1]
-
-
 class Slab(first.Slab):
-    """The landing's slab 8: x to the right, z toward the bridge, y downward."""
+    """The flag of the landing: x to the right, z toward the bridge, y downward."""
+    skins = ("stone_path", "stone_fresh", "nest_dark")
 
     def __init__(self, seed):
         self.chance, self.seed = random.Random(seed), seed
-        self.corners, line, self.photo = slab_corners()
-        self.middle = (self.corners.min(0) + self.corners.max(0)) / 2
-        half = np.ptp(self.corners, axis=0) / 2 + 0.01
-        self.xs, self.zs = np.arange(-half[0], half[0], first.STEP), np.arange(-half[1], half[1], first.STEP)
+        self.corners, self.photo, self.middle = landing_floor.flag(), landing_floor.sandstone, np.array(landing_floor.AT)
+        low, high = self.corners.min(0) - self.middle - 0.01, self.corners.max(0) - self.middle + 0.01
+        self.xs, self.zs = np.arange(low[0], high[0], first.STEP), np.arange(low[1], high[1], first.STEP)
         self.x, self.z = np.meshgrid(self.xs, self.zs)
         self.whole = first.outline([tuple(c - self.middle) for c in self.corners], self.x, self.z)
         self.gap, self.old = np.full(self.x.shape, 9.0), np.zeros(self.x.shape, dtype=int)
-        self.line = line - self.middle
 
     def rock(self, p):
         p = np.asarray(p, dtype=float).reshape(-1, 2)
-        return 0.0090 + 0.0014 * (scanwall.noise(p[:, 0], p[:, 1], 0.22, self.seed) - 0.5)
+        return 0.0080 + 0.0014 * (scanwall.noise(p[:, 0], p[:, 1], 0.22, self.seed) - 0.5)
+
+
+def star(s, middle, rays, mouth, thin, seed, big=1.0):
+    """Breaks a stone in a star. `rays`: (degrees, how far, bend); each is broad at the hole and `thin` (half its width) at its end. `mouth`: the hole, (degrees, how far).
+    Returns places where stone went off in flakes, for Stone.piece: broad at the hole, narrower outward."""
+    chance, flakes = random.Random(seed), [(*middle, 0.23, 0.058)]
+    for angle, far, bend in rays:
+        a = math.radians(angle)
+        spots = []
+        for share, half in ((0.0, 0.020), (0.055, 0.0175), (0.13, 0.0115), (0.24, 0.0062), (0.40, 0.0042), (far, thin)):
+            if share < far or share == far:
+                off = bend * math.sin(math.pi * min(1.0, share / 0.40)) + chance.uniform(-0.010, 0.010) * (share > 0.06)
+                share = min(share, far)
+                spots.append((middle[0] + share * math.cos(a) - off * math.sin(a), middle[1] + share * math.sin(a) + off * math.cos(a), half * (big if share < 0.30 else 1.0)))
+        s.crack(spots, rough=0.010, step=0.034)
+        flakes += [(x, z, 0.085, much * big) for (x, z, _h), much in zip(spots[2:5], (0.050, 0.036, 0.024))]
+    s.hole([(middle[0] + d * big * math.cos(math.radians(a)), middle[1] + d * big * math.sin(math.radians(a))) for a, d in mouth])
+    return tuple(flakes)
+
+
+MOUTH = [(-14, 0.088), (12, 0.080), (36, 0.061), (62, 0.074), (88, 0.056), (116, 0.066), (141, 0.062), (168, 0.090), (193, 0.078), (216, 0.060), (243, 0.069), (270, 0.054), (296, 0.068), (322, 0.062)]
+
+
+def crown(s, mask, middle, outward, flat, near, far, chance):
+    """How a piece of the star stands up: it turns about its outer end, its inner end comes out of the stone. `near`, `far`: degrees at the hole and at the rim."""
+    spots = np.stack([s.x[mask], s.z[mask]], 1) - np.array(middle)
+    way = spots.mean(0)
+    dist = np.hypot(*way)
+    way = way / dist
+    along = spots @ way
+    spot3 = lambda q: flat @ Vector((q[0], 0.0, q[1]))
+    r3 = (spot3(way) - spot3((0.0, 0.0))).normalized()
+    lift = far + (near - far) * max(0.0, 1.0 - max(0.0, along.min() - 0.05) / 0.22) + chance.uniform(-1.5, 1.5)
+    pivot = spot3(np.array(middle) + way * along.max()) - outward * 0.02
+    turn = Matrix.Rotation(math.radians(lift), 4, outward.cross(r3)) @ Matrix.Rotation(math.radians(chance.uniform(-2.5, 2.5)), 4, r3)
+    return Matrix.Translation(pivot + outward * (0.004 + 0.012 * (along.max() < 0.30))) @ turn @ Matrix.Translation(-pivot), r3
+
+
+def crumbs(s, home, middle, mask, many, chance):
+    """Broken-off bits that lie on a piece near the hole; they are part of it."""
+    spots = np.argwhere(mask & (np.hypot(s.x - middle[0], s.z - middle[1]) < 0.30) & (s.f > 0.030))
+    out = []
+    for _k in range(many if len(spots) else 0):
+        i, j = spots[chance.randrange(len(spots))]
+        x, z, size = s.x[i, j], s.z[i, j], chance.uniform(0.006, 0.016)
+        made = bmesh.new()
+        bmesh.ops.create_icosphere(made, subdivisions=1, radius=1.0)
+        for v in made.verts:
+            v.co = Vector((v.co.x * size * chance.uniform(0.7, 1.4), v.co.y * size * chance.uniform(0.35, 0.65), v.co.z * size * chance.uniform(0.6, 1.2)))
+        bmesh.ops.dissolve_limit(made, angle_limit=math.radians(24), verts=made.verts, edges=made.edges)
+        bmesh.ops.transform(made, matrix=Matrix.Translation((x, -float(s.rock([(x, z)])[0]) - 0.25 * size, z)), verts=made.verts)
+        kinds = made.faces.layers.int.new("kind")
+        for f in made.faces:
+            f[kinds] = 1
+        out.append(first.Stone.item(s, home, made))
+    return out
 
 
 def hollow(stone, home, ring, rings, dark, seed, uv_up=0.7):
@@ -200,7 +255,7 @@ def best(hows, run, loose, good, word):
     for how in hows:
         flown = run(how)
         ends = [tuple(way[-1] @ middle_of(p)) for way, p in zip(flown, loose)]
-        value = good(ends) - 0.5 * max(0.0, max((way[-1].to_translation() - way[-4].to_translation()).length for way in flown) * FPS / 3 - 0.15)
+        value = good(ends) - 3.0 * max(0.0, max((way[-1].to_translation() - way[-4].to_translation()).length for way in flown) * FPS / 3 - 0.15)
         if kept is None or value > kept[0]:
             kept = (value, how, flown)
     best.how = kept[1]
@@ -291,13 +346,29 @@ def middle_of(piece):
 def nest_crack():
     name = "nest_crack"
     home = kit.start(name, reference=False)
-    s, rest, loose, (x, z) = first.stone_c(home)
-    loose, rest = loose + rest[-2:], rest[:-2]                    # the masons' two old wedges drop out with the stones
-    mouth = [(-0.335, -0.425), (-0.355, -0.34), (-0.312, -0.24), (-0.362, -0.10), (-0.315, 0.035), (-0.205, 0.100), (-0.135, 0.192), (-0.010, 0.175), (0.065, 0.085), (0.180, 0.098), (0.260, 0.015),
-             (0.232, -0.10), (0.310, -0.19), (0.286, -0.31), (0.345, -0.38), (0.325, -0.425), (0.16, -0.430), (0.0, -0.432), (-0.17, -0.430)]
-    rest.append(hollow(s, home, mouth, [(0.050, 1.02, 0.03), (0.140, 1.05, 0.10), (0.250, 0.98, 0.16), (0.360, 0.86, 0.20), (0.470, 0.70, 0.20), (0.570, 0.48, 0.15)], 3, 3))
+    s, chance = first.Stone(14), random.Random(5)
+    s.skins = ("stone_dark", "stone_break", "nest_dark")           # darker than in the floor: by lantern light the wedge has to be the palest thing here
+    x, z = STAR
+    loop = [(-0.330, -0.47), (-0.350, -0.27), (-0.300, -0.15), (-0.335, -0.02), (-0.235, 0.085), (-0.120, 0.100), (-0.035, 0.190), (0.085, 0.150), (0.150, 0.075), (0.255, 0.060), (0.275, -0.06),
+            (0.335, -0.16), (0.295, -0.27), (0.335, -0.47)]      # so far it is loose: down to the joint under it. Every crack beyond it runs to the edge: Stone.piece() can make no ring
+    s.crack([(*p, 0.0030 + 0.0010 * (k % 3)) for k, p in enumerate(loop)], rough=0.010, step=0.040)
+    flakes = star(s, STAR, [(8, 0.80, 0.012), (52, 0.36, -0.014), (105, 0.70, 0.008), (150, 0.95, -0.010), (196, 0.37, 0.014), (247, 0.36, 0.006), (305, 0.40, -0.008)], MOUTH, 0.0030, 7, 1.15)
+    inside = first.outline(loop, s.x, s.z)
+    loose, rest, waits, inward = [], [], {}, {}
+    out, ahead = Vector((0, -1, 0)), Matrix()
+    for k, (mask, (px, pz)) in enumerate(s.broken()):
+        if (inside[mask] > 0).mean() > 0.5:
+            piece = s.piece(home, mask, deep=0.151 + 0.0013 * (k * 5 % 9), apart=0.085, off=0.0036, flakes=flakes, chip=(0.007, 0.012), bare=0.02)
+            bone = "stone_%d" % (len(loose) + 1)
+            waits[bone], inward[bone] = crown(s, mask, STAR, out, ahead, 13.0, 6.0, chance)
+            loose.append(kit.join([piece, *crumbs(s, home, STAR, mask, 1, chance)], "piece"))
+        else:
+            rest.append(s.piece(home, mask, (0, 0.003 * (k % 2), 0), apart=0.11, off=0.0036, chip=(0.004, 0.008), rim_step=0.11, flakes=flakes))
+    middle = np.mean(loop, 0)
+    mouth = [(x_, max(z_, -0.432)) for x_, z_ in (tuple(middle + (np.array(p) - middle) * 0.975) for p in [*loop, (0.16, -0.47), (0.0, -0.47), (-0.16, -0.47)])]
+    rest.append(hollow(s, home, mouth, [(0.050, 1.02, 0.03), (0.140, 1.05, 0.10), (0.250, 0.98, 0.16), (0.360, 0.86, 0.20), (0.470, 0.70, 0.20), (0.570, 0.48, 0.15)], 1, 3))
     heads = {"stone_%d" % (k + 1): middle_of(p) for k, p in enumerate(loose)}
-    heads["wedge"] = Vector((x, first.SET - first.FACE, z))
+    heads["wedge"] = wedge_at(name, 0.0).to_translation()
     rig = skeleton(home, heads)
     planks = [((-2.5, y - 0.25, -1.28), (2.5, y + 0.25, -1.2)) for y in (-0.3125, -0.9375, -1.5625, -2.1875, -2.8125, -3.4375, -4.0625, -4.6875)]      # those of section 1; the wall is y 0
     wall = [((-3.0, 0.02, -1.6), (3.0, 0.5, first.BED)), ((-3.0, 0.02, 0.23), (3.0, 0.5, 1.2)), ((-3.0, 0.02, first.BED), (-0.40, 0.5, 0.23)), ((0.38, 0.02, first.BED), (3.0, 0.5, 0.23))]
@@ -318,49 +389,60 @@ def nest_crack():
         way = sum(1 for e in on if abs(e[0]) < 0.40)
         return len(on) - 1.0 * way - 2.0 * max(0.0, far - 2.3) - 2.0 * max(0.0, max(abs(e[0]) for e in ends) - 1.9)
     hows = [(fast, wide, lift) for fast in (2.6, 3.2, 3.8) for wide in (1.0, 1.6, 2.2) for lift in (0.02, 0.07)]
-    falls = {"burst": best(hows, lambda how: fly(loose, planks + wall, strikes(*how), 2.6 - OPEN, 5), loose, good, "crack")}
-    falls["burst_gap"] = fly(loose, wall, strikes(*best.how), 2.6 - OPEN, 5)
-    return finish(name, home, rest, loose, heads, rig, moves(loose, heads, falls, {k: Matrix() for k in heads}, outward=Vector((0, -1, 0)), wedge_way=Vector((0, 1, 0))))
+    for piece, key in zip(loose, heads):                         # they fly from where they stand
+        piece.matrix_world = waits[key]
+    bpy.context.view_layer.update()
+    flown = {"burst": best(hows, lambda how: fly(loose, planks + wall, strikes(*how), 2.6 - OPEN, 5), loose, good, "crack")}
+    flown["burst_gap"] = fly(loose, wall, strikes(*best.how), 2.6 - OPEN, 5)
+    for piece in loose:
+        piece.matrix_world = Matrix()
+    bpy.context.view_layer.update()
+    falls = {clip: [[m @ waits["stone_%d" % (k + 1)] for m in way] for k, way in enumerate(ways)] for clip, ways in flown.items()}
+    return finish(name, home, rest, loose, heads, rig, moves(loose, heads, falls, {**waits, "wedge": Matrix()}, out, wedge_way(name), inward))
+
+
+def wedge_way(name):
+    """The way the wedge goes in."""
+    a = math.radians(TILT[name])
+    return Vector((0.0, math.cos(a), math.sin(a))) if name == "nest_crack" else Vector((0.0, math.sin(a), -math.cos(a)))
+
+
+def wedge_at(name, gone):
+    """Where the model "wedge" stands in a nest (in the nest's own axes) when the blows have driven it `gone` metres."""
+    a, way = math.radians(TILT[name]), wedge_way(name)
+    spot = (Vector((STAR[0], 0.0, STAR[1])) if name == "nest_crack" else Vector()) + way * (LONG - OUT + gone)
+    return Matrix.Translation(spot) @ Matrix.Rotation(a if name == "nest_crack" else a - math.pi / 2, 4, "X")
 
 
 # ------------------------------------------------------------------------------------------------------------------ the town's landing
 def nest_slab():
     name = "nest_slab"
     home = kit.start(name, reference=False)
-    s = Slab(6)
-    half = np.ptp(s.corners, axis=0) / 2
-    w, d = half + 0.02
-    line = [(*p, 0.0045) for p in s.line]
-    s.crack([(line[0][0] * 1.03, line[0][1], 0.004)] + line[1:-1] + [(line[-1][0] * 1.03, line[-1][1], 0.004)], rough=0.006, step=0.040, old=1)
-    s.crack([(0.0, 0.0, 0.0100), (-0.11, 0.045, 0.0085), (-0.21, 0.015, 0.0070), (-w, 0.09, 0.0060)], rough=0.011)
-    s.crack([(0.0, 0.0, 0.0100), (0.12, 0.060, 0.0085), (0.20, 0.045, 0.0070), (w, 0.15, 0.0060)], rough=0.011)
-    s.crack([(0.02, 0.01, 0.0090), (-0.03, 0.17, 0.0075), (0.045, 0.35, 0.0060), (-0.02, 0.50, 0.0052), (0.04, d, 0.0050)], rough=0.012)
-    s.crack([(0.0, 0.0, 0.0100), (0.065, -0.15, 0.0080), (0.030, -0.29, 0.0070), (0.115, -0.44, 0.0060), (0.08, -d, 0.0050)], rough=0.012)
-    s.crack([(0.050, -0.19, 0.0070), (-0.10, -0.25, 0.0062), (-0.19, -0.215, 0.0055), (-w, -0.31, 0.0050)], rough=0.011)
-    s.crack([(0.035, 0.31, 0.0065), (0.14, 0.36, 0.0058), (w, 0.33, 0.0050)], rough=0.010)
-    long, wide = first.SLOT["c"]
-    s.hole([(-long / 2, -wide / 2), (long / 2, -wide / 2), (long / 2 - 0.004, wide / 2), (-long / 2 + 0.003, wide / 2)])
-    flakes = ((0.0, 0.0, 0.14, 0.030), (-0.21, 0.015, 0.06, 0.026), (0.045, 0.35, 0.07, 0.028), (0.20, 0.045, 0.06, 0.026), (0.035, -0.29, 0.07, 0.030))
-    loose, up = [], {}
-    for k, (mask, (x, z)) in enumerate(s.broken()):
-        piece = s.piece(home, mask, deep=0.052 + 0.0013 * (k * 7 % 10), apart=0.10, off=0.0034, flakes=flakes, bare=0.012)
-        far = math.hypot(x, z)
-        over = min(2.2, 0.9 * min(half[0] / max(abs(x), 1e-3), half[1] / max(abs(z), 1e-3)))      # it leans on the slab's edge, there
-        lift = s.chance.uniform(20.0, 26.0) if far < 0.36 else s.chance.uniform(9.0, 12.0)
-        # said in the floor's own axes: x right, y toward the bridge, z up
-        up["stone_%d" % (k + 1)] = about((x * over, z * over, -0.03), (lift * z / far, -lift * x / far, s.chance.uniform(-2.5, 2.5)), (0, 0, 0.004))
+    s, chance = Slab(6), random.Random(8)
+    low, high = s.corners.min(0) - s.middle, s.corners.max(0) - s.middle
+    middle, out = (0.0, 0.0), Vector((0, 0, 1))
+    flakes = star(s, middle, [(14, 0.95, 0.014), (63, 0.95, -0.016), (112, 0.95, 0.014), (160, 0.95, -0.012), (207, 0.95, 0.014), (258, 0.95, -0.012), (311, 0.95, 0.016)], MOUTH, 0.0036, 11)
+    at = lambda a, d: (d * math.cos(math.radians(a)), d * math.sin(math.radians(a)), 0.0034)
+    for ways in ([(14, 0.29), (38, 0.255), (63, 0.30)], [(112, 0.27), (137, 0.31), (160, 0.28)], [(160, 0.30), (184, 0.262), (207, 0.30)], [(258, 0.27), (285, 0.31), (311, 0.27)]):
+        s.crack([at(*w) for w in ways], rough=0.012)              # and round it, from one crack to the next
+    loose, up, inward = [], {}, {}
+    for k, (mask, _middle) in enumerate(s.broken()):
+        piece = s.piece(home, mask, deep=0.052 + 0.0013 * (k * 7 % 10), apart=0.13, off=0.0036, flakes=flakes, bare=0.012, chip=(0.007, 0.012))
+        bone = "stone_%d" % (k + 1)
+        up[bone], inward[bone] = crown(s, mask, middle, out, FLAT, 15.0, 5.0, chance)
+        piece = kit.join([piece, *crumbs(s, home, middle, mask, 2, chance)], "piece")
         piece.data.transform(FLAT)
         loose.append(piece)
     ring = [tuple(c - s.middle) for c in s.corners]              # the sides of the slabs round it, the ledge on which it lay, and below that the rough hole
     pit = hollow(s, home, ring, [(0.0030, 1.006, 0.0), (0.066, 1.002, 0.0), (0.072, 0.955, 0.02), (0.118, 0.940, 0.06), (0.190, 0.955, 0.10), (0.270, 0.92, 0.12), (0.365, 0.85, 0.12)], 4, 8)
     pit.data.transform(FLAT)
     heads = {"stone_%d" % (k + 1): middle_of(p) for k, p in enumerate(loose)}
-    heads["wedge"] = Vector((0.0, 0.0, 0.07))
+    heads["wedge"] = wedge_at(name, 0.0).to_translation()
     rig = skeleton(home, heads)
     def floors(room):
         """The paving round it: a little wider than the hole, or the leaning pieces would be stuck in it at the start; and the pit's bottom."""
-        r = half + room
-        return [((-3.0, -3.0, -0.45), (-r[0], 3.0, 0.0)), ((r[0], -3.0, -0.45), (3.0, 3.0, 0.0)), ((-r[0], r[1], -0.45), (r[0], 3.0, 0.0)), ((-r[0], -3.0, -0.45), (r[0], -r[1], 0.0)),
+        a, b = low - room, high + room
+        return [((-3.0, -3.0, -0.45), (a[0], 3.0, 0.0)), ((b[0], -3.0, -0.45), (3.0, 3.0, 0.0)), ((a[0], b[1], -0.45), (b[0], 3.0, 0.0)), ((a[0], -3.0, -0.45), (b[0], a[1], 0.0)),
                 ((-1.0, -1.0, -0.42), (1.0, 1.0, -0.36))]
 
     def strikes(fast, wide, over):
@@ -378,10 +460,10 @@ def nest_slab():
 
     def good(ends):
         """The more stones lie beside the hole the better; none far away, and few in the hatchlings' way, which goes to the town."""
-        beside = [e for e in ends if e[2] > -0.03 and (abs(e[0]) > half[0] - 0.05 or abs(e[1]) > half[1] - 0.05)]
+        beside = [e for e in ends if e[2] > -0.03 and (not low[0] + 0.05 < e[0] < high[0] - 0.05 or not low[1] + 0.05 < e[1] < high[1] - 0.05)]
         far = max(math.hypot(e[0], e[1]) for e in ends)
         way = sum(1 for e in beside if abs(e[0]) < 0.34 and e[1] < 0)
-        return len(beside) - 1.5 * way - 3.0 * max(0.0, far - 1.35)
+        return len(beside) - 1.5 * way - 3.0 * max(0.0, far - 1.55)
     still = fly(loose, floors(0.045), [], 0.2, 9, size=0.62)
     print("slab: without a push the quickest piece moves at %.2f m/s after 0.1 s (falling alone gives 1.0)" % max((w[3] @ middle_of(q) - w[2] @ middle_of(q)).length * FPS for w, q in zip(still, loose)))
     hows = [(fast, wide, over, seed, size, room) for fast in (2.2, 2.6, 3.0) for wide in (0.13, 0.17, 0.21) for over in (0.05, 0.11) for seed in (9, 10) for size in (0.56, 0.64) for room in (0.045, 0.09)]
@@ -390,11 +472,12 @@ def nest_slab():
         piece.matrix_world = Matrix()
     bpy.context.view_layer.update()
     falls = {"burst": [[m @ up["stone_%d" % (k + 1)] for m in way] for k, way in enumerate(flown)]}
-    return finish(name, home, [pit], loose, heads, rig, moves(loose, heads, falls, {**up, "wedge": Matrix()}, outward=Vector((0, 0, 1)), wedge_way=Vector((0, 0, -1)), heave=True))
+    return finish(name, home, [pit], loose, heads, rig, moves(loose, heads, falls, {**up, "wedge": Matrix()}, out, wedge_way(name), inward, heave=True))
 
 
-def moves(loose, heads, falls, waits, outward, wedge_way, heave=False):
-    """The clips of a nest. `falls`: how the stones fly from the moment it opens; `waits`: how each stands while the nest sobs; `outward`: out of the pier."""
+def moves(loose, heads, falls, waits, outward, along, inward, heave=False):
+    """The clips of a nest. `falls`: how the stones fly from the moment it opens; `waits`: how each stands while the nest sobs; `outward`: out of the pier;
+    `along`: the way the wedge goes; `inward`: for each stone the way from the star's middle to it."""
     chance = random.Random(21)
     names = ["stone_%d" % (k + 1) for k in range(len(loose))]
     how = {n: (chance.uniform(0.6, 1.3), chance.uniform(-0.05, 0.05), Vector([chance.uniform(-1, 1) for _i in range(3)])) for n in names}      # how much of a push it gets, how late, how it tilts
@@ -424,13 +507,13 @@ def moves(loose, heads, falls, waits, outward, wedge_way, heave=False):
         return out
 
     def shut(t):
-        """The wedge goes in: with each blow the stones jump, and jam. The heaved ones are driven down a part of the way."""
+        """The wedge goes in: with each blow the stones jump, and jam. The crown is driven down round it, and in toward it: the cracks close."""
         far = driven(t) / sum(BLOWS)
-        out = {"wedge": Matrix.Translation(wedge_way * driven(t))}
+        out = {"wedge": Matrix.Translation(along * driven(t))}
         for n in names:
             beat = sum(math.exp(-max(0.0, t - 0.5 * (k + 1)) / 0.050) * (1.0 if t >= 0.5 * (k + 1) - 1e-6 else 0.0) for k in range(len(BLOWS)))
             jump = pushed(n, 0.0045 * beat - 0.0015 * far)
-            out[n] = between(jump, Matrix(), 0.42 * far) if heave else jump
+            out[n] = between(jump, Matrix.Translation(inward[n] * -0.007), 0.90 * far)
         return out
 
     def broken(flown):
@@ -460,13 +543,7 @@ def moves(loose, heads, falls, waits, outward, wedge_way, heave=False):
 
 
 # ------------------------------------------------------------------------------------------------------------------ at night
-def places():
-    """Where the two nests stand on the bridge."""
-    corners = slab_corners()[0]
-    return {"nest_crack": (0.0, 30.0, 1.2), "nest_slab": (*((corners.min(0) + corners.max(0)) / 2 - (0.0, 2.0)), 0.0)}
-
-
-SPOT = places()
+SPOT = {"nest_crack": (0.0, 30.0, 1.2), "nest_slab": (landing_floor.AT[0], landing_floor.AT[1] - 2.0, 0.0)}      # where the two nests stand on the bridge
 
 
 def awake(name, clip, second, wedge=None):
@@ -480,12 +557,7 @@ def awake(name, clip, second, wedge=None):
     nest.root.location = SPOT[name]
     if wedge:
         gone = driven(second) if clip == "shut" else 0.0
-        x, z = first.WHERE["c"]
-        if name == "nest_crack":
-            at = Matrix.Translation((x, first.SET + gone, z))
-        else:
-            at = Matrix.Translation(Vector(SPOT[name]) + Vector((0.0, 0.008 - first.SLOT["c"][1] / 2, 0.07 - gone))) @ FLAT
-        night.stand(home, wedge, at)
+        night.stand(home, wedge, Matrix.Translation(Vector(SPOT[name])) @ wedge_at(name, gone))
     return nest
 
 

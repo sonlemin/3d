@@ -188,6 +188,9 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
     "ahead": {"instead": lambda l: {}, "put": lambda l, k: one("grappler_" + l, 0.0, 16.3, -52.0), "hand": True, "letters": "d", "views": [(*night.VIEWS["ahead"][:2], None)]},
     "yard": {"instead": lambda l: {}, "letters": "d", "views": [(*night.VIEWS["yard"][:2], None)]},
     "home": {"instead": lambda l: {}, "hand": True, "letters": "d", "views": [((0.5, 7.0), (0.0, -3.0, 1.4), None)]},      # the way home, the lantern in the hand
+    "home6": {"put": lambda l, k: __import__("home_night").at_night(k), "letters": "d", "hand": (0, 1, 2, 5),      # the way home: from sections 5, 3 and 1; the gate; the town from the landing; three windows lost
+              "views": [((0.5, 7.5), (0.0, -3.0, 1.4), None), ((0.5, 17.5), (0.0, -3.0, 1.4), None), ((0.5, 27.5), (0.0, -3.0, 1.4), None),
+                        ((0.4, 4.6), (0.0, -3.7, 2.05), (0.235, 0.17, 0.785, 0.72)), ((0.3, -2.4), (0.0, -24.0, 5.6), (0.2, 0.2, 0.8, 0.8)), ((0.5, 7.5), (0.0, -3.0, 1.4), None)]},
     "hammer": {"put": lambda l, k: lying("hammer_" + l, (-0.04, 13.22, 0.0), 62.0), "views": [((0.15, 12.35), (0.03, 13.42, 0.0), (0.39, 0.435, 0.56, 0.605))]},
     "hook": {"put": lambda l, k: on_the_rail("hook_" + l), "views": [((HOOK["eye"][0], HOOK["eye"][1] + ALONG), (HOOK["at"][0], HOOK["at"][1] + ALONG, HOOK["at"][2]), (0.39, 0.38, 0.63, 0.62))]},
     "trapdoor": {"put": lambda l, k: on_section("trap_%s_%s" % (("ready", "spent")[k], l)), "world": {"gone": {look_trapdoor.SECTION: list(range(1, 9))}},
@@ -204,7 +207,9 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
     "ally": {"put": lambda l, k: __import__("look_ally").at_night(idea(kit.named("ally", l)), k),
              "views": [*[((0.95, 1.25), (1.8, -2.15, 1.0), (0.27, 0.24, 0.77, 0.74))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86)),
                        *[((0.0, 10.0), (1.8, -2.15, 1.0), (0.39, 0.33, 0.65, 0.59))] * 2, ((0.4, -0.4), (1.8, -2.15, 1.0), (0.10, 0.06, 0.90, 0.86))]},      # from the bridge, 3.5 m away: at rest, while it calls; from the landing while it draws a stroke; from section 4: at rest, while it calls; from the landing, at rest
+    "ally6": {"put": lambda l, k: __import__("ally_night").at_night(l, k), "letters": "d", "views": __import__("ally_night").VIEWS},      # from the landing, 3 m: at rest, calling, chalking; the face at 1.5 m; from the bridge, 10 m: at rest, calling (letter b: the old ally)
     "arms": {"put": lambda l, k: __import__("look_arms").at_night(kit.named("arms", l), k), "views": [((0.25, 13.3), (-0.02, 16.6, 0.42), None)] * 2},      # both arms as they are seen all night; the left forearm held up to be read
+    "arms_work": {"put": lambda l, k: __import__("arms_night").at_night(k), "letters": "d", "views": __import__("arms_night").views()},      # the hands at work: all night; a hammer stroke; a haul; laying a plank; taking a rope from the rail
     "ribs": {"put": lambda l, k: __import__("ribs").at_night(4), "world": {"gone": {4: [1, 2, 3, 5, 6, 7, 8]}}, "hand": True, "letters": "d",      # one plank is left: from the edge, and by who stands on the ribs and looks down
              "views": [((0.25, 9.55), (0.0, 12.9, -0.25), None), ((0.35, 11.05), (0.15, 12.35, -0.35), None)]},
     "ribs_some": {"put": lambda l, k: __import__("ribs").at_night(4), "world": {"gone": {4: [3, 7, 5]}}, "hand": True, "letters": "d", "views": [((0.25, 9.55), (0.0, 12.4, -0.25), None)]},      # three planks gone
@@ -218,6 +223,8 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
               "views": [(*night.VIEWS["nest"][:2], None)] * 2},      # the wedge set, and driven home
     "nests": {"put": lambda l, k: __import__("nests").at_night(k), "letters": "c", "hand": True, "views": [((0.55, 27.6), (-0.10, 30.0, 0.66), None), ((-0.05, 0.95), (-0.85, -2.1, 0.05), None),
                                                                                                                ((-0.55, -1.02), (-0.93, -2.1, 0.0), None), ((0.35, 0.55), (-0.93, -2.2, 0.15), None)]},
+    "floor": {"put": lambda l, k: __import__("floor_night").at_night(k), "letters": "d", "hand": True, "views": __import__("floor_night").VIEWS},      # the landing from the bridge's end; its crack open, wedge set, wedge driven; the same at the far pier; the wedge near; the yard
+    "floor_blow": {"put": lambda l, k: __import__("floor_night").blow(k), "letters": "d", "views": __import__("floor_night").BLOW},      # the hands drive the wedge, first blow and last: in the floor, in the wall
     "bell": {"put": lambda l, k: __import__("look_bell").at_night(idea(kit.named("bell", l)), k), "hand": True,      # as one sees it on the way home; and as the one who pulls it: his place is another before each
              "views": [((0.6, 1.2), (-2.9, -2.75, 1.72), (0.25, 0.25, 0.75, 0.75)), type("Ringer", (), {"__iter__": lambda _view: iter(__import__("look_bell").ringer())})()]},
     "name": {"instead": lambda l: {"name_timber": "name_timber_1"}, "world": {"gone": {3: [1, 3, 5, 7]}}, "hand": True, "letters": "d",
@@ -238,6 +245,7 @@ GROUPS = {  # what is put there; instead of what; more for night.World(); and th
                  "views": [*[((0.0, 2.5), (0.4, 6.5, 0.85), (0.24, 0.20, 0.76, 0.72))] * 5, *[((0.0, 2.5), (0.15, 6.5, 0.45), (0.20, 0.20, 0.80, 0.80))] * 2, *[((0.0, 2.5), (0.15, 6.5, 0.80), (0.20, 0.17, 0.80, 0.77))] * 3]},      # who passes in peace: five moments; all three sink: two; how the others stand while the bell calls the name: three
     "farewell_dawn": {"put": lambda l, k: __import__("farewell").at_dawn(k, idea), "letters": "d", "world": {"mood": "dawn"}, "views": [((0.15, 3.4), (0.15, 6.4, 0.10), (0.14, 0.14, 0.86, 0.86), 3.2)] * 3},      # the first light: they sink, from above
     "farewell_near": {"put": lambda l, k: __import__("farewell").at_near(k, idea), "letters": "d", "hand": True, "views": [((0.05, 3.6), (0.3, 6.5, 0.80), (0.24, 0.16, 0.80, 0.72)), ((0.05, 3.6), (0.3, 6.5, 0.62), (0.24, 0.20, 0.80, 0.76)), ((0.05, 3.6), (0.3, 6.5, 0.35), (0.24, 0.20, 0.80, 0.76))]},      # who passes, at three metres
+    "diver6": {"put": lambda l, k: __import__("diver_night").at_night(k, idea, l), "letters": "d", "hand": True, "views": __import__("diver_night").VIEWS},      # the Diver of round 6: three moments of its dive, landing, standing, walking, two of them; letter b: as it was before
     "farewell_burst": {"put": lambda l, k: __import__("farewell").at_nest(k, idea), "letters": "d", "hand": True, "views": [((0.35, 0.55), (-0.93, -2.2, 0.15), (0.20, 0.20, 0.80, 0.80))] * 3},      # a hatchling out of the floor
 }
 

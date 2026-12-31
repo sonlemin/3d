@@ -13,6 +13,8 @@ Rules both share:
 - A hung lantern and its pole survive both rigs.
 - Second 0 of `drop_*` and `sweep` is the blow, the last picture of the hands' `hammer_strike`. The hands haul in pulls of 0.75 s (pull k: the rope comes in from 0.75k + 0.10 to 0.75k + 0.50 s; eight pulls for the trapdoor, thirteen for the log; the last one locks 0.25 s before the end), and the rigs' own clips are made to that beat.
 
+**One sign for everything that is struck** (since 2026-12-31, `make/strike_head.py`): a stout head of pale beaten ash with a band of madder-red wool below it. The trapdoor's pin, the swing-beam's peg, the practice pin and the wedge carry it. Red stands nowhere else on the bridge. The pale round head carries the sign for whoever sees no red. **Weak:** 8 m away it does not tell the trap from the deck, and near the eye the wool is a flat band.
+
 ## `trapdoor`
 
 "Knock out the pin and a section's planks drop with everything on them."
@@ -23,12 +25,12 @@ Rules both share:
 - A plank of 5 m cannot fall between two side beams that stand 4.5 m apart. So the trap's planks are 30 cm shorter at each end. The black slit this leaves along both rails says "trap" from afar.
 - **What can fall that fast.** What falls freely has dropped 0.44 m after 0.3 s. Here the levers have to turn first: measured on the finished clips, the planks have sunk 0.27 m (four planks) to 0.31 m (eight) after 0.3 s, all nearly flat. The rule asks for 0.25 m.
 - After the drop the section is open: nobody can stand there, and only along the side beams can one get past. The black hole is the largest of the three ideas (65 % of the lower half of the picture).
-- The `pin` is what flies: a toggle with a bright, beaten head, 10 to 20 cm above the deck line, so that it is seen from 1.6 m up and struck from above. It is narrow there: the slot is 12.5 cm wide and half of it belongs to the next section, which falls on its own. So nothing goes beyond y -0.03 of the file, and below the deck's top there is only y -0.03 to 0.03.
+- The `pin` is what is struck: its head stands 20 cm above the deck between two long rope eyes, so that it is seen from 1.6 m up. Driven, it drops 14.5 cm, falls over the sill and hangs out of sight. It is narrow there: the slot is 12.5 cm wide and half of it belongs to the next section, which falls on its own. The eyes reach y -0.045 of the file, the hanging pin about y 0.15. The section's boards are dark with tar and their ends limed white, so that it is told from the deck.
 - **Where the game cheats.** In reality one person would need about a minute at a windlass to haul it up, not 6 s.
 
 - **The two haul ropes** lie coiled on the last plank while the trap is ready, and lead back to the warden's feet after the drop. The hands' `rope_haul` pulls to the same beat.
 - **Building it again:** `python make/trapdoor.py -- still`, the finish, then `-- finished`; when only a movement changed, `-- moves:work/scanned/trapdoor.glb`. The first lines of the script say it in order.
-- **Numbers:** 14,945 triangles, 227 bones. Where one clip follows another nothing jumps (0.013 mm at most). In the film's test the Grappler loses the floor 0.5 s after the blow, the Diver 0.7 s, and the ropes jerk tight at 1.1 s.
+- **Numbers:** 17,440 triangles, 227 bones. Where one clip follows another nothing jumps (0.013 mm at most). In the film's test the Grappler loses the floor 0.5 s after the blow, the Diver 0.7 s, and the ropes jerk tight at 1.1 s.
 - **Weak:** two iron dogs hold the ropes at the end of a haul, and nobody is seen putting them in. The clips go from eight planks down to three.
 
 ## `swing_beam`
@@ -38,8 +40,8 @@ Rules both share:
 - **How it works.** After the battering ram of the Irish evictions, photographed in 1888: a log on two ropes in a frame of rough poles, held up at one side. Its own weight carries it across; two light poles hang under it, for legs and for whoever crawls. Two check ropes stop it at the far rail, and two wooden dogs on that side's legs keep it there, so that the section can be walked again.
 - Costs four planks and two ropes; hangs at the left or the right rail, which must be there. The file is the one that waits at the warden's left; for the right the game mirrors it (scale x -1). Sweeps the whole section: everything on the deck, everyone who edges along the side beams, every hook on both rails.
 - **It cannot hang from the rail,** as the GDD has it ("The beam hangs from it"): the rail is 1 m high, so such a beam swings less than 1 m to the side, on a deck of 5 m. So it stands in a frame of its own (GD-79).
-- **What is cut:** one rope from each end of the log, both over one oak block on the head of the near rail post, scarred by the cuts of other nights. One blow cuts both. They are pale, thick and taut, so the place for the blow is clear. `holding_rope` is a part of its own: it is cut, vanishes, and a new one is hung for one rope.
-- **Clips.** `sweep`, 2.5 s: the log is over the middle at 0.91 s, farthest right (1.94 m) at 1.54 s, and rests at x 1.81, kept by the dogs. `rehang`, 10 s: the dogs turn up and the log swings back over the deck by itself (0.24 to 2.07 s, at up to 3.7 m/s); the tackle's hook flies to its loop (1.6 to 2.0 s); nine pulls of 0.75 s bring the log home (2.4 to 8.8 s); two new holding ropes fly over the block and are tied (8.75 to 9.1 s), a last pull makes all tight, the hook comes off (9.55 s). At 10.0 s everything stands exactly as `sweep` begins
+- **Nothing is cut** (since 2026-12-31). One peg in a bored oak block on the near post holds the eyes of both ropes; a blow drives it down, and the eyes come free. `holding_rope` is the peg now; the name stayed. In the clip `rehang` it rises again by itself: nobody is seen putting it in.
+- **Clips.** `sweep`, 2.5 s: the log is over the middle at 0.91 s, farthest right (1.94 m) at 1.54 s, and rests at x 1.81, kept by the dogs. `rehang`, 10 s: the dogs turn up and the log swings back over the deck by itself (0.24 to 2.07 s, at up to 3.7 m/s); the tackle's hook flies to its loop (1.6 to 2.0 s); nine pulls of 0.75 s bring the log home (2.4 to 8.8 s); the two eyes are laid over the block and the peg comes up through them (to 9.6 s), a last pull makes all tight, the hook comes off (9.55 s). At 10.0 s everything stands exactly as `sweep` begins
 - A lantern pole on the same section stays: its foot is at x 2.31 and beyond, half way along. The log passes it by 16.9, 9.5 and 4.6 cm (poles a, b, c).
 - **What it does to people** was tried with limp gray figures: of 30 standing and 30 crawling it throws off 25 and 25. With their weight slowing it, one at a time, 15 and 14 of 20; three close together stop it. In the game the rule decides who falls, not this test.
 - Its frame is 4.2 m high and stays in the view: one finds it again against the fog.
@@ -47,7 +49,7 @@ Rules both share:
 - **The tackle** stands folded beside the near rail post: two small wooden blocks with hooks and seven parts of rope between them, as sailors haul with. One end of its rope hangs free; the hands' `rope_haul` pulls to the same beat and covers it.
 - **One question for the game:** in the first two seconds of `rehang` the log crosses the deck once more, slower than in `sweep`. What does it do to whoever stands there? The rules do not say.
 - **If the hold is broken off:** play `rehang` backwards, three times as fast, and hide `holding_rope` at its start.
-- **Numbers:** 13,906 triangles, 127 bones. Between rest, `sweep`, `rehang` and rest nothing jumps. In a few pictures a moving rope cuts 3 to 5 cm into wood.
+- **Numbers:** 14,298 triangles, 110 bones. Between rest, `sweep`, `rehang` and rest nothing jumps. In a few pictures a moving rope cuts 3 to 5 cm into wood.
 - **Weak:** hook, dogs and new ropes move without a hand in sight. One tackle at the near end would in truth pull the log askew, and the last pulls (5 to 7 kN) are too heavy for one person.
 
 ## `hook`, `hook_line`

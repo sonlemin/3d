@@ -32,6 +32,8 @@ ENTRY = {"package": "2_landing", "sizes": "a proposal of this pack: keep to it s
                        "scan_crowbar_01", "wood_deck", "wood_new", "iron", "scan_pier_rope", "scan_pier_rope__small"],
          "game": {"eye": [0, 3], "at": [0, -2.4, 0.5], "places": [[0, -2, 0, 0]]}}
 UP = Vector((0, 0, 1))
+DENSE = 0.30                                                     # with 2000 texels a metre (tools/dress.py): 600 on the real thing, an ink line every 14 mm and eight texels from one to the next.
+                                                                 # Before it was 4 texels from line to line: the lines broke into blocks, and so did the picture
 
 
 def offcut(things, x, y, z, long, turn, kind="wood_deck"):
@@ -114,6 +116,16 @@ def stool(things):
     things.stand(seat, -1.96, -.94, 0.0, turn=22)
 
 
+def cut(item, long=1.3):
+    """A long rope's strip of photograph in lengths, or its picture grows sixteen thousand texels wide. Each length wears the same place of the photograph, once round further."""
+    layer, metres = item.data.uv_layers[0].data, float(item.data.materials[0]["metres"])
+    for face in item.data.polygons:
+        piece = int(min(layer[k].uv[0] for k in face.loop_indices) / long + 1e-4)
+        for k in face.loop_indices:
+            layer[k].uv[0] += piece * metres
+    return item
+
+
 def line(things):
     """A coil of the bridge's own rope, thrown down by hand: no two turns lie alike. Its end hangs over the stack's edge on to the paving, whipped with thread, its three strands loose."""
     x, y, z, half, many, some, path = -3.10, 1.70, .245, .0150, 26, things.chance.uniform, []
@@ -131,7 +143,7 @@ def line(things):
     tail = [path[-2], path[-1], (-2.925, 1.655, .296), (-2.865, 1.590, .270), (-2.780, 1.568, .2605), (-2.690, 1.590, .2600), (-2.622, 1.612, .2590), (-2.572, 1.622, .236), (-2.550, 1.622, .178), (-2.546, 1.612, .110),
             (-2.528, 1.596, .050), (-2.478, 1.572, .0200), (-2.400, 1.548, .0155), (-2.310, 1.560, .0155), (-2.235, 1.610, .0155), (-2.190, 1.690, .0155), (-2.180, 1.775, .0155)]
     tail = shape.smooth(tail, .022)
-    things.parts.append(boards.rope(things.home, "line", [Vector(q) for q in path[:-2]] + tail, 2 * half, 7))
+    things.parts.append(cut(boards.rope(things.home, "line", [Vector(q) for q in path[:-2]] + tail, 2 * half, 7)))
     end, way = tail[-1], (tail[-1] - tail[-3]).normalized()
     side = way.cross(UP).normalized()
     things.parts.append(boards.rope(things.home, "whipping", [end - way * .030, end - way * .020, end - way * .010, end + way * .004], 2 * half + .0045, 8, number=2))
@@ -170,11 +182,19 @@ def build(name="landing_things"):
     for word in ENTRY["materials"]:
         if word.startswith("scan_"):
             base.known(word[5:])
-    things = Things(kit.start(name, reference=False), 21, dense=0.62)
+    things = Things(kit.start(name, reference=False), 21, dense=DENSE)
     for part in (barrel, bucket, chest, stool, ends, chips):
         before = len(things.parts)
         part(things)
         print("part: %s, %d triangles" % (part.__name__, sum(len(p.vertices) - 2 for i in things.parts[before:] for p in i.data.polygons)))
+    for item in things.parts:                                    # our own pieces and the ropes: drawn with the same pen as the real ones
+        for stuff in item.data.materials:
+            if stuff.name.startswith("scan_") and stuff.name not in things.metres:
+                stuff["metres"] = things.metres[stuff.name] = float(stuff["metres"]) * (0.45 if stuff.name.startswith("scan_pier_rope") else DENSE)
+        name_ = item.data.materials[0].name
+        if name_.startswith("scan_pier_rope") or not name_.startswith("scan_"):
+            for corner in item.data.uv_layers[0].data:
+                corner.uv = corner.uv * 0.45
     things.done(name)
     return kit.export(name) and kit.check(name)
 

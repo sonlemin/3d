@@ -35,7 +35,7 @@ import kit
 import shape
 from houses import OUT, UP, Town, axes, chimney, dry_stone, lying_logs, mix, settled, shingled, skirted
 
-MOST = 15800                 # triangles; what the houses leave over goes to finer()
+MOST = 21600                 # triangles; what the houses leave over goes to finer()
 BEFORE, REACH = 0.6, 4.5     # the small warm lamp that has to stand before each lit window: how far before it, how far it reaches
 SHADE = 0.35                 # so far off, in metres, things shade each other in the finish
 
@@ -264,4 +264,4 @@ if __name__ == "__main__":
     if "--" not in sys.argv:
         sys.argv.append("--")  # else kit.pictures draws in a second Blender
     build()
-    sys.exit(0 if kit.finish("town") else 1)
+    sys.exit(0 if (kit.finish("town") if "--quick" not in sys.argv else kit.export("town") and kit.check("town")) else 1)

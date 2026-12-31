@@ -27,11 +27,11 @@ NIGHT = kit.WORK / "night"
 PLANKS = {"a": ["plank_a", "plank_d"], "b": ["plank_b", "plank_e"], "c": ["plank_c", "plank_f"]}   # six real boards
 AROUND = {"landing_things": (0, -2, 0), "gate": (0, -3.7, 0), "town": (0, -24, 0), "town_yard": (0, 0, 0), "yard_things": (0, 0, 0), "cliff_town": (0, 0, 0), "cliff_far": None, "far_crest": (0, 30, 0), "old_bridge": None, "ridge": None}
 CARRIED = {"at": (0.0, 13.0, 1.15), "reach": 4.1620307, "energy": 1.6, "decay": 0.5, "halo": 0.0}
-GATE = {"at": (0.0, -3.1, 2.9), "reach": 8.603488, "energy": 4.0, "decay": 1.0, "halo": 1.0}
+GATE = {"at": (0.0, -3.1, 2.9), "reach": 8.603488, "energy": 4.0, "decay": 1.0, "halo": 0.24}      # its flame is shaded toward the bridge: its glow in the mist must not wash out the windows
 HUNG = {"reach": 5.2, "energy": 1.6, "decay": 0.5, "halo": 0.5}      # a lantern on its pole
 HOOK = Vector((0.0, 2.5, 2.30))                                      # where it hangs, from the near end of its section
 POLES = {1: "lantern_pole_a", 2: "lantern_pole_c", 3: "lantern_pole_b", 4: "lantern_pole_a", 5: "lantern_pole_c", 6: "lantern_pole_b"}      # no two neighbours alike
-SMOKE = [(3.27, -2.58, 6.62, 0.36), (-7.69, -4.97, 13.42, 0.50), (9.35, -4.61, 13.50, 0.34)]  # the chimneys of the lit houses, in the town: x, y, where it comes out under the slab, half its width
+SMOKE = [(3.27, -2.58, 6.62, 0.36), (-7.42, -6.15, 15.10, 0.68), (9.96, -5.86, 15.21, 0.46)]  # the chimneys of the lit houses, in the town: x, y, where it comes out under the slab, half its width
 PANE = 1.2                                                         # how strongly a lit window shines on its own house
 MOODS = {  # what the gorge and the air are like
     "black": {},

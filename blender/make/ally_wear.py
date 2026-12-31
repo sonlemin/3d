@@ -92,10 +92,15 @@ def facts(name, whole, shell, shells, stand, given, labels):
     t = unit(t - n * (t * n).sum(-1, keepdims=True))
     high = got["normal"].reshape(-1, 3)[there].astype(np.float32)
     high = unit(high)
+    a, b, c = (spots[corner[loops[:, i]]] for i in range(3))
+    real = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2.0
+    a, b, c = (uv[loops[:, i]] / SIDE for i in range(3))
+    flat = np.abs((b - a)[:, 0] * (c - a)[:, 1] - (c - a)[:, 0] * (b - a)[:, 1]) / 2.0
+    own = np.array([math.sqrt(real[of_face == i].sum() / max(flat[of_face == i].sum(), 1e-12)) for i in range(len(shells))], dtype=np.float32)      # metres to the side of the sheet, skin by skin
     lost = ~np.isfinite(high).all(1) | ((high * n).sum(-1) < 0.05)
     high[lost] = n[lost]
     rest = got["rest"].reshape(-1, 4)[there].astype(np.float32) / 255.0
-    np.savez(clay.BASES / name / "wear.npz", metres=metres, there=there, shell=of_face[k].astype(np.int16), pose=mix(spots[corner]), base=mix(base[corner]), frame=n, tangent=t,
+    np.savez(clay.BASES / name / "wear.npz", metres=metres, own=own, there=there, shell=of_face[k].astype(np.int16), pose=mix(spots[corner]), base=mix(base[corner]), frame=n, tangent=t,
              flip=np.sign(flip[loops[k][:, 0]]).astype(np.float32), high=high, rest=rest, chart=face[k])
     (clay.BASES / name / "wear.json").write_text(json.dumps({"skins": labels, "joints": {a: np.asarray(b, dtype=float).round(5).tolist() for a, b in stand.person.joint.items()}}))
     os.replace(file, file.with_name("folds_kept.npz"))
@@ -251,6 +256,25 @@ class Part:
         self.over(near * much, colour)
         self.height = self.height - sink * np.exp(-(off / (0.8 * wide)) ** 2)
 
+    def valley(self, much=1.0, low=0.16, high=0.34, seed=1, broken=0.45, colour=INK, inside=1.0):
+        """Ink in the deep of the folds, as a pen goes along them: it swells, thins out and stops. `broken`: how much of a fold is left without."""
+        x, y, z = self.b.T
+        hand = cloud(x * 21.0, y * 21.0, z * 21.0, seed=seed, octaves=2)
+        edge = low + (high - low) * step(broken - 0.12, broken + 0.22, hand) * 1.0
+        self.over(much * step(edge + 0.035, edge - 0.035, self.fold) * step(broken - 0.10, broken + 0.02, hand) * inside, colour)
+
+    def strokes(self, u, v, wide=0.0016, apart=0.012, long=0.035, much=0.8, seed=1, inside=1.0, share=0.5):
+        """Short pen strokes: they run along v, lie `apart` in u (metres both), each with its own beginning and end, pointed at both."""
+        row = np.floor(u / apart + 0.35 * (noise(v * 22.0, u * 9.0, seed=seed) - 0.5))
+        off = (u / apart + 0.35 * (noise(v * 22.0, u * 9.0, seed=seed) - 0.5) - row - 0.5) * apart
+        some = np.modf(np.abs(np.sin(row * 12.9898 + seed) * 43758.5453))[0]
+        at = v / long + some * 7.0
+        cell = np.floor(at)
+        there = np.modf(np.abs(np.sin(row * 78.233 + cell * 37.719 + seed) * 24634.6345))[0] < share
+        swell = np.clip(np.sin(np.pi * (at - cell)), 0.0, 1.0) ** 0.7
+        half = 0.5 * wide * swell
+        self.over(much * there * step(half + 0.6 / self.dense, half - 0.3 / self.dense, np.abs(off)) * (swell > 0.12) * inside, INK)
+
     def seam(self, off, inside=None, much=0.75, pucker=0.0012, along=None):
         """Two cloths sewn together: a thin dark line in a shallow valley, small creases that run off it."""
         some = 1.0 if inside is None else np.clip(inside, 0.0, 1.0)
@@ -298,6 +322,8 @@ def paint(name, looks, shade=0.62, folds=1.6, crease=0.68, bleached=0.125, never
     about = json.loads((clay.BASES / name / "wear.json").read_text())
     joint = {k: np.array(v) for k, v in about["joints"].items()}
     metres, there, dense = float(got["metres"]), got["there"], SIDE / float(got["metres"])
+    own_metres = got["own"] if "own" in got else np.full(len(about["skins"]), metres)
+    fine = (SIDE / own_metres[got["shell"]]).astype(np.float32)   # texels to a metre at each spot
     total = len(there)
     colour, way, arm = np.zeros((SIDE * SIDE, 3), dtype=np.float32), np.zeros((SIDE * SIDE, 3), dtype=np.float32), np.zeros((SIDE * SIDE, 3), dtype=np.float32)
     height, solid, skins = np.zeros(SIDE * SIDE, dtype=np.float32), np.zeros((total, 3), dtype=np.float32), np.full(SIDE * SIDE, -1, dtype=np.int32)
@@ -310,7 +336,7 @@ def paint(name, looks, shade=0.62, folds=1.6, crease=0.68, bleached=0.125, never
         if not len(some):
             continue
         part = Part(got, some, joint)
-        part.dense = dense
+        part.dense = SIDE / float(own_metres[number])
         soft = look(part) or 1.0                                 # a look may say that its folds count less: skin
         if label not in SKIN and label not in never:
             pale = part.colour.mean(-1, keepdims=True)
@@ -327,7 +353,7 @@ def paint(name, looks, shade=0.62, folds=1.6, crease=0.68, bleached=0.125, never
     for axis in (1, 0):
         up, down = np.roll(sheet, -1, axis), np.roll(sheet, 1, axis)
         a, b = np.roll(own, -1, axis) == own, np.roll(own, 1, axis) == own
-        slopes.append((np.where(a & b, (up - down) * dense / 2.0, 0.0)).ravel()[there])
+        slopes.append((np.where(a & b, (up - down) / 2.0, 0.0)).ravel()[there] * fine)
     n, t, high = got["frame"], got["tangent"], got["high"]
     b = np.cross(n, t) * got["flip"][:, None]
     bent = unit(n + (high - n) * folds)

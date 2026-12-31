@@ -806,7 +806,7 @@ def drop():
 
 
 def log():
-    """The swing-beam works. Three come at once: the rope is cut, the log goes through and throws them over the rail. Then it is hauled back."""
+    """The swing-beam works. Three come at once: the peg is struck, the log goes through and throws them over the rail. Then it is hauled back."""
     section, blow, back = 4, 77 / FPS, 7.2                                 # one looks after them before one goes to the tackle
     shot = Shot(17.8)
     near = night.look_span.base(section)
@@ -827,8 +827,8 @@ def log():
         shot.way(one, way)
         one.go(*keys)
         shot.steps_of(way, 0.3, blow, beat=0.2 if kind == "hatchling" else 0.55)
-    # up to the left post, for the rope is cut there (2.5 m left, 1.15 m high); then one's eyes go with the log; then to the tackle beside the post
-    shot.eye((0.0, -0.60, near - 2.1, 0.0, -4.0), (1.3, -1.25, near - 1.5, 3.0, -7.0), (2.4, -1.85, near - 1.05, 24.0, -16.0), (2.85, -1.90, near - 1.0, 31.0, -20.0), (blow, -1.90, near - 1.0, 31.0, -20.0),
+    # up to the left post, for the peg is struck there (2.5 m left, 1.42 m high); then one's eyes go with the log; then to the tackle beside the post
+    shot.eye((0.0, -0.60, near - 2.1, 0.0, -4.0), (1.3, -1.25, near - 1.5, 3.0, -7.0), (2.4, -1.85, near - 1.05, 24.0, -6.0), (2.85, -1.90, near - 1.0, 30.0, -6.0), (blow, -1.90, near - 1.0, 30.0, -6.0),
              (3.55, -1.88, near - 1.0, 8.0, -14.0), (3.9, -1.85, near - 1.0, -14.0, -10.0), (4.35, -1.80, near - 1.0, -37.0, -11.0), (4.95, -1.75, near - 1.02, -49.0, -16.0), (6.0, -1.72, near - 1.02, -47.0, -18.0),
              (6.7, -1.45, near - 1.04, -12.0, -20.0), (back, -1.29, near - 1.045, 0.0, -30.0), (15.6, -1.29, near - 1.045, 0.0, -30.0), (16.4, -1.29, near - 1.045, 3.0, -14.0), (17.8, -1.29, near - 1.045, 0.0, -9.0))
     middle, stop = shot.moment(trap, "middle"), shot.moment(trap, "stop")

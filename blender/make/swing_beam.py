@@ -1,4 +1,4 @@
-"""swing_beam: the hung log that sweeps a section when its ropes are cut, and the tackle that hauls it back. Sonlm picked it on 2026-12-24 ("Pick C"): look_swingbeam.py, hung().
+"""swing_beam: the hung log that sweeps a section when its peg is driven down, and the tackle that hauls it back. Sonlm picked it on 2026-12-24 ("Pick C"): look_swingbeam.py, hung().
 
     ../ink/light.sh timeout 1500 ../blender-5.2.6/blender --background --factory-startup --python-exit-code 1 --python make/swing_beam.py               out/swing_beam.glb and its check
     ... -- plain            only the form, no bones move (seconds, not minutes)
@@ -12,13 +12,14 @@ The tackle: two rope-stropped wooden blocks with three sheaves each and a small 
    the squared double block of the Vasa, 1628, https://commons.wikimedia.org/wiki/File:Block_-_Vasamuseet_-_08651.jpg ; the treble block of the Batavia, https://commons.wikimedia.org/wiki/File:Batavia6.jpg
 Wood, poles and rope: "Modular Wooden Pier" by Rico Cilliers, Poly Haven, CC0 (make/boards.py); iron: "Rust Coarse 01", Poly Haven, CC0.
 
-How it is held, and how it comes back. Two ropes stay on the log for good, one at each end of the upper light pole; each ends in an eye. Through each eye the warden hitches a short new rope, over the
-oak block, down outside the rail and under the lashing at the post's foot: those two are `holding_rope`, and one blow on the block cuts both. The far rope runs round a peg on the far post's head and
-along the rail; the log pulls it right off that post, so that nothing bars the way; a thin cord from its eye over the same peg to the near post leads it back.
+How it is held, and how it comes back. One peg holds it: the pale head with the red band of make/strike_head.py, upright in the bored oak block on the near rail post. Two ropes stay on the log for good,
+one at each end of the upper light pole; each ends in an eye, and both eyes lie over the peg, on the block. One blow drives the peg down into its bore: nothing holds the eyes any more, and the log goes.
+So one sees peg, rope, log, and nothing else is tied there. The peg alone is the part `holding_rope` (the game's old name for what the blow takes away). The far rope runs round a pin on the far post's head and
+along the rail; the log pulls it right off that post, so that nothing bars the way; a thin cord from its eye over the same pin to the near post leads it back.
 333 kg want 1.6 kN at first and 4 kN in the end. The two treble blocks stand beside the near post, the lower one on a staple in the side beam; the upper one is hauled down to it, seven parts of rope pull at it,
 so 0.7 m of way are 4.8 m of rope, half a metre for each of the ten pulls. Stowed, the hook hangs beside the post.
 All moves are reckoned, none is drawn by hand: the log is a pendulum of two pieces (make/traps_move.py, sweep_c), loose rope is points and links (`Web` there), and all that is tied follows.
-What flies or is laid by a hand (the new ropes, the old ends, the check ropes on their way back to the leg) is laid along a line whose bends stay as wide as such rope wants them: `spread`, `Thrown`, `Check.taken_up`.
+The check ropes on their way back to the leg are laid along a line whose bends stay as wide as such rope wants them: `Check.taken_up`.
 """
 import math
 import pathlib
@@ -31,6 +32,7 @@ import kit
 import look_swingbeam as look
 import numpy as np
 import shape
+import strike_head
 from look_swingbeam import CHECK, CHECKED, DOG, HANG, HEAD, LONG, PIVOT, RIDGE, TIP, WITHY, on_leg
 from mathutils import Matrix, Quaternion, Vector
 from real_traps import BEAM, POST, move, turned
@@ -213,23 +215,38 @@ def strop(t, at, bone, half, long, thick, eye, up=1.0):
     return top + eye * 1.55 - r                                                               # so far from the block's middle does it bear
 
 
-def hitched(t, neck, way, side, thick, bone, ours, eye=0.030):
-    """Where a new rope is made fast to an old one: the old one's eye, bound at its neck, and through it the new one's end, brought back round itself. `way`: from the old rope to the new; `ours`: the new rope's bone."""
-    m, way = t.m, Vector(way).normalized()
-    at, r = frame(neck, way, side), thick / 2
-    first = len(m.items)
-    long = eye * 2.5
-    ring = [(0.0, r * 0.95, 0.002), (0.0, eye * 0.95, long * 0.34), (0.0, eye * 0.86, long * 0.70), (0.0, eye * 0.30, long * 0.97), (0.0, -eye * 0.30, long * 0.97), (0.0, -eye * 0.86, long * 0.70), (0.0, -eye * 0.95, long * 0.34), (0.0, -r * 0.95, 0.002)]
-    m.rope([Vector(p) for p in ring], thick * 0.80, sides=5, closed=True, by=at)
-    m.wound((0.0, 0.0, 0.004), (0.0, 0.0, 1.0), (r * 1.02, r * 1.75), 0.020, 2, corner=0.008, step=0.040, sides=4, by=at)      # thinner cord drowns in the ink lines at night: the rope looked cut there
+PEG, SUNK = Vector((-POST, 0.050, look.TOP)), 0.290                                             # where the peg stands on the block; how deep a blow drives it
+EYES = {"far": 0.017, "near": 0.045}                                                          # how high the two eyes lie on the block: the far one first, the near one on it, the red band above both
+NECK, STANDS = 0.118, 0.066 + strike_head.HEAD + strike_head.WOOL                             # from the peg to where an eye is bound; the struck end over the block
+
+
+def noose(t, neck, way, thick, bone):
+    """The eye at a rope's end, 31 cm round inside, so that the peg's head goes through it; flat on the block, bound at its neck. The peg's middle is `NECK` from there."""
+    m, r = t.m, thick / 2
+    at, first = frame(neck, way, (0.0, 0.0, 1.0)), len(t.m.items)
+    half = [(r * 0.6, 0.0), (0.022, 0.030), (0.037, 0.073), (0.0425, NECK), (0.031, NECK + 0.030)]
+    ring = [(0.0, y, z) for y, z in half] + [(0.0, 0.0, NECK + 0.0425)] + [(0.0, -y, z) for y, z in half[::-1]]
+    m.rope([Vector(q) for q in ring], thick * 0.80, sides=6, by=at)
+    m.wound((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), (r * 1.02, r * 1.45), 0.016, 3, corner=0.008, step=0.040, sides=4, by=at)
     t.tie(m.items[first:], bone)
-    first, deep = len(m.items), long * 0.97 - thick * 0.62
-    # the new rope: up through the eye, round its end, and two turns about its own standing part
-    path = [(0.012, 0.004, deep + 0.115), (0.020, 0.006, deep + 0.060), (0.021, 0.002, deep + 0.012), (0.006, 0.0, deep - 0.013), (-0.014, 0.0, deep - 0.006), (-0.019, 0.0, deep + 0.030), (-0.010, 0.0, deep + 0.075)]
-    m.rope([Vector(p) for p in path], thick * 0.92, sides=5, by=at)
-    m.wound((0.002, 0.002, deep + 0.082), (0.0, 0.0, 1.0), (r * 1.55, r * 1.05), 0.026, 2, corner=0.010, step=0.05, sides=4, by=at)
-    t.hold(t.tie(m.items[first:], ours))
-    return at @ Vector((-0.004, 0.0, deep + 0.085))                                           # from here the new rope runs on alone
+
+
+def bored(t):
+    """The oak block: its bore for the peg, and nothing on it that is not needed."""
+    m = t.m
+    m.solid(shape.hewn((-POST - 0.092, -0.050, 1.045), (-POST + 0.088, 0.150, look.TOP), m.chance, edge=(0.010, 0.018), lean=0.8), "beam", "y", crease=30.0, number=4)
+    block = t.last()
+    m.solid(shape.lathe([(0.058, 1.105), (0.058, look.TOP + 0.05)], 16), "beam", "z", move(PEG.x, PEG.y, 0.0), 40.0, number=6)
+    drill = m.items.pop()
+    way = block.modifiers.new("bore", "BOOLEAN")
+    way.object, way.operation, way.solver = drill, "DIFFERENCE", "EXACT"
+    seen = bpy.context.evaluated_depsgraph_get()
+    seen.update()
+    mesh = bpy.data.meshes.new_from_object(block.evaluated_get(seen))
+    block.modifiers.clear()
+    block.data = mesh
+    bpy.data.objects.remove(drill)
+    m.hoop((-POST, 0.050, 1.080), (0, 0, 1), 0.124, 0.007, 0.034, 4)
 
 
 def model(home):
@@ -240,6 +257,14 @@ def model(home):
     notes = list(m.asked)
     ropes = [n for n in notes if n.kind == "rope"]
     by = next(n.by for n in notes if n.kind == "pole" and n.by is not None)                   # all that swings was laid with this one matrix
+    # of the draft's block with its lashed ropes nothing stays: `bored` and the peg stand there
+    for n in [n for n in notes if n.by is not by and n.items and n.kind in ("solid", "hoop", "wound") and all((i.matrix_world @ i.data.vertices[0].co - Vector((-POST, 0.05, min(1.22, max(0.25, (i.matrix_world @ i.data.vertices[0].co).z))))).length < 0.17 for i in n.items)]:
+        if n.kind == "wound" and Vector(n.spot).z > 0.5:
+            continue
+        for item in n.items:
+            m.items.remove(item)
+            bpy.data.objects.remove(item)
+        notes.remove(n)
     t.by, t.notes, t.mine = by, notes, [n for n in notes if n.by is by]
     checks = [n for n in ropes if n.thick == 0.028 and n.by is None]
     old = ropes[-2:]
@@ -247,6 +272,7 @@ def model(home):
         for item in n.items:
             m.items.remove(item)
             bpy.data.objects.remove(item)
+    bored(t)
     t.tie([i for i in m.items], "still")
 
     # ------------------------------------------------ what swings, the dogs and what presses on them
@@ -284,44 +310,35 @@ def model(home):
     # ------------------------------------------------ the ropes that hold it
     thick = 0.036
     near, far = Vector(old[0].laid[0]), Vector(old[1].laid[0])
-    a_edge, a_out, *a_foot = [Vector(p) for p in old[0].laid[1:]]                             # over the block, and down outside
-    b_edge, b_top, b_in, *b_foot = [Vector(p) for p in old[1].laid[5:]]
-    way = (a_edge - near).normalized()
-    neck = near + way * ((a_edge - near).length - 0.285)
-    t.rope("near", [near, near.lerp(neck, 0.5), neck], thick, 6, {0: "log", 1: "near.1", 2: "near.2"})
-    free = hitched(t, neck, way, (0.0, 0.0, 1.0), thick, "near.2", t.bone("held.a.0", neck + way * 0.09))
-    cut_a = a_edge.lerp(a_out, 0.83)
-
-    def tail(foot):
-        """What hangs down outside, in even pieces."""
-        long = runs(foot)[-1]
-        return [along(foot, long * k / 5) for k in range(6)]
-    t.rope("a", [free, free.lerp(a_edge, 0.55), a_edge, cut_a], thick, 6, {0: "held.a.0", 2: "held.a.1", 3: "held.a.2"}, True, True, {2: -1})
-    t.rope("stub.a", [cut_a, a_out, *tail(a_foot)], thick, 6, {0: "stub.a.0", **{k: "stub.a.%d" % (k - 1) for k in range(2, 8)}}, split=range(3, 7), follow={1: "stub.a.0"})
+    t.bone("peg", PEG)
+    top = Matrix.Translation(PEG + Vector((0.0, 0.0, STANDS)))
+    t.hold(t.tie([*strike_head.peg(home, zoom=3.2, by=top), strike_head.shank(home, [(0.072, 0.038), (0.056, 0.0265), (-0.060, 0.0250)], by=Matrix.Translation(PEG))], "peg"))
+    m.items += [i for i in home.objects if i.name in t.held and i not in m.items]
+    way = Vector((near.x - PEG.x, near.y - PEG.y, 0.0)).normalized()
+    neck = PEG + way * NECK + Vector((0.0, 0.0, EYES["near"]))
+    t.rope("near", [near.lerp(neck, k / 4) for k in range(5)], thick, 6, {0: "log", **{k: "near.%d" % k for k in range(1, 5)}})
+    noose(t, neck, -way, thick, "near.4")
 
     t.pin = Vector((-2.476, 4.930, 1.103))                                                    # on the far post's head: an oak pin with a head, so that rope and cord stay on it
     reach, up = 0.018 + 0.017, 1.122
     turn = [t.pin + Vector((reach * math.cos(math.radians(a)), reach * math.sin(math.radians(a)), up - t.pin.z)) for a in (72.0, 140.0)]
-    first, eye = turn[1], Vector((-POST + 0.004, 0.86, 1.188))
+    first, eye = turn[1], PEG + Vector((0.0, NECK, EYES["far"]))
     along_rail = (eye - first).normalized()
-    rail = [first + along_rail * v for v in np.linspace(0.0, (eye - first).length, 41)]
+    rail = [first + along_rail * v for v in np.linspace(0.0, (eye - first).length, 49)]
     inner = [far.lerp(turn[0], 1 / 3), far.lerp(turn[0], 2 / 3)]
     points = [far, *inner, *turn, *rail[1:]]
     own = {0: "log", 1: "far.1", 2: "far.2", 3: "far.3", 4: "far.4", **{k: "far.%d" % k for k in range(6, len(points), 2)}}
     t.rope("far", points, thick, 6, own, lean={3: -1, 4: 1})
     t.bend = 4                                                                                # this ring lies on the pin; from here on it runs along the rail
     last = "far.%d" % (len(points) - 1)
-    free = hitched(t, eye, along_rail, (0.0, 0.0, 1.0), thick, last, t.bone("held.b.0", eye + along_rail * 0.09))
-    cut_b = b_edge.lerp(b_top, 0.80)
-    t.rope("b", [free, free.lerp(b_edge, 0.27), free.lerp(b_edge, 0.54), free.lerp(b_edge, 0.80), b_edge, cut_b], thick, 6, {k: "held.b.%d" % k for k in range(6)}, True, True, {4: -1}, split=(1, 2, 3))
-    t.rope("stub.b", [cut_b, b_top, b_in, *tail(b_foot)], thick, 6, {0: "stub.b.0", **{k: "stub.b.%d" % (k - 1) for k in range(2, 9)}}, split=range(4, 8), follow={1: "stub.b.0"})
+    noose(t, eye, (0.0, -1.0, 0.0), thick, last)
     m.solid(shape.lathe([(0.018, -0.030), (0.017, 0.052), (0.026, 0.064), (0.027, 0.082), (0.016, 0.092)], 8), "deck", "z", move(*t.pin), 50.0, number=6)
 
     # ------------------------------------------------ the thin cord that leads the far rope back: a wooden cleat on the near post's head, along the rail to the eye
-    guide = Vector((-POST - 0.052, 0.136, 1.128))
-    m.rod((-POST - 0.050, 0.095, 1.112), (-POST - 0.054, 0.178, 1.124), 0.022, "deck", 6)
+    guide = Vector((-POST - 0.052, 0.176, 1.128))
+    m.rod((-POST - 0.050, 0.135, 1.112), (-POST - 0.054, 0.212, 1.124), 0.022, "deck", 6)
     neck_ = eye - along_rail * 0.030 + Vector((0.0, 0.0, -0.022))
-    points = [Vector((-POST - 0.112, 0.128, -0.62)), Vector((-POST - 0.104, 0.130, 0.55)), Vector((-POST - 0.082, 0.133, 1.090)), guide]
+    points = [Vector((-POST - 0.112, 0.168, -0.62)), Vector((-POST - 0.104, 0.170, 0.55)), Vector((-POST - 0.082, 0.173, 1.090)), guide]
     points += [guide.lerp(neck_, (k + 1) / 9) for k in range(9)]
     t.rope("cord", points, 0.009, 3, {0: "still", 3: "still", **{3 + k: "cord.%d" % k for k in range(1, 9)}, 12: last})
     t.guide = 3
@@ -627,8 +644,8 @@ class Loose(Web):
 
     def lay(self, name, points, stiff=0.62):
         """A rope of the model, each ring a point. Its links are as long as the rope is between its rings; `stiff`: how near to straight three of its rings must stay."""
-        run, half = self.t.ropes[name]["run"], {"far": 0.018, "near": 0.018, "a": 0.018, "b": 0.018}.get(name, 0.014)
-        got = [self.point(p, 0.032 if name in ("near", "far") and k >= len(points) - 2 else half, 1.0, 0.993) for k, p in enumerate(points)]
+        run, half = self.t.ropes[name]["run"], {"far": 0.018, "near": 0.018}.get(name, 0.014)
+        got = [self.point(p, (0.044 if k == len(points) - 1 else 0.026) if name in ("near", "far") and k >= len(points) - 2 else half, 1.0, 0.993) for k, p in enumerate(points)]
         for k, (a, b) in enumerate(zip(got, got[1:])):
             self.link(a, b, 1, run[k + 1] - run[k])
         for k, (a, b) in enumerate(zip(got, got[2:])):
@@ -797,6 +814,7 @@ def loop(p, f, way, s, look_):
 
 
 FARPOST = (-2.556, 4.899, -1.0), (-2.444, 5.103, 1.103)                                        # the bridge's own post there, and the next section's behind it
+BLOCK = (-POST - 0.092, -0.050, 1.045), (-POST + 0.088, 0.150, look.TOP)                       # the oak block
 HIDE = Vector((-2.70, 0.40, -0.60))                                                           # out of sight, for what is gone
 
 
@@ -825,7 +843,7 @@ class Rail:
         if u < 0.0:
             return self.second.lerp(self.first, min(1.0, -u / self.arc))
         p = self.second + self.way * u
-        p.z += (self.sunk(p.y, 0.036) - p.z) * low * soft(u / 0.45)
+        p.z += (self.sunk(p.y, 0.036) - p.z) * low * soft(u / 0.45) * soft((p.y - 0.20) / 0.50)      # near the block it stays up: its eye goes over it
         return p
 
     def cord(self, end, beyond, low, full):
@@ -981,7 +999,6 @@ def sweep(t, log, tell):
     web.led[near[0]] = at_log(ropes["near"]["points"][0])
     far, run = web.lay("far", ropes["far"]["points"]), ropes["far"]["run"]
     web.led[far[0]] = at_log(ropes["far"]["points"][0])
-    a, b = web.lay("a", ropes["a"]["points"], 0.86), web.lay("b", ropes["b"]["points"], 0.90)
     loop_ = [web.point(way.at(0.0)[1] @ t.loop_root, 0.0), web.point(t.spots["loop"] + DOWN * 0.10, 0.008, 1.0, 0.985)]
     web.link(*loop_)
     web.led[loop_[0]] = lambda s: way.at(s)[1] @ t.loop_root
@@ -1008,42 +1025,16 @@ def sweep(t, log, tell):
     web.steps.append(spool)
     leg = [rod(on_leg(-1, y, 0.0), on_leg(-1, y, 2.6), 0.070) for y in (0.075, 4.925)]
     pin = rod(t.pin - Vector((0.0, 0.0, 0.05)), t.pin + Vector((0.0, 0.0, 0.09)), 0.017)
-    web.walls += [(near, deck), (far, deck), (far, leg[1]), (far, pin), (far, chest(*FARPOST)), (a, leg[0])]
+    web.walls += [(near, deck), (far, deck), (far, leg[1]), (far, pin), (far, chest(*FARPOST)), (near, chest(*BLOCK))]
     light = timber(way, [b_ for b_ in log.bars if abs(b_[2] - 0.052) < 1e-6])
     web.walls += [(near[1:], lambda *spot: light(*spot) if spot[4] > 0.3 else None), (far[1:7], lambda *spot: light(*spot) if spot[4] > 0.3 else None)]
 
-    # the two new ropes, cut: they spring back, slip out of the eyes and are gone: one through the slit between the sections, one over the rail
-    hitch = {i: Vector(web.p[i]) for i in (a[0], b[0])}
-    web.led[a[0]] = lambda s: Vector(web.p[near[-1]]) + (hitch[a[0]] - ropes["near"]["points"][-1])
-    web.led[b[0]] = lambda s: Vector(web.p[far[-1]]) + (hitch[b[0]] - ropes["far"]["points"][-1])
-    for i, k in zip(a, range(4)):
-        web.v[i] = [0.4 + 0.75 * k, 0.1 + 0.25 * k, 0.3 + 0.45 * k]
-    for i, k in zip(b, range(6)):
-        web.v[i] = [-0.95, 0.7 + 0.35 * k, 0.75 + 0.18 * k]
-
-    def fly(s):
-        if s > 0.055:
-            for i in (a[0], b[0]):
-                if i in web.led:
-                    del web.led[i]
-                    web.v[i] = [0.5, 0.0, 0.4] if i == a[0] else [-0.9, 1.1, 0.8]
-        for numbers, spot, firm in ((a, (-1.86, -0.030), 110.0), (b, (-2.76, None), 40.0)):
-            for i in numbers:
-                if i in web.led:
-                    continue
-                x, v = web.p[i], web.v[i]
-                v[0] += (firm * (spot[0] - x[0]) - 13.0 * v[0]) * web.rate * soft((s - 0.05) / 0.1)
-                if spot[1] is not None:
-                    v[1] += (firm * (spot[1] - x[1]) - 13.0 * v[1]) * web.rate * soft((s - 0.05) / 0.1)
-    web.steps.append(fly)
-    web.walls.append((a, floor))
-
     checks = {side: Check(t, side) for side in "ab"}
-    kept_ = {"near": [], "far": [], "a": [], "b": [], "loop": [], "at": []}
+    kept_ = {"near": [], "far": [], "loop": [], "at": []}
     more = round(1.6 * FPS)                                                                   # it is reckoned on until all has come to rest: there the clip ends
     for f in range(count + more + 1):
         web.go(f / FPS)
-        for name, numbers in (("near", near), ("far", far), ("a", a), ("b", b), ("loop", loop_)):
+        for name, numbers in (("near", near), ("far", far), ("loop", loop_)):
             kept_[name].append(web.spots(numbers))
         kept_["at"].append((here["at"], here["low"]))
     t.far_off = here["off"]
@@ -1052,13 +1043,6 @@ def sweep(t, log, tell):
         for side, one in checks.items():
             torn[side].append(one.torn(way.at(k / 100)[0] @ one.end))
     when = [next((k / 100 for k in range(len(torn["a"])) if torn["a"][k] < 0.62 - (0.30 if j else 0.0)), 1.2) for j in (0, 1)]  # a string is free when the rope under it is gone
-    gone = {}
-
-    def belly(name, first, points, much):
-        """What hangs outside stands off the post a little, now that nothing pulls on it."""
-        run_ = ropes[name]["run"]
-        for k in range(first + 1, len(points) - 1):
-            points[k] = points[k] + Vector((-0.012 * much * math.sin(math.pi * (run_[k] - run_[first]) / (run_[-1] - run_[first])), 0.0, 0.0))
     for f in range(1, count + 1):
         s = f / FPS
         bodies(p, f, way, s)
@@ -1070,26 +1054,7 @@ def sweep(t, log, tell):
         last = ropes["cord"]["bones"][12]
         cord(p, f, rail, p.rows[f][last] @ ropes["cord"]["points"][12], here["off"] is not None and s > here["off"], soft(s / 0.4), soft((s - (here["off"] or 9.0) + 0.45) / 0.45))
         loop(p, f, way, s, calmed["loop"][1] - calmed["loop"][0])
-        for name, deepest in (("a", -0.55), ("b", -0.62)):
-            if name in gone or max(q.z for q in kept_[name][f]) < deepest or s > 1.3:
-                gone.setdefault(name, s)
-                away(p, f, ropes[name]["bones"].values())
-            else:
-                p.rope(f, name, kept_[name][f])
-        # the ends on the block spring back a little and lie down
-        spring, down = soft(s / 0.06), soft((s - 0.04) / 0.16)
-        hop = 0.030 * math.sin(math.pi * share(s / 0.20))
-        points = list(ropes["stub.a"]["points"])
-        points[0] = points[0] + Vector((-0.026, 0.004, 0.001)) * spring + Vector((0.0, 0.0, hop))
-        points[1] = points[1] + Vector((-0.008, 0.001, 0.001)) * spring + Vector((0.0, 0.0, hop * 0.4))
-        points[2] = points[2] + Vector((-0.006, 0.0, 0.004)) * spring
-        belly("stub.a", 2, points, spring)
-        p.rope(f, "stub.a", points, Matrix.Identity(3))
-        points = list(ropes["stub.b"]["points"])
-        for k, (to, high) in enumerate((((-2.524, 0.070, 1.2185), 1.3), ((-2.541, 0.050, 1.2185), 0.9), ((-2.563, 0.030, 1.2185), 0.5))):
-            points[k] = points[k].lerp(Vector(to), down) + Vector((-0.010 * spring * (1.0 - down), 0.0, hop * high))
-        belly("stub.b", 3, points, spring)
-        p.rope(f, "stub.b", points, Matrix.Identity(3))
+        p.put(f, "peg", sunk(1.0))                                                            # one picture after the blow it is down in its bore
         for side, one in checks.items():
             p.rope(f, "check." + side, one.free(float(np.interp(s, np.arange(len(torn[side])) / 100, torn[side])), way.at(s)[0] @ one.end, way.at(s)[1]), Matrix.Identity(3))
         for k, (far_, low) in enumerate(((2.18, 0.105), (2.48, 0.140))):
@@ -1103,89 +1068,16 @@ def sweep(t, log, tell):
         marks = [way.log.place(*way.rows[k], (0.0, 0.0, 0.0)) for k in range(2500)]
         first = lambda x: next((k * 1e-3 for k in range(2500) if marks[k][0] >= x), None)
         far_right = max(range(2500), key=lambda k: marks[k][0])
-        print("tell: %.0f kg; in the middle after %.2f s, at x 1.5 after %.2f, farthest right x %.2f after %.2f; the dogs go up to %.0f degrees, behind it after %.2f; check ropes %.1f kN; the far rope leaves the pin after %.2f s; pieces gone %s; strings loose %s" % (
-            log.whole, first(0.0), first(1.5), marks[far_right][0], far_right * 1e-3, math.degrees(max(way.lift)), way.behind, log.pull / 1e3, here["off"] or -1, gone, when))
+        print("tell: %.0f kg; in the middle after %.2f s, at x 1.5 after %.2f, farthest right x %.2f after %.2f; the dogs go up to %.0f degrees, behind it after %.2f; check ropes %.1f kN; the far rope leaves the pin after %.2f s; strings loose %s" % (
+            log.whole, first(0.0), first(1.5), marks[far_right][0], far_right * 1e-3, math.degrees(max(way.lift)), way.behind, log.pull / 1e3, here["off"] or -1, when))
     t.end = {"near": kept_["near"][-1], "far": kept_["far"][-1], "loop": kept_["loop"][-1], "check": {side: one.free(torn[side][-1], way.at(SWEEP)[0] @ one.end, way.at(SWEEP)[1]) for side, one in checks.items()}}
     return p
 
 
-# ------------------------------------------------------------------------------------------------ the new ropes and the old ends
-APART = Vector((0.30, 0.20, 0.93)).normalized()                                               # the end of a new rope never looks along this: it tells how the rope is turned about itself, so that it lands as it will lie
-
-
-class Thrown:
-    """A new holding rope on its way: in one bow out of the hand and over the block, its end round to the eye, hanging in a bow between the two, then drawn tight."""
-
-    def __init__(self, t, name, hand, over_, slack, later):
-        one, two = t.ropes[name], t.ropes["stub." + name]
-        self.points, self.run = one["points"] + two["points"], one["run"] + [one["run"][-1] + r for r in two["run"]]
-        self.about, self.cut, self.long, self.edge, self.top = one, len(one["points"]), self.run[-1], one["run"][-2], one["run"][-1]
-        self.slack, self.begins, self.there, self.later = slack, 8.50 + later, 9.04 + later, later
-        many = round(self.long / STEP)
-        self.piece, self.many = self.long / many, many
-        self.places = (np.arange(many) + 0.5) * self.piece
-        above = self.points[self.cut] + Vector((-0.03, 0.0, 0.12))
-        bow = [hand * (1.0 - v) ** 2 + over_ * (2.0 * v * (1.0 - v)) + above * v * v for v in np.linspace(0.0, 1.0, 41)]
-        self.reach = runs(bow)[-1]                                                            # so far is it from the hand to above the block
-        way_ = [*bow, bow[-1] + Vector((-0.10, 0.01, -0.12)), bow[-1] + Vector((-0.13, 0.01, -2.2))]
-        self.air = spread(looks(way_, np.arange(0.0, self.reach + 1.6, STEP) + STEP / 2), 0.55)
-        self.track = line_of(self.air, STEP, 0, hand)
-
-    def lying(self, slack, wide):
-        """How it lies over the block, `slack` longer inside than it will be, each bend spread over `wide`: (where it looks, where its places are)."""
-        ways = looks(self.points, self.places - slack)
-        if slack > 1e-4:                                                                      # between the eye and the block it hangs in a bow
-            along_, inner = (self.points[self.cut - 2] - self.points[0]).normalized(), self.edge + slack
-            down, short, steep = (DOWN - along_ * DOWN.dot(along_)).normalized(), 6.0 * slack / inner, 0.0
-            for _k in range(6):
-                steep = math.sqrt(short / (1.0 - steep * steep / 20.0))
-            k = self.places < inner
-            turn = steep * (1.0 - 2.0 * self.places[k] / inner)[:, None]
-            ways[k] = np.cos(turn) * np.array(along_) + np.sin(turn) * np.array(down)
-        ways = spread(ways, wide)
-        spot = self.points[self.cut] + Vector((-0.15 * wide, 0.0, 0.19 * wide))
-        return ways, line_of(ways, self.piece, round((self.top + slack) / self.piece), spot)
-
-    def at(self, s, eye):
-        """(its rings, how large each is, how near it is to lying as it was built); `eye`: where its first ring belongs."""
-        s -= self.later
-        gone = (self.reach + self.long - self.top) * (1.0 - (1.0 - share((s + self.later - self.begins) / (self.there - self.begins))) ** 1.5)
-        out = np.array([gone - self.long + r for r in self.run])                              # how far each ring is out of the hand
-        sizes = [max(0.001, soft(x / 0.07)) for x in out]
-        swing, drawn = soft((s - 8.86) / 0.36), soft((s - 9.14) / 0.30)
-        if swing <= 0.0:
-            return [between(self.track, STEP, x) + Vector(self.air[0]) * min(0.0, x) for x in out], sizes, 0.0
-        there, line = self.lying(self.slack * (1.0 - drawn), 0.42 * (1.0 - drawn))
-        here = self.air[np.clip(((gone - self.long + self.places) / STEP).astype(int), 0, len(self.air) - 1)]
-        angle = np.arccos(np.clip((here * there).sum(1), -0.9999, 0.9999))[:, None]           # each piece turns from where it looks in the air to where it will look
-        ways = (np.sin((1.0 - swing) * angle) * here + np.sin(swing * angle) * there) / np.sin(angle)
-        k = round(self.top / self.piece)
-        spot = between(self.track, STEP, gone - self.long + self.top).lerp(Vector(line[k]), swing)
-        line = line_of(ways, self.piece, k, spot)
-        off = (np.array(eye) - line[0]) * soft((s - 8.94) / 0.28)
-        line[:k] += off * ((1.0 - np.arange(k) / k) ** 2)[:, None]
-        taut = soft((s - 9.38) / 0.12)
-        return [between(line, self.piece, r) for r in self.run], sizes, taut
-
-    def side(self, points):
-        """Where its first ring's x looks."""
-        then, now = [(q[1] - q[0]).normalized() for q in (self.about["points"], points)]
-        one, two = [(APART - way * APART.dot(way)).normalized() for way in (then, now)]
-        return Matrix.Rotation(math.atan2(one.cross(self.about["side"]).dot(then), one.dot(self.about["side"])), 3, now) @ two
-
-
-def slipped(points, run, s):
-    """An old end, so long after it came loose: its own weight draws it out of the lashing and over the block's edge, and it falls outside. (None: it is out of sight.)"""
-    fall_ = 3.4 * max(0.0, s) ** 2
-    if fall_ > 1.75:
-        return None
-    if s <= 0.0:
-        return list(points)
-    wide, begin = 0.30 * soft(s / 0.22), 0.40
-    places = np.arange(-begin, run[-1] + 1.80, STEP) + STEP / 2
-    line = line_of(spread(looks([*points, points[-1] + DOWN * 2.0], places), wide), STEP, round(begin / STEP), points[0] + Vector((-0.15 * wide - 0.10 * soft((s - 0.05) / 0.35), 0.0, 0.19 * wide)))
-    much = soft(s / 0.10)
-    return [q.lerp(between(line, STEP, begin + r + fall_), much) for q, r in zip(points, run)]
+def sunk(much):
+    """The peg driven down: a little thinner there, so that it stays inside the post on whose head the block sits."""
+    size = 1.0 - 0.16 * much
+    return Matrix.Translation(PEG + Vector((0.0, 0.0, -SUNK * much))) @ Matrix.Diagonal((size, size, 1.0, 1.0)) @ Matrix.Translation(-PEG)
 
 
 # ------------------------------------------------------------------------------------------------ the second clip: made ready again
@@ -1251,6 +1143,14 @@ def rehang(t, log, first, tell):
                     led(k)
     web.steps.append(draw)
     web.led[far[-1]] = lambda s: along(climb, reach[-1] * pulls(s, 1, 2))
+
+    def clear(s):
+        """The slack of the far rope is kept on the warden's side of the far left leg: else it hooks round it and is torn through it when it comes tight."""
+        for i in far[1:]:
+            x, v = web.p[i], web.v[i]
+            if i not in web.led and -2.34 < x[0] < -1.2 and x[1] > 4.74:
+                v[1] -= (420.0 * (x[1] - 4.74) + 16.0 * max(0.0, v[1])) * web.rate
+    web.steps.append(clear)
 
     def over(s):
         if s >= BEATS[2][1] and far[-1] not in blend:
@@ -1348,16 +1248,6 @@ def rehang(t, log, first, tell):
             out = line.lie(q)["off"]
         return q.lerp(line.rest_hook, soft((s - 9.88) / 0.10))
 
-    # ------------------------------------------------ the new ropes: they come from the warden's hands, over the block and through the eyes
-    hand = Vector((-0.30, -1.55, 0.80))                                                       # below the lower edge of what he sees: so it comes into the picture whole
-    fresh = {name: Thrown(t, name, hand, *given) for name, given in {"a": (Vector((-1.60, -0.62, 1.85)), 0.010, 0.00), "b": (Vector((-1.60, -0.54, 1.85)), 0.045, 0.03)}.items()}
-    old = {name: [p.rows[0][ropes["stub." + name]["bones"][k]] @ q if k in ropes["stub." + name]["bones"] else None for k, q in enumerate(ropes["stub." + name]["points"])] for name in "ab"}
-    for name, points in old.items():                                                          # where the old ends lie; a ring without a bone lies between its neighbours
-        run_ = ropes["stub." + name]["run"]
-        for k, q in enumerate(points):
-            if q is None:
-                points[k] = points[k - 1].lerp(points[k + 1], (run_[k] - run_[k - 1]) / (run_[k + 1] - run_[k - 1]))
-    slack_near = Vector((0.0, 0.0, -0.030))
     log_, kept_ = [], {"near": [web.spots(near)], "far": [web.spots(far)], "loop": [web.spots(loop_)], **{side: [web.spots(numbers)] for side, (_one, numbers) in checks.items()}}
     for f in range(1, count + 1):
         web.go(f / FPS)
@@ -1378,11 +1268,11 @@ def rehang(t, log, first, tell):
         bodies(p, f, way, s)
         turn = way.at(s)[0].to_3x3()
         calm = soft((s - BEATS[12][0]) / 0.40)
-        # the near rope hangs; when the new one goes through its eye it is drawn towards the block
+        # the near rope hangs; a hand lifts its eye over the block, on the other one
         points = kept_["near"][f]
-        lift = soft((s - 8.84) / 0.26)
+        lift = soft((s - 8.62) / 0.50)
         base_ = [way.at(s)[0] @ q for q in ropes["near"]["points"]]
-        points = [q.lerp(e + slack_near * (k / 2), lift) for k, (q, e) in enumerate(zip(points, base_))]
+        points = [q.lerp(e, lift) + Vector((0.05, 0.0, 0.16 * k / 4)) * math.sin(math.pi * lift) for k, (q, e) in enumerate(zip(points, base_))]
         p.rope(f, "near", points, turn, calm)
         p.rope(f, "far", kept_["far"][f], turn, calm)
         last = ropes["cord"]["bones"][12]
@@ -1412,22 +1302,8 @@ def rehang(t, log, first, tell):
         loop(p, f, way, s, look_)
         grip = max([math.sin(math.pi * share((s - a + 0.10) / (b - a + 0.24))) ** 0.7 for a, b in BEATS[3:12]])
         fall(p, f, 0.30 * grip + 0.05 * soft((s - caught) / 0.3) * (1.0 - soft((s - 8.8) / 0.3)))
-        # the old ends slip out of the lashing and fall outside the rail; the new ropes come
-        for name in "ab":
-            stub, new = "stub." + name, fresh[name]
-            if s <= new.begins:
-                away(p, f, ropes[name]["bones"].values())
-                points = slipped(old[name], ropes[stub]["run"], s - (0.55 if name == "a" else 0.59))
-                if points:
-                    p.rope(f, stub, points)
-                else:
-                    away(p, f, ropes[stub]["bones"].values())
-            else:                                                                             # one rope: where the blow will part it the two halves keep the corners of their skins together
-                tied = p.rows[f][ropes[("near", "far")[name == "b"]]["bones"][len(ropes[("near", "far")[name == "b"]]["points"]) - 1]]
-                points, sizes, taut = new.at(s, tied @ ropes[name]["points"][0])
-                got = p.rope(f, name, points[:new.cut], None, taut, sizes[:new.cut], new.side(points), goes=points[new.cut + 1])
-                rests = p.built(name)[-1], p.built(stub)[0]
-                p.rope(f, stub, points[new.cut:], None, taut, sizes[new.cut:], (got[-1] @ rests[0].inverted() @ rests[1]).to_3x3().col[0].copy(), comes=points[new.cut - 2])
+        # both eyes lie on the bore: the peg comes up through them, in two shoves
+        p.put(f, "peg", sunk(1.0 - 0.62 * soft((s - 9.20) / 0.20) - 0.38 * soft((s - 9.46) / 0.16)))
         if f == count:
             p.rows[f] = {b_: Matrix() for b_ in t.spots}
     if tell:

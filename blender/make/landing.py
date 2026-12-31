@@ -3,17 +3,14 @@
     python3 blender/make/landing.py get                                    its photographs (needs numpy and pillow): once
     blender --background --factory-startup --python-exit-code 1 --python blender/make/landing.py -- landing
 
-Made after a real floor: Poly Haven's "Red Sandstone Pavement" by Amal Kumar (CC0), 2.15 x 2.15 m of an old street in five courses. Its eleven slabs were traced
-stone by stone, from the colour and the measured height (make/landing_slab_stones.png says which spot of the photograph is which slab), and are laid anew here, 1.68 times
-as big, in seven courses that run from the bridge to the gate. Across the way they looked like more planks of the bridge. The course of the biggest stones is the
-one the feet go on. Some lie turned half round, as a paver turns a stone until it fits; at the ends they are cut. Each keeps its own layers; its colour is grayer
-than in the photograph, or it would pass for wood by lamplight, and a little darker than the first paving: the lamp and the town's windows stay brighter.
+The floor that lies there is made by make/landing_floor.py: flags of a real monastery yard, bedded in earth, grit and moss, with one flag over the town's nest.
 
-What it does in the game: the warden sets out from here and comes back here, by the gate's lamp. What feet did to it is in the form, 1 cm high in all. A trodden
-way winds from the gate to the bridge, 6 mm deep; where everyone steps off onto the first plank the edge is trodden round. What nobody treads on still stands
-high. One slab has cracked; three have settled.
+Its first form is still here, because others are laid of it: Poly Haven's "Red Sandstone Pavement" by Amal Kumar (CC0), 2.15 x 2.15 m of an old street in five courses,
+its eleven slabs traced stone by stone (make/landing_slab_stones.png). The path behind the gate (make/cliffs_real.py) and the sheet "stone_path" use them.
 
-It lies on the pier's top, which must be between -1 mm and 0: then every surface lies above it, and only in the joints the dark stone shows as a line.
+What it does in the game: the warden sets out from here and comes back here, by the gate's lamp. A trodden way winds from the gate to the bridge.
+
+It lies on the pier's top, which must be between -1 mm and 0: then every surface lies above it, and nothing of the dark stone shows.
 (The gray pier ends at 0, town_pier's bed at -0.5 mm.)
 """
 import json
@@ -110,20 +107,15 @@ def get():
     made = np.clip(made / made[rest].mean() * linear(np.float32([0x75, 0x70, 0x66]) / 255.0), 0.0, 0.85)
     arm = seen["arm"][yy, xx]
     arm[..., 2] = 0
-    for name, picture in (("colour", display(made) * 255.0), ("normal", seen["nor_gl"][yy, xx]), ("arm", arm)):
-        new = folder / "textures" / ("_new_%s.png" % name)       # in one step: another job may be reading it
-        Image.fromarray(np.clip(picture + 0.5, 0, 255).astype(np.uint8)).save(new)
-        new.replace(folder / "textures" / (name + ".png"))
     sheet = ROOT / "work" / "photos" / NAME
     sheet.mkdir(parents=True, exist_ok=True)
     for name, picture in (("rough", np.repeat(arm[..., 1:2], 3, 2)), ("normal", seen["nor_gl"][yy, xx]), ("colour", display(made) * 255.0)):
         new = sheet / ("_new_%s.jpg" % name)
         Image.fromarray(np.clip(picture + 0.5, 0, 255).astype(np.uint8)).save(new, quality=94, subsampling=0)
         new.replace(sheet / (name + ".jpg"))
-    new = folder / "_new_photographs.json"
-    new.write_text(json.dumps({NAME: {k: "textures/%s.png" % k for k in ("colour", "normal", "arm")}}))
-    new.replace(folder / "photographs.json")
-    print("landing: work/bases/%s, %d texels to a side" % (NAME, size))
+    print("landing: work/photos/%s, %d texels to a side" % (NAME, size))
+    import landing_floor
+    landing_floor.get()                                          # the floor's own: work/bases/landing_slab
 
 
 # ------------------------------------------------------------------------------------------------ where the slabs lie
@@ -204,8 +196,9 @@ def laid():
 
 
 def hole():
-    """The hole for the nest under the loose slab: its low and its high corner, a little wider than the slab."""
-    spots = np.concatenate([part for number, _k, part, _kinds, _photo in laid() if number == CRACK[0]])
+    """The hole for the nest under the loose flag: its low and its high corner, a little wider than the flag."""
+    import landing_floor
+    spots = landing_floor.flag()
     return tuple(spots.min(0) - 0.006), tuple(spots.max(0) + 0.006)
 
 
@@ -368,25 +361,8 @@ class Slab:
 
 
 def build(name):
-    import base
-    import bpy
-    import kit
-    import masonry
-    import shape
-    collection = kit.start(name, reference=False)
-    stone = base.use(NAME, WIDE)
-    parts, loose = [], []
-    for number, piece, corners, kinds, photo in laid():
-        (loose if number == CRACK[0] else parts).append(Slab(number, piece, corners, kinds, photo).put(collection, "slab", stone))
-    kit.join(loose, "nest_stone")                                # the old cracked slab lies there by itself: under it is the town's nest (make/nests.py)
-    print("landing: %d slabs, and the loose one" % len(parts))
-    for k, (low, high) in enumerate(round_a_hole((-2.485, -1.985), (2.485, 1.965), *hole())):
-        bed = shape.put(collection, masonry.core((*low, -0.0495), (*high, BED)), "bed%d" % k, "stone_dark")
-        layer = bed.data.uv_layers.new(name="UVMap").data
-        for loop in bed.data.loops:                              # only a dark line in the joints: one small spot of the stone is enough
-            layer[loop.index].uv = [0.01 * c for c in bed.data.vertices[loop.vertex_index].co[:2]]
-        parts.append(bed)
-    return kit.join(parts, name)
+    import landing_floor
+    return landing_floor.build(name)
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["get"]:
